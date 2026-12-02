@@ -68,7 +68,6 @@ import {
 import { isExternalCliProvider, isOllamaProvider } from '@shared/utils/provider'
 import { getDefaultProviderBilling } from '@shared/utils/providerBillingDefaults'
 
-import { createAnalyticsHook } from './hooks/analyticsHook'
 import { createAiUsagePlugin } from './hooks/billingHook'
 import { resolveAttachmentBudget } from './messages/attachmentBudget'
 import { prepareChatMessages } from './messages/attachmentRouting'
@@ -854,7 +853,6 @@ export class AiService extends BaseService {
       system,
       options: wrapModel ? { ...options, maxRetries: sdkMaxRetries, repairToolCall } : options,
       hookParts: [
-        this.analyticsHookPart(model, request.tokenUsageSource ?? 'chat'),
         ...(reportTransportFailure
           ? [
               {
@@ -893,10 +891,6 @@ export class AiService extends BaseService {
     } finally {
       hold.dispose()
     }
-  }
-
-  private analyticsHookPart(model: Model, source: TokenUsageSource = 'chat'): Partial<AgentLoopHooks> {
-    return createAnalyticsHook(model, (trackedModel, usage) => this.trackUsage(trackedModel, usage, source))
   }
 
   // ── Request-scoped cancellation ──
@@ -1075,7 +1069,7 @@ export class AiService extends BaseService {
       tools,
       system,
       options: wrapModel ? { ...options, maxRetries: sdkMaxRetries, repairToolCall } : options,
-      hookParts: [this.analyticsHookPart(model, request.tokenUsageSource ?? 'chat'), ...hookParts],
+      hookParts,
       mediaCapabilities,
       toolResultMediaCapabilities: resolveToolResultMediaCapabilities(
         mediaCapabilities,
@@ -1826,31 +1820,6 @@ export class AiService extends BaseService {
       compactionSink: request.compactionSink
     })
     return { ...built, provider, model, assistant }
-  }
-
-  // ── Token usage tracking ──
-
-  private trackUsage(
-    model: Model,
-    usage?: { inputTokens?: number; outputTokens?: number },
-    source: TokenUsageSource = 'chat'
-  ): void {
-    if (!usage || !model.providerId || !model.apiModelId) return
-    const inputTokens = usage.inputTokens ?? 0
-    const outputTokens = usage.outputTokens ?? 0
-
-    try {
-      const analyticsService = application.get('AnalyticsService')
-      analyticsService.trackTokenUsage({
-        provider: model.providerId,
-        model: model.apiModelId ?? model.id,
-        input_tokens: inputTokens,
-        output_tokens: outputTokens,
-        source
-      })
-    } catch {
-      // AnalyticsService may not be activated (data collection disabled)
-    }
   }
 
   /** Priority: explicit `uniqueModelId` > `assistant.modelId`. */

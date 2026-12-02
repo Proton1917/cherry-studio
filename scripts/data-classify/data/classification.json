@@ -960,30 +960,6 @@
           "targetKey": "app.launch_on_boot"
         },
         {
-          "originalKey": "launchToTray",
-          "type": "boolean",
-          "defaultValue": false,
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "app.tray.on_launch"
-        },
-        {
-          "originalKey": "trayOnClose",
-          "type": "boolean",
-          "defaultValue": true,
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "app.tray.on_close"
-        },
-        {
-          "originalKey": "tray",
-          "type": "boolean",
-          "defaultValue": true,
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "app.tray.enabled"
-        },
-        {
           "originalKey": "theme",
           "type": "PreferenceTypes.ThemeMode",
           "defaultValue": "VALUE: PreferenceTypes.ThemeMode.system",
@@ -1647,14 +1623,6 @@
           "status": "classified",
           "category": "preferences",
           "targetKey": "feature.quick_assistant.enabled"
-        },
-        {
-          "originalKey": "clickTrayToShowQuickAssistant",
-          "type": "boolean",
-          "defaultValue": false,
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "feature.quick_assistant.click_tray_to_show"
         },
         {
           "originalKey": "multiModelMessageStyle",
@@ -3188,36 +3156,6 @@
           "targetKey": "ui.theme_mode"
         }
       ],
-      "LaunchToTray": [
-        {
-          "originalKey": "LaunchToTray",
-          "type": "unknown",
-          "defaultValue": null,
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "app.tray.on_launch"
-        }
-      ],
-      "Tray": [
-        {
-          "originalKey": "Tray",
-          "type": "unknown",
-          "defaultValue": null,
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "app.tray.enabled"
-        }
-      ],
-      "TrayOnClose": [
-        {
-          "originalKey": "TrayOnClose",
-          "type": "unknown",
-          "defaultValue": null,
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "app.tray.on_close"
-        }
-      ],
       "ZoomFactor": [
         {
           "originalKey": "ZoomFactor",
@@ -3226,16 +3164,6 @@
           "status": "classified",
           "category": "preferences",
           "targetKey": "app.zoom_factor"
-        }
-      ],
-      "ClickTrayToShowQuickAssistant": [
-        {
-          "originalKey": "ClickTrayToShowQuickAssistant",
-          "type": "unknown",
-          "defaultValue": null,
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "feature.quick_assistant.click_tray_to_show"
         }
       ],
       "EnableQuickAssistant": [

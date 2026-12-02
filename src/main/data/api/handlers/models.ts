@@ -9,6 +9,7 @@
 import { modelService } from '@data/services/ModelService'
 import { providerRegistryService } from '@data/services/ProviderRegistryService'
 import { loggerService } from '@logger'
+import { isOpenRouterCatalogModel, loadOpenRouterCatalog } from '@main/ai/provider/openRouterCatalog'
 import { DataApiErrorFactory, ErrorCode, isDataApiError } from '@shared/data/api/errors'
 import type { CreateModelDto } from '@shared/data/api/schemas/models'
 import {
@@ -23,7 +24,7 @@ import {
 } from '@shared/data/api/schemas/models'
 import type { HandlersFor } from '@shared/data/api/types'
 import { SuccessStatus } from '@shared/data/api/types'
-import { isUniqueModelId, parseUniqueModelId } from '@shared/data/types/model'
+import { createUniqueModelId, isUniqueModelId, parseUniqueModelId } from '@shared/data/types/model'
 
 const logger = loggerService.withContext('DataApi:ModelHandlers')
 
@@ -50,10 +51,28 @@ async function enrichCreateItems(dtos: CreateModelDto[]) {
   return await Promise.all(
     dtos.map(async (dto) => {
       try {
-        return {
-          dto,
-          registryData: providerRegistryService.lookupModel(dto.providerId, dto.modelId)
+        const registryData = providerRegistryService.lookupModel(dto.providerId, dto.modelId)
+        if (
+          !registryData.presetModel &&
+          !registryData.providerModel &&
+          isOpenRouterCatalogModel(dto.providerId, dto.modelId)
+        ) {
+          const metadata = (await loadOpenRouterCatalog()).get(dto.modelId)
+          if (metadata) {
+            registryData.providerModel = {
+              id: createUniqueModelId(dto.providerId, dto.modelId),
+              providerId: dto.providerId,
+              apiModelId: dto.modelId,
+              isEnabled: true,
+              isHidden: false,
+              supportsStreaming: true,
+              ...metadata,
+              name: metadata.name ?? dto.modelId,
+              capabilities: metadata.capabilities ?? []
+            }
+          }
         }
+        return { dto, registryData }
       } catch (error) {
         if (!(isDataApiError(error) && error.code === ErrorCode.NOT_FOUND)) {
           logger.error('Registry lookup failed during create', {
@@ -175,7 +194,16 @@ export const modelHandlers: HandlersFor<ModelSchemas> = {
     GET: async ({ params, query }) => {
       const parsed = ResolveProviderModelsQuerySchema.parse(query ?? {})
       const ids = Array.isArray(parsed.ids) ? parsed.ids : [parsed.ids]
-      return providerRegistryService.resolveModels(params.providerId, ids)
+      const models = providerRegistryService.resolveModels(params.providerId, ids)
+      const isUndiscovered = (model: (typeof models)[number]) =>
+        !model.presetModelId && isOpenRouterCatalogModel(params.providerId, model.apiModelId ?? '')
+      if (!models.some(isUndiscovered)) return models
+
+      const catalog = await loadOpenRouterCatalog()
+      return models.map((model) => {
+        const metadata = isUndiscovered(model) ? catalog.get(model.apiModelId ?? '') : undefined
+        return metadata ? { ...model, ...metadata, name: metadata.name ?? model.name } : model
+      })
     }
   },
 

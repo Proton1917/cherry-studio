@@ -1592,11 +1592,6 @@ export class WindowManager extends BaseService {
       this.loadWindowContent(windowId, window, metadata.htmlPath)
     }
 
-    // 7. Reconcile macOS Dock visibility. A fresh window added to `this.windows`
-    // changes the set of contributing windows; any pre-set per-type override (e.g.
-    // tray-on-launch having called wm.behavior.setMacShowInDockByType(Main, false)
-    // before the first open) is applied here without requiring a separate arg on
-    // createWindow.
     this.updateDockVisibility()
 
     // Opt-in (CS_DIAGNOSTICS): synchronous construction cost + paint latency.
@@ -1697,12 +1692,6 @@ export class WindowManager extends BaseService {
   // ─── Window event listeners ───────────────────────────────────
 
   private setupWindowListeners(windowId: string, window: BrowserWindow): void {
-    // Intentionally no show/hide/minimize/restore triggers for updateDockVisibility.
-    // Dock state tracks window EXISTENCE + per-type override, not visibility — matching
-    // macOS native semantics where Cmd+W (hide) keeps the dock icon, Cmd+Q (destroy) removes it.
-    // The 'closed' handler below triggers updateDockVisibility on destruction; type-override
-    // changes via wm.behavior.setMacShowInDockByType do so explicitly.
-
     // Forward OS-level window state changes to the window's own webContents so its
     // renderer chrome (titlebar buttons, fullscreen-aware layout) can stay in sync
     // with state changes that bypass IPC: double-click titlebar, Win+↑/↓, Windows
@@ -1834,11 +1823,6 @@ export class WindowManager extends BaseService {
   }
 
   // ─── macOS Dock visibility ────────────────────────────────────
-  //
-  // Per-type runtime override for `behavior.macShowInDock` lives on
-  // {@link BehaviorController} (see `this.behavior`). Services call
-  // `wm.behavior.setMacShowInDockByType(type, value)` to express tray-mode
-  // intent; `windowContributesToDock` reads the override via the controller.
 
   // Native Dock hiding may lag this intent during Electron's post-show cooldown.
   // Electron starts with the Dock visible before any managed windows exist.
@@ -1865,22 +1849,8 @@ export class WindowManager extends BaseService {
     }
   }
 
-  /**
-   * Whether a managed window currently contributes to "app wants the Dock icon".
-   * Checks, in order:
-   *   - window not destroyed (destroyed windows never contribute)
-   *   - per-type override (if set, wins over registry default)
-   *   - registry's `behavior.macShowInDock` (defaults to true when omitted)
-   *
-   * This predicate is existence-based, not visibility-based — consistent with
-   * native macOS semantics where hiding a window does not remove its app from
-   * the Dock. Apps opt into tray-style "hide Dock when hidden" behavior
-   * explicitly via `wm.behavior.setMacShowInDockByType`.
-   */
   private windowContributesToDock(managed: ManagedWindow): boolean {
     if (managed.window.isDestroyed()) return false
-    const typeOverride = this.behavior.getMacShowInDockOverride(managed.type)
-    if (typeOverride !== undefined) return typeOverride
     return managed.metadata.behavior?.macShowInDock !== false
   }
 
@@ -1890,7 +1860,6 @@ export class WindowManager extends BaseService {
    * Triggered by lifecycle events that change the set of contributing windows:
    *   - window creation (in `createWindow`)
    *   - window destruction (in the 'closed' listener)
-   *   - per-type override changes (in `wm.behavior.setMacShowInDockByType`)
    *   - a Dock hold taken or released (`wm.behavior.hideMacDockWhileShown`)
    *
    * NOT triggered by show/hide/minimize/restore — see `setupWindowListeners` comment.

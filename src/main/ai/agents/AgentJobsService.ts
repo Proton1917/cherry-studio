@@ -30,28 +30,18 @@ import { KeyedMutex } from '@shared/utils/async'
 import { agentArchiveWorkspaceJobHandler } from './agentArchiveWorkspaceJobHandler'
 import { agentDataDirectoryPath, assertAgentStorageDirectory } from './agentDataDirectory'
 import { DEFAULT_AGENT_TASK_TIMEOUT_MINUTES } from './agentTaskDefaults'
-import { agentTaskJobHandler } from './agentTaskJobHandler'
 import { readHeartbeat } from './heartbeat'
 import { readHeartbeatDocument, writeHeartbeatDocument } from './heartbeatDocument'
 import {
   type HeartbeatSyncOutcome,
   isReservedHeartbeatScheduleName,
   reclaimHeartbeatWorkspacesTx,
-  repairHeartbeatSchedules,
   syncHeartbeatSchedule
 } from './heartbeatSchedule'
 
 const logger = loggerService.withContext('AgentJobsService')
 
 const AGENT_TASK_TYPE = 'agent.task' as const
-
-/**
- * Quiet window before the startup heartbeat repair pass — lets cold-start IO
- * settle first, mirroring JobManager's deferred-recovery shape (the repair
- * writes schedule rows and arms timers, neither of which belongs on the
- * bootstrap path).
- */
-const STARTUP_REPAIR_QUIET_WINDOW_MS = 60_000
 
 type AgentTaskJobInputTemplate = {
   agentId: string
@@ -108,16 +98,11 @@ export class AgentJobsService extends BaseService {
   // All autonomous schedule writes participate in shutdown and backup quiescence.
   private readonly inFlightWork = createInFlightWorkTracker()
 
-  private trackWork(work: Promise<unknown>): void {
-    void this.inFlightWork.track(work)
-  }
-
   private isShuttingDown = false
   private heartbeatAbort = new AbortController()
   private readonly heartbeatChains = new Map<string, Promise<HeartbeatSyncOutcome | undefined>>()
   private readonly pauseHolds = new Set<symbol>()
   private readonly pendingHeartbeats = new Set<string>()
-  private repairPending = false
   private readonly heartbeatRuns = new Set<string>()
 
   syncHeartbeat(agentId: string, rows?: JobScheduleSnapshot[]): Promise<HeartbeatSyncOutcome | undefined> {
@@ -164,7 +149,6 @@ export class AgentJobsService extends BaseService {
         const pending = [...this.pendingHeartbeats]
         this.pendingHeartbeats.clear()
         for (const agentId of pending) this.requestHeartbeat(agentId)
-        if (this.repairPending) this.repairHeartbeats()
       }
     }
   }
@@ -179,70 +163,16 @@ export class AgentJobsService extends BaseService {
     })
   }
 
-  private repairHeartbeats(): void {
-    if (this.isShuttingDown) return
-    if (this.pauseHolds.size > 0) {
-      this.repairPending = true
-      return
-    }
-    this.repairPending = false
-    this.trackWork(
-      repairHeartbeatSchedules((agentId, rows) => this.syncHeartbeat(agentId, rows), this.heartbeatAbort.signal).catch(
-        (error) => {
-          if (!this.isShuttingDown) logger.warn('Heartbeat schedule repair failed at startup', { error })
-        }
-      )
-    )
-  }
-
-  protected async onInit(): Promise<void> {
-    // A restart re-runs onInit on the same instance after onStop set the gate,
-    // so clear it here or every event producer stays dead for the new lifetime.
+  protected onInit(): void {
     this.isShuttingDown = false
     this.heartbeatAbort = new AbortController()
-    application.get('JobManager').registerHandler('agent.task', agentTaskJobHandler)
     application.get('JobManager').registerHandler('agent.archive-system-workspace', agentArchiveWorkspaceJobHandler)
-
-    // Creation events cover both new agents and restored built-ins.
-    this.registerDisposable(
-      agentService.onAgentCreated(({ agentId }) => {
-        if (this.isShuttingDown) return
-        this.requestHeartbeat(agentId)
-      })
-    )
-
-    this.registerDisposable(
-      agentService.onAgentUpdated(({ updates, agent, taskScheduleIds }) => {
-        if (this.isShuttingDown) return
-        for (const id of taskScheduleIds ?? []) application.get('JobManager').syncJobScheduleTimerById(id)
-        const configPatch = updates.configuration
-        if (!configPatch) return
-        if (
-          !('heartbeat_enabled' in configPatch) &&
-          !('heartbeat_interval' in configPatch) &&
-          !('heartbeat_timeout_minutes' in configPatch)
-        )
-          return
-        this.requestHeartbeat(agent.id)
-      })
-    )
-  }
-
-  protected override onAllReady(): void {
-    // Startup repair pass for migrated rows and producer-less agents (#19203) —
-    // scheduled, not run: onAllReady is fire-and-forget for the framework.
-    const handle = setTimeout(() => {
-      if (this.isShuttingDown) return
-      this.repairHeartbeats()
-    }, STARTUP_REPAIR_QUIET_WINDOW_MS)
-    this.registerDisposable(() => clearTimeout(handle))
   }
 
   protected async onStop(): Promise<void> {
     this.isShuttingDown = true
     this.heartbeatAbort.abort()
     this.pendingHeartbeats.clear()
-    this.repairPending = false
     const settled = await this.inFlightWork.drain()
     if (!settled) logger.warn('Stopped with schedule work still in flight past the drain deadline')
   }

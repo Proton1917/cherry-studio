@@ -836,7 +836,7 @@ export function missingCapabilities(id: CaseId, capabilities: Record<string, { a
 /**
  * A case may be implemented for a subset of the platforms the regression
  * workflow runs on — native notification automation, System Events driven
- * tray and single-instance checks, and Terminal permission flows only exist on
+ * single-instance checks, and Terminal permission flows only exist on
  * macOS. Such cases declare `platforms`; runs on the other platform record
  * them as not applicable instead of executing a macOS-only implementation and
  * reporting an application failure.

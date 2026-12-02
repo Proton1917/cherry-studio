@@ -40,18 +40,7 @@ export const WINDOW_TYPE_REGISTRY: Partial<Record<WindowType, WindowTypeMetadata
   // Main application window — singleton primary surface.
   // Managed by MainWindowService: dynamic options (theme-driven backgroundColor /
   // backgroundMaterial / frame / icon / zoomFactor) are injected via wm.open({ options }).
-  // Window position/size/maximized are restored by WindowManager via `rememberBounds`
-  // (no longer injected by the service). showMode 'manual' lets MainWindowService decide
-  // first show in the ready-to-show handler (so tray-on-launch can suppress it).
-  //
-  // Intentionally NOT using `singletonConfig` here — MainWindowService's close handler
-  // (see `setupWindowLifecycleEvents`) reads tray preferences at runtime, calls
-  // `application.quit()` on Win/Linux without tray, guards on `isFullScreen()`, and
-  // toggles `setMacShowInDockByType` for tray-mode transitions. None of this is
-  // expressible via `retentionTime`, and forcing it through would regress Win/Linux
-  // "close = quit" semantics. Eager warmup also clashes with the dynamic options +
-  // state-preserving hide→show contract of Step A. See window-manager-warmup-mechanics.md
-  // → Singleton Variant for the declarative alternative and its constraints.
+  // 主窗口在 ready-to-show 时显示，关闭行为由 MainWindowService 按平台处理。
   [WindowType.Main]: {
     type: WindowType.Main,
     lifecycle: 'singleton',

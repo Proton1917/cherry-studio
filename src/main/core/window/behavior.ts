@@ -1,12 +1,6 @@
 import type { BrowserWindow } from 'electron'
 
-import type {
-  AlwaysOnTopLevel,
-  ManagedWindow,
-  WindowBehavior,
-  WindowOptions,
-  WindowType
-} from '@main/core/window/types'
+import type { AlwaysOnTopLevel, ManagedWindow, WindowBehavior, WindowOptions } from '@main/core/window/types'
 
 /**
  * Apply the declarative {@link WindowBehavior} layer to a freshly-created window.
@@ -111,8 +105,6 @@ export interface BehaviorHost {
  * State owned here:
  *   - Per-window override for `behavior.hideOnBlur`, consulted by the blur
  *     listener installed in {@link applyWindowBehavior}.
- *   - Per-type override for `behavior.macShowInDock`, consulted by the
- *     Dock-visibility predicate in WindowManager.
  *   - Per-window Dock holds from {@link BehaviorController.hideMacDockWhileShown},
  *     which hide the Dock icon whatever that predicate says.
  *
@@ -126,7 +118,6 @@ export interface BehaviorHost {
 export class BehaviorController {
   private hideOnBlurOverride = new Map<string, boolean>()
   private alwaysOnTopLevelOverride = new Map<string, AlwaysOnTopLevel>()
-  private macShowInDockOverrideByType = new Map<WindowType, boolean>()
   private macDockHiders = new Set<string>()
 
   constructor(private readonly host: BehaviorHost) {}
@@ -189,26 +180,6 @@ export class BehaviorController {
   }
 
   /**
-   * Override the Dock-contribution flag for a window type at runtime.
-   *
-   * Typical use: a service enters or exits a "tray mode" where its window type
-   * should disappear from the Dock. For example, `MainWindowService` sets
-   * `(Main, false)` when handling close-to-tray, and `(Main, true)` when the
-   * user reopens the window from the tray.
-   *
-   * Safe to call BEFORE any instance of the type exists — the override is
-   * stored by type, so it takes effect the moment the first window of that
-   * type is created (see `createWindow`'s trailing `updateDockVisibility` call).
-   *
-   * Idempotent: repeated calls with the same value only re-run the native
-   * show/hide path when the aggregate decision actually changes.
-   */
-  public setMacShowInDockByType(type: WindowType, value: boolean): void {
-    this.macShowInDockOverrideByType.set(type, value)
-    this.host.updateDockVisibility()
-  }
-
-  /**
    * [macOS] Take the app out of the Dock until this window next hides, closes,
    * or returns to its pool, whatever the contributing windows want.
    *
@@ -236,11 +207,6 @@ export class BehaviorController {
   /** @internal */
   public getHideOnBlurOverride(id: string): boolean | undefined {
     return this.hideOnBlurOverride.get(id)
-  }
-
-  /** @internal */
-  public getMacShowInDockOverride(type: WindowType): boolean | undefined {
-    return this.macShowInDockOverrideByType.get(type)
   }
 
   /** @internal */

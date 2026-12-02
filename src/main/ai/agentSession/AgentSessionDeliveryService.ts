@@ -10,12 +10,11 @@ import type { AgentSessionEntity } from '@shared/data/api/schemas/agentSessions'
 import type { AgentSessionWorkspaceSource } from '@shared/data/api/schemas/agentWorkspaces'
 
 import { agentChatContextProvider, finalizeInterruptedParts, type StreamListener } from '../streamManager'
-import { durableDeliveryTarget, recoverSessionDeliveries } from './recoverSessionDeliveries'
+import { durableDeliveryTarget } from './recoverSessionDeliveries'
 
 const logger = loggerService.withContext('AgentSessionDeliveryService')
 // Filesystem availability has no app event (for example, an external workspace volume remount).
 // Keep this low-frequency fallback; move to path-specific events if the platform exposes them.
-const DELIVERY_RETRY_SWEEP_MS = 60_000
 
 class DeliveryClaimLostError extends Error {}
 
@@ -74,14 +73,6 @@ export class AgentSessionDeliveryService extends BaseService {
       })
     )
     this.registerDisposable(runtime.onRuntimeIdle(({ sessionId }) => this.kick(sessionId)))
-    for (const sessionId of recoverSessionDeliveries()) this.suppressedSessionIds.add(sessionId)
-  }
-
-  protected override async onAllReady(): Promise<void> {
-    await application.get('AgentSessionRuntimeService').whenStartupRecoverySettles()
-    if (this.isShuttingDown) return
-    this.registerInterval(() => this.kick(), DELIVERY_RETRY_SWEEP_MS)
-    this.kick()
   }
 
   protected override async onStop(): Promise<void> {

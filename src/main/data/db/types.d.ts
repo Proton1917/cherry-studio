@@ -1,6 +1,7 @@
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
+import type { Database } from 'better-sqlite3'
 
-export type DbType = BetterSQLite3Database
+export type DbType = BetterSQLite3Database & { $client: Database }
 
 /** Structural alias accepted by both BetterSQLite3Database and its synchronous transaction handle. */
 export type DbOrTx = Pick<DbType, 'select' | 'update' | 'insert' | 'delete' | 'run' | 'all' | 'transaction'>

@@ -124,7 +124,6 @@ import { applyTurnInputAttributes, deriveRootSpanId, startAiChildTurnSpan } from
 import { LocalAgentSessionRestoreError } from '../runtime/LocalAgentSessionRestoreError'
 import { recoverDurableReplies } from '../runtime/piDurable/recoverDurableReplies'
 import { normalizePromptSuggestion } from '../runtime/promptSuggestion'
-import { registerRuntimeDrivers } from '../runtime/registerDrivers'
 import { runtimeDriverRegistry } from '../runtime/registry'
 import type {
   AgentRuntimeConnectInput,
@@ -141,7 +140,6 @@ import type {
 } from '../runtime/types'
 import type { AgentMessageStreamSource, AgentPartChange, ExecutionPart, MessageStreamEvent } from '../streamManager'
 import {
-  finalizeInterruptedParts,
   PersistenceListener,
   type StreamErrorResult,
   type StreamListener,
@@ -184,7 +182,6 @@ import { validateEditedInput } from './editInput'
 import { resolveLocalContext, resolveLocalSessionBinding } from './localContext'
 import { bindNativeInput, markLocalInput, nativeOutcomeTerminal } from './nativeSubmission'
 import { AgentSessionMessageBackend } from './persistence/AgentSessionMessageBackend'
-import { relocateSystemWorkspaces } from './relocateSystemWorkspaces'
 import { RootMessageProjection } from './RootMessageProjection'
 import { readSessionHistory } from './sessionHistory'
 
@@ -602,48 +599,9 @@ export class AgentSessionRuntimeService extends BaseService {
   >()
   /** Shutdown wins over pause-release compensation (same posture as JobManager). */
   private isShuttingDown = false
-  private blockedRecovery = new Set<string>()
-  private recovery?: Promise<void>
   private readonly secondaryRoots = new Map<string, AgentSessionRuntimeEntry>()
 
-  private recoveryDue = false
-  private readonly startupRecovery = Promise.withResolvers<void>()
   private readonly replyRecoveries = new Set<Promise<void>>()
-
-  protected override onAllReady(): Promise<void> {
-    this.recoveryDue = true
-    return this.resumeRecovery().finally(() => this.startupRecovery.resolve())
-  }
-
-  whenStartupRecoverySettles(): Promise<void> {
-    return this.startupRecovery.promise
-  }
-
-  private resumeRecovery(): Promise<void> {
-    if (this.recovery) return this.recovery
-    if (!this.recoveryDue || this.isWriteQuiesced || this.isShuttingDown) return Promise.resolve()
-    this.recoveryDue = false
-    this.recovery = this.recoverNativeWork().finally(() => {
-      this.recovery = undefined
-      if (this.recoveryDue) void this.resumeRecovery().catch((error) => logger.warn('Agent recovery failed', { error }))
-    })
-    return this.recovery
-  }
-
-  private async recoverNativeWork(): Promise<void> {
-    if (this.isShuttingDown || this.isWriteQuiesced) return
-    for (const driver of runtimeDriverRegistry.getAgentSessionDrivers()) await driver.recoverSessions?.()
-    await this.recoverPendingReplies()
-    for (const driver of runtimeDriverRegistry.getAgentSessionDrivers()) {
-      if (this.isShuttingDown) return
-      if (this.isWriteQuiesced) {
-        this.recoveryDue = true
-        return
-      }
-      await driver.recoverWork?.(this.blockedRecovery, () => !this.isShuttingDown && !this.isWriteQuiesced)
-      if (this.isWriteQuiesced) this.recoveryDue = true
-    }
-  }
 
   recoverPendingReplies(scope?: { sessionId: string; runId: string; deliveryInputId?: string }): Promise<void> {
     if (this.isShuttingDown || this.isWriteQuiesced) return Promise.resolve()
@@ -652,7 +610,6 @@ export class AgentSessionRuntimeService extends BaseService {
       (sessionId, runId) =>
         !this.isShuttingDown &&
         !this.isWriteQuiesced &&
-        !this.blockedRecovery.has(sessionId) &&
         (!scope?.deliveryInputId ||
           (!this.isSessionBusyForArchive(sessionId) &&
             !application.get('AiStreamManager').hasUnsettledTopicWork(buildAgentSessionTopicId(sessionId)))) &&
@@ -665,17 +622,7 @@ export class AgentSessionRuntimeService extends BaseService {
     return work.finally(() => this.replyRecoveries.delete(work))
   }
 
-  protected async onInit(): Promise<void> {
-    // Populate the AI runtime driver registry at a controlled lifecycle point (WhenReady, before
-    // any agent session runs) instead of relying on an import-time side effect.
-    registerRuntimeDrivers()
-    this.blockedRecovery = await relocateSystemWorkspaces()
-    await this.forks.recover()
-
-    // Pi execution dies with Main; terminalize its product placeholders while retaining native history.
-    // Delivery recovery owns rows with a persisted delivery turn, and other native owners recover separately.
-    this.reconcileStalePendingMessages(this.blockedRecovery)
-
+  protected onInit(): void {
     this.registerDisposable(
       application.get('WindowManager').onWindowDestroyed(({ id }) => this.releaseLocalSessionInterest(id))
     )
@@ -735,30 +682,6 @@ export class AgentSessionRuntimeService extends BaseService {
         approvalId: aborted.approvalId,
         error
       })
-    }
-  }
-
-  private reconcileStalePendingMessages(protectedSessions = new Set<string>()): void {
-    try {
-      const stale = agentSessionMessageService
-        .findCrashOrphanedAssistantMessages(['pi'])
-        .filter((row) => !protectedSessions.has(row.sessionId))
-      if (stale.length === 0) return
-      const sessionIds = [...new Set(stale.map((message) => message.sessionId))]
-      logger.info('Reconciling crash-orphaned pending agent-session messages', {
-        count: stale.length,
-        sessionCount: sessionIds.length
-      })
-      // Pending approvals and tool parts lost their in-memory owner; native identities remain valid.
-      agentSessionMessageService.resolveCrashOrphanedMessages(
-        stale.map(({ id, data }) => ({
-          id,
-          data: { ...data, parts: finalizeInterruptedParts(data.parts ?? [], 'error') }
-        })),
-        sessionIds
-      )
-    } catch (error) {
-      logger.error('Failed to reconcile stale pending agent-session messages', { error })
     }
   }
 
@@ -2041,7 +1964,7 @@ export class AgentSessionRuntimeService extends BaseService {
     if (this.forks.edits.size || this.failedClosures.size) return true
     if (this.closingSessions.size > 0) return true
     if (this.inFlightChildWrites.size > 0) return true
-    if (this.recovery || this.replyRecoveries.size) return true
+    if (this.replyRecoveries.size) return true
     for (const entry of this.allEntries()) if (this.entryCanWrite(entry)) return true
     return false
   }
@@ -2182,7 +2105,7 @@ export class AgentSessionRuntimeService extends BaseService {
         const remove = () => pending.delete(writing)
         writing.then(remove, remove)
       }
-      for (const work of [...this.replyRecoveries, ...(this.recovery ? [this.recovery] : [])]) {
+      for (const work of this.replyRecoveries) {
         if (seen.has(work)) continue
         seen.add(work)
         pending.set(work, 'durable-recovery')
@@ -2281,7 +2204,6 @@ export class AgentSessionRuntimeService extends BaseService {
    *  draining the map, so a newer hold (or shutdown) inherits the debt. */
   private runReleaseCompensation(): void {
     if (this.isShuttingDown || this.isWriteQuiesced) return
-    if (this.recoveryDue) void this.resumeRecovery().catch((error) => logger.warn('Agent recovery failed', { error }))
     for (const entry of this.allEntries()) {
       if (entry.runtimeState.launch.kind !== 'suppressed') continue
       this.applyRuntimeStateEvent(entry, { type: 'launch-resumed' })
@@ -2447,8 +2369,7 @@ export class AgentSessionRuntimeService extends BaseService {
 
   protected async onStop(): Promise<void> {
     this.isShuttingDown = true
-    this.startupRecovery.resolve()
-    await Promise.allSettled([...this.replyRecoveries, this.recovery])
+    await Promise.allSettled(this.replyRecoveries)
     await this.forks.cancel()
     this.disposeEditInputs()
     const streamManager = application.get('AiStreamManager')
@@ -2465,7 +2386,7 @@ export class AgentSessionRuntimeService extends BaseService {
 
   protected async onDestroy(): Promise<void> {
     this.isShuttingDown = true
-    await Promise.allSettled([...this.replyRecoveries, this.recovery])
+    await Promise.allSettled(this.replyRecoveries)
     childTimelines.subscriptions.dispose()
     await this.forks.cancel()
     this._onApprovalRequested.dispose()
@@ -3828,7 +3749,6 @@ export class AgentSessionRuntimeService extends BaseService {
       candidate.aliases.some((alias) => normalizeAgentSdkModelAlias(alias) === normalizedModel)
     )
     const modelId = frozenModel?.modelId ?? normalizedModel
-    const apiModelId = frozenModel?.apiModelId ?? normalizedModel
     const record = (entry.usageAttribution ??= new AgentSessionUsageAttribution()).capture(invocation.responseId)
     record({
       requestId: invocation.requestId,
@@ -3846,19 +3766,6 @@ export class AgentSessionRuntimeService extends BaseService {
       metrics: invocation.metrics,
       completedAt: Date.now()
     })
-
-    if (!invocation.usage) return
-    try {
-      application.get('AnalyticsService').trackTokenUsage({
-        provider: capture.providerId,
-        model: apiModelId,
-        input_tokens: invocation.usage.inputTokens,
-        output_tokens: invocation.usage.outputTokens,
-        source: 'agent'
-      })
-    } catch {
-      // Telemetry must never affect Agent runtime delivery.
-    }
   }
 
   private handleCompactionComplete(entry: AgentSessionRuntimeEntry, anchor?: AgentSessionCompactionAnchorData): void {

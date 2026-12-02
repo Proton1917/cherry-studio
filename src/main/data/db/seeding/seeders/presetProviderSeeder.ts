@@ -5,6 +5,7 @@ import type { ProtoProviderConfig } from '@cherrystudio/provider-registry'
 import { bundledCatalog } from '@cherrystudio/provider-registry/data'
 import { RegistryLoader } from '@cherrystudio/provider-registry/node'
 import { userProviderTable } from '@data/db/schemas/userProvider'
+import { isRetiredProvider } from '@data/retiredProviders'
 import { providerService } from '@data/services/ProviderService'
 import { generateOrderKeySequenceBetween } from '@data/services/utils/orderKey'
 import { resolveRegistryPaths } from '@data/services/utils/registryDataPaths'
@@ -85,7 +86,9 @@ export class PresetProviderSeeder implements ISeeder {
       throw new Error('PresetProviderSeeder: failed to load registry providers', { cause: error })
     }
 
-    const rows = rawProviders.map(toDbRow)
+    const rows = rawProviders
+      .filter((provider) => !isRetiredProvider(provider.id, provider.presetProviderId))
+      .map(toDbRow)
 
     db.transaction((tx) => {
       const invalidProviders = tx

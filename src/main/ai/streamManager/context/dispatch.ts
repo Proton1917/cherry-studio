@@ -16,7 +16,6 @@ import type { ReasoningEffortOption } from '@shared/types/aiSdk'
 import { isAgentSessionWorkspaceError } from '../../runtime/agentSessionWorkspace'
 import type { AiStreamManager } from '../AiStreamManager'
 import type { StreamListener } from '../types'
-import { agentChatContextProvider } from './AgentChatContextProvider'
 import type { ChatContextProvider } from './ChatContextProvider'
 import { persistentChatContextProvider } from './PersistentChatContextProvider'
 import { temporaryChatContextProvider } from './TemporaryChatContextProvider'
@@ -79,11 +78,7 @@ const logger = loggerService.withContext('chatContextDispatch')
  * the dispatcher takes the first match without checking the rest.
  * `persistentChatContextProvider` is the catch-all and stays last.
  */
-const providers: readonly ChatContextProvider[] = [
-  agentChatContextProvider,
-  temporaryChatContextProvider,
-  persistentChatContextProvider
-]
+const providers: readonly ChatContextProvider[] = [temporaryChatContextProvider, persistentChatContextProvider]
 
 export async function dispatchStreamRequest(
   manager: AiStreamManager,

@@ -81,6 +81,7 @@ import {
   VercelGatewayModelsResponseSchema,
   VertexPublisherModelsResponseSchema
 } from './listModelsSchemas'
+import { cacheOpenRouterCatalog, OPENROUTER_CATALOG_URL } from './openRouterCatalog'
 import { isVertexMaasModelId } from './vertex'
 
 const logger = loggerService.withContext('ModelListService')
@@ -698,9 +699,10 @@ const openRouterFetcher: ModelFetcher = {
   fetch: async (provider, signal, options) => {
     const headers = defaultHeaders(provider)
     const modelsApiUrls = provider.endpointConfigs?.[ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]?.modelsApiUrls
+    const catalogUrl = modelsApiUrls?.default ?? OPENROUTER_CATALOG_URL
     const [modelsResponse, embedModelsResponse, imageModelsResponse, rerankModelsResponse] = await Promise.all([
       getFromApi({
-        url: modelsApiUrls?.default ?? 'https://openrouter.ai/api/v1/models',
+        url: catalogUrl,
         headers,
         responseSchema: OpenAIModelsResponseSchema,
         abortSignal: signal
@@ -746,6 +748,7 @@ const openRouterFetcher: ModelFetcher = {
       imageModelsResponse,
       rerankModelsResponse
     )
+    if (catalogUrl === OPENROUTER_CATALOG_URL) cacheOpenRouterCatalog(modelsResponse.data)
     const imageModelsById = new Map(imageModelsResponse.data.map((model) => [model.id, model]))
     const rerankModelIds = new Set(rerankModelsResponse.data.map((model) => model.id.trim()))
     const all = [

@@ -88,7 +88,6 @@ const mocks = vi.hoisted(() => ({
   ensureTraceId: vi.fn(),
   recordUsage: vi.fn(),
   associateUsage: vi.fn(),
-  trackTokenUsage: vi.fn()
 }))
 
 const forkRecoveryMocks = vi.hoisted(() => ({
@@ -695,7 +694,6 @@ describe('AgentSessionRuntimeService', () => {
 
           close: mocks.closeWarmSession
         }
-      if (name === 'AnalyticsService') return { trackTokenUsage: mocks.trackTokenUsage }
       if (name === 'WindowManager') return { ...defaultServiceInstances.WindowManager, getWindow: mocks.getWindow }
       if (name === 'IpcApiService') return { broadcast: mocks.broadcast, send: vi.fn(), broadcastToType: vi.fn() }
       throw new Error(`Unexpected application.get(${name})`)
@@ -1440,13 +1438,6 @@ describe('AgentSessionRuntimeService', () => {
       expect(mocks.associateUsage).toHaveBeenCalledWith('claude-agent:sdk-request-1', 'assistant-1')
     )
     expect(mocks.recordUsage).toHaveBeenCalledTimes(1)
-    expect(mocks.trackTokenUsage).toHaveBeenCalledWith({
-      provider: 'claude-code',
-      model: 'claude-sonnet-4-5',
-      input_tokens: 10,
-      output_tokens: 5,
-      source: 'agent'
-    })
 
     events.push({ type: 'turn-complete' })
     await expect(reader.read()).resolves.toMatchObject({ done: true })
@@ -1484,13 +1475,6 @@ describe('AgentSessionRuntimeService', () => {
         })
       )
     )
-    expect(mocks.trackTokenUsage).toHaveBeenLastCalledWith({
-      provider: 'claude-code',
-      model: 'claude-sonnet-4-5',
-      input_tokens: 4,
-      output_tokens: 2,
-      source: 'agent'
-    })
     void service.closeSession('session-1')
   })
 
@@ -1508,7 +1492,6 @@ describe('AgentSessionRuntimeService', () => {
     })
 
     expect(mocks.recordUsage).not.toHaveBeenCalled()
-    expect(mocks.trackTokenUsage).not.toHaveBeenCalled()
   })
 
   describe('api_retry ephemeral status', () => {

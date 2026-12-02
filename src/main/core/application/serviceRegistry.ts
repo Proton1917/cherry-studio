@@ -45,16 +45,13 @@ import { FileProcessingService, TesseractRuntimeService } from '@main/features/f
 import { KnowledgeService, KnowledgeVectorStoreService } from '@main/features/knowledge'
 import { MiniAppRuntimeService } from '@main/features/miniApp/runtime/MiniAppRuntimeService'
 import { IpcApiService } from '@main/ipc/IpcApiService'
-import { AnalyticsService } from '@main/services/AnalyticsService'
 import { AppMenuService } from '@main/services/AppMenuService'
 import { AppService } from '@main/services/AppService'
-import { AppUpdaterService } from '@main/services/AppUpdaterService'
 import { AutoBackupService } from '@main/services/AutoBackupService'
 import { AutomationReplService } from '@main/services/automation'
 import { BinaryManager } from '@main/services/binaryManager'
 import { CherryCloudNotificationService } from '@main/services/cherryCloud/CherryCloudNotificationService'
 import { CherryCloudService } from '@main/services/cherryCloud/CherryCloudService'
-import { CherryInModelSyncService } from '@main/services/CherryInModelSyncService'
 import { CitationPreviewService } from '@main/services/CitationPreviewService'
 import { CodeBuddyWebUiService } from '@main/services/CodeBuddyWebUiService'
 import { CodeCliService, LocalAgentInstallService } from '@main/services/codeCli'
@@ -66,7 +63,6 @@ import { ConversationNotificationService } from '@main/services/ConversationNoti
 import { DeepSeekHarnessService } from '@main/services/deepSeekHarness'
 import { DesktopRegionService } from '@main/services/DesktopRegionService'
 import { DoctorAgentService, DoctorService } from '@main/services/diagnostics'
-import { ErrorReportingService } from '@main/services/errorReporting'
 import {
   DirectoryTreeManager,
   FileManager,
@@ -84,7 +80,6 @@ import { MediaProtocolService } from '@main/services/mediaProtocol'
 import { NetworkService } from '@main/services/network'
 import { NotificationService } from '@main/services/NotificationService'
 import { OAuthRuntimeService } from '@main/services/oauth/runtime/OAuthRuntimeService'
-import { OfficialAnnouncementService } from '@main/services/OfficialAnnouncementService'
 import { OpenClawService } from '@main/services/OpenClawService'
 import { OvmsManager } from '@main/services/OvmsManager'
 import { PdfTranslationService } from '@main/services/PdfTranslationService'
@@ -105,7 +100,6 @@ import { StorageMonitorService } from '@main/services/StorageMonitorService'
 import { SubWindowService } from '@main/services/SubWindowService'
 import { ThemeService } from '@main/services/ThemeService'
 import { TrashService } from '@main/services/trash'
-import { TrayService } from '@main/services/TrayService'
 import { UsageBudgetNotificationService } from '@main/services/UsageBudgetNotificationService'
 import { WebSearchService } from '@main/services/webSearch'
 import { WebviewService } from '@main/services/webview'
@@ -148,9 +142,7 @@ export const services = {
   IpcApiService,
   SubWindowService,
   PreferenceService,
-  ErrorReportingService,
   TesseractRuntimeService,
-  AnalyticsService,
   AppMenuService,
   AppService,
   SkillSubscriptionService,
@@ -199,7 +191,6 @@ export const services = {
   LogRetentionService,
   PythonService,
   SandboxService,
-  TrayService,
   WebSearchService,
   WebviewService,
   BrowserSessionService,
@@ -208,7 +199,6 @@ export const services = {
   NotificationService,
   ConversationNotificationService,
   UsageBudgetNotificationService,
-  OfficialAnnouncementService,
   QuickAssistantService,
   McpPackageService,
   McpRuntimeService,
@@ -240,10 +230,8 @@ export const services = {
   KnowledgeVectorStoreService,
   MiniAppRuntimeService,
   ApiGatewayService,
-  AppUpdaterService,
   AutoBackupService,
   ProviderRegistryUpdaterService,
-  CherryInModelSyncService,
   SchedulerService,
   JobManager,
   TrashService

@@ -754,48 +754,15 @@ describe('WindowManager quirks — applyQuirks monkey-patching', () => {
     })
   })
 
-  // A resident helper must not keep the Dock visible after Main opts into tray mode.
-  // Model Electron's native cooldown so assertions verify actual visibility.
-  describe('Dock visibility aggregation (macShowInDock + setMacShowInDockByType)', () => {
-    it('hides after a rapid show and close-to-tray, including repeated hide requests', async () => {
-      wm.open('dockVisible' as never)
-      expect(dockState.visible).toBe(true)
-
-      await vi.advanceTimersByTimeAsync(50)
-      wm.behavior.setMacShowInDockByType('dockVisible' as never, false)
-      wm.behavior.setMacShowInDockByType('dockVisible' as never, false)
-      await vi.advanceTimersByTimeAsync(1_200)
-
-      expect(dockState.visible).toBe(false)
-    })
-
+  describe('Dock visibility', () => {
     it('keeps the Dock visible while a contributing window still exists', async () => {
       wm.open('dockVisible' as never)
       await vi.advanceTimersByTimeAsync(1_200)
       expect(dockState.visible).toBe(true)
     })
 
-    it('hides despite a resident non-contributing SubWindow-like window (#18186)', async () => {
-      wm.open('dockVisible' as never)
-      wm.open('dockHidden' as never)
-      wm.behavior.setMacShowInDockByType('dockVisible' as never, false)
-      await vi.advanceTimersByTimeAsync(1_200)
-      expect(dockState.visible).toBe(false)
-    })
 
-    it('cancels an old hide when reopened and honors the next close', async () => {
-      wm.open('dockVisible' as never)
-      wm.behavior.setMacShowInDockByType('dockVisible' as never, false)
-      await vi.advanceTimersByTimeAsync(500)
-      wm.behavior.setMacShowInDockByType('dockVisible' as never, true)
-      await vi.advanceTimersByTimeAsync(1_200)
-      expect(dockState.visible).toBe(true)
-
-      wm.behavior.setMacShowInDockByType('dockVisible' as never, false)
-      expect(dockState.visible).toBe(false)
-    })
-
-    it.each([100, 1_500])('honors tray intent when native show completes after %i ms', async (showDelay) => {
+    it.each([100, 1_500])('honors a Dock hold when native show completes after %i ms', async (showDelay) => {
       let finishShow!: () => void
       dockSpies.show.mockImplementationOnce(() => {
         dockState.lastShowAt = Date.now()
@@ -807,7 +774,7 @@ describe('WindowManager quirks — applyQuirks monkey-patching', () => {
         })
       })
       wm.open('dockVisible' as never)
-      wm.behavior.setMacShowInDockByType('dockVisible' as never, false)
+      wm.behavior.hideMacDockWhileShown(wm.open('dockHidden' as never))
       await vi.advanceTimersByTimeAsync(showDelay)
       finishShow()
       await vi.advanceTimersByTimeAsync(1_200)
@@ -816,7 +783,7 @@ describe('WindowManager quirks — applyQuirks monkey-patching', () => {
 
     it.each(['stop', 'destroy'] as const)('cancels delayed hiding on service %s', async (operation) => {
       wm.open('dockVisible' as never)
-      wm.behavior.setMacShowInDockByType('dockVisible' as never, false)
+      wm.behavior.hideMacDockWhileShown(wm.open('dockHidden' as never))
       await Promise.resolve()
       if (operation === 'stop') await wm._doStop()
       else await wm._doDestroy()
@@ -826,10 +793,10 @@ describe('WindowManager quirks — applyQuirks monkey-patching', () => {
       expect(dockState.visible).toBe(true)
     })
 
-    it('resumes a pending tray hide when the stopped service is initialized again', async () => {
+    it('resumes a pending Dock hide when the stopped service is initialized again', async () => {
       wm.open('dockVisible' as never)
       await Promise.resolve()
-      wm.behavior.setMacShowInDockByType('dockVisible' as never, false)
+      wm.behavior.hideMacDockWhileShown(wm.open('dockHidden' as never))
       await vi.advanceTimersByTimeAsync(200)
       await wm._doStop()
       expect(dockState.visible).toBe(true)
@@ -851,7 +818,7 @@ describe('WindowManager quirks — applyQuirks monkey-patching', () => {
         })
       })
       wm.open('dockVisible' as never)
-      wm.behavior.setMacShowInDockByType('dockVisible' as never, false)
+      wm.behavior.hideMacDockWhileShown(wm.open('dockHidden' as never))
       if (operation === 'stop') await wm._doStop()
       else await wm._doDestroy()
       await vi.advanceTimersByTimeAsync(1_200)
@@ -884,12 +851,10 @@ describe('WindowManager quirks — applyQuirks monkey-patching', () => {
     })
 
     it('stays hidden after the hold ends when no window wants the Dock', async () => {
-      wm.open('dockVisible' as never)
       const holderId = wm.open('dockHidden' as never)
-      wm.behavior.setMacShowInDockByType('dockVisible' as never, false)
       wm.behavior.hideMacDockWhileShown(holderId)
       await vi.advanceTimersByTimeAsync(1_200)
-      createdWindows[1].emit('hide')
+      createdWindows[0].emit('hide')
       expect(dockState.visible).toBe(false)
     })
 

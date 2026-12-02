@@ -1,11 +1,10 @@
+import { type Span, SpanStatusCode } from '@opentelemetry/api'
 /**
  * Default provider for SQLite-backed topics. Catch-all in the dispatcher
  * array — keep it last. Reads topic/assistant/model, persists user msg
  * + placeholders, builds history from the tree path, assembles
  * per-execution `PersistenceListener`s.
  */
-
-import { type Span, SpanStatusCode } from '@opentelemetry/api'
 import type { ModelMessage, UIMessage } from 'ai'
 
 import { application } from '@application'
@@ -30,6 +29,7 @@ import { resolveCachedMcpTools } from '@main/ai/tools/adapters/aiSdk/mcp/mcpTool
 import { modelService } from '@main/data/services/ModelService'
 import { providerService } from '@main/data/services/ProviderService'
 import { topicNamingService } from '@main/services/TopicNamingService'
+import { isAgentSessionTopic } from '@shared/ai/agentSessionTopic'
 import { compactionAnchorChunkId, type CompactionAnchorData, type CompactionSink } from '@shared/ai/compaction'
 import { aiStreamAdmissionReasons, applyApprovalDecisions } from '@shared/ai/transport'
 import type { Assistant } from '@shared/data/types/assistant'
@@ -232,8 +232,8 @@ export class PersistentChatContextProvider implements ChatContextProvider {
   readonly isPersistentConversation = true
 
   /** Default provider — matches any topic not claimed by a more specific provider. */
-  canHandle(): boolean {
-    return true
+  canHandle(topicId: string): boolean {
+    return !isAgentSessionTopic(topicId)
   }
 
   async prepareDispatch(
