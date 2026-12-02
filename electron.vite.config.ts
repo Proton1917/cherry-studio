@@ -185,6 +185,7 @@ export const mainResolveAlias = {
 
 export default defineConfig({
   main: {
+    oxc: false,
     define: {
       __APP_EDITION__: JSON.stringify(rendererEdition),
       __CLAUDE_CODE_BINARY_MANIFEST__: JSON.stringify(claudeCodeBinaryManifest(__dirname))
@@ -224,6 +225,7 @@ export default defineConfig({
       },
       lib: { entry: resolve(__dirname, 'src/main/main.ts') },
       rolldownOptions: {
+        tsconfig: resolve(__dirname, 'tsconfig.json'),
         output: {
           manualChunks: (id) => {
             // conf removes its containing file from require.cache; isolate it so the app entry stays cached.

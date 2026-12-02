@@ -26,6 +26,8 @@ files:
   - "!release-bundle.json"
   - "!electron.vite.entries.config.ts"
   - "!.*"
+  - "!.context/**/*"
+  - "!dist/**/*"
   - "!components.json"
   - "!**/{.eslintignore,.eslintrc.js,.eslintrc.json,.eslintcache,root.eslint.config.js,eslint.config.js,.eslintrc.cjs,.prettierignore,.prettierrc.yaml,eslint.config.mjs,dev-app-update.yml,CHANGELOG.md,README.md,.oxfmtrc.json}"
   - "!**/{.env,.env.*,.npmrc,pnpm-lock.yaml}"
@@ -101,8 +103,6 @@ asarUnpack:
   - "node_modules/node-screenshots-*/**" # native N-API binary must be unpacked for runtime loading
   - "node_modules/node-mac-permissions/**" # native N-API binary must be unpacked for runtime loading
 extraResources:
-  - from: "out/pi-acp"
-    to: "pi-acp"
   - from: "packages/ui/licenses"
     to: "licenses/ui"
   - from: "src/main/ai/voice/localAdapters/NOTICE.txt"
@@ -214,10 +214,7 @@ rpm:
   # Workaround for electron build issue on rpm package:
   # https://github.com/electron/forge/issues/3594
   fpm: ["--rpm-rpmbuild-define=_build_id_links none"]
-publish:
-  provider: generic
-  url: https://releases.cherry-ai.com
-  useMultipleRangeRequest: false
+publish: null
 electronDownload:
   mirror: https://npmmirror.com/mirrors/electron/
 beforePack: scripts/packaging/before-pack.js
