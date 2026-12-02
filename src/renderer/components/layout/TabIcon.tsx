@@ -14,7 +14,7 @@ import { getTabIcon } from './tabIcons'
 /**
  * Renders a tab's icon: a per-entity emoji, a CLI avatar, a mini-app logo,
  * an image url, or — when no icon is set — the route's default glyph.
- * Shared by the main tab strip (AppShellTabBar) and the sub-window title bar.
+ * 独立窗口的标题图标。
  */
 export const TabIcon: FC<{ tab: Tab; size: number; className?: string }> = ({ tab, size, className }) => {
   // Branching is decided synchronously from the ref; only the icon component

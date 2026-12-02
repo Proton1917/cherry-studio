@@ -7,7 +7,6 @@ import { loggerService } from '@logger'
 import type { ResolvedAction } from '@renderer/components/chat/actions/actionTypes'
 import type { TopicActionContext } from '@renderer/components/chat/actions/topicContextMenuActions'
 import { createTopicActionContext, useTopicMenuPreset } from '@renderer/components/chat/actions/useTopicMenuActions'
-import { permanentDeletePopup } from '@renderer/components/chat/DeleteConversationOwnerConfirmDialog'
 import { renderAssistantEntityIcon } from '@renderer/components/chat/resourceList/base'
 import { AssistantSelector } from '@renderer/components/resourceCatalog/selectors'
 import { dataApiService } from '@renderer/data/DataApiService'
@@ -16,7 +15,6 @@ import { usePreference } from '@renderer/data/hooks/usePreference'
 import { useClearTopicMessages } from '@renderer/hooks/chat/useClearTopicMessages'
 import { useConversationExportMenuOptions } from '@renderer/hooks/chat/useConversationExportMenuOptions'
 import { useTopicRenameState } from '@renderer/hooks/chat/useTopicRenameState'
-import { useResolvedCommand } from '@renderer/hooks/command'
 import { useAssistantTopicsSource } from '@renderer/hooks/resourceViewSources'
 import { useAssistants } from '@renderer/hooks/useAssistant'
 import { useConversationNavigation } from '@renderer/hooks/useConversationNavigation'
@@ -44,7 +42,6 @@ import { fetchMessagesSummary } from '@renderer/utils/aiGeneration'
 import { sortTopicsForDisplayGroups } from '@renderer/utils/chat/topicsHelpers'
 import { getErrorMessage } from '@renderer/utils/error'
 import { matchesSearchText } from '@renderer/utils/pinyin'
-import { pickNeighbourAfterRemoval } from '@renderer/utils/resourceEntity'
 import { classifyTurn } from '@shared/ai/transport'
 import { DEFAULT_ASSISTANT_EMOJI } from '@shared/data/presets/defaultAssistant'
 import type { Topic as ApiTopic } from '@shared/data/types/topic'
@@ -78,31 +75,6 @@ function isHistoryTopicPermanentDeleteBusy(topicId: string): boolean {
   return flags.isStreamLive || flags.isAwaitingApproval || (entry?.awaitingApprovalAnchors.length ?? 0) > 0
 }
 
-function survivingHistoryNeighbor<T extends { id: string }>(
-  orderedBeforeDelete: readonly T[],
-  refreshed: readonly T[],
-  deletedId: string,
-  neighborBeforeDelete: T | undefined
-): T | undefined {
-  const remaining = refreshed.filter((item) => item.id !== deletedId)
-  if (neighborBeforeDelete) {
-    const stillThere = remaining.find((item) => item.id === neighborBeforeDelete.id)
-    if (stillThere) return stillThere
-  }
-  if (remaining.length === 0) return undefined
-
-  const remainingIds = new Set(remaining.map((item) => item.id))
-  const fallback = orderedBeforeDelete.find((item) => item.id !== deletedId && remainingIds.has(item.id))
-  return fallback ? remaining.find((item) => item.id === fallback.id) : remaining[0]
-}
-
-function historyPermanentDeleteFailureMessage(err: unknown, translate: (key: string) => string): string {
-  if (isTrashTargetNotFoundError(err)) return translate('recycle_bin.delete.stale')
-  if (isTrashTopicBusyError(err)) return translate('recycle_bin.delete.busy')
-  if (err instanceof Error && err.message) return err.message
-  return translate('chat.topics.manage.delete.error')
-}
-
 type HistoryTopicItem = ApiTopic & { assistantId: string | undefined; pinned: boolean }
 
 function AssistantHistoryRowState({
@@ -132,11 +104,9 @@ const AssistantHistoryRecords = ({
   onClose,
   onRecordSelect,
   onActiveRecordChange: onActiveTopicChange,
-  onLocalPermanentDeletePendingChange,
   toolbarLeading
 }: AssistantHistoryRecordsProps) => {
   const { t } = useTranslation()
-  const { shortcutLabel: permanentDeleteShortcut } = useResolvedCommand('resource.delete_permanently')
   const clearTopicMessages = useClearTopicMessages()
   const groupNow = useCurrentDayStart()
   const conversationNav = useConversationNavigation('assistants')
@@ -161,7 +131,6 @@ const AssistantHistoryRecords = ({
   const topicsRef = useRef<HistoryTopicItem[]>([])
   const timeSortedTopicsRef = useRef<HistoryTopicItem[]>([])
   const activeRecordIdRef = useRef(activeRecordId)
-  const permanentDeleteLockRef = useRef(false)
   activeRecordIdRef.current = activeRecordId
   const isTopicPinned = useCallback((topicId: string) => topicPinnedIdSet.has(topicId), [topicPinnedIdSet])
   const topics = useMemo<HistoryTopicItem[]>(
@@ -241,9 +210,8 @@ const AssistantHistoryRecords = ({
   const handleTopicSelect = useCallback(
     (topic: ApiTopic) => {
       const title = topic.name || t('chat.default.topic.name')
-      if (conversationNav.openConversationTab(topic.id, title, { forceNew: true })) return
-
-      onRecordSelect?.(getRendererTopic(topic))
+      if (onRecordSelect) onRecordSelect(getRendererTopic(topic))
+      else conversationNav.openConversationTab(topic.id, title)
       onClose()
     },
     [conversationNav, getRendererTopic, onClose, onRecordSelect, t]
@@ -304,71 +272,6 @@ const AssistantHistoryRecords = ({
       })
     },
     [activeRecordId, deleteTopicById, getRendererTopic, onActiveTopicChange, refetch, restoreTopic, t, timeSortedTopics]
-  )
-
-  const handlePermanentDeleteTopic = useCallback(
-    async (topic: RendererTopic) => {
-      if (permanentDeleteLockRef.current) return
-      permanentDeleteLockRef.current = true
-      try {
-        await permanentDeletePopup.show({
-          kind: 'conversation',
-          target: 'topic',
-          name: topic.name.trim() || t('chat.default.topic.name'),
-          action: async () => {
-            const liveTopic = topicsRef.current.find((candidate) => candidate.id === topic.id)
-            if (liveTopic?.pinned) {
-              throw new Error(t('recycle_bin.delete.pinned'))
-            }
-            if (isHistoryTopicPermanentDeleteBusy(topic.id)) {
-              throw new Error(t('recycle_bin.delete.busy'))
-            }
-
-            const orderedBeforeDelete = timeSortedTopicsRef.current
-            const neighborBeforeDelete = pickNeighbourAfterRemoval(orderedBeforeDelete, topic.id)
-            onLocalPermanentDeletePendingChange?.(topic.id)
-            try {
-              let outcome
-              try {
-                outcome = await deleteTopicById(topic.id, { permanent: true, targetState: 'active' })
-              } catch (err) {
-                logger.error('Failed to permanently delete topic from history records', { topicId: topic.id, err })
-                await refetch().catch((refreshError) => {
-                  logger.warn('Failed to refresh topics after permanent delete failed', refreshError as Error, {
-                    topicId: topic.id
-                  })
-                })
-                throw new Error(historyPermanentDeleteFailureMessage(err, t))
-              }
-
-              if (!outcome.deletedIds.includes(topic.id)) {
-                await refetch().catch((refreshError) => {
-                  logger.warn('Failed to refresh topics after stale permanent delete', refreshError as Error, {
-                    topicId: topic.id
-                  })
-                })
-                throw new Error(t('recycle_bin.delete.stale'))
-              }
-
-              if (activeRecordIdRef.current !== topic.id) return
-
-              const nextTopic = survivingHistoryNeighbor(
-                orderedBeforeDelete,
-                timeSortedTopicsRef.current,
-                topic.id,
-                neighborBeforeDelete
-              )
-              onActiveTopicChange?.(nextTopic ? getRendererTopic(nextTopic) : null)
-            } finally {
-              onLocalPermanentDeletePendingChange?.(null)
-            }
-          }
-        })
-      } finally {
-        permanentDeleteLockRef.current = false
-      }
-    },
-    [deleteTopicById, getRendererTopic, onActiveTopicChange, onLocalPermanentDeletePendingChange, refetch, t]
   )
 
   const handleBulkDeleteTopics = useCallback(
@@ -506,8 +409,6 @@ const AssistantHistoryRecords = ({
         onAutoRename: handleAutoRename,
         onClearMessages: handleClearMessages,
         onDelete: handleDeleteTopicFromMenu,
-        onDeletePermanently: handlePermanentDeleteTopic,
-        permanentDeleteShortcut,
         onPinTopic: async (topic) => {
           await handlePinTopic(topic)
         },
@@ -524,9 +425,7 @@ const AssistantHistoryRecords = ({
       handleAutoRename,
       handleClearMessages,
       handleDeleteTopicFromMenu,
-      handlePermanentDeleteTopic,
       handlePinTopic,
-      permanentDeleteShortcut,
       notesPath,
       t,
       topics.length

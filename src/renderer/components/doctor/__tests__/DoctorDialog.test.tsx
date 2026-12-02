@@ -50,17 +50,6 @@ type ControllerOverrides = {
 
 function createController(overrides: ControllerOverrides = {}) {
   const baseController = {
-    appUpdateState: {
-      info: null,
-      checking: false,
-      downloading: false,
-      downloaded: false,
-      downloadProgress: 0,
-      available: false,
-      ignore: false,
-      manualCheck: false,
-      lastErrorKey: null
-    },
     cancel: vi.fn<DoctorController['cancel']>(),
     canChangePanel: true,
     cancelConfirmation: vi.fn<DoctorController['cancelConfirmation']>(),

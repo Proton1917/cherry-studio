@@ -1,4 +1,4 @@
-import { Archive, BrushCleaning, Edit3, PinIcon, PinOffIcon, Plus, Smile, Tags, Trash2 } from 'lucide-react'
+import { Archive, BrushCleaning, Edit3, PinIcon, PinOffIcon, Plus, Smile, Tags } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -7,10 +7,6 @@ import { usePersistCache } from '@data/hooks/useCache'
 import { usePreference } from '@data/hooks/usePreference'
 import { loggerService } from '@logger'
 import type { ResolvedAction } from '@renderer/components/chat/actions/actionTypes'
-import {
-  deleteConversationOwnerPopup,
-  permanentDeletePopup
-} from '@renderer/components/chat/DeleteConversationOwnerConfirmDialog'
 import NewConversationIcon from '@renderer/components/icons/NewConversationIcon'
 import SidebarShortcutIcon from '@renderer/components/icons/SidebarShortcutIcon'
 import {
@@ -19,9 +15,7 @@ import {
 } from '@renderer/components/resourceCatalog/dialogs/edit'
 import { dataApiService } from '@renderer/data/DataApiService'
 import { useMutation } from '@renderer/data/hooks/useDataApi'
-import { useResolvedCommand } from '@renderer/hooks/command'
 import type { AssistantTopicsSource } from '@renderer/hooks/resourceViewSources'
-import { useCloseConversationTabs } from '@renderer/hooks/tab'
 import { useAssistantMutations, useAssistantsApi } from '@renderer/hooks/useAssistant'
 import { useGroupReorder, useGroups } from '@renderer/hooks/useGroups'
 import { usePins } from '@renderer/hooks/usePins'
@@ -29,7 +23,7 @@ import { useSidebarShortcuts } from '@renderer/hooks/useSidebarShortcuts'
 import { mapApiTopicToRendererTopic, useTopicMutations } from '@renderer/hooks/useTopic'
 import {
   restoreRecycleBinItems,
-  restoreRecycleBinUndoGroup,
+  restoreRecycleBinItem,
   showRecycleBinBatchUndo,
   showRecycleBinUndo
 } from '@renderer/services/recycleBinFeedback'
@@ -62,7 +56,6 @@ const ASSISTANT_ENTITY_CLEAR_TOPICS_ACTION_ID = 'assistant-entity.clear-topics'
 const ASSISTANT_ENTITY_TOGGLE_GROUPING_ACTION_ID = 'assistant-entity.toggle-grouping'
 const ASSISTANT_ENTITY_ICON_TYPE_ACTION_ID = 'assistant-entity.icon-type'
 const ASSISTANT_ENTITY_ARCHIVE_ACTION_ID = 'assistant-entity.archive'
-const ASSISTANT_ENTITY_PERMANENT_DELETE_ACTION_ID = 'assistant-entity.delete-permanently'
 const ASSISTANT_ENTITY_TOGGLE_SIDEBAR_ACTION_ID = 'assistant-entity.toggle-sidebar'
 const UNLINKED_ASSISTANT_ENTITY_ID = 'assistant-entity:unlinked'
 
@@ -90,7 +83,6 @@ type AssistantResourceListProps = {
 
 export function AssistantResourceList({
   activeAssistantId,
-  activeTopicId,
   dataEnabled = true,
   historyRecordsActive = false,
   manageAssistantsActive = false,
@@ -101,11 +93,9 @@ export function AssistantResourceList({
   onSelectTopic,
   onClearActiveTopic,
   onSelectedAssistantClick,
-  onCreateTopic,
-  onActiveAssistantDeleted
+  onCreateTopic
 }: AssistantResourceListProps) {
   const { t } = useTranslation()
-  const permanentDeleteShortcut = useResolvedCommand('resource.delete_permanently').shortcutLabel
   const [assistantSortType, setAssistantSortType] = usePreference('assistant.tab.sort_type')
   const [assistantIconType, setAssistantIconType] = usePreference('assistant.icon_type')
   const [defaultModelId] = usePreference('chat.default_model_id')
@@ -143,7 +133,6 @@ export function AssistantResourceList({
     pinnedIds: assistantPinnedIds,
     togglePin: toggleAssistantPin
   } = usePins('assistant', { enabled: dataEnabled })
-  const closeConversationTabs = useCloseConversationTabs()
   const { deleteAssistant, restoreAssistant } = useAssistantMutations()
   const { deleteTopicsByAssistantId, refreshTopics, restoreTopic } = useTopicMutations()
   const topicPinnedIdSet = useMemo(() => new Set(topicPinnedIds), [topicPinnedIds])
@@ -172,13 +161,11 @@ export function AssistantResourceList({
     [rendererTopics, topicPinnedIdSet]
   )
   const topicsRef = useRef(topics)
-  const activeTopicIdRef = useRef(activeTopicId)
   const assistantsRef = useRef(assistants)
-  const deleteAssistantPromptLockRef = useRef(false)
+  const assistantArchiveLock = useRef(false)
   useEffect(() => {
     topicsRef.current = topics
   }, [topics])
-  activeTopicIdRef.current = activeTopicId
   assistantsRef.current = assistants
 
   const createTopicForAssistant = useCallback(
@@ -281,15 +268,6 @@ export function AssistantResourceList({
     t
   ])
 
-  const getTopicAssistantId = useCallback(
-    (topic: Topic) => getAssistantEntityId(topic.assistantId),
-    [getAssistantEntityId]
-  )
-  const entityIdsWithTopics = useMemo(() => new Set(topics.map(getTopicAssistantId)), [getTopicAssistantId, topics])
-  const visibleEntities = useMemo(
-    () => entities.filter((entity) => entityIdsWithTopics.has(entity.id)),
-    [entities, entityIdsWithTopics]
-  )
   const loadLatestTopicForAssistant = useCallback(
     async (assistantId: string) => {
       const topic = await loadLatestTopic(assistantId === UNLINKED_ASSISTANT_ENTITY_ID ? null : assistantId)
@@ -327,7 +305,7 @@ export function AssistantResourceList({
   )
 
   const { items, listStatus, selectedId, handleSelect, handleReorder } = useResourceEntityRail({
-    entities: visibleEntities,
+    entities,
     activeEntityId: activeAssistantEntityId,
     isLoading:
       isAssistantsLoading ||
@@ -442,160 +420,34 @@ export function AssistantResourceList({
     }
   }, [refreshAssistants, refreshTopics])
 
-  const handleDeleteAssistant = useCallback(
-    async (assistantId: string, mode: 'archive' | 'permanent' = 'archive') => {
-      if (deleteAssistantPromptLockRef.current || deletingAssistantId) return
-      const permanent = mode === 'permanent'
-      if (
-        permanent &&
-        (assistantId === UNLINKED_ASSISTANT_ENTITY_ID ||
-          !assistantsRef.current.some((assistant) => assistant.id === assistantId))
-      ) {
-        return
-      }
-
-      const assistantName =
-        assistantsRef.current.find((assistant) => assistant.id === assistantId)?.name ?? t('common.unnamed')
-      const performDelete = async (deleteTopics: boolean) => {
-        if (permanent) {
-          const liveAssistant = assistantsRef.current.find((assistant) => assistant.id === assistantId)
-          if (!liveAssistant || assistantId === UNLINKED_ASSISTANT_ENTITY_ID) {
-            await Promise.allSettled([refreshAssistants(), refreshTopics()])
-            toast.info(t('recycle_bin.delete.stale'))
-            return
-          }
-        }
-
-        const activeTopicIdWhenMutationStarted = activeTopicIdRef.current
-        setDeletingAssistantId(assistantId)
-        let deleted = false
-        try {
-          let result
-          try {
-            result = await deleteAssistant(
-              assistantId,
-              permanent ? { deleteTopics, permanent: true } : { deleteTopics }
-            )
-          } catch (err) {
-            if (permanent) {
-              await Promise.allSettled([refreshAssistants(), refreshTopics()])
-              if (isTrashTargetNotFoundError(err)) {
-                toast.info(t('recycle_bin.delete.stale'))
-                return
-              }
-              if (isTrashTopicBusyError(err)) throw new Error(t('recycle_bin.delete.busy'))
-              throw err
-            }
-            if (!isTrashTargetNotFoundError(err)) throw err
-            await Promise.allSettled([refreshAssistants(), refreshTopics()])
-            toast.info(t('recycle_bin.already_moved'))
-            return
-          }
-          if (!result.deleted) {
-            await Promise.allSettled([refreshAssistants(), refreshTopics()])
-            toast.info(permanent ? t('recycle_bin.delete.stale') : t('recycle_bin.already_moved'))
-            return
-          }
-          deleted = true
-          const deletedTopicIds = result.deletedTopicIds ?? []
-          const activeTopicIdNow = activeTopicIdRef.current
-          const currentTopicWasDeleted = !!activeTopicIdNow && deletedTopicIds.includes(activeTopicIdNow)
-          // Empty selection only reconciles when the topic active at mutation start was deleted.
-          const closedTargetRace =
-            !activeTopicIdNow &&
-            !!activeTopicIdWhenMutationStarted &&
-            deletedTopicIds.includes(activeTopicIdWhenMutationStarted)
-          if (deletedTopicIds.length > 0) closeConversationTabs('assistants', deletedTopicIds)
-          if (currentTopicWasDeleted || closedTargetRace) {
-            try {
-              await onActiveAssistantDeleted?.(assistantId)
-            } catch (err) {
-              logger.warn('Failed to reconcile active Assistant after deletion from classic-layout rail', {
-                assistantId,
-                err
-              })
-            }
-          }
-
-          try {
-            await refreshAssistants()
-          } catch (err) {
-            logger.warn('Failed to refresh Assistants after deletion from classic-layout rail', { assistantId, err })
-          }
-          try {
-            await refreshTopics()
-          } catch (err) {
-            logger.warn('Failed to refresh Topics after Assistant deletion from classic-layout rail', {
-              assistantId,
-              err
-            })
-          }
-          if (!permanent) {
-            showRecycleBinUndo({
-              itemName: assistantName,
-              onUndo: () =>
-                restoreRecycleBinUndoGroup({
-                  primary: {
-                    id: assistantId,
-                    restore: restoreAssistant,
-                    getActive: (id) => dataApiService.get(`/assistants/${id}`)
-                  },
-                  related: {
-                    ids: deletedTopicIds,
-                    restore: restoreTopic,
-                    getActive: (id) => dataApiService.get(`/topics/${id}`)
-                  },
-                  refresh: refreshAfterRestore
-                })
-            })
-          }
-        } catch (err) {
-          if (deleted) {
-            logger.warn('Assistant deletion succeeded but a follow-up failed from classic-layout rail', {
-              assistantId,
-              err
-            })
-            return
-          }
-          logger.error('Failed to delete assistant from classic-layout rail', { assistantId, err })
-          if (!permanent && isTrashTopicBusyError(err)) {
-            toast.info(t('recycle_bin.move.blocked_generation'))
-            return
-          }
-          throw err
-        } finally {
-          setDeletingAssistantId(null)
-        }
-      }
-
-      deleteAssistantPromptLockRef.current = true
+  const archiveAssistant = useCallback(
+    async (assistantId: string) => {
+      const assistant = assistantsRef.current.find((item) => item.id === assistantId)
+      if (!assistant || assistantArchiveLock.current) return
+      assistantArchiveLock.current = true
+      setDeletingAssistantId(assistantId)
       try {
-        if (permanent) {
-          await permanentDeletePopup.show({
-            kind: 'owner',
-            type: 'assistant',
-            name: assistantName,
-            action: performDelete
-          })
-        } else {
-          await deleteConversationOwnerPopup.show({ type: 'assistant', action: performDelete })
-        }
+        await deleteAssistant(assistantId, { deleteTopics: false })
+        showRecycleBinUndo({
+          itemName: assistant.name,
+          onUndo: () =>
+            restoreRecycleBinItem({
+              id: assistantId,
+              restore: restoreAssistant,
+              getActive: (id) => dataApiService.get(`/assistants/${id}`),
+              refresh: refreshAfterRestore
+            })
+        })
+        await refreshAfterRestore()
+      } catch (err) {
+        if (isTrashTargetNotFoundError(err)) toast.info(t('recycle_bin.already_moved'))
+        else toast.error(formatErrorMessageWithPrefix(err, t('common.error')))
       } finally {
-        deleteAssistantPromptLockRef.current = false
+        assistantArchiveLock.current = false
+        setDeletingAssistantId(null)
       }
     },
-    [
-      closeConversationTabs,
-      deleteAssistant,
-      deletingAssistantId,
-      onActiveAssistantDeleted,
-      refreshAfterRestore,
-      refreshAssistants,
-      refreshTopics,
-      restoreAssistant,
-      restoreTopic,
-      t
-    ]
+    [deleteAssistant, refreshAfterRestore, restoreAssistant, t]
   )
 
   const getContextMenuActions = useCallback(
@@ -653,16 +505,6 @@ export function AssistantResourceList({
           group: 'danger',
           order: 30,
           availability: { visible: true, enabled: deletingAssistantId === null }
-        }),
-        buildResolvedResourceEntityMenuAction({
-          id: ASSISTANT_ENTITY_PERMANENT_DELETE_ACTION_ID,
-          label: t('common.delete_permanently'),
-          icon: <Trash2 size={14} />,
-          danger: true,
-          group: 'danger',
-          order: 32,
-          ...(permanentDeleteShortcut ? { shortcut: permanentDeleteShortcut } : {}),
-          availability: { visible: true, enabled: deletingAssistantId === null }
         })
       ]
     },
@@ -673,7 +515,6 @@ export function AssistantResourceList({
       deletingAssistantId,
       isAssistantPinActionDisabled,
       isGroupGrouping,
-      permanentDeleteShortcut,
       sidebarAssistantFavoriteIdSet,
       t
     ]
@@ -708,15 +549,12 @@ export function AssistantResourceList({
         return
       }
       if (action.id === ASSISTANT_ENTITY_ARCHIVE_ACTION_ID) {
-        void handleDeleteAssistant(item.id)
+        void archiveAssistant(item.id)
         return
-      }
-      if (action.id === ASSISTANT_ENTITY_PERMANENT_DELETE_ACTION_ID) {
-        void handleDeleteAssistant(item.id, 'permanent')
       }
     },
     [
-      handleDeleteAssistant,
+      archiveAssistant,
       handleClearAssistantTopics,
       handleToggleAssistantPin,
       isGroupGrouping,
@@ -734,7 +572,29 @@ export function AssistantResourceList({
       <ResourceEntityRail
         active={dataEnabled}
         variant="assistant"
-        items={items}
+        items={items.map((item) =>
+          item.id === UNLINKED_ASSISTANT_ENTITY_ID
+            ? item
+            : {
+                ...item,
+                trailingAction: (
+                  <>
+                    <Tooltip title={t('common.archive')} delay={350}>
+                      <ResourceList.GroupHeaderActionButton
+                        type="button"
+                        aria-label={t('common.archive')}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          void archiveAssistant(item.id)
+                        }}>
+                        <Archive size={14} />
+                      </ResourceList.GroupHeaderActionButton>
+                    </Tooltip>
+                    {item.trailingAction}
+                  </>
+                )
+              }
+        )}
         selectedId={selectedId}
         selectedClickId={manageAssistantsActive ? null : activeAssistantEntityId}
         selectionSuppressed={manageAssistantsActive || historyRecordsActive}
@@ -756,13 +616,6 @@ export function AssistantResourceList({
             onOpenHistoryRecords={onOpenHistoryRecords}
           />
         }
-        permanentDelete={{
-          isItemEligible: (item) =>
-            !deleteAssistantPromptLockRef.current &&
-            item.id !== UNLINKED_ASSISTANT_ENTITY_ID &&
-            assistantsRef.current.some((assistant) => assistant.id === item.id),
-          onDelete: (item) => handleDeleteAssistant(item.id, 'permanent')
-        }}
         onSelect={handleSelect}
         onSelectedClick={() => void onSelectedAssistantClick?.()}
         onCollapsedStateChange={setCollapsedGroupIds}

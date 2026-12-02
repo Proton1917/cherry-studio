@@ -3098,21 +3098,6 @@ describe('MessagePartsRenderer', () => {
       expect(screen.getByTestId('mock-message-tools')).toHaveAttribute('data-status', 'cancelled')
     })
 
-    it('keeps completed reasoning visible when thinking auto-collapse is disabled', () => {
-      renderParts(
-        [
-          { type: 'reasoning', text: 'Deep thought', state: 'done' },
-          { type: 'text', text: 'final answer' }
-        ],
-        msg(),
-        {},
-        { ...defaultMessageRenderConfig, thoughtAutoCollapse: false }
-      )
-      expect(screen.getByRole('button', { name: /Processed/ })).toHaveAttribute('aria-expanded', 'true')
-      expect(screen.getByTestId('mock-thinking-block')).toHaveTextContent('Deep thought')
-      expect(screen.getByText('final answer')).toBeVisible()
-    })
-
     it('keeps tool-only history collapsed when thinking auto-collapse is disabled', () => {
       renderParts(
         [toolPart('read')] as unknown as CherryMessagePart[],
@@ -3124,49 +3109,6 @@ describe('MessagePartsRenderer', () => {
         }
       )
       expect(screen.getByRole('button', { name: /1 tool calls/ })).toHaveAttribute('aria-expanded', 'false')
-    })
-
-    it('expands a collapsed reasoning group when thinking auto-collapse is disabled while mounted', () => {
-      const parts = [
-        { type: 'reasoning', text: 'Deep thought', state: 'done' },
-        { type: 'text', text: 'final answer' }
-      ] as unknown as CherryMessagePart[]
-      const message = msg()
-      const { rerender } = render(
-        renderPartsTree(parts, message, {}, { ...defaultMessageRenderConfig, thoughtAutoCollapse: true })
-      )
-      expect(screen.getByRole('button', { name: /Processed/ })).toHaveAttribute('aria-expanded', 'false')
-
-      rerender(renderPartsTree(parts, message, {}, { ...defaultMessageRenderConfig, thoughtAutoCollapse: false }))
-      expect(screen.getByRole('button', { name: /Processed/ })).toHaveAttribute('aria-expanded', 'true')
-    })
-
-    it('collapses an expanded reasoning group when thinking auto-collapse is enabled while mounted', () => {
-      const parts = [
-        { type: 'reasoning', text: 'Deep thought', state: 'done' },
-        { type: 'text', text: 'final answer' }
-      ] as unknown as CherryMessagePart[]
-      const message = msg()
-      const { rerender } = render(
-        renderPartsTree(parts, message, {}, { ...defaultMessageRenderConfig, thoughtAutoCollapse: false })
-      )
-      expect(screen.getByRole('button', { name: /Processed/ })).toHaveAttribute('aria-expanded', 'true')
-
-      rerender(renderPartsTree(parts, message, {}, { ...defaultMessageRenderConfig, thoughtAutoCollapse: true }))
-      expect(screen.getByRole('button', { name: /Processed/ })).toHaveAttribute('aria-expanded', 'false')
-    })
-
-    it('expands oversized reasoning history when thinking auto-collapse is disabled', () => {
-      renderParts(
-        [
-          { type: 'reasoning', text: 'x'.repeat(120_000), state: 'done' },
-          { type: 'text', text: 'final answer' }
-        ] as unknown as CherryMessagePart[],
-        msg(),
-        {},
-        { ...defaultMessageRenderConfig, thoughtAutoCollapse: false }
-      )
-      expect(screen.getByRole('button', { name: /Processed/ })).toHaveAttribute('aria-expanded', 'true')
     })
 
     it('lists every step of a running turn without a click when tool steps expand', () => {
@@ -3371,21 +3313,24 @@ describe('MessagePartsRenderer', () => {
       expect(reads).toBe(0)
     })
 
-    it('reveals completed thinking behind the process summary for a reasoning-and-answer message', () => {
-      renderParts([
-        { type: 'reasoning', text: 'Deep thought', state: 'done' },
-        { type: 'text', text: 'final answer' }
-      ] as unknown as CherryMessagePart[])
-
-      expect(screen.getByText('final answer')).toBeInTheDocument()
-      const historyTrigger = screen.getByTestId('completed-process-trigger')
-      expect(historyTrigger).not.toHaveTextContent('Deep thought')
-      expect(screen.queryByTestId('mock-thinking-block')).toBeNull()
-
-      fireEvent.click(historyTrigger)
-      expect(screen.getByTestId('mock-thinking-block')).toHaveTextContent('Deep thought')
-      expect(screen.getByTestId('mock-thinking-block')).toHaveAttribute('data-streaming', 'false')
-    })
+    it.each([true, false])(
+      'renders reasoning directly before the answer with thoughtAutoCollapse=%s',
+      (thoughtAutoCollapse) => {
+        renderParts(
+          [
+            { type: 'step-start' },
+            { type: 'reasoning', text: 'Deep thought', state: 'done' },
+            { type: 'text', text: 'final answer' }
+          ],
+          msg(),
+          {},
+          { ...defaultMessageRenderConfig, thoughtAutoCollapse }
+        )
+        expect(screen.queryByTestId('completed-process-trigger')).toBeNull()
+        expect(screen.getAllByTestId('mock-thinking-block')).toHaveLength(1)
+        expect(screen.getByText('final answer')).toBeVisible()
+      }
+    )
 
     it('shows a recovered result as processed while preserving the failed tool detail', () => {
       renderParts(

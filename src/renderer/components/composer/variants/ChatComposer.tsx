@@ -75,9 +75,9 @@ import type { ReasoningEffortOption } from '@shared/types/aiSdk'
 import { imageExts } from '@shared/utils/file'
 import { isGPT5SeriesReasoningModel, isVisionModel } from '@shared/utils/model'
 
-import { CherryCloudQuotaNotice } from '../CherryCloudQuotaNotice'
 import { createComposerUserMessageParts, trimComposerDraftBoundaryBlankLines } from '../composerDraft'
 import type { InputHistoryDirection } from '../inputHistoryNavigation'
+import { ModelSetupNotice } from '../ModelSetupNotice'
 import { ProviderQuotaNotice } from '../ProviderQuotaNotice'
 import { QueuedFollowupsDock } from '../QueuedFollowupsDock'
 import type { ComposerDraftToken, ComposerSerializedDraft, ComposerSerializedToken } from '../tokens'
@@ -1977,7 +1977,7 @@ const ChatComposerInner = ({
           queueContent={
             quotaExhaustion || showProviderQuotaNotice ? (
               <>
-                {quotaExhaustion ? <CherryCloudQuotaNotice exhaustion={quotaExhaustion} /> : <ProviderQuotaNotice />}
+                {quotaExhaustion ? <ModelSetupNotice /> : <ProviderQuotaNotice />}
                 {followupsDock}
               </>
             ) : (

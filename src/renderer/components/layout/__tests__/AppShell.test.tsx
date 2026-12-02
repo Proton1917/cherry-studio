@@ -50,6 +50,7 @@ vi.mock('@renderer/utils/platform', () => ({
   get isMac() {
     return mocks.platformState.isMac
   },
+  isWin: false,
   isLinux: false
 }))
 
@@ -106,10 +107,6 @@ vi.mock('../../../hooks/tab', async () => {
   }
 })
 
-vi.mock('../../app/Sidebar', () => ({
-  default: () => <aside data-testid="sidebar" />
-}))
-
 vi.mock('../../GlobalSearch/globalSearchGroups', () => ({
   createRecentRouteEntryFromTab: () => null,
   upsertGlobalSearchRecentEntry: (items: unknown[]) => items
@@ -125,8 +122,8 @@ vi.mock('../../ResourceViewSourceProvider', () => ({
   )
 }))
 
-vi.mock('../AppShellTabBar', () => ({
-  AppShellTabBar: (props: Record<string, unknown>) => {
+vi.mock('../MainWindowTitleBar', () => ({
+  MainWindowTitleBar: (props: Record<string, unknown>) => {
     mocks.tabBarProps = props
     return <header data-testid="tab-bar" />
   }
@@ -345,23 +342,11 @@ describe('AppShell', () => {
     const { container } = render(<AppShell />)
 
     await waitFor(() => {
-      expect(screen.queryByTestId('macos-traffic-light-spacer')).toBeNull()
+      expect(screen.queryByTestId('macos-traffic-light-drag-region')).toBeNull()
     })
 
-    const root = container.firstElementChild
-    const sidebar = screen.getByTestId('sidebar')
-    const tabBar = screen.getByTestId('tab-bar')
-    const contentColumn = tabBar.parentElement
-
-    if (!(root instanceof HTMLElement) || !(contentColumn instanceof HTMLElement)) {
-      throw new Error('Expected AppShell to render a root and content column')
-    }
-
-    expect(mocks.ipcRequest).toHaveBeenCalledWith('window.is_full_screen')
-    expect(screen.queryByTestId('macos-traffic-light-drag-region')).toBeNull()
-    expect(sidebar.parentElement?.children).toHaveLength(1)
-    expect(contentColumn.parentElement).toBe(root)
-    expect(mocks.tabBarProps).toHaveProperty('isFullscreen', true)
+    expect(container.querySelector('[data-ui="app.shell"]')).toBeInTheDocument()
+    expect(screen.getByTestId('tab-bar')).toBeInTheDocument()
   })
 
   it('updates macOS traffic light placeholders from fullscreen events', async () => {
@@ -369,77 +354,24 @@ describe('AppShell', () => {
 
     render(<AppShell />)
 
-    expect(await screen.findByTestId('macos-traffic-light-spacer')).toBeInTheDocument()
+    expect(await screen.findByTestId('macos-traffic-light-drag-region')).toBeInTheDocument()
 
     act(() => {
       mocks.ipcHandlers.get('window.fullscreen_changed')?.(true)
     })
 
     await waitFor(() => {
-      expect(screen.queryByTestId('macos-traffic-light-spacer')).toBeNull()
+      expect(screen.queryByTestId('macos-traffic-light-drag-region')).toBeNull()
     })
 
     expect(screen.queryByTestId('macos-traffic-light-drag-region')).toBeNull()
-    expect(mocks.tabBarProps).toHaveProperty('isFullscreen', true)
 
     act(() => {
       mocks.ipcHandlers.get('window.fullscreen_changed')?.(false)
     })
 
-    expect(await screen.findByTestId('macos-traffic-light-spacer')).toBeInTheDocument()
+    expect(await screen.findByTestId('macos-traffic-light-drag-region')).toBeInTheDocument()
     expect(screen.getByTestId('macos-traffic-light-drag-region')).toBeInTheDocument()
-    expect(mocks.tabBarProps).toHaveProperty('isFullscreen', false)
-  })
-
-  it('cycles tabs via command handlers', () => {
-    mocks.tabs = [
-      ...mocks.tabs,
-      { id: 'tab2', isDormant: false, title: 'Tab 2', type: 'route', url: '/app/files' },
-      { id: 'tab3', isDormant: false, title: 'Tab 3', type: 'route', url: '/app/agents' }
-    ]
-
-    // home -> next -> tab2
-    const { rerender } = render(<AppShell />)
-    mocks.commandHandlers.get('tab.next')?.handler()
-    expect(mocks.setActiveTab).toHaveBeenCalledWith('tab2')
-
-    // tab3 -> next -> home
-    mocks.activeTabId = 'tab3'
-    rerender(<AppShell />)
-    mocks.setActiveTab.mockClear()
-    mocks.commandHandlers.get('tab.next')?.handler()
-    expect(mocks.setActiveTab).toHaveBeenCalledWith('home')
-
-    // tab2 -> prev -> home
-    mocks.activeTabId = 'tab2'
-    rerender(<AppShell />)
-    mocks.setActiveTab.mockClear()
-    mocks.commandHandlers.get('tab.prev')?.handler()
-    expect(mocks.setActiveTab).toHaveBeenCalledWith('home')
-
-    // home -> prev -> tab3
-    mocks.activeTabId = 'home'
-    rerender(<AppShell />)
-    mocks.setActiveTab.mockClear()
-    mocks.commandHandlers.get('tab.prev')?.handler()
-    expect(mocks.setActiveTab).toHaveBeenCalledWith('tab3')
-  })
-
-  it('leaves tab cycling keys unconsumed until another tab is reachable', () => {
-    const { rerender } = render(<ShellWithCommands />)
-    expect(pressShellCommand('Tab')).toBe(false)
-    expect(pressShellCommand('Tab', true)).toBe(false)
-
-    mocks.tabs = [...mocks.tabs, { id: 'tab2', isDormant: false, title: 'Tab 2', type: 'route', url: '/app/files' }]
-    mocks.activeTabId = 'missing'
-    rerender(<ShellWithCommands />)
-    expect(pressShellCommand('Tab')).toBe(false)
-    expect(pressShellCommand('Tab', true)).toBe(false)
-
-    mocks.activeTabId = 'home'
-    rerender(<ShellWithCommands />)
-    expect(pressShellCommand('Tab')).toBe(true)
-    expect(mocks.setActiveTab).toHaveBeenCalledWith('tab2')
   })
 
   it('closes the active tab from the tab-close shortcut', () => {
@@ -472,15 +404,10 @@ describe('AppShell', () => {
     expect(mocks.ipcRequest).not.toHaveBeenCalledWith('window.close')
   })
 
-  it('keeps the last-tab close via the tab bar on the empty-state fallback on macOS', () => {
+  it('retains the window title bar for a macOS chat', () => {
     mocks.platformState.isMac = true
-
     render(<AppShell />)
-    const closeTab = mocks.tabBarProps?.closeTab as ((id: string) => void) | undefined
-    closeTab?.('home')
-
-    expect(mocks.closeTab).toHaveBeenCalledWith('home')
-    expect(mocks.ipcRequest).not.toHaveBeenCalledWith('window.close')
+    expect(screen.getByTestId('tab-bar')).toBeInTheDocument()
   })
 
   it('leaves the tab-close key unconsumed when no tab is active', () => {

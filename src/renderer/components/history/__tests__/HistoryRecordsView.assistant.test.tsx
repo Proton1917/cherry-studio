@@ -722,9 +722,8 @@ describe('HistoryRecordsView assistant mode', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Alpha topic' }))
 
-    expect(hookMocks.openConversationTab).toHaveBeenCalledWith('topic-alpha', 'Alpha topic', { forceNew: true })
-    expect(onRecordSelect).not.toHaveBeenCalled()
-    expect(onClose).not.toHaveBeenCalled()
+    expect(onRecordSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'topic-alpha' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 
   it('keeps the loading state until the shared full-topic source commits', () => {
@@ -743,17 +742,6 @@ describe('HistoryRecordsView assistant mode', () => {
     expect(screen.queryByText('No conversations')).not.toBeInTheDocument()
   })
 
-  it('falls back to record selection when no conversation tab context exists', () => {
-    hookMocks.openConversationTab.mockReturnValueOnce(undefined)
-
-    const { onClose, onRecordSelect } = setupAssistantHistory()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Alpha topic' }))
-
-    expect(hookMocks.openConversationTab).toHaveBeenCalledWith('topic-alpha', 'Alpha topic', { forceNew: true })
-    expect(onRecordSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'topic-alpha' }))
-    expect(onClose).toHaveBeenCalledTimes(1)
-  })
 
   it('does not select a topic when the selection checkbox is clicked', () => {
     const { onClose, onRecordSelect } = setupAssistantHistory()

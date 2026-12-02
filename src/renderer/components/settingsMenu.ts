@@ -2,8 +2,6 @@ import {
   Activity,
   Archive,
   AudioLines,
-  Bell,
-  Bot,
   Cloud,
   Command,
   Crop,
@@ -13,7 +11,6 @@ import {
   HardDrive,
   Info,
   MonitorSmartphone,
-  MousePointer2,
   Package,
   Palette,
   PictureInPicture2,
@@ -70,13 +67,6 @@ export const BUILTIN_TOOLS_GROUP_KEY = 'settings.menuGroups.builtinTools'
 export const settingsMenu: readonly SettingsMenuEntry[] = [
   { route: '/settings/profile', titleKey: 'settings.profile.title', icon: createElement(UserRound) },
   { route: '/settings/provider', titleKey: 'settings.provider.title', icon: createElement(Cloud) },
-  {
-    route: '/settings/local-agents',
-    titleKey: 'local_agents.title',
-    icon: createElement(Bot),
-    badgeKey: 'local_agents.beta_badge',
-    badgeTooltipKey: 'local_agents.beta_tooltip'
-  },
   { route: '/settings/model', titleKey: 'settings.model', icon: createElement(Package) },
   {
     route: '/settings/local-models',
@@ -100,12 +90,6 @@ export const settingsMenu: readonly SettingsMenuEntry[] = [
     route: '/settings/prompts',
     titleKey: 'settings.prompts.title',
     icon: createElement(Zap),
-    groupKey: BUILTIN_TOOLS_GROUP_KEY
-  },
-  {
-    route: '/settings/computer-use',
-    titleKey: 'settings.computerUse.title',
-    icon: createElement(MousePointer2),
     groupKey: BUILTIN_TOOLS_GROUP_KEY
   },
   {
@@ -142,12 +126,6 @@ export const settingsMenu: readonly SettingsMenuEntry[] = [
     route: '/settings/appearance',
     titleKey: 'settings.appearance.title',
     icon: createElement(Palette),
-    groupKey: 'settings.menuGroups.personal'
-  },
-  {
-    route: '/settings/notifications',
-    titleKey: 'settings.notification.title',
-    icon: createElement(Bell),
     groupKey: 'settings.menuGroups.personal'
   },
   {

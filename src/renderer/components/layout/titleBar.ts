@@ -1,5 +1,5 @@
 /**
- * Window title-bar height — shared by the main window's tab bar (AppShellTabBar) and the
+ * Window title-bar height — shared by the main window's title bar and the
  * detached sub-window's title bar (ConversationShell, in detached mode). Sized so its
  * vertically-centered content lines up with the macOS traffic lights at their inset
  * (windowRegistry `trafficLightPosition.y = 13` for both Main and SubWindow).

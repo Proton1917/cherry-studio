@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next'
 import { v4 as uuid } from 'uuid'
 
 import { loggerService } from '@logger'
-import { AgentBrowserRuntimeHost } from '@renderer/components/AgentBrowserRuntimeHost'
 import { usePersistCache, usePersistCacheReader } from '@renderer/data/hooks/useCache'
 import {
   type CloseConversationTabs,
@@ -35,15 +34,8 @@ const DEFAULT_TAB: Tab = {
   isDormant: false
 }
 
-function createLaunchpadFallbackTab(): Tab {
-  return {
-    id: uuid(),
-    type: 'route',
-    url: '/app/launchpad',
-    title: getDefaultRouteTitle('/app/launchpad'),
-    lastAccessTime: Date.now(),
-    isDormant: false
-  }
+function createChatTab(): Tab {
+  return { ...DEFAULT_TAB, id: uuid(), lastAccessTime: Date.now() }
 }
 
 function hibernateTab(tab: Tab, hibernatedIds: ReadonlySet<string>): Tab {
@@ -58,11 +50,26 @@ const LEGACY_LIBRARY_ROUTE_PATH = '/app/library'
 // OpenClaw was folded into the Code page (its sidebar entry + `/app/openclaw` route were removed),
 // so an already-persisted OpenClaw pin is redirected here rather than restoring to a dead route.
 const LEGACY_OPENCLAW_ROUTE_PATH = '/app/openclaw'
-const CODE_ROUTE_PATH = '/app/code'
 
 function routePathOfTab(tab: Tab): string | null {
   if (tab.type !== 'route') return null
   return parseAppRouteUrl(tab.url)?.pathname ?? null
+}
+
+function isRetiredTab(tab: Tab): boolean {
+  const path = routePathOfTab(tab)
+  return (
+    path !== null &&
+    [
+      '/app/launchpad',
+      '/app/agents',
+      '/app/scheduled-tasks',
+      '/app/marketplace',
+      '/app/translate',
+      '/app/code',
+      '/settings/local-agents'
+    ].includes(path)
+  )
 }
 
 function isTransientMiniAppTab(tab: Tab): boolean {
@@ -76,11 +83,10 @@ function isTransientMiniAppTab(tab: Tab): boolean {
  * rewritten, signalling the caller to write the reconciled list back to the persistent cache.
  */
 export function migratePinnedTabs(pinnedTabs: Tab[]): { tabs: Tab[]; changed: boolean } {
-  let hasCodePin = pinnedTabs.some((tab) => routePathOfTab(tab) === CODE_ROUTE_PATH)
   const tabs: Tab[] = []
   let changed = false
   for (const tab of pinnedTabs) {
-    if (isTransientMiniAppTab(tab)) {
+    if (isTransientMiniAppTab(tab) || isRetiredTab(tab)) {
       changed = true
       continue
     }
@@ -91,9 +97,6 @@ export function migratePinnedTabs(pinnedTabs: Tab[]): { tabs: Tab[]; changed: bo
     }
     if (path === LEGACY_OPENCLAW_ROUTE_PATH) {
       changed = true
-      if (hasCodePin) continue // a Code pin already exists — drop rather than duplicate it
-      hasCodePin = true
-      tabs.push({ ...tab, url: CODE_ROUTE_PATH, title: getDefaultRouteTitle(CODE_ROUTE_PATH) })
       continue
     }
     tabs.push(tab)
@@ -192,7 +195,7 @@ function computeInitialSession(params: {
   persistedActiveTabId: string
 }): InitialSession {
   const { includePinnedTabs, initialDefaultTab, pinnedTabs, persistedNormalTabs, persistedActiveTabId } = params
-  const restorableNormalTabs = persistedNormalTabs.filter((tab) => !isTransientMiniAppTab(tab))
+  const restorableNormalTabs = persistedNormalTabs.filter((tab) => !isTransientMiniAppTab(tab) && !isRetiredTab(tab))
 
   const freshSession: InitialSession = {
     normalTabs:
@@ -278,7 +281,9 @@ export function TabsProvider({
   // have to be reworked (e.g. re-seed when the hydrated value arrives) before that change lands.
   const initialSessionRef = useRef<InitialSession | null>(null)
   if (!initialSessionRef.current) {
-    const restorableNormals = (persistedNormalTabs ?? []).filter((tab) => !isTransientMiniAppTab(tab))
+    const restorableNormals = (persistedNormalTabs ?? []).filter(
+      (tab) => !isTransientMiniAppTab(tab) && !isRetiredTab(tab)
+    )
     const initialPins =
       includePinnedTabs && !pinnedTabFeedbackService.episode.closed
         ? repairPinnedTabs(pinnedTabs, restorableNormals).tabs
@@ -353,7 +358,7 @@ export function TabsProvider({
   // coalesces redundant writes.
   useEffect(() => {
     if (!includePinnedTabs) return
-    setPersistedNormalTabs(normalTabs.filter((tab) => !isTransientMiniAppTab(tab)))
+    setPersistedNormalTabs(normalTabs.filter((tab) => !isTransientMiniAppTab(tab) && !isRetiredTab(tab)))
   }, [includePinnedTabs, normalTabs, setPersistedNormalTabs])
 
   useEffect(() => {
@@ -440,7 +445,7 @@ export function TabsProvider({
         }
       }
       if (renderEpisode.closed) {
-        const surviving = normalTabsRef.current.length ? normalTabsRef.current : [createLaunchpadFallbackTab()]
+        const surviving = normalTabsRef.current.length ? normalTabsRef.current : [createChatTab()]
         const nextActiveId = surviving.some((tab) => tab.id === activeId) ? activeId : surviving[0].id
         const awake = surviving.map((tab) => (tab.id === nextActiveId ? { ...tab, isDormant: false } : tab))
         normalTabsRef.current = awake
@@ -531,7 +536,7 @@ export function TabsProvider({
       if (closingTabs.length === 0) return
 
       const remainingTabs = currentTabs.filter((tab) => !closingIdSet.has(tab.id))
-      const fallbackTab = remainingTabs.length === 0 ? createLaunchpadFallbackTab() : null
+      const fallbackTab = remainingTabs.length === 0 ? createChatTab() : null
 
       const currentActiveId = activeTabIdRef.current
       let newActiveId = currentActiveId
@@ -581,6 +586,20 @@ export function TabsProvider({
     (url: string, options: OpenTabOptions = {}) => {
       const { forceNew = false, title, type = 'route', id, icon, metadata, isPinned, position } = options
 
+      if (includePinnedTabs && type === 'route' && parseAppRouteUrl(url)?.pathname === '/app/chat') {
+        const current = projectedTabsRef.current
+        const active = current.find((tab) => tab.id === activeTabIdRef.current)
+        const chat =
+          (active && routePathOfTab(active) === '/app/chat' ? active : undefined) ??
+          current.find((tab) => tab.url === url) ??
+          current.find((tab) => routePathOfTab(tab) === '/app/chat')
+        if (chat) {
+          if (chat.url !== url) updateTab(chat.id, { url, title: title ?? getDefaultRouteTitle(url), icon, metadata })
+          setActiveTab(chat.id)
+          return chat.id
+        }
+      }
+
       if (!forceNew) {
         const existingTab = projectedTabsRef.current.find((t) => t.type === type && t.url === url)
         if (existingTab) {
@@ -604,7 +623,7 @@ export function TabsProvider({
       addTab(newTab, position)
       return newTab.id
     },
-    [addTab]
+    [addTab, includePinnedTabs, setActiveTab, updateTab]
   )
 
   /**
@@ -762,10 +781,7 @@ export function TabsProvider({
 
   return (
     <CloseConversationTabsContext value={closeConversationTabs}>
-      <TabsContext value={value}>
-        {children}
-        <AgentBrowserRuntimeHost />
-      </TabsContext>
+      <TabsContext value={value}>{children}</TabsContext>
     </CloseConversationTabsContext>
   )
 }

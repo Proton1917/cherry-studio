@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
 import { MockCacheUtils } from '@test-mocks/renderer/CacheService'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -31,10 +31,6 @@ vi.mock('@logger', () => ({
 vi.unmock('@cherrystudio/ui')
 vi.unmock('@data/hooks/useCache')
 
-vi.mock('@renderer/hooks/useAppUpdateState', () => ({
-  useAppUpdateState: () => ({ appUpdateState: updateState, updateAppUpdateState: vi.fn() })
-}))
-
 vi.mock('@renderer/services/mainWindowNavigation', () => ({
   openSettingsTab: mocks.openSettingsTab
 }))
@@ -44,12 +40,6 @@ vi.mock('@renderer/components/GlobalSearch/GlobalSearchPopup', () => ({
     show: mocks.showSearchPopup
   },
   preloadGlobalSearchPanel: vi.fn()
-}))
-
-vi.mock('@renderer/components/UpdateDialogPopup', () => ({
-  default: {
-    show: mocks.showUpdatePopup
-  }
 }))
 
 vi.mock('@renderer/components/command', () => ({
@@ -72,7 +62,7 @@ vi.mock('../../WindowControls', () => ({
   WindowControls: () => null
 }))
 
-import { AppUpdateButton, ShellTabBarActions } from '../ShellTabBarActions'
+import { ShellTabBarActions } from '../ShellTabBarActions'
 
 afterEach(() => {
   cleanup()
@@ -98,44 +88,7 @@ describe('ShellTabBarActions', () => {
     expect(mocks.showSearchPopup).toHaveBeenCalledTimes(1)
   })
 
-  it('shows a ready update and opens its dialog directly', async () => {
-    const user = userEvent.setup()
-    updateState.available = true
-    updateState.downloaded = true
-    updateState.info = { version: '2.0.0' }
-
-    render(<AppUpdateButton />)
-
-    const updateButton = screen.getByRole('button', { name: 'Found new version' })
-
-    await user.click(updateButton)
-
-    await waitFor(() => {
-      expect(mocks.showUpdatePopup).toHaveBeenCalledWith({ releaseInfo: updateState.info })
-    })
-  })
-
-  it('keeps the update action hidden until the update is ready to install', () => {
-    updateState.available = true
-    updateState.info = { version: '2.0.0' }
-
-    render(<AppUpdateButton />)
-
-    expect(screen.queryByRole('button', { name: 'Found new version' })).not.toBeInTheDocument()
-  })
-
-  it('keeps the ready update out of the tab bar when the full sidebar owns it', () => {
-    cacheService.setPersist('ui.sidebar.width', 180)
-    updateState.available = true
-    updateState.downloaded = true
-    updateState.info = { version: '2.0.0' }
-
-    render(<ShellTabBarActions />)
-
-    expect(screen.queryByRole('button', { name: 'Found new version' })).not.toBeInTheDocument()
-  })
-
-  it('opens settings from the right action area when the sidebar is hidden', async () => {
+  it('opens settings directly from the action area', async () => {
     cacheService.setPersist('ui.sidebar.width', 0)
     const user = userEvent.setup()
     render(<ShellTabBarActions />)

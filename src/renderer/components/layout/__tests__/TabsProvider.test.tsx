@@ -660,10 +660,7 @@ describe('TabsProvider', () => {
     expect(persisted).toEqual([{ ...PINNED_FILES_TAB, isDormant: true }])
   })
 
-  // Reviewer B7: OpenClaw's sidebar entry + /app/openclaw route were removed (folded into Code), so a
-  // persisted OpenClaw pin must be redirected to /app/code on restore instead of resurrecting a dead
-  // route — and the reconciled list written back to the cache.
-  it('redirects a persisted OpenClaw pinned tab to the Code page on restore', async () => {
+  it('drops a retired agent pin while restoring files and chat', async () => {
     pinnedTabsValue = [PINNED_OPENCLAW_TAB, PINNED_FILES_TAB]
 
     render(
@@ -672,13 +669,12 @@ describe('TabsProvider', () => {
       </TabsProvider>
     )
 
-    expect(screen.getByTestId('tab-urls')).toHaveTextContent('/app/code,/app/files,/app/chat')
+    expect(screen.getByTestId('tab-urls')).toHaveTextContent('/app/files,/app/chat')
     const persisted = setPinnedTabsMock.mock.calls.reduce<Tab[]>(
       (current, [action]) => (typeof action === 'function' ? action(current) : action),
       pinnedTabsValue
     )
     expect(persisted).toEqual([
-      { ...PINNED_OPENCLAW_TAB, url: '/app/code', title: '/app/code', isDormant: true },
       { ...PINNED_FILES_TAB, isDormant: true }
     ])
   })
@@ -830,15 +826,15 @@ describe('TabsProvider', () => {
     expect(next.find((tab) => tab.id === 'files')?.isDormant).toBe(false)
   })
 
-  it('opens launchpad when closing the only tab', async () => {
+  it('opens chat when closing the only tab', async () => {
     render(
       <TabsProvider initialDefaultTab={HOME_TAB} includePinnedTabs={false}>
         <CloseTabOnMount tabId="home" />
       </TabsProvider>
     )
 
-    await waitFor(() => expect(screen.getByTestId('tab-urls')).toHaveTextContent('/app/launchpad'))
-    expect(screen.getByTestId('tab-titles')).toHaveTextContent('Launchpad')
+    await waitFor(() => expect(screen.getByTestId('tab-urls')).toHaveTextContent('/app/chat'))
+    expect(screen.getByTestId('tab-titles')).toHaveTextContent('Chat')
     expect(screen.getByTestId('active-tab-id')).not.toHaveTextContent('home')
   })
 
@@ -880,11 +876,11 @@ describe('TabsProvider', () => {
 
 describe('TabsProvider session restore', () => {
   it('drops transient mini-app tabs whose in-memory descriptor disappears on restart', async () => {
-    const codeTab: Tab = {
-      id: 'code',
+    const notesTab: Tab = {
+      id: 'notes',
       type: 'route',
-      url: '/app/code',
-      title: 'Code',
+      url: '/app/notes',
+      title: 'Notes',
       lastAccessTime: 1,
       isDormant: false
     }
@@ -897,7 +893,7 @@ describe('TabsProvider session restore', () => {
       lastAccessTime: 2,
       isDormant: false
     }
-    normalTabsValue = [codeTab, transientMiniAppTab]
+    normalTabsValue = [notesTab, transientMiniAppTab]
     activeTabIdValue = transientMiniAppTab.id
 
     render(
@@ -906,13 +902,13 @@ describe('TabsProvider session restore', () => {
       </TabsProvider>
     )
 
-    await waitFor(() => expect(screen.getByTestId('active')).toHaveTextContent(codeTab.id))
+    await waitFor(() => expect(screen.getByTestId('active')).toHaveTextContent(notesTab.id))
     expect(screen.getByTestId('session-ids')).not.toHaveTextContent(transientMiniAppTab.id)
   })
 
   it('restores the persisted session and keeps only the active tab awake', async () => {
     const tabA: Tab = { id: 'a', type: 'route', url: '/app/chat', title: '', lastAccessTime: 1, isDormant: false }
-    const tabB: Tab = { id: 'b', type: 'route', url: '/app/agents', title: '', lastAccessTime: 2, isDormant: false }
+    const tabB: Tab = { id: 'b', type: 'route', url: '/app/notes', title: '', lastAccessTime: 2, isDormant: false }
     normalTabsValue = [tabA, tabB]
     activeTabIdValue = 'b'
 
@@ -933,7 +929,7 @@ describe('TabsProvider session restore', () => {
     // Active id points at a tab that no longer exists in either the pinned or normal set. The
     // resolved active tab (first normal tab) must still be awake, or AppShell renders no TabRouter.
     const tabA: Tab = { id: 'a', type: 'route', url: '/app/chat', title: '', lastAccessTime: 1, isDormant: false }
-    const tabB: Tab = { id: 'b', type: 'route', url: '/app/agents', title: '', lastAccessTime: 2, isDormant: false }
+    const tabB: Tab = { id: 'b', type: 'route', url: '/app/notes', title: '', lastAccessTime: 2, isDormant: false }
     normalTabsValue = [tabA, tabB]
     activeTabIdValue = 'ghost'
 
@@ -1050,21 +1046,11 @@ describe('migratePinnedTabs', () => {
     expect(tabs).toEqual([PINNED_FILES_TAB])
   })
 
-  it('redirects an OpenClaw pin to the Code page and flags the change', () => {
-    const { tabs, changed } = migratePinnedTabs([PINNED_OPENCLAW_TAB, PINNED_FILES_TAB])
-    expect(changed).toBe(true)
-    expect(tabs).toEqual([{ ...PINNED_OPENCLAW_TAB, url: '/app/code', title: '/app/code' }, PINNED_FILES_TAB])
-  })
-
-  it('drops the OpenClaw pin instead of duplicating an existing Code pin', () => {
-    const { tabs, changed } = migratePinnedTabs([PINNED_CODE_TAB, PINNED_OPENCLAW_TAB])
-    expect(changed).toBe(true)
-    expect(tabs).toEqual([PINNED_CODE_TAB])
-  })
-
-  it('collapses two OpenClaw pins into a single Code pin', () => {
-    const { tabs } = migratePinnedTabs([PINNED_OPENCLAW_TAB, { ...PINNED_OPENCLAW_TAB, id: 'openclaw2' }])
-    expect(tabs).toEqual([{ ...PINNED_OPENCLAW_TAB, url: '/app/code', title: '/app/code' }])
+  it('removes former agent and code pins while preserving the file tab', () => {
+    expect(migratePinnedTabs([PINNED_OPENCLAW_TAB, PINNED_CODE_TAB, PINNED_FILES_TAB])).toEqual({
+      tabs: [PINNED_FILES_TAB],
+      changed: true
+    })
   })
 
   it('drops legacy library pins', () => {
@@ -1074,7 +1060,7 @@ describe('migratePinnedTabs', () => {
   })
 
   it('is a no-op when nothing needs migrating', () => {
-    const input = [PINNED_FILES_TAB, PINNED_CODE_TAB]
+    const input = [PINNED_FILES_TAB, { ...HOME_TAB, isPinned: true }]
     const { tabs, changed } = migratePinnedTabs(input)
     expect(changed).toBe(false)
     expect(tabs).toEqual(input)

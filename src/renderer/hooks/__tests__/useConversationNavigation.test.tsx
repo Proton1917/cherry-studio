@@ -39,7 +39,7 @@ beforeEach(() => {
 })
 
 describe('useConversationNavigation', () => {
-  it('openConversationTab opens a forceNew tab on the conversation url when none exists', () => {
+  it('opens the requested session URL', () => {
     const ctx = makeCtx([])
     ctx.openTab.mockReturnValue('new-agent-tab')
     tabsMock.ctx = ctx
@@ -47,41 +47,11 @@ describe('useConversationNavigation', () => {
 
     result.current.openConversationTab('s1', 'Session 1')
     expect(ctx.openTab).toHaveBeenCalledWith('/app/agents?sessionId=s1', {
-      forceNew: true,
       title: 'Session 1'
     })
     expect(tabsMock.emitResourceListReveal).not.toHaveBeenCalled()
   })
 
-  it('openConversationTab opens a new tab even when one exists', () => {
-    const ctx = makeCtx([{ id: 'tab-x', type: 'route', url: '/app/agents?sessionId=s1' }])
-    ctx.openTab.mockReturnValue('new-agent-tab')
-    tabsMock.ctx = ctx
-    const { result } = renderHook(() => useConversationNavigation('agents'))
-
-    result.current.openConversationTab('s1', 'Session 1')
-    expect(ctx.setActiveTab).not.toHaveBeenCalled()
-    expect(ctx.openTab).toHaveBeenCalledWith('/app/agents?sessionId=s1', {
-      forceNew: true,
-      title: 'Session 1'
-    })
-    expect(tabsMock.emitResourceListReveal).not.toHaveBeenCalled()
-  })
-
-  it('openConversationTab can force opening a duplicate tab even when one exists', () => {
-    const ctx = makeCtx([{ id: 'tab-x', type: 'route', url: '/app/agents?sessionId=s1' }])
-    ctx.openTab.mockReturnValue('duplicate-agent-tab')
-    tabsMock.ctx = ctx
-    const { result } = renderHook(() => useConversationNavigation('agents'))
-
-    result.current.openConversationTab('s1', 'Session 1', { forceNew: true })
-    expect(ctx.setActiveTab).not.toHaveBeenCalled()
-    expect(ctx.openTab).toHaveBeenCalledWith('/app/agents?sessionId=s1', {
-      forceNew: true,
-      title: 'Session 1'
-    })
-    expect(tabsMock.emitResourceListReveal).not.toHaveBeenCalled()
-  })
 
   it('openConversationTab builds the chat url from the topic key', () => {
     const ctx = makeCtx([])
@@ -90,7 +60,6 @@ describe('useConversationNavigation', () => {
 
     result.current.openConversationTab('t1', 'Topic 1')
     expect(ctx.openTab).toHaveBeenCalledWith('/app/chat?topicId=t1', {
-      forceNew: true,
       title: 'Topic 1'
     })
   })
@@ -134,7 +103,6 @@ describe('useConversationNavigation', () => {
     result.current.openConversation('s1', 'Session 1')
 
     expect(ctx.openTab).toHaveBeenCalledWith('/app/agents?sessionId=s1', {
-      forceNew: true,
       title: 'Session 1'
     })
   })

@@ -31,7 +31,7 @@ export interface HistoryRun {
   folds?: Runs<ToolFold>
 }
 export type HistorySection =
-  | { key: string; kind: 'process'; runs: Runs<HistoryRun>; hasUnsettledPart: boolean }
+  | { key: string; kind: 'process'; runs: Runs<HistoryRun>; hasUnsettledPart: boolean; reasoningOnly: boolean }
   | { key: string; kind: 'inline'; entry: AddressedEntry }
 
 export interface PartLayout {
@@ -86,7 +86,8 @@ const joinSections = (a?: Runs<HistorySection>, b?: Runs<HistorySection>) =>
       ? {
           ...left,
           runs: joinRuns(left.runs, right.runs, joinHistory)!,
-          hasUnsettledPart: left.hasUnsettledPart || right.hasUnsettledPart
+          hasUnsettledPart: left.hasUnsettledPart || right.hasUnsettledPart,
+          reasoningOnly: left.reasoningOnly && right.reasoningOnly
         }
       : undefined
   )
@@ -147,7 +148,7 @@ export function layoutPart(
   const process = kind === 'process'
   const section: HistorySection = keepInline
     ? { key, kind: 'inline', entry }
-    : { key, kind: 'process', runs: { first: run }, hasUnsettledPart }
+    : { key, kind: 'process', runs: { first: run }, hasUnsettledPart, reasoningOnly: part.type === 'reasoning' }
   return {
     history: process ? { first: section } : undefined,
     tailHistory: process ? undefined : { first: section },
