@@ -217,13 +217,6 @@ export type UseCacheSchema = {
   'message.streaming.block.${blockId}': any // MessageBlock
   'message.streaming.siblings_counter.${topicId}': number
   'message.streaming.chat_session.${topicId}': any // { chat: Chat<CherryUIMessage> } (renderer memory-only)
-  'message.ui.${messageId}': {
-    foldSelected?: boolean
-    foldSelectedBranchId?: string | null
-    multiModelMessageStyle?: string
-    useful?: boolean
-    disclosures?: Record<string, boolean>
-  }
 }
 
 export const DefaultUseCache: UseCacheSchema = {
@@ -309,7 +302,6 @@ export const DefaultUseCache: UseCacheSchema = {
   'message.streaming.block.${blockId}': null,
   'message.streaming.siblings_counter.${topicId}': 0,
   'message.streaming.chat_session.${topicId}': null,
-  'message.ui.${messageId}': {}
 }
 
 /**

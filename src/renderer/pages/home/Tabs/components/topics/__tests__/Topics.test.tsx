@@ -1866,33 +1866,6 @@ describe('Topics', () => {
     )
   })
 
-  it('opens a topic message page in a new app tab from the context menu', async () => {
-    const { getByText } = renderTopicList()
-
-    fireEvent.contextMenu(getByText('Gamma topic'))
-    const gammaMenu = getByText('Gamma topic').closest('[data-testid="context-menu"]')
-    const menuContent = gammaMenu?.querySelector('[data-testid="context-menu-content"]')
-    const animationFrameCallbacks: FrameRequestCallback[] = []
-    const requestAnimationFrameSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
-      animationFrameCallbacks.push(callback)
-      return animationFrameCallbacks.length
-    })
-
-    fireEvent.click(within(menuContent as HTMLElement).getByRole('button', { name: 'Open in new tab' }))
-
-    expect(tabsContextMocks.openTab).not.toHaveBeenCalled()
-
-    act(() => {
-      for (const callback of animationFrameCallbacks.splice(0)) {
-        callback(0)
-      }
-    })
-    expect(tabsContextMocks.openTab).toHaveBeenCalledWith('/app/chat?topicId=topic-c', {
-      forceNew: true,
-      title: 'Gamma topic'
-    })
-    requestAnimationFrameSpy.mockRestore()
-  })
 
   it('shows loading while exporting a right-clicked topic as an image without switching topics', async () => {
     const { getByText, setActiveTopic } = renderTopicList()

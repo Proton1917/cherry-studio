@@ -20,21 +20,6 @@ export const entries: SettingsSearchEntry[] = [
     aliases: ['auto start', '开机自启', '开机启动', '自启动']
   },
   {
-    anchorId: 'launch-totray',
-    titleKey: 'settings.launch.totray',
-    groupKey: 'settings.general.sections.startup'
-  },
-  {
-    anchorId: 'tray-show',
-    titleKey: 'settings.tray.show',
-    groupKey: 'settings.general.sections.startup'
-  },
-  {
-    anchorId: 'tray-onclose',
-    titleKey: 'settings.tray.onclose',
-    groupKey: 'settings.general.sections.startup'
-  },
-  {
     anchorId: 'prevent-sleep-when-busy',
     titleKey: 'settings.power.prevent_sleep_when_busy',
     groupKey: 'settings.general.sections.runtime'

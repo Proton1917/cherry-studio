@@ -54,7 +54,6 @@ import {
   useTopicMutations
 } from '@renderer/hooks/useTopic'
 import { useTopicStreamStatus } from '@renderer/hooks/useTopicStreamStatus'
-import { useWindowFrame } from '@renderer/hooks/useWindowFrame'
 import { useWindowScopedPersistCache } from '@renderer/hooks/useWindowScopedPersistCache'
 import { showImageActionFeedback } from '@renderer/services/imageActionFeedback'
 import {
@@ -198,7 +197,6 @@ export function Topics({
   clearActiveTopic,
   onNewTopic,
   onOpenHistoryRecords,
-  onLocalPermanentDeletePendingChange,
   onManageAssistants,
   onSetPanePosition,
   panePosition,
@@ -211,7 +209,6 @@ export function Topics({
   const isRightPanel = presentation === 'right-panel'
   const tabs = useOptionalTabsContext()
   const conversationNav = useConversationNavigation('assistants')
-  const isWindowFrame = useWindowFrame().mode === 'window'
   const groupNow = useCurrentDayStart()
 
   const { notesPath } = useNotesSettings()
@@ -369,7 +366,6 @@ export function Topics({
   const topicsRef = useRef(topics)
   const activeTopicRef = useRef(activeTopic)
   const activeTopicIdRef = useRef(activeTopic?.id ?? '')
-  const permanentDeleteLockRef = useRef(false)
   const assistantPermanentDeleteLockRef = useRef(false)
 
   useEffect(() => {
@@ -588,66 +584,6 @@ export function Topics({
     [clearActiveTopic, deleteTopicById, refreshTopics, restoreTopic, setActiveTopic, t]
   )
 
-  const handlePermanentDeleteTopic = useCallback(
-    async (topic: Topic) => {
-      if (permanentDeleteLockRef.current) return
-      permanentDeleteLockRef.current = true
-      try {
-        await permanentDeletePopup.show({
-          kind: 'conversation',
-          target: 'topic',
-          name: topic.name.trim() || t('chat.conversation.new'),
-          action: async () => {
-            const liveTopic = topicsRef.current.find((candidate) => candidate.id === topic.id)
-            if (liveTopic?.pinned) {
-              throw new Error(t('recycle_bin.delete.pinned'))
-            }
-            if (isTopicPermanentDeleteBusy(topic.id)) {
-              throw new Error(t('recycle_bin.delete.busy'))
-            }
-
-            const wasActiveAtStart = topic.id === activeTopicIdRef.current
-            const assistantTopicsBeforeDelete = topicsRef.current.filter(
-              (candidate) => candidate.assistantId === (liveTopic?.assistantId ?? topic.assistantId)
-            )
-            const replacement =
-              pickNeighbourAfterRemoval(assistantTopicsBeforeDelete, topic.id) ??
-              findLatestActive(topicsRef.current.filter((candidate) => candidate.id !== topic.id))
-
-            onLocalPermanentDeletePendingChange?.(topic.id)
-            try {
-              let outcome
-              try {
-                outcome = await deleteTopicById(topic.id, { permanent: true, targetState: 'active' })
-              } catch (err) {
-                logger.error('Failed to permanently delete topic', { topicId: topic.id, err })
-                throw new Error(permanentDeleteFailureMessage(err, t))
-              }
-
-              if (!outcome.deletedIds.includes(topic.id)) {
-                toast.info(t('recycle_bin.delete.stale'))
-                return
-              }
-
-              const currentActiveTopicId = activeTopicIdRef.current
-              const shouldReplaceSelection =
-                (!currentActiveTopicId && wasActiveAtStart) || currentActiveTopicId === topic.id
-              if (shouldReplaceSelection) {
-                if (replacement) setActiveTopic(replacement)
-                else clearActiveTopic()
-              }
-            } finally {
-              onLocalPermanentDeletePendingChange?.(null)
-            }
-          }
-        })
-      } finally {
-        permanentDeleteLockRef.current = false
-      }
-    },
-    [clearActiveTopic, deleteTopicById, onLocalPermanentDeletePendingChange, setActiveTopic, t]
-  )
-
   const handleClearMessages = useCallback((topic: Topic) => clearTopicMessages(topic.id), [clearTopicMessages])
 
   const handleAutoRename = useCallback(
@@ -837,12 +773,6 @@ export function Topics({
   const openAssistantEditor = useCallback((assistantId: string) => {
     setEditDialogTarget({ kind: 'assistant', id: assistantId })
   }, [])
-  const openTopicInNewTab = useCallback(
-    (topic: Topic) => {
-      conversationNav.openConversationTab(topic.id, topic.name, { forceNew: true })
-    },
-    [conversationNav]
-  )
   const openTopicInNewWindow = useCallback(
     (topic: Topic) => {
       conversationNav.openConversationWindow(topic.id, topic.name)
@@ -1553,10 +1483,6 @@ export function Topics({
       <TopicResourceList<Topic>
         active={dataEnabled}
         key={isRightPanel ? `topic-resource-panel:${assistantIdFilter ?? 'blank'}` : 'topic-resource-left-panel'}
-        permanentDelete={{
-          isItemEligible: (item) => !item.pinned && !isTopicPermanentDeleteBusy(item.id),
-          onDelete: handlePermanentDeleteTopic
-        }}
         onGroupHeaderDeletePermanently={deleteAssistantGroupPermanently}
         isGroupHeaderPermanentDeleteEligible={isAssistantGroupPermanentDeleteEligible}
         presentation={presentation}
@@ -1667,9 +1593,6 @@ export function Topics({
             onAutoRename={handleAutoRename}
             onClearMessages={handleClearMessages}
             onDeleteFromMenu={handleDeleteTopicFromMenu}
-            onDeletePermanently={handlePermanentDeleteTopic}
-            permanentDeleteShortcut={permanentDeleteShortcut}
-            onOpenInNewTab={tabs && !isWindowFrame ? openTopicInNewTab : undefined}
             onOpenInNewWindow={tabs ? openTopicInNewWindow : undefined}
             onMoveToAssistant={handleMoveTopicToAssistant}
             onPinTopic={handlePinTopic}

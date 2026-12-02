@@ -40,7 +40,6 @@ import type { ResourceListRevealPayload } from '@renderer/services/resourceListR
 import { toast } from '@renderer/services/toast'
 import type { AppRouter } from '@renderer/types/router'
 import type { Topic } from '@renderer/types/topic'
-import { getTopicAssistantDisplayGroupId } from '@renderer/utils/chat/topicsHelpers'
 import { formatErrorMessageWithPrefix } from '@renderer/utils/error'
 import { getDefaultRouteTitle } from '@renderer/utils/routeTitle'
 import { cn } from '@renderer/utils/style'
@@ -54,7 +53,6 @@ import {
 import { HomeTabRuntime } from './components/HomeTabRuntime'
 import { TopicRightPane } from './components/TopicRightPane'
 import { Topics } from './Tabs/components/topics'
-import HomeTabs from './Tabs/HomeTabs'
 import type { AddNewTopicPayload } from './types'
 
 const logger = loggerService.withContext('HomePage')
@@ -83,9 +81,8 @@ const HomePage: FC = () => {
   const [lastUsedAssistantId, setLastUsedAssistantId] = usePersistCache(LAST_USED_ASSISTANT_CACHE_KEY)
   const lastRecordedRecentTopicRef = useRef<string | undefined>(undefined)
   const [showSidebar, setShowSidebar] = usePreference('topic.tab.show')
-  const [topicDisplayMode, setTopicDisplayMode] = usePreference('topic.tab.display_mode')
   const [panePosition, setPanePosition] = usePreference('topic.tab.position')
-  const isClassicTopicLayout = topicDisplayMode === 'assistant'
+  const [leftTab, setLeftTab] = useState<'assistants' | 'topics'>('assistants')
   const [assistantPickerOpen, setAssistantPickerOpen] = useState(false)
 
   const routeSearch = chatRouteApi.useSearch<AppRouter>()
@@ -104,10 +101,9 @@ const HomePage: FC = () => {
     persistedPaneOpen: showSidebar,
     setPersistedPaneOpen: setShowSidebar
   })
-  const topicListPosition: ChatPanePosition =
-    !isWindowFrame && isClassicTopicLayout && panePosition === 'right' ? 'right' : 'left'
+  const topicListPosition: ChatPanePosition = !isWindowFrame && panePosition === 'right' ? 'right' : 'left'
   const [topicPaneOpen, setTopicPaneOpen] = useClassicLayoutRightPaneOpen('chat', {
-    enabled: isClassicTopicLayout,
+    enabled: true,
     defaultOpen: !isWindowFrame && panePosition === 'right'
   })
   // Shared full-topics list source plus exact latest/reusable lookups.
@@ -286,6 +282,7 @@ const HomePage: FC = () => {
     if (!visibleTopic?.id) return
     const requestId = topicRevealRequestIdRef.current + 1
     topicRevealRequestIdRef.current = requestId
+    setLeftTab('topics')
     setTopicRevealRequest({
       itemId: visibleTopic.id,
       requestId
@@ -308,13 +305,13 @@ const HomePage: FC = () => {
   // Start the managed model query before assistant details resolve; Chat shares the same SWR request.
   useModelById(visibleAssistant?.modelId)
   const topicResourcePaneCount = useMemo<ResourcePaneCountButtonProps | undefined>(() => {
-    if (!isClassicTopicLayout || topicListPosition !== 'right' || !visibleAssistantId) return undefined
+    if (topicListPosition !== 'right' || !visibleAssistantId) return undefined
 
     return {
       label: t('chat.topics.title'),
       count: allTopics.filter((topic) => topic.assistantId === visibleAssistantId).length
     }
-  }, [allTopics, isClassicTopicLayout, topicListPosition, t, visibleAssistantId])
+  }, [allTopics, topicListPosition, t, visibleAssistantId])
   const targetTopicId = activeTopicId ?? undefined
   const { locateMessageId, locateToEnd, requestLocate, clearLocate } = useConversationLocateRequest({
     navigationTabId: currentTabId ?? undefined,
@@ -561,6 +558,7 @@ const HomePage: FC = () => {
       setShellPaneOpen(true)
       if (messageId) requestLocate(topic.id, messageId)
       topicRevealRequestIdRef.current += 1
+      setLeftTab('topics')
       setTopicRevealRequest({
         clearFilters: true,
         clearQuery: true,
@@ -653,99 +651,81 @@ const HomePage: FC = () => {
     : null
   const setTopicListPosition = useCallback(
     async (position: ChatPanePosition) => {
-      await setTopicDisplayMode('assistant')
-      if (position === 'left') {
-        const activeAssistantGroupId = visibleTopic ? getTopicAssistantDisplayGroupId(visibleTopic) : undefined
-        const collapsedAssistantGroupIds = Array.from(
-          new Set(
-            allTopics.map(getTopicAssistantDisplayGroupId).filter((groupId) => groupId !== activeAssistantGroupId)
-          )
-        )
-        if (isWindowFrame) {
-          cacheService.set('ui.window.chat.topic.expansion.assistant', collapsedAssistantGroupIds)
-        } else {
-          cacheService.setPersist('ui.topic.expansion.assistant', collapsedAssistantGroupIds)
-        }
-      }
       await setPanePosition(position)
       setTopicPaneOpen(position === 'right', { force: true })
+      if (position === 'left') setLeftTab('topics')
       setShellPaneOpen(true)
     },
-    [allTopics, isWindowFrame, setPanePosition, setShellPaneOpen, setTopicDisplayMode, setTopicPaneOpen, visibleTopic]
+    [setPanePosition, setTopicPaneOpen, setShellPaneOpen]
   )
-  // Classic layout = entity rail + right topic panel; modern layout = one left navigation panel (HomeTabs).
-  const pane =
-    isClassicTopicLayout && topicListPosition === 'right' ? (
-      <AssistantResourceList
-        activeAssistantId={visibleAssistantId ?? null}
-        activeTopicId={visibleTopic?.id ?? null}
-        dataEnabled={shellPaneOpen}
-        assistantTopicsSource={assistantTopicsSource}
-        onAddAssistant={() => {
-          setAssistantPickerOpen(true)
-        }}
-        historyRecordsActive={historyRecordsActive}
-        onOpenHistoryRecords={isWindowFrame ? undefined : openHistoryRecords}
-        onSelectTopic={setActiveTopicAndCloseResourceView}
-        onClearActiveTopic={clearActiveTopicAndCloseResourceView}
-        onSelectedAssistantClick={() => {
-          closeSurface()
-          if (!topicPaneOpen) setTopicPaneUserOpenIntentSeq((seq) => seq + 1)
-          setTopicPaneOpen(!topicPaneOpen)
-        }}
-        onCreateTopic={handleCreateEmptyTopicForAssistant}
-        manageAssistantsActive={manageAssistantsActive}
-        onManageAssistants={onManageAssistants}
-        onActiveAssistantDeleted={handleActiveAssistantDeleted}
-      />
-    ) : (
-      <HomeTabs
-        activeTopic={visibleTopic}
-        dataEnabled={shellPaneOpen}
-        assistantTopicsSource={assistantTopicsSource}
-        onActiveAssistantDeleted={handleActiveAssistantDeleted}
-        onAddAssistant={() => {
-          setAssistantPickerOpen(true)
-        }}
-        clearActiveTopic={clearActiveTopicAndCloseResourceView}
-        setActiveTopic={setActiveTopicAndCloseResourceView}
-        onNewTopic={handleCreateEmptyTopic}
-        historyRecordsActive={historyRecordsActive}
-        onOpenHistoryRecords={isWindowFrame ? undefined : openHistoryRecords}
-        onLocalPermanentDeletePendingChange={onLocalPermanentDeletePendingChange}
-        revealRequest={topicRevealRequest}
-        manageAssistantsActive={manageAssistantsActive}
-        onManageAssistants={onManageAssistants}
-        onSetPanePosition={isWindowFrame ? undefined : setTopicListPosition}
-        panePosition="left"
-      />
-    )
-  // In classic layout the topic list moves into the chat's right pane as a capability; the single page-level
-  // provider owns the RightPanel for both views so the rail and the right panel share its open/maximize
-  // state. New (sidebar) view passes a null config, leaving the pane as branch/trace only.
-  const resourcePane: ResourcePaneConfig | null =
-    isClassicTopicLayout && topicListPosition === 'right'
-      ? {
-          label: t('chat.topics.title'),
-          node: (
-            <Topics
-              assistantTopicsSource={assistantTopicsSource}
-              dataEnabled={topicPaneOpen}
-              presentation="right-panel"
-              activeTopic={visibleTopic}
-              assistantIdFilter={visibleAssistantId ?? null}
-              clearActiveTopic={clearActiveTopicAndCloseResourceView}
-              setActiveTopic={setActiveTopicAndCloseResourceView}
-              onNewTopic={handleCreateEmptyTopic}
-              onLocalPermanentDeletePendingChange={onLocalPermanentDeletePendingChange}
-              onSetPanePosition={setTopicListPosition}
-              panePosition="right"
-              revealRequest={topicRevealRequest}
-            />
-          )
+
+  const assistantList = (
+    <AssistantResourceList
+      activeAssistantId={visibleAssistantId ?? null}
+      activeTopicId={visibleTopic?.id ?? null}
+      dataEnabled={shellPaneOpen}
+      assistantTopicsSource={assistantTopicsSource}
+      onAddAssistant={() => {
+        setAssistantPickerOpen(true)
+      }}
+      historyRecordsActive={historyRecordsActive}
+      onOpenHistoryRecords={isWindowFrame ? undefined : openHistoryRecords}
+      onSelectTopic={setActiveTopicAndCloseResourceView}
+      onClearActiveTopic={clearActiveTopicAndCloseResourceView}
+      onSelectedAssistantClick={() => {
+        closeSurface()
+        if (topicListPosition === 'left') {
+          setLeftTab('topics')
+          return
         }
-      : null
-  const assistantPickerDialog = isClassicTopicLayout ? (
+        if (!topicPaneOpen) setTopicPaneUserOpenIntentSeq((seq) => seq + 1)
+        setTopicPaneOpen(!topicPaneOpen)
+      }}
+      onCreateTopic={handleCreateEmptyTopicForAssistant}
+      manageAssistantsActive={manageAssistantsActive}
+      onManageAssistants={onManageAssistants}
+      onActiveAssistantDeleted={handleActiveAssistantDeleted}
+    />
+  )
+  const topicList = (
+    <Topics
+      assistantTopicsSource={assistantTopicsSource}
+      dataEnabled={topicListPosition === 'right' ? topicPaneOpen : shellPaneOpen}
+      presentation="right-panel"
+      activeTopic={visibleTopic}
+      assistantIdFilter={visibleAssistantId ?? null}
+      clearActiveTopic={clearActiveTopicAndCloseResourceView}
+      setActiveTopic={setActiveTopicAndCloseResourceView}
+      onNewTopic={handleCreateEmptyTopic}
+      onLocalPermanentDeletePendingChange={onLocalPermanentDeletePendingChange}
+      onSetPanePosition={isWindowFrame ? undefined : setTopicListPosition}
+      panePosition={topicListPosition}
+      revealRequest={topicRevealRequest}
+    />
+  )
+  const pane =
+    topicListPosition === 'right' ? (
+      assistantList
+    ) : (
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="mx-2 flex shrink-0 gap-1 border-b border-border py-2">
+          {(['assistants', 'topics'] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              aria-pressed={leftTab === tab}
+              className={cn('flex-1 rounded-md py-1.5 text-sm hover:bg-accent', leftTab === tab && 'bg-accent')}
+              onClick={() => setLeftTab(tab)}>
+              {t(tab === 'assistants' ? 'assistants.abbr' : 'chat.input.reference_panel.topic.title')}
+            </button>
+          ))}
+        </div>
+        <div className="min-h-0 flex-1">{leftTab === 'assistants' ? assistantList : topicList}</div>
+      </div>
+    )
+  const resourcePane: ResourcePaneConfig | null =
+    topicListPosition === 'right' ? { label: t('chat.input.reference_panel.topic.title'), node: topicList } : null
+  const assistantPickerDialog = (
     <AssistantConversationPickerDialog
       open={assistantPickerOpen}
       onOpenChange={setAssistantPickerOpen}
@@ -753,7 +733,7 @@ const HomePage: FC = () => {
       assistantsLoading={isAssistantsLoading || isAssistantsRefreshing}
       onSelect={handleAssistantConversationSelect}
     />
-  ) : null
+  )
 
   const centerSurface = historyRecordsCenter ?? resourceCenter
 
@@ -770,7 +750,7 @@ const HomePage: FC = () => {
       traceId={visibleTopic?.traceId}
       present={!centerSurface}
       defaultOpen={topicPaneOpen}
-      onOpenChange={isClassicTopicLayout ? setTopicPaneOpen : undefined}
+      onOpenChange={setTopicPaneOpen}
       userOpenIntentSeq={topicPaneUserOpenIntentSeq}
       revealRequest={topicRevealRequest}>
       <HomeTabRuntime

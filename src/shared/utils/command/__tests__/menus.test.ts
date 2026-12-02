@@ -69,7 +69,6 @@ describe('MenuRegistry', () => {
 describe('resolveMenuPresentationMode', () => {
   it('keeps app and tray menus native', () => {
     expect(resolveMenuPresentationMode('app.menu', 'cherry')).toBe('native')
-    expect(resolveMenuPresentationMode('tray.menu', 'cherry')).toBe('native')
   })
 
   it('uses the preferred mode for renderer menu locations', () => {

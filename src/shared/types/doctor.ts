@@ -80,7 +80,6 @@ export type DoctorCheckScope = 'global' | 'any' | readonly [DoctorSubjectKey, ..
 export const DOCTOR_CHECK_IDS = [
   'install-architecture-match',
   'install-version-channel',
-  'install-update-available',
   'install-native-modules',
   'install-provider-registry-readable',
   'permission-screen-capture',
@@ -149,14 +148,6 @@ export const DOCTOR_CHECK_CATALOG = {
     fixes: [],
     details: ['mismatch'],
     requires: []
-  },
-  'install-update-available': {
-    domain: 'install',
-    tier: 'live',
-    scope: 'global',
-    fixes: [],
-    details: ['available', 'unsupported'],
-    requires: ['network-endpoint-update']
   },
   'install-native-modules': {
     domain: 'install',

@@ -31,7 +31,7 @@ export const resolveMenuPresentationMode = (
   location: MenuLocation,
   preferredMode: MenuPresentationMode
 ): MenuPresentationMode => {
-  if (location === 'app.menu' || location === 'tray.menu') {
+  if (location === 'app.menu') {
     return 'native'
   }
   return preferredMode

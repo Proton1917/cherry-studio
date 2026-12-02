@@ -60,7 +60,6 @@ describe('buildDoctorViewModel', () => {
       tier: 'live',
       selectedCheckIds: [
         'install-version-channel',
-        'install-update-available',
         'permission-screen-capture',
         'permission-accessibility',
         'network-online'
@@ -77,7 +76,6 @@ describe('buildDoctorViewModel', () => {
     expect(viewModel.rows.find((row) => row.id === 'provider-model-list')).toBeUndefined()
     expect(viewModel.rows.find((row) => row.id === 'network-model-endpoint')).toBeUndefined()
     expect(viewModel.rows.find((row) => row.id === 'install-version-channel')).toMatchObject({ status: 'pass' })
-    expect(viewModel.rows.find((row) => row.id === 'install-update-available')).toMatchObject({ status: 'pending' })
     expect(viewModel.activeCheckIds).toEqual(['permission-accessibility', 'network-online'])
     expect(viewModel.groups.find((group) => group.domain === 'permission')?.status).toBe('fail')
   })
@@ -97,7 +95,6 @@ describe('buildDoctorViewModel', () => {
 
     expect(viewModel.rows.map((row) => row.id)).toEqual(QUICK_CHECK_IDS)
     expect(viewModel.rows.every((row) => row.status === 'pending')).toBe(true)
-    expect(viewModel.rows.some((row) => row.id === 'install-update-available')).toBe(false)
     expect(viewModel.canCancel).toBe(true)
   })
 

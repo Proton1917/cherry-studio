@@ -1,6 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router'
-
-import ScheduledTasksPage from '@renderer/pages/agents/ScheduledTasksPage'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/app/scheduled-tasks')({
   validateSearch: (search: Record<string, unknown>): { taskId?: string; runId?: string; notificationId?: string } => ({
@@ -10,5 +8,7 @@ export const Route = createFileRoute('/app/scheduled-tasks')({
       : {}),
     ...(typeof search.runId === 'string' && search.runId.trim() ? { runId: search.runId } : {})
   }),
-  component: ScheduledTasksPage
+  beforeLoad: () => {
+    throw redirect({ to: '/app/chat', replace: true })
+  }
 })

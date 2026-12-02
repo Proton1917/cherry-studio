@@ -128,7 +128,7 @@ export class RegressionApp {
     return this.browser
   }
 
-  /** Set by cases that deliberately leave the window hidden (tray-only startup or close-to-tray). */
+  /** Set by cases that leave the window hidden. */
   windowHiddenExpected = false
   private recoveringWindow = false
 

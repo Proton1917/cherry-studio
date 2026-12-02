@@ -44,13 +44,9 @@ import type { Model } from '@shared/data/types/model'
 
 const QuickAssistantSettings: FC = () => {
   const [enableQuickAssistant, setEnableQuickAssistant] = usePreference('feature.quick_assistant.enabled')
-  const [clickTrayToShowQuickAssistant, setClickTrayToShowQuickAssistant] = usePreference(
-    'feature.quick_assistant.click_tray_to_show'
-  )
   const [readClipboardAtStartup, setReadClipboardAtStartup] = usePreference(
     'feature.quick_assistant.read_clipboard_at_startup'
   )
-  const [, setTray] = usePreference('app.tray.enabled')
   const [quickAssistantId, setQuickAssistantId] = usePreference('feature.quick_assistant.assistant_id')
 
   const { t } = useTranslation()
@@ -83,22 +79,13 @@ const QuickAssistantSettings: FC = () => {
 
     void (!enable && ipcApi.request('quick_assistant.close'))
 
-    if (enable && !clickTrayToShowQuickAssistant) {
+    if (enable) {
       toast.info({
         title: t('settings.quickAssistant.use_shortcut_to_show'),
         timeout: 4000,
         icon: <Info size={16} />
       })
     }
-
-    if (enable && clickTrayToShowQuickAssistant) {
-      void setTray(true)
-    }
-  }
-
-  const handleClickTrayToShowQuickAssistant = async (checked: boolean) => {
-    await setClickTrayToShowQuickAssistant(checked)
-    if (checked) void setTray(true)
   }
 
   const handleClickReadClipboardAtStartup = async (checked: boolean) => {
@@ -122,15 +109,6 @@ const QuickAssistantSettings: FC = () => {
           </SettingRowTitle>
           <Switch checked={enableQuickAssistant} onCheckedChange={handleEnableQuickAssistant} />
         </SettingRow>
-        {enableQuickAssistant && (
-          <>
-            <SettingDivider />
-            <SettingRow>
-              <SettingRowTitle>{t('settings.quickAssistant.click_tray_to_show')}</SettingRowTitle>
-              <Switch checked={clickTrayToShowQuickAssistant} onCheckedChange={handleClickTrayToShowQuickAssistant} />
-            </SettingRow>
-          </>
-        )}
         {enableQuickAssistant && (
           <>
             <SettingDivider />

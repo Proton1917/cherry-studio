@@ -25,10 +25,6 @@ vi.mock('@cherrystudio/ui', async (importOriginal) => {
   }
 })
 
-vi.mock('@renderer/pages/settings/ProviderSettings/ProviderSpecific/CherryInSettings', () => ({
-  default: () => <div>cherry-in-settings</div>
-}))
-
 vi.mock('../../ConnectionSettings/ProviderCustomHeaderDrawer', () => ({
   default: ({ providerId, open }: any) =>
     open ? <div data-testid="request-config-drawer" data-provider={providerId} /> : null

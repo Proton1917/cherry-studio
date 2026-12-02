@@ -298,14 +298,6 @@ export function getVisibleSidebarAppIds(values: readonly unknown[] | undefined):
   })
 }
 
-export function getSidebarDefaultLandingUrl(
-  values: readonly unknown[] | undefined,
-  defaultPaintingProvider: string
-): string {
-  const firstApp = getVisibleSidebarAppIds(values)[0]
-  return firstApp ? getSidebarMenuPath(firstApp, defaultPaintingProvider) : ''
-}
-
 export function addSidebarShortcut(
   values: readonly unknown[] | undefined,
   target: SidebarShortcutTarget,
@@ -387,68 +379,4 @@ export function isSidebarShortcutPinned(
 ): boolean {
   const id = createSidebarShortcutId(target)
   return getVisibleSidebarShortcutItems(values).some((item) => item.id === id)
-}
-
-// --- Launchpad app order --------------------------------------------------
-//
-// The launchpad orders its built-in app tiles through its own preference
-// (`ui.launchpad.app_order`), completely independent of the sidebar favorites
-// order. Mini app tiles are ordered by their global `orderKey` instead, so the
-// launchpad never reads or writes `ui.sidebar_shortcut`.
-
-/**
- * The ordered launchpad app ids. Stored order is filtered to valid app ids and
- * deduped; any app missing from storage (e.g. an empty default or a newly added
- * app) is appended in canonical order, so a partial or empty store still yields
- * every app exactly once.
- */
-export function getOrderedLaunchpadApps(stored: readonly string[] | undefined): SidebarAppId[] {
-  const seen = new Set<SidebarAppId>()
-  const ordered: SidebarAppId[] = []
-
-  for (const id of stored ?? []) {
-    if (isSidebarAppId(id) && !seen.has(id)) {
-      seen.add(id)
-      ordered.push(id)
-    }
-  }
-  for (const id of SIDEBAR_FAVORITE_ORDER) {
-    if (!seen.has(id)) {
-      seen.add(id)
-      if (id === 'marketplace' && ordered.includes('paintings')) {
-        ordered.splice(ordered.indexOf('paintings') + 1, 0, id)
-      } else {
-        ordered.push(id)
-      }
-    }
-  }
-
-  return ordered
-}
-
-/**
- * Reorder the launchpad app list to `orderedIds` (typically the rendered tile
- * order after a drag). Unknown ids are dropped and any app missing from the
- * requested order is kept at the end so a partial order never loses apps.
- */
-export function reorderLaunchpadApps(
-  stored: readonly string[] | undefined,
-  orderedIds: readonly string[]
-): SidebarAppId[] {
-  const current = getOrderedLaunchpadApps(stored)
-  const currentSet = new Set(current)
-  const seen = new Set<SidebarAppId>()
-  const next: SidebarAppId[] = []
-
-  for (const id of orderedIds) {
-    if (isSidebarAppId(id) && currentSet.has(id) && !seen.has(id)) {
-      seen.add(id)
-      next.push(id)
-    }
-  }
-  for (const id of current) {
-    if (!seen.has(id)) next.push(id)
-  }
-
-  return next
 }

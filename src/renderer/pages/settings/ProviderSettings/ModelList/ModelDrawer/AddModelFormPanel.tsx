@@ -93,6 +93,7 @@ export default function AddModelFormPanel({
   const [classification, setClassification] = useState(() => getInitialModelClassification())
   const [modelIdTouched, setModelIdTouched] = useState(false)
   const [endpointTypeTouched, setEndpointTypeTouched] = useState(false)
+  const [classificationTouched, setClassificationTouched] = useState(false)
   const [inputModalitiesTouched, setInputModalitiesTouched] = useState(false)
   const [showMoreSettings, setShowMoreSettings] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -112,6 +113,7 @@ export default function AddModelFormPanel({
     setClassification(getInitialModelClassification(prefill?.model))
     setModelIdTouched(false)
     setEndpointTypeTouched(false)
+    setClassificationTouched(false)
     setInputModalitiesTouched(false)
     setShowMoreSettings(false)
     setSubmitError(null)
@@ -172,6 +174,8 @@ export default function AddModelFormPanel({
         inputModalitiesTouched ||
         prefill?.model?.inputModalities !== undefined ||
         (submittedInputModalities?.length ?? 0) > 0
+      const useOpenRouterCapabilities =
+        providerId === 'openrouter' && modelPurpose === 'chat' && !classificationTouched && !prefill?.model
 
       await createModel({
         providerId,
@@ -184,7 +188,9 @@ export default function AddModelFormPanel({
             : mode === 'endpoint-types' && values.endpointTypes?.length
               ? [...values.endpointTypes]
               : undefined,
-        capabilities: submittedPurposeFields?.capabilities ?? classifiedCapabilities,
+        ...(useOpenRouterCapabilities
+          ? {}
+          : { capabilities: submittedPurposeFields?.capabilities ?? classifiedCapabilities }),
         ...(shouldSubmitInputModalities ? { inputModalities: submittedInputModalities } : {}),
         outputModalities: submittedPurposeFields?.outputModalities,
         ...(values.contextWindow !== null ? { contextWindow: values.contextWindow } : {}),
@@ -197,6 +203,7 @@ export default function AddModelFormPanel({
     [
       chatEndpointType,
       classification,
+      classificationTouched,
       createModel,
       mode,
       modelPurpose,
@@ -272,10 +279,12 @@ export default function AddModelFormPanel({
   }, [addSingleModel, formState, mode, onSuccess, t])
 
   const handlePrimaryTypeChange = useCallback((primaryType: ModelPrimaryType) => {
+    setClassificationTouched(true)
     setClassification((current) => ({ ...current, primaryType }))
   }, [])
 
   const handleCapabilityToggle = useCallback((capability: ModelCapabilityToggle) => {
+    setClassificationTouched(true)
     setClassification((current) => {
       const capabilities = new Set(current.capabilities)
       if (capabilities.has(capability)) {

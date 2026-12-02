@@ -130,12 +130,6 @@ export interface PreferenceSchemas {
     'app.spell_check.enabled': boolean
     // redux/settings/spellCheckLanguages
     'app.spell_check.languages': string[]
-    // redux/settings/tray
-    'app.tray.enabled': boolean
-    // redux/settings/trayOnClose
-    'app.tray.on_close': boolean
-    // redux/settings/launchToTray
-    'app.tray.on_launch': boolean
     // redux/settings/useSystemTitleBar
     'app.use_system_title_bar': boolean
     // dexieSettings/settings/image://avatar
@@ -504,8 +498,6 @@ export interface PreferenceSchemas {
     'feature.paintings.default_provider': string
     // redux/llm/quickAssistantId
     'feature.quick_assistant.assistant_id': string
-    // redux/settings/clickTrayToShowQuickAssistant
-    'feature.quick_assistant.click_tray_to_show': boolean
     // redux/settings/enableQuickAssistant
     'feature.quick_assistant.enabled': boolean
     // target-key-definitions/complex/complex
@@ -791,9 +783,6 @@ export const DefaultPreferences: PreferenceSchemas = {
     'app.proxy.url': '',
     'app.spell_check.enabled': false,
     'app.spell_check.languages': [],
-    'app.tray.enabled': true,
-    'app.tray.on_close': true,
-    'app.tray.on_launch': false,
     'app.use_system_title_bar': false,
     'app.user.avatar': '',
     'app.user.id': '',
@@ -978,7 +967,6 @@ export const DefaultPreferences: PreferenceSchemas = {
     'feature.paintings.default_model_id': null,
     'feature.paintings.default_provider': 'zhipu',
     'feature.quick_assistant.assistant_id': '',
-    'feature.quick_assistant.click_tray_to_show': false,
     'feature.quick_assistant.enabled': false,
     'feature.quick_assistant.model_id': null,
     'feature.quick_assistant.read_clipboard_at_startup': true,

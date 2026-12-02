@@ -78,7 +78,6 @@ export type MenuPresentationMode = 'native' | 'cherry'
 
 export type MenuLocation =
   | 'app.menu'
-  | 'tray.menu'
   | 'webcontents.context'
   | 'chat.input.toolbar'
   | 'chat.input.tools.context'

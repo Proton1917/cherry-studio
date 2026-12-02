@@ -8,17 +8,9 @@ export interface StartupState {
   visible: boolean
   dockVisible: boolean
   windows: { id: number; visible: boolean; minimized: boolean; route: string | null }[]
-  trays: {
-    destroyed: boolean
-    bounds: { x: number; y: number; width: number; height: number }
-    screenPoint: { x: number; y: number } | null
-  }[]
 }
 
-export async function inspectStartup(
-  app: RegressionApp,
-  action?: 'show' | 'quit' | 'tray-menu'
-): Promise<StartupState> {
+export async function inspectStartup(app: RegressionApp, action?: 'show' | 'quit'): Promise<StartupState> {
   const record = app.record
   const inspectorPort = Number(process.env.V8_INSPECTOR_PORT ?? MAIN_INSPECTOR_PORT)
   assertOwnedProcess(record, record.electronPid, 'electron')
@@ -55,26 +47,6 @@ export async function inspectStartup(
       socket.send(JSON.stringify({ id: requestId, method, params }))
     })
   try {
-    const trays = await request('Runtime.evaluate', {
-      expression: `(() => {
-          const application = Object.values(process.mainModule.require('node:module')._cache)
-            .map(module => module.exports?.application).find(candidate => candidate?.getPath)
-          const service = application.get('TrayService')
-          const tray = service.tray
-          if (${JSON.stringify(action)} === 'tray-menu') {
-            if (!tray || tray.isDestroyed() || !service.contextMenu) throw new Error('Owned tray menu is unavailable')
-            tray.popUpContextMenu(service.contextMenu)
-          }
-          if (!tray) return []
-          const destroyed = tray.isDestroyed()
-          const bounds = destroyed ? { x: 0, y: 0, width: 0, height: 0 } : tray.getBounds()
-          const point = { x: Math.round(bounds.x + bounds.width / 2), y: Math.round(bounds.y + bounds.height / 2) }
-          const screenPoint = destroyed ? null : process.platform === 'win32'
-            ? process.mainModule.require('electron').screen.dipToScreenPoint(point) : point
-          return [{ destroyed, bounds, screenPoint }]
-      })()`,
-      returnByValue: true
-    })
     const state = await request('Runtime.evaluate', {
       expression: `(() => {
         const { app, BrowserWindow } = process.mainModule.require('electron')
@@ -95,7 +67,7 @@ export async function inspectStartup(
       })()`,
       returnByValue: true
     })
-    return { ...state.result.value, trays: trays.result.value }
+    return state.result.value
   } finally {
     socket.close()
   }

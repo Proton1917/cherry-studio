@@ -1,5 +1,5 @@
 import dayjs from 'dayjs'
-import { FilePenLine, PinIcon } from 'lucide-react'
+import { Archive, FilePenLine, PinIcon } from 'lucide-react'
 import type { RefObject } from 'react'
 import { memo, useCallback, useMemo, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -94,8 +94,6 @@ interface TopicListBodyProps {
   onAutoRename: (topic: Topic) => Promise<void>
   onClearMessages: (topic: Topic) => void
   onDeleteFromMenu: (topic: Topic) => Promise<void>
-  onDeletePermanently: (topic: Topic) => Promise<void>
-  permanentDeleteShortcut: string
   onMoveToAssistant: (topic: Topic, assistantId: string) => void | Promise<void>
   onOpenInNewTab?: (topic: Topic) => void
   onOpenInNewWindow?: (topic: Topic) => void
@@ -124,8 +122,6 @@ export function TopicListBody(props: TopicListBodyProps) {
     onAutoRename,
     onClearMessages,
     onDeleteFromMenu,
-    onDeletePermanently,
-    permanentDeleteShortcut,
     onMoveToAssistant,
     onOpenInNewTab,
     onOpenInNewWindow,
@@ -149,8 +145,6 @@ export function TopicListBody(props: TopicListBodyProps) {
       onAutoRename,
       onClearMessages,
       onDeleteFromMenu,
-      onDeletePermanently,
-      permanentDeleteShortcut,
       onMoveToAssistant,
       onOpenInNewTab,
       onOpenInNewWindow,
@@ -171,8 +165,6 @@ export function TopicListBody(props: TopicListBodyProps) {
       onAutoRename,
       onClearMessages,
       onDeleteFromMenu,
-      onDeletePermanently,
-      permanentDeleteShortcut,
       onMoveToAssistant,
       onOpenInNewTab,
       onOpenInNewWindow,
@@ -234,8 +226,6 @@ const TopicRow = memo(function TopicRow({
   onAutoRename,
   onClearMessages,
   onDeleteFromMenu,
-  onDeletePermanently,
-  permanentDeleteShortcut,
   onMoveToAssistant,
   onOpenInNewTab,
   onOpenInNewWindow,
@@ -308,8 +298,6 @@ const TopicRow = memo(function TopicRow({
     onClearMessages,
     onCopyImage: (topic) => onRequestTopicImageAction('copy', topic),
     onDelete: onDeleteFromMenu,
-    onDeletePermanently,
-    permanentDeleteShortcut,
     onExportImage: (topic) => onRequestTopicImageAction('export', topic),
     onMoveToAssistant,
     onOpenInNewTab,
@@ -374,6 +362,19 @@ const TopicRow = memo(function TopicRow({
         <Kbd className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-muted-foreground">{shortcutHint}</Kbd>
       )}
       <ResourceList.ItemActions pinned={topic.pinned && showPinAction}>
+        {showPinAction && !topic.pinned && (
+          <Tooltip title={t('common.archive')} delay={350}>
+            <ResourceList.ItemAction
+              aria-label={t('common.archive')}
+              disabled={isArchiveBlocked}
+              onClick={(event) => {
+                event.stopPropagation()
+                void onDeleteFromMenu(topic)
+              }}>
+              <Archive size={14} />
+            </ResourceList.ItemAction>
+          </Tooltip>
+        )}
         {showPinAction && (
           <Tooltip title={topic.pinned ? t('chat.topics.unpin') : t('chat.topics.pin')} delay={500}>
             <ResourceList.ItemAction

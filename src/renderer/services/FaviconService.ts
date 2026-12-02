@@ -1,3 +1,5 @@
+import { LRUCache } from 'lru-cache'
+
 import { loggerService } from '@logger'
 
 const logger = loggerService.withContext('FaviconService')
@@ -16,7 +18,10 @@ const faviconUrlsFor = (hostname: string): string[] => [
 ]
 
 class FaviconService {
-  private resolvedSrcByHostname = new Map<string, string>()
+  private resolvedSrcByHostname = new LRUCache<string, string>({
+    max: 256,
+    ttl: RESOLVED_FAVICON_CACHE_DURATION
+  })
   private inflightByHostname = new Map<string, Promise<string>>()
 
   resolve(hostname: string): Promise<string> {
@@ -84,12 +89,13 @@ class FaviconService {
       if (!raw) return undefined
 
       const entry = JSON.parse(raw) as { src?: string; at?: number }
-      if (!entry.src || !entry.at || Date.now() - entry.at > RESOLVED_FAVICON_CACHE_DURATION) {
+      const ttl = entry.at ? RESOLVED_FAVICON_CACHE_DURATION - (Date.now() - entry.at) : 0
+      if (!entry.src || ttl <= 0) {
         localStorage.removeItem(cacheKey)
         return undefined
       }
 
-      this.resolvedSrcByHostname.set(hostname, entry.src)
+      this.resolvedSrcByHostname.set(hostname, entry.src, { ttl })
       return entry.src
     } catch {
       return undefined
