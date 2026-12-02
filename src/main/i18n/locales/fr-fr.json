@@ -332,19 +332,5 @@
   "skill.import.directory_missing_skill_md": "SKILL.md est introuvable dans le dossier sélectionné. Sélectionnez le dossier qui contient directement SKILL.md.",
   "skill.import.directory_not_found": "Le dossier sélectionné est indisponible. Sélectionnez un dossier existant et accessible qui contient directement SKILL.md.",
   "skill.import.invalid_zip_file": "Sélectionnez un fichier .zip. Une archive ZIP de compétence doit contenir SKILL.md à sa racine ou dans un sous-dossier.",
-  "skill.import.zip_missing_skill_md": "Aucune compétence installable n’a été trouvée. Une archive ZIP de compétence doit contenir SKILL.md à sa racine ou dans un sous-dossier.",
-  "tray.computer_use.active": "Contrôle en cours",
-  "tray.computer_use.all_apps": "Toutes les applications",
-  "tray.computer_use.allow": "Autoriser à nouveau le contrôle",
-  "tray.computer_use.entry": "{{app}} · {{task}} — {{status}}",
-  "tray.computer_use.opening": "Connexion en cours",
-  "tray.computer_use.stop": "Arrêter le contrôle",
-  "tray.computer_use.stop_all": "Arrêter tout contrôle du bureau",
-  "tray.computer_use.stopped": "Arrêté",
-  "tray.computer_use.stopping": "Arrêt en cours",
-  "tray.computer_use.title": "Contrôle du bureau",
-  "tray.computer_use.unconfirmed": "Nettoyage non confirmé",
-  "tray.quit": "Quitter",
-  "tray.show_quick_assistant": "Assistant Rapide",
-  "tray.show_window": "Afficher la fenêtre"
+  "skill.import.zip_missing_skill_md": "Aucune compétence installable n’a été trouvée. Une archive ZIP de compétence doit contenir SKILL.md à sa racine ou dans un sous-dossier."
 }

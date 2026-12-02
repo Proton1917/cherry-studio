@@ -332,19 +332,5 @@
   "skill.import.directory_missing_skill_md": "Nie znaleziono pliku SKILL.md w wybranym folderze. Wybierz folder, który bezpośrednio zawiera plik SKILL.md.",
   "skill.import.directory_not_found": "Wybrany folder jest niedostępny. Wybierz istniejący, dostępny folder, który bezpośrednio zawiera plik SKILL.md.",
   "skill.import.invalid_zip_file": "Wybierz plik .zip. Archiwum ZIP z umiejętnością musi zawierać plik SKILL.md w katalogu głównym lub w podkatalogu.",
-  "skill.import.zip_missing_skill_md": "Nie znaleziono instalowalnej umiejętności. Archiwum ZIP z umiejętnością musi zawierać plik SKILL.md w katalogu głównym lub w podkatalogu.",
-  "tray.computer_use.active": "Sterowanie aktywne",
-  "tray.computer_use.all_apps": "Wszystkie aplikacje",
-  "tray.computer_use.allow": "Zezwól ponownie na sterowanie",
-  "tray.computer_use.entry": "{{app}} · {{task}} — {{status}}",
-  "tray.computer_use.opening": "Łączenie",
-  "tray.computer_use.stop": "Zatrzymaj sterowanie",
-  "tray.computer_use.stop_all": "Zatrzymaj sterowanie całym pulpitem",
-  "tray.computer_use.stopped": "Zatrzymano",
-  "tray.computer_use.stopping": "Zatrzymywanie",
-  "tray.computer_use.title": "Sterowanie pulpitem",
-  "tray.computer_use.unconfirmed": "Czyszczenie niepotwierdzone",
-  "tray.quit": "Zakończ",
-  "tray.show_quick_assistant": "Szybki asystent",
-  "tray.show_window": "Pokaż okno"
+  "skill.import.zip_missing_skill_md": "Nie znaleziono instalowalnej umiejętności. Archiwum ZIP z umiejętnością musi zawierać plik SKILL.md w katalogu głównym lub w podkatalogu."
 }

@@ -332,19 +332,5 @@
   "skill.import.directory_missing_skill_md": "Không tìm thấy SKILL.md trong thư mục đã chọn. Hãy chọn thư mục chứa trực tiếp SKILL.md.",
   "skill.import.directory_not_found": "Không thể sử dụng thư mục đã chọn. Hãy chọn một thư mục tồn tại, có thể truy cập và chứa trực tiếp SKILL.md.",
   "skill.import.invalid_zip_file": "Hãy chọn tệp .zip. Tệp ZIP của kỹ năng phải chứa SKILL.md ở thư mục gốc hoặc trong một thư mục con.",
-  "skill.import.zip_missing_skill_md": "Không tìm thấy kỹ năng có thể cài đặt. Tệp ZIP của kỹ năng phải chứa SKILL.md ở thư mục gốc hoặc trong một thư mục con.",
-  "tray.computer_use.active": "Đang điều khiển",
-  "tray.computer_use.all_apps": "Tất cả ứng dụng",
-  "tray.computer_use.allow": "Cho phép điều khiển lại",
-  "tray.computer_use.entry": "{{app}} · {{task}} — {{status}}",
-  "tray.computer_use.opening": "Đang kết nối",
-  "tray.computer_use.stop": "Dừng điều khiển",
-  "tray.computer_use.stop_all": "Dừng mọi điều khiển máy tính",
-  "tray.computer_use.stopped": "Đã dừng",
-  "tray.computer_use.stopping": "Đang dừng",
-  "tray.computer_use.title": "Điều khiển máy tính",
-  "tray.computer_use.unconfirmed": "Chưa xác nhận giải phóng tài nguyên",
-  "tray.quit": "Thoát",
-  "tray.show_quick_assistant": "Trợ lý nhanh",
-  "tray.show_window": "Hiển thị cửa sổ"
+  "skill.import.zip_missing_skill_md": "Không tìm thấy kỹ năng có thể cài đặt. Tệp ZIP của kỹ năng phải chứa SKILL.md ở thư mục gốc hoặc trong một thư mục con."
 }

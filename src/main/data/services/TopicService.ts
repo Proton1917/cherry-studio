@@ -815,7 +815,8 @@ export class TopicService {
       sortBy === 'name' && !inTrash ? createNameComparator(query.sortLocale ?? getAppLanguage(), direction) : undefined
     const namePage = compareNames
       ? selectNamePage({
-          names: db.select({ id: topicTable.id, name: topicTable.name }).from(topicTable).where(topicFilter).all(),
+          client: db.$client,
+          names: db.select({ id: topicTable.id, name: topicTable.name }).from(topicTable).where(topicFilter),
           after: boundary && typeof boundary.key === 'string' ? { name: boundary.key, id: boundary.id } : undefined,
           compare: compareNames,
           limit: remaining + 1

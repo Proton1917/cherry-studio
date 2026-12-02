@@ -1024,13 +1024,13 @@ export class AgentSessionService {
       sortBy === 'name' ? createNameComparator(query.sortLocale ?? getAppLanguage(), direction) : undefined
     const namePage = compareNames
       ? selectNamePage({
+          client: db.$client,
           names: db
             .select({ id: sessionsTable.id, name: sessionsTable.name })
             .from(sessionsTable)
             .innerJoin(agentWorkspaceTable, eq(sessionsTable.workspaceId, agentWorkspaceTable.id))
             .leftJoin(agentsTable, and(eq(sessionsTable.agentId, agentsTable.id), isNull(agentsTable.deletedAt)))
-            .where(sessionFilter)
-            .all(),
+            .where(sessionFilter),
           after: boundary && typeof boundary.key === 'string' ? { name: boundary.key, id: boundary.id } : undefined,
           compare: compareNames,
           limit: remaining + 1

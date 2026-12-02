@@ -50,14 +50,5 @@ export const appHandlers: IpcHandlersFor<typeof appRequestSchemas> = {
     handleZoomFactor(BrowserWindow.getAllWindows(), delta, reset)
     return application.get('PreferenceService').get('app.zoom_factor')
   },
-  'app.data_reset.request': async () => requestDataReset(),
-  'app.updater.check_for_update': async () => {
-    await application.get('AppUpdaterService').checkForUpdates()
-  },
-  'app.updater.release_notes.get': async () => application.get('AppUpdaterService').getReleaseHistory(),
-  'app.updater.upgrade_notes.get': async ({ targetVersion }) =>
-    application.get('AppUpdaterService').getUpgradeReleaseNotes(targetVersion),
-  'app.updater.quit_and_install': async () => {
-    application.get('AppUpdaterService').quitAndInstall()
-  }
+  'app.data_reset.request': async () => requestDataReset()
 }

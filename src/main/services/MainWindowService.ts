@@ -43,7 +43,7 @@ const logger = loggerService.withContext('MainWindowService')
 
 // Create nativeImage for Linux window icon (required for Wayland)
 const linuxIcon = isLinux ? nativeImage.createFromPath(iconPath) : undefined
-// Matches the renderer's main tab bar height (AppShellTabBar `h-11`).
+// 与主窗口标题栏的 h-11 高度一致。
 const MAIN_TITLE_BAR_HEIGHT = 44
 
 @Injectable('MainWindowService')
@@ -63,12 +63,6 @@ export class MainWindowService extends BaseService {
   private lastRendererProcessCrashTime: number = 0
   private readonly agentDevPreviewRequestPolicy = new AgentDevPreviewRequestPolicy()
   private readonly agentHtmlArtifactRequestPolicy = new AgentHtmlArtifactRequestPolicy()
-  /**
-   * Armed only between onReady and the initial window's ready-to-show:
-   * launch-to-tray suppresses exactly one show — the process's first Main
-   * window. Runtime rebuilds (showMainWindow with init data) always show.
-   */
-  private suppressInitialLaunchShow = false
   private architectureWarningShown = false
 
   constructor() {
@@ -122,10 +116,6 @@ export class MainWindowService extends BaseService {
     this.registerDisposable(
       windowManager.onWindowDestroyedByType(WindowType.Main, () => {
         this.mainWindow = null
-        // Destroyed-before-ready leaves the launch flag armed; clear it so the
-        // next rebuild is not suppressed. Also drops tab delivery readiness
-        // (queue is kept — it flushes into the next ready renderer).
-        this.suppressInitialLaunchShow = false
         resetMainRendererTabAttachDelivery()
       })
     )
@@ -159,18 +149,6 @@ export class MainWindowService extends BaseService {
   }
 
   protected async onReady() {
-    // Mac: when launching into tray, suppress the Dock icon up-front by telling
-    // WindowManager that Main-type windows do not contribute to Dock visibility.
-    // WindowManager reads this override when the first Main window is created
-    // (in createWindow's trailing updateDockVisibility), so the Dock is hidden
-    // from the moment the app finishes launching.
-    const isLaunchToTray = application.get('PreferenceService').get('app.tray.on_launch')
-    if (isLaunchToTray) {
-      application.get('WindowManager').behavior.setMacShowInDockByType(WindowType.Main, false)
-      // Suppress only the process-launch window; runtime rebuilds must show.
-      this.suppressInitialLaunchShow = true
-    }
-
     // Dev-only: load DevTools extensions before the main window's page loads so
     // they attach to it. Fire-and-forget — a slow/failed install (React DevTools
     // may download on first run) must never delay window creation. No-op in prod.
@@ -299,11 +277,8 @@ export class MainWindowService extends BaseService {
   }
 
   private setupMainWindow(mainWindow: BrowserWindow) {
-    // Position/size are restored declaratively by WindowManager (rememberBounds);
-    // re-apply the saved maximized state here, on our own show schedule (tray
-    // launch defers it to first show — see setupMaximize).
     const saved = application.get('WindowManager').peekWindowBounds(WindowType.Main)
-    this.setupMaximize(mainWindow, saved?.isMaximized ?? false)
+    if (saved?.isMaximized) mainWindow.maximize()
     // Runs inside openMainWindow's open() call, so it sees the same preference value.
     if (this.usesTitleBarOverlay()) syncTitleBarOverlayWithTheme(mainWindow)
 
@@ -367,17 +342,6 @@ export class MainWindowService extends BaseService {
         application.forceExit(1)
       }
     })
-  }
-
-  private setupMaximize(mainWindow: BrowserWindow, isMaximized: boolean) {
-    if (isMaximized) {
-      // 如果是从托盘启动，则需要延迟最大化，否则显示的就不是重启前的最大化窗口了
-      application.get('PreferenceService').get('app.tray.on_launch')
-        ? mainWindow.once('show', () => {
-            mainWindow.maximize()
-          })
-        : mainWindow.maximize()
-    }
   }
 
   private setupHtmlArtifactPreviewSession() {
@@ -563,12 +527,7 @@ export class MainWindowService extends BaseService {
       const preferenceService = application.get('PreferenceService')
       mainWindow.webContents.setZoomFactor(preferenceService.get('app.zoom_factor'))
 
-      // showMode is 'manual' for the main window — first show is owned here.
-      // Launch-to-tray suppresses only the process's initial window (armed in
-      // onReady, consumed once); runtime rebuilds must always become visible.
-      const suppressShow = this.suppressInitialLaunchShow
-      this.suppressInitialLaunchShow = false
-      if (!suppressShow) mainWindow.show()
+      mainWindow.show()
     })
 
     // Workaround for electron#10572: zoom factor resets to the cached value when
@@ -582,18 +541,6 @@ export class MainWindowService extends BaseService {
     mainWindow.on('restore', () => {
       mainWindow.webContents.setZoomFactor(application.get('PreferenceService').get('app.zoom_factor'))
     })
-
-    // Repair Windows tray appearance on show/restore paths that bypass showMainWindow.
-    if (isWin) {
-      const restoreOpacity = () => {
-        if (!mainWindow.isDestroyed()) {
-          mainWindow.setOpacity(1)
-          mainWindow.setSkipTaskbar(false)
-        }
-      }
-      mainWindow.on('restore', restoreOpacity)
-      mainWindow.on('show', restoreOpacity)
-    }
 
     // `will-resize` only fires on Win & Mac; Linux uses `resize` instead (which
     // can cause UI flicker but is the only available signal).
@@ -760,44 +707,14 @@ export class MainWindowService extends BaseService {
         return
       }
 
-      // 托盘及关闭行为设置
-      const preferenceService = application.get('PreferenceService')
-      const isShowTray = preferenceService.get('app.tray.enabled')
-      const isTrayOnClose = preferenceService.get('app.tray.on_close')
-
-      // Windows或Linux未开启托盘、设置了直接关闭或托盘不可用时，直接退出
       if (isWin || isLinux) {
-        if (!isShowTray || (isShowTray && !isTrayOnClose) || application.get('TrayService').isActivated !== true) {
-          event.preventDefault()
-          // Let Electron finish cancelling this close before starting a new quit attempt.
-          setImmediate(() => application.quit())
-          return
-        }
+        event.preventDefault()
+        setImmediate(() => application.quit())
+        return
       }
-
-      /**
-       * 上述逻辑以下:
-       * win/linux: 是"开启托盘+设置关闭时最小化到托盘"的情况
-       * mac: 任何情况都会到这里，因此需要单独处理mac
-       */
 
       if (!mainWindow.isFullScreen()) {
         event.preventDefault()
-      }
-
-      // macOS close-to-tray: opt Main windows out of Dock contribution BEFORE hiding.
-      // This tells WindowManager "the app is now in tray mode" so the Dock icon goes
-      // away too. Unlike the previous hard-coded app.dock?.hide(), this cooperates
-      // with multi-window scenarios: if a SubWindow (or any other Dock-contributing
-      // window) is still alive, it will keep the Dock visible. The override is lifted
-      // in showMainWindow/toggleMainWindow when the user brings Main back.
-      if (isMac && isTrayOnClose) {
-        application.get('WindowManager').behavior.setMacShowInDockByType(WindowType.Main, false)
-      }
-
-      if (isWin) {
-        this.hideToTrayOnWindows(mainWindow)
-        return
       }
 
       mainWindow.hide()
@@ -806,18 +723,8 @@ export class MainWindowService extends BaseService {
   }
 
   public showMainWindow(initData?: MainWindowInitData) {
-    // Lift any close-to-tray override so the Dock icon reappears as the user
-    // brings the main window back. Idempotent when the app is not currently
-    // in tray mode — WM deduplicates via its dockShouldBeVisible flag.
-    application.get('WindowManager').behavior.setMacShowInDockByType(WindowType.Main, true)
-
     const mainWindow = this.mainWindow
     if (mainWindow && !mainWindow.isDestroyed()) {
-      // Repair tray appearance before exposing the window; listeners cover out-of-band restores.
-      if (isWin) {
-        mainWindow.setOpacity(1)
-        mainWindow.setSkipTaskbar(false)
-      }
       if (mainWindow.isMinimized()) {
         mainWindow.restore()
         if (isWin) mainWindow.show()
@@ -831,15 +738,12 @@ export class MainWindowService extends BaseService {
        * [Linux] Special handling for window activation
        * When the window is visible but covered by other windows, simply calling show() and focus()
        * is not enough to bring it to the front. We need to hide it first, then show it again.
-       * This mimics the "close to tray and reopen" behavior which works correctly.
        * X11 only: on Wayland hide() destroys the xdg_toplevel and the re-created one is
        * denied activation, so the window ends up buried; plain show()+focus() works there.
        */
       if (isLinux && !isLinuxWayland && mainWindow.isVisible() && !mainWindow.isFocused()) {
         mainWindow.hide()
         setImmediate(() => {
-          // Re-check through the field — the window may have been destroyed
-          // between hide() and this tick (e.g. user quit via tray).
           const w = this.mainWindow
           if (w && !w.isDestroyed()) {
             w.show()
@@ -889,27 +793,13 @@ export class MainWindowService extends BaseService {
 
   public toggleMainWindow() {
     const mainWindow = this.mainWindow
-    // should not toggle main window when in full screen
-    // but if the main window is close to tray when it's in full screen, we can show it again
-    // (it's a bug in macos, because we can close the window when it's in full screen, and the state will be remained)
     if (mainWindow?.isFullScreen() && mainWindow?.isVisible()) {
       return
     }
 
-    // isVisible() true for minimized; focus() can't restore it (opacity 0 on Windows) — treat as hidden.
     if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized()) {
       if (mainWindow.isFocused()) {
-        // Same pattern as the close handler when the user opted into tray-close:
-        // tell WM to stop counting Main toward Dock visibility BEFORE hiding.
-        if (isMac && application.get('PreferenceService').get('app.tray.on_close')) {
-          application.get('WindowManager').behavior.setMacShowInDockByType(WindowType.Main, false)
-        }
-
-        if (isWin) {
-          this.hideToTrayOnWindows(mainWindow)
-        } else {
-          mainWindow.hide()
-        }
+        mainWindow.hide()
       } else {
         mainWindow.focus()
       }
@@ -917,15 +807,6 @@ export class MainWindowService extends BaseService {
     }
 
     this.showMainWindow()
-  }
-
-  private hideToTrayOnWindows(win: BrowserWindow) {
-    // Retain the minimize step used for Windows focus handoff (#14370).
-    // Hide afterward to remove native window visibility in tray mode.
-    win.setOpacity(0)
-    win.setSkipTaskbar(true)
-    win.minimize()
-    win.hide()
   }
 
   /**
@@ -946,9 +827,6 @@ export class MainWindowService extends BaseService {
         quoteTarget = `source window ${sourceWindow.id}`
         // The source window already has a composer mounted with the same App_QuoteToMain
         // listener, so sending here inserts the quote into that window.
-        // Deliberately no Dock-visibility side effects: quoting into a detached
-        // window must not undo the user's close-to-tray choice (macOS keeps the
-        // Dock icon hidden while Main stays hidden; the tray still shows the app).
         sourceWindow.webContents.send(IpcChannel.App_QuoteToMain, text)
         return
       }
@@ -958,9 +836,6 @@ export class MainWindowService extends BaseService {
       const mainWindow = this.mainWindow
       if (mainWindow && !mainWindow.isDestroyed()) {
         setTimeout(() => {
-          // Re-check at fire time: the window can be destroyed during the 100ms
-          // gap (e.g. user quits via tray), and sending to destroyed webContents
-          // would throw outside the enclosing try/catch.
           if (!mainWindow.isDestroyed()) {
             mainWindow.webContents.send(IpcChannel.App_QuoteToMain, text)
           }

@@ -38,13 +38,8 @@ vi.mock('@main/core/platform', async (importOriginal) => ({
   }
 }))
 
-const {
-  installArchitectureMatch,
-  installNativeModules,
-  installUpdateAvailable,
-  installVersionChannel,
-  providerRegistryReadable
-} = await import('../install')
+const { installArchitectureMatch, installNativeModules, installVersionChannel, providerRegistryReadable } =
+  await import('../install')
 
 const setTranslated = (value: boolean | undefined) => {
   ;(app as { runningUnderARM64Translation?: boolean }).runningUnderARM64Translation = value
@@ -122,40 +117,7 @@ describe('install-version-channel', () => {
   })
 })
 
-describe('install-update-available', () => {
-  it('distinguishes unsupported updates from an up-to-date app', async () => {
-    services.queryUpdateAvailability.mockResolvedValue({ status: 'unsupported' })
-    await expect(installUpdateAvailable.run(ctx)).resolves.toMatchObject({
-      status: 'warn',
-      detail: { variant: 'unsupported' },
-      actions: [{ kind: 'navigate', target: '/settings/about' }]
-    })
-  })
-
-  it('propagates query failure for the engine to report an error', async () => {
-    services.queryUpdateAvailability.mockRejectedValue(new Error('query failed'))
-    await expect(installUpdateAvailable.run(ctx)).rejects.toThrow('query failed')
-  })
-
-  it('passes when the updater reports no newer release', async () => {
-    await expect(installUpdateAvailable.run(ctx)).resolves.toEqual({ status: 'pass' })
-  })
-
-  it('warns with the available version and an About settings action', async () => {
-    services.queryUpdateAvailability.mockResolvedValue({
-      currentVersion: '2.0.0',
-      status: 'available',
-      version: '2.1.0'
-    })
-
-    await expect(installUpdateAvailable.run(ctx)).resolves.toMatchObject({
-      status: 'warn',
-      attribution: 'user-fixable',
-      detail: { variant: 'available', params: { currentVersion: '2.0.0', availableVersion: '2.1.0' } },
-      actions: [{ kind: 'navigate', target: '/settings/about' }]
-    })
-  })
-})
+describe('install-update-available', () => {})
 
 describe('install-native-modules', () => {
   it('passes when the native capture backend loads', async () => {

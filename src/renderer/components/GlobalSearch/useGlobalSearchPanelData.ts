@@ -193,8 +193,7 @@ export function useGlobalSearchPanelData({
   const messageSearchSources = useMemo(() => getMessageSearchSources(messageSourceFilter), [messageSourceFilter])
   const shouldSearchTopicMessages =
     shouldShowGlobalMessagePreview || (isMessageSearchMode && messageSearchSources.includes('topic'))
-  const shouldSearchSessionMessages =
-    shouldShowGlobalMessagePreview || (isMessageSearchMode && messageSearchSources.includes('session'))
+  const shouldSearchSessionMessages = isMessageSearchMode && messageSearchSources.includes('session')
   const updatedAtFrom = useMemo(() => getUpdatedAtFromForTimeFilter(timeFilter), [timeFilter])
   const messageSearchLimit = shouldShowGlobalMessagePreview ? GLOBAL_SEARCH_MESSAGE_PREVIEW_LIMIT : 50
   const contentSearchSources = useMemo(

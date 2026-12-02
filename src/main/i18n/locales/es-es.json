@@ -332,19 +332,5 @@
   "skill.import.directory_missing_skill_md": "No se encontró SKILL.md en la carpeta seleccionada. Seleccione la carpeta que contiene directamente SKILL.md.",
   "skill.import.directory_not_found": "La carpeta seleccionada no está disponible. Seleccione una carpeta existente y accesible que contenga directamente SKILL.md.",
   "skill.import.invalid_zip_file": "Seleccione un archivo .zip. Un archivo ZIP de una habilidad debe contener SKILL.md en su raíz o en una subcarpeta.",
-  "skill.import.zip_missing_skill_md": "No se encontró ninguna habilidad que se pueda instalar. Un archivo ZIP de una habilidad debe contener SKILL.md en su raíz o en una subcarpeta.",
-  "tray.computer_use.active": "Controlando",
-  "tray.computer_use.all_apps": "Todas las aplicaciones",
-  "tray.computer_use.allow": "Permitir el control de nuevo",
-  "tray.computer_use.entry": "{{app}} · {{task}} — {{status}}",
-  "tray.computer_use.opening": "Conectando",
-  "tray.computer_use.stop": "Detener control",
-  "tray.computer_use.stop_all": "Detener todo el control del escritorio",
-  "tray.computer_use.stopped": "Detenido",
-  "tray.computer_use.stopping": "Deteniendo",
-  "tray.computer_use.title": "Control del escritorio",
-  "tray.computer_use.unconfirmed": "Limpieza sin confirmar",
-  "tray.quit": "Salir",
-  "tray.show_quick_assistant": "Asistente rápido",
-  "tray.show_window": "Mostrar ventana"
+  "skill.import.zip_missing_skill_md": "No se encontró ninguna habilidad que se pueda instalar. Un archivo ZIP de una habilidad debe contener SKILL.md en su raíz o en una subcarpeta."
 }

@@ -15,7 +15,6 @@ const {
   platformState,
   prefValues,
   prefChangeListeners,
-  trayServiceMock,
   applicationMock,
   getEdition,
   windowManagerMock,
@@ -40,9 +39,6 @@ const {
   })
   const platformState = { isMac: false, isWin: false, isLinux: false, isDev: false }
   const prefValues: Record<string, unknown> = {
-    'app.tray.enabled': false,
-    'app.tray.on_close': false,
-    'app.tray.on_launch': false,
     'app.zoom_factor': 1,
     'app.spell_check.enabled': false,
     'app.spell_check.languages': [],
@@ -54,11 +50,6 @@ const {
     getWindowId: vi.fn(),
     getWindowIdByWebContents: vi.fn(),
     getWindowType: vi.fn(),
-    // Mirrors the real shape: runtime behavior setters live on `wm.behavior`
-    // (see BehaviorController in src/main/core/window/behavior.ts).
-    behavior: {
-      setMacShowInDockByType: vi.fn()
-    },
     onWindowCreated: vi.fn<(listener: (event: { type: WindowType; window: MockBrowserWindow }) => void) => () => void>(
       () => vi.fn()
     ),
@@ -90,7 +81,6 @@ const {
     setSpellCheckerLanguages: vi.fn()
   }
   const prefChangeListeners: Array<() => void> = []
-  const trayServiceMock = { state: 'created', isActivated: false }
   const getEdition = vi.fn<() => 'cn' | 'global'>(() => 'global')
   const applicationMock = {
     isQuitting: false,
@@ -109,9 +99,6 @@ const {
           }
         }
       }
-      if (name === 'TrayService') {
-        return trayServiceMock
-      }
       if (name === 'WindowManager') {
         return windowManagerMock
       }
@@ -123,7 +110,6 @@ const {
     platformState,
     prefValues,
     prefChangeListeners,
-    trayServiceMock,
     applicationMock,
     getEdition,
     windowManagerMock,
@@ -314,19 +300,14 @@ describe('MainWindowService', () => {
     platformState.isWin = false
     platformState.isLinux = false
     platformState.isDev = false
-    prefValues['app.tray.enabled'] = false
-    prefValues['app.tray.on_close'] = false
     prefValues['app.spell_check.enabled'] = false
     prefValues['app.spell_check.languages'] = []
-    trayServiceMock.state = 'created'
-    trayServiceMock.isActivated = false
     prefChangeListeners.length = 0
     defaultSessionMock.setSpellCheckerEnabled.mockReset()
     defaultSessionMock.setSpellCheckerLanguages.mockReset()
     applicationMock.isQuitting = false
     applicationMock.quit.mockReset()
     applicationMock.forceExit.mockReset()
-    windowManagerMock.behavior.setMacShowInDockByType.mockReset()
     windowManagerMock.getWindowId.mockReset()
     windowManagerMock.getWindowIdByWebContents.mockReset()
     windowManagerMock.getWindowType.mockReset()
@@ -1052,16 +1033,9 @@ describe('MainWindowService', () => {
       expect(applicationMock.quit).not.toHaveBeenCalled()
     })
 
-    describe.each([
-      ['isWin', false],
-      ['isWin', true],
-      ['isLinux', false],
-      ['isLinux', true]
-    ] as const)('direct exit on %s with tray enabled=%s', (platform, trayEnabled) => {
+    describe.each(['isWin', 'isLinux'] as const)('direct exit on %s', (platform) => {
       beforeEach(() => {
         platformState[platform] = true
-        prefValues['app.tray.enabled'] = trayEnabled
-        prefValues['app.tray.on_close'] = false
         attachCloseListener(svc, win)
       })
 
@@ -1096,193 +1070,20 @@ describe('MainWindowService', () => {
       })
     })
 
-    it('preventDefaults and hides after minimizing on Win when tray + on_close are both enabled', () => {
-      platformState.isWin = true
-      prefValues['app.tray.enabled'] = true
-      prefValues['app.tray.on_close'] = true
-      trayServiceMock.state = 'ready'
-      trayServiceMock.isActivated = true
-      attachCloseListener(svc, win)
-      const event = makeCloseEvent()
-
-      win.emit('close', event)
-
-      expect(applicationMock.quit).not.toHaveBeenCalled()
-      expect(event.preventDefault).toHaveBeenCalledTimes(1)
-      expect(win.setOpacity).toHaveBeenCalledWith(0)
-      expect(win.setSkipTaskbar).toHaveBeenCalledWith(true)
-      expect(win.minimize).toHaveBeenCalledTimes(1)
-      expect(win.hide).toHaveBeenCalledTimes(1)
-      expect(win.setOpacity.mock.invocationCallOrder[0]).toBeLessThan(win.setSkipTaskbar.mock.invocationCallOrder[0])
-      expect(win.setSkipTaskbar.mock.invocationCallOrder[0]).toBeLessThan(win.minimize.mock.invocationCallOrder[0])
-      expect(win.minimize.mock.invocationCallOrder[0]).toBeLessThan(win.hide.mock.invocationCallOrder[0])
-      expect(win.show).not.toHaveBeenCalled()
-      expect(win.restore).not.toHaveBeenCalled()
-      expect(win.focus).not.toHaveBeenCalled()
-    })
-
-    it.each([
-      [false, true],
-      [true, false]
-    ])('quits on Windows with tray enabled=%s and on_close=%s despite an active tray', async (trayEnabled, onClose) => {
-      platformState.isWin = true
-      prefValues['app.tray.enabled'] = trayEnabled
-      prefValues['app.tray.on_close'] = onClose
-      trayServiceMock.state = 'ready'
-      trayServiceMock.isActivated = true
-      attachCloseListener(svc, win)
-      const event = makeCloseEvent()
-
-      win.emit('close', event)
-
-      expect(event.preventDefault).toHaveBeenCalledTimes(1)
-      expect(applicationMock.quit).not.toHaveBeenCalled()
-      await nextImmediate()
-      expect(applicationMock.quit).toHaveBeenCalledTimes(1)
-      expect(win.setOpacity).not.toHaveBeenCalled()
-      expect(win.setSkipTaskbar).not.toHaveBeenCalled()
-      expect(win.minimize).not.toHaveBeenCalled()
-      expect(win.hide).not.toHaveBeenCalled()
-    })
-
-    it.each([
-      ['Windows', 'ready'],
-      ['Windows', 'stopped'],
-      ['Windows', 'created'],
-      ['Windows', 'initializing'],
-      ['Windows', 'destroyed'],
-      ['Linux', 'ready'],
-      ['Linux', 'stopped'],
-      ['Linux', 'created'],
-      ['Linux', 'initializing'],
-      ['Linux', 'destroyed']
-    ])('quits on %s with an inactive tray in state %s', async (platform, state) => {
-      platformState.isWin = platform === 'Windows'
-      platformState.isLinux = platform === 'Linux'
-      prefValues['app.tray.enabled'] = true
-      prefValues['app.tray.on_close'] = true
-      trayServiceMock.state = state
-      trayServiceMock.isActivated = false
-      attachCloseListener(svc, win)
-      const event = makeCloseEvent()
-
-      win.emit('close', event)
-
-      expect(event.preventDefault).toHaveBeenCalledTimes(1)
-      expect(applicationMock.quit).not.toHaveBeenCalled()
-      await nextImmediate()
-      expect(applicationMock.quit).toHaveBeenCalledTimes(1)
-      expect(win.setOpacity).not.toHaveBeenCalled()
-      expect(win.setSkipTaskbar).not.toHaveBeenCalled()
-      expect(win.minimize).not.toHaveBeenCalled()
-      expect(win.hide).not.toHaveBeenCalled()
-    })
-
-    it('rechecks tray activation on each close', async () => {
-      platformState.isWin = true
-      prefValues['app.tray.enabled'] = true
-      prefValues['app.tray.on_close'] = true
-      trayServiceMock.state = 'ready'
-      trayServiceMock.isActivated = true
-      attachCloseListener(svc, win)
-      const firstEvent = makeCloseEvent()
-
-      win.emit('close', firstEvent)
-
-      expect(applicationMock.quit).not.toHaveBeenCalled()
-      expect(firstEvent.preventDefault).toHaveBeenCalledTimes(1)
-      expect(win.setOpacity).toHaveBeenCalledWith(0)
-      expect(win.setSkipTaskbar).toHaveBeenCalledWith(true)
-      expect(win.minimize).toHaveBeenCalledTimes(1)
-      expect(win.hide).toHaveBeenCalledTimes(1)
-      expect(win.setOpacity.mock.invocationCallOrder[0]).toBeLessThan(win.setSkipTaskbar.mock.invocationCallOrder[0])
-      expect(win.setSkipTaskbar.mock.invocationCallOrder[0]).toBeLessThan(win.minimize.mock.invocationCallOrder[0])
-      expect(win.minimize.mock.invocationCallOrder[0]).toBeLessThan(win.hide.mock.invocationCallOrder[0])
-      expect(win.show).not.toHaveBeenCalled()
-      expect(win.restore).not.toHaveBeenCalled()
-      expect(win.focus).not.toHaveBeenCalled()
-
-      ;(svc as any).mainWindow = win
-      svc.showMainWindow()
-      win.setOpacity.mockClear()
-      win.setSkipTaskbar.mockClear()
-      win.minimize.mockClear()
-      win.hide.mockClear()
-      trayServiceMock.state = 'stopped'
-      trayServiceMock.isActivated = false
-      const secondEvent = makeCloseEvent()
-
-      win.emit('close', secondEvent)
-
-      expect(secondEvent.preventDefault).toHaveBeenCalledTimes(1)
-      expect(applicationMock.quit).not.toHaveBeenCalled()
-      await nextImmediate()
-      expect(applicationMock.quit).toHaveBeenCalledTimes(1)
-      expect(win.setOpacity).not.toHaveBeenCalled()
-      expect(win.setSkipTaskbar).not.toHaveBeenCalled()
-      expect(win.minimize).not.toHaveBeenCalled()
-      expect(win.hide).not.toHaveBeenCalled()
-    })
-
-    it('exposes the window once per show across repeated Windows close-to-tray cycles', () => {
-      platformState.isWin = true
-      prefValues['app.tray.enabled'] = true
-      prefValues['app.tray.on_close'] = true
-      trayServiceMock.state = 'ready'
-      trayServiceMock.isActivated = true
-      ;(svc as any).mainWindow = win
-      attachCloseListener(svc, win)
-
-      for (let cycle = 1; cycle <= 2; cycle++) {
-        const event = makeCloseEvent()
-        win.emit('close', event)
-
-        expect(event.preventDefault).toHaveBeenCalledTimes(1)
-        expect(applicationMock.quit).not.toHaveBeenCalled()
-        expect(win.hide).toHaveBeenCalledTimes(cycle)
-        expect(win.minimize).toHaveBeenCalledTimes(cycle)
-        expect(win.show).toHaveBeenCalledTimes(cycle - 1)
-        expect(win.restore).toHaveBeenCalledTimes(cycle - 1)
-        expect(win.focus).toHaveBeenCalledTimes(cycle - 1)
-        win.isVisible.mockReturnValue(false)
-        win.isMinimized.mockReturnValue(true)
-
-        svc.showMainWindow()
-
-        expect(win.restore).toHaveBeenCalledTimes(cycle)
-        expect(win.show).toHaveBeenCalledTimes(cycle)
-        expect(win.focus).toHaveBeenCalledTimes(cycle)
-        expect(win.hide).toHaveBeenCalledTimes(cycle)
-        expect(win.minimize).toHaveBeenCalledTimes(cycle)
-        expect(win.hide.mock.invocationCallOrder[cycle - 1]).toBeLessThan(win.show.mock.invocationCallOrder[cycle - 1])
-        win.isVisible.mockReturnValue(true)
-        win.isMinimized.mockReturnValue(false)
-      }
-    })
-
     it('hides on macOS by default (system handles dock + relaunch)', () => {
       platformState.isMac = true
-      prefValues['app.tray.enabled'] = false
       attachCloseListener(svc, win)
       const event = makeCloseEvent()
 
       win.emit('close', event)
 
-      // No quit on macOS even with tray disabled — system follows the standard
-      // "close hides, app stays in Dock" pattern; quit is reserved for Cmd+Q.
       expect(applicationMock.quit).not.toHaveBeenCalled()
       expect(event.preventDefault).toHaveBeenCalledTimes(1)
       expect(win.hide).toHaveBeenCalledTimes(1)
-      // Critical: must NOT suppress Dock on standard mac close. Previous regression
-      // hid the Dock icon along with the window, breaking macOS native semantics
-      // (Dock tracks app liveness, not window visibility).
-      expect(windowManagerMock.behavior.setMacShowInDockByType).not.toHaveBeenCalled()
     })
 
-    it('does not preventDefault when window is fullscreen on macOS+tray (lets native close exit fullscreen)', () => {
+    it('allows a fullscreen macOS window to close', () => {
       platformState.isMac = true
-      prefValues['app.tray.enabled'] = true
-      prefValues['app.tray.on_close'] = true
       win.isFullScreen.mockReturnValue(true)
       attachCloseListener(svc, win)
       const event = makeCloseEvent()
@@ -1292,42 +1093,6 @@ describe('MainWindowService', () => {
       expect(event.preventDefault).not.toHaveBeenCalled()
       // hide is still called — the native close path will tear down fullscreen first.
       expect(win.hide).toHaveBeenCalledTimes(1)
-    })
-
-    it('suppresses Main-type Dock contribution on macOS + tray on_close', () => {
-      platformState.isMac = true
-      prefValues['app.tray.enabled'] = true
-      prefValues['app.tray.on_close'] = true
-      attachCloseListener(svc, win)
-      const event = makeCloseEvent()
-
-      win.emit('close', event)
-
-      // wm.behavior.setMacShowInDockByType(Main, false) must be called BEFORE hide so the
-      // Dock update resolves to hidden before the window transition lands.
-      expect(windowManagerMock.behavior.setMacShowInDockByType).toHaveBeenCalledWith('main', false)
-      expect(event.preventDefault).toHaveBeenCalledTimes(1)
-      expect(win.hide).toHaveBeenCalledTimes(1)
-    })
-
-    it.each(['Windows', 'Linux'])('does not touch Dock override on %s tray close (Dock is macOS-only)', (platform) => {
-      platformState.isWin = platform === 'Windows'
-      platformState.isLinux = platform === 'Linux'
-      prefValues['app.tray.enabled'] = true
-      prefValues['app.tray.on_close'] = true
-      trayServiceMock.state = 'ready'
-      trayServiceMock.isActivated = true
-      attachCloseListener(svc, win)
-      const event = makeCloseEvent()
-
-      win.emit('close', event)
-
-      expect(applicationMock.quit).not.toHaveBeenCalled()
-      expect(event.preventDefault).toHaveBeenCalledTimes(1)
-      if (platform === 'Linux') {
-        expect(win.hide).toHaveBeenCalledTimes(1)
-      }
-      expect(windowManagerMock.behavior.setMacShowInDockByType).not.toHaveBeenCalled()
     })
   })
 
@@ -1350,34 +1115,12 @@ describe('MainWindowService', () => {
   })
 
   describe('toggleMainWindow', () => {
-    it('hides a focused visible main window even when tray-close is disabled', () => {
-      ;(svc as any).mainWindow = win
-      prefValues['app.tray.on_close'] = false
-
-      svc.toggleMainWindow()
-
-      expect(win.hide).toHaveBeenCalledTimes(1)
-      expect(windowManagerMock.behavior.setMacShowInDockByType).not.toHaveBeenCalled()
-    })
-
-    it('hides after minimizing a focused visible main window on Win even with tray-close disabled', () => {
-      platformState.isWin = true
+    it('hides a focused visible main window', () => {
       ;(svc as any).mainWindow = win
 
       svc.toggleMainWindow()
 
-      expect(applicationMock.quit).not.toHaveBeenCalled()
-      expect(win.setOpacity).toHaveBeenCalledWith(0)
-      expect(win.setSkipTaskbar).toHaveBeenCalledWith(true)
-      expect(win.minimize).toHaveBeenCalledTimes(1)
       expect(win.hide).toHaveBeenCalledTimes(1)
-      expect(win.setOpacity.mock.invocationCallOrder[0]).toBeLessThan(win.setSkipTaskbar.mock.invocationCallOrder[0])
-      expect(win.setSkipTaskbar.mock.invocationCallOrder[0]).toBeLessThan(win.minimize.mock.invocationCallOrder[0])
-      expect(win.minimize.mock.invocationCallOrder[0]).toBeLessThan(win.hide.mock.invocationCallOrder[0])
-      expect(win.show).not.toHaveBeenCalled()
-      expect(win.restore).not.toHaveBeenCalled()
-      expect(win.focus).not.toHaveBeenCalled()
-      expect(windowManagerMock.behavior.setMacShowInDockByType).not.toHaveBeenCalled()
     })
 
     it('focuses a visible unfocused main window instead of hiding it', () => {
@@ -1389,56 +1132,6 @@ describe('MainWindowService', () => {
       expect(win.focus).toHaveBeenCalledTimes(1)
       expect(win.hide).not.toHaveBeenCalled()
     })
-
-    it('keeps Dock suppression when hiding on macOS with tray-close enabled', () => {
-      platformState.isMac = true
-      prefValues['app.tray.on_close'] = true
-      ;(svc as any).mainWindow = win
-
-      svc.toggleMainWindow()
-
-      expect(windowManagerMock.behavior.setMacShowInDockByType).toHaveBeenCalledWith('main', false)
-      expect(win.hide).toHaveBeenCalledTimes(1)
-    })
-  })
-
-  describe('Windows tray appearance recovery', () => {
-    it.each(['restore', 'show'])('repairs appearance on %s events bypassing the service', (event) => {
-      platformState.isWin = true
-      ;(svc as any).setupWindowEvents(win)
-
-      win.emit(event)
-
-      expect(win.setOpacity).toHaveBeenCalledExactlyOnceWith(1)
-      expect(win.setSkipTaskbar).toHaveBeenCalledExactlyOnceWith(false)
-      expect(win.show).not.toHaveBeenCalled()
-      expect(win.restore).not.toHaveBeenCalled()
-      expect(win.focus).not.toHaveBeenCalled()
-    })
-
-    it.each(['restore', 'show'])('skips appearance repair on %s events from a destroyed window', (event) => {
-      platformState.isWin = true
-      ;(svc as any).setupWindowEvents(win)
-      win.isDestroyed.mockReturnValue(true)
-
-      win.emit(event)
-
-      expect(win.setOpacity).not.toHaveBeenCalled()
-      expect(win.setSkipTaskbar).not.toHaveBeenCalled()
-      expect(win.show).not.toHaveBeenCalled()
-      expect(win.restore).not.toHaveBeenCalled()
-      expect(win.focus).not.toHaveBeenCalled()
-    })
-
-    it('does not touch opacity off Windows', () => {
-      ;(svc as any).setupWindowEvents(win)
-
-      win.emit('restore')
-      win.emit('show')
-
-      expect(win.setOpacity).not.toHaveBeenCalled()
-      expect(win.setSkipTaskbar).not.toHaveBeenCalled()
-    })
   })
 
   describe.each(['showMainWindow', 'toggleMainWindow'] as const)('%s Windows recovery', (action) => {
@@ -1446,7 +1139,7 @@ describe('MainWindowService', () => {
       ['hidden + minimized', false, true],
       ['hidden + non-minimized', false, false],
       ['visible + minimized', true, true]
-    ] as const)('repairs appearance and exposes a %s window before focus', (_state, visible, minimized) => {
+    ] as const)('exposes a %s window before focus', (_state, visible, minimized) => {
       platformState.isWin = true
       ;(svc as any).mainWindow = win
       win.isVisible.mockReturnValue(visible)
@@ -1455,21 +1148,15 @@ describe('MainWindowService', () => {
 
       svc[action]()
 
-      expect(win.setOpacity).toHaveBeenCalledExactlyOnceWith(1)
-      expect(win.setSkipTaskbar).toHaveBeenCalledExactlyOnceWith(false)
       expect(win.show).toHaveBeenCalledTimes(1)
       expect(win.focus).toHaveBeenCalledTimes(1)
       expect(win.minimize).not.toHaveBeenCalled()
       expect(win.hide).not.toHaveBeenCalled()
       if (minimized) {
         expect(win.restore).toHaveBeenCalledTimes(1)
-        expect(win.setOpacity.mock.invocationCallOrder[0]).toBeLessThan(win.restore.mock.invocationCallOrder[0])
-        expect(win.setSkipTaskbar.mock.invocationCallOrder[0]).toBeLessThan(win.restore.mock.invocationCallOrder[0])
         expect(win.restore.mock.invocationCallOrder[0]).toBeLessThan(win.show.mock.invocationCallOrder[0])
       } else {
         expect(win.restore).not.toHaveBeenCalled()
-        expect(win.setOpacity.mock.invocationCallOrder[0]).toBeLessThan(win.show.mock.invocationCallOrder[0])
-        expect(win.setSkipTaskbar.mock.invocationCallOrder[0]).toBeLessThan(win.show.mock.invocationCallOrder[0])
       }
       expect(win.show.mock.invocationCallOrder[0]).toBeLessThan(win.focus.mock.invocationCallOrder[0])
     })
@@ -1563,80 +1250,16 @@ describe('MainWindowService', () => {
     })
   })
 
-  describe('launch-to-tray initial show suppression', () => {
-    const dockShowMock = (app.dock as NonNullable<typeof app.dock>).show
-    const tabAttachInitData = {
-      kind: 'tab-attach' as const,
-      tab: { id: 'tab-1', type: 'route' as const, url: '/app/chat', title: 'Chat' },
-      requestId: 1
-    }
-
-    // Boot the service the way the lifecycle container does: onInit registers
-    // the window callbacks, onReady arms the launch-to-tray flag and creates
-    // the initial window. The mocked WindowManager does not replay created
-    // events, so tests drive the captured callbacks manually.
-    async function bootWith(onLaunch: boolean) {
-      prefValues['app.tray.on_launch'] = onLaunch
+  describe('initial main window', () => {
+    it('shows the window when its contents are ready', async () => {
       await (svc as any).onInit()
       await (svc as any).onReady()
-      const created = (windowManagerMock.onWindowCreatedByType.mock.calls as any[])[0]?.[1]
-      const destroyed = (windowManagerMock.onWindowDestroyedByType.mock.calls as any[])[0]?.[1]
-      if (!created || !destroyed) throw new Error('window lifecycle callbacks not registered')
-      return { created, destroyed }
-    }
-
-    // Rebuild the main window the way showMainWindow does on cold start and
-    // replay the created callback so setupWindowEvents attaches `ready-to-show`.
-    function rebuildAndShow(svc: MainWindowService, created: (event: { window: MockBrowserWindow }) => void) {
-      ;(svc as any).mainWindow = null
-      svc.showMainWindow(tabAttachInitData)
-      const rebuilt = createMockWindow()
-      created({ window: rebuilt })
-      return rebuilt
-    }
-
-    it('hides the initial launch window ONCE when tray-on-launch is armed, then shows rebuilds', async () => {
-      platformState.isMac = true
-      const { created } = await bootWith(true)
-
-      // First window: created by onReady with launch-to-tray — stays hidden.
-      const initial = createMockWindow()
-      created({ window: initial })
-      initial.emit('ready-to-show')
-      expect(initial.show).not.toHaveBeenCalled()
-      expect(dockShowMock).not.toHaveBeenCalled()
-
-      // Runtime rebuild (tab attach cold path): must become visible even
-      // though app.tray.on_launch is still enabled.
-      const rebuilt = rebuildAndShow(svc, created)
-      rebuilt.emit('ready-to-show')
-      expect(rebuilt.show).toHaveBeenCalledTimes(1)
-      // WindowManager owns the Dock; showing it here would override a Dock hold.
-      expect(dockShowMock).not.toHaveBeenCalled()
-    })
-
-    it('shows the initial window when tray-on-launch is disabled', async () => {
-      platformState.isMac = true
-      const { created } = await bootWith(false)
+      const created = (windowManagerMock.onWindowCreatedByType.mock.calls as any[])[0][1]
 
       const initial = createMockWindow()
       created({ window: initial })
       initial.emit('ready-to-show')
       expect(initial.show).toHaveBeenCalledTimes(1)
-    })
-
-    it('clears the flag when the initial window is destroyed before ready-to-show', async () => {
-      platformState.isMac = true
-      const { created, destroyed } = await bootWith(true)
-
-      // Initial window destroyed before it ever became ready — the armed flag
-      // must not survive into the next window's ready-to-show.
-      created({ window: createMockWindow() })
-      destroyed()
-
-      const rebuilt = rebuildAndShow(svc, created)
-      rebuilt.emit('ready-to-show')
-      expect(rebuilt.show).toHaveBeenCalledTimes(1)
     })
   })
 
@@ -1708,41 +1331,6 @@ describe('MainWindowService', () => {
     })
   })
 
-  // Maximize restore stays consumer-side (WindowManager restores position/size
-  // declaratively; the service re-applies the maximized flag on its own show
-  // schedule because tray-on-launch must defer it to the first show).
-  describe('setupMaximize restore', () => {
-    const setupMaximize = (isMaximized: boolean) => (svc as any).setupMaximize(win, isMaximized)
-
-    it('maximizes immediately when restoring a maximized window on a normal launch', () => {
-      prefValues['app.tray.on_launch'] = false
-      setupMaximize(true)
-      expect(win.maximize).toHaveBeenCalledTimes(1)
-    })
-
-    it('defers maximize to first show when launching to tray', () => {
-      prefValues['app.tray.on_launch'] = true
-      setupMaximize(true)
-
-      // Not yet — the window is still hidden in the tray.
-      expect(win.maximize).not.toHaveBeenCalled()
-
-      win.emit('show')
-      expect(win.maximize).toHaveBeenCalledTimes(1)
-    })
-
-    it('does nothing when the saved state was not maximized', () => {
-      prefValues['app.tray.on_launch'] = false
-      setupMaximize(false)
-      win.emit('show')
-      expect(win.maximize).not.toHaveBeenCalled()
-    })
-  })
-
-  // The wiring itself: setupMainWindow must read the saved maximized flag back
-  // from WindowManager (bounds are restored declaratively by WM; the service only
-  // re-applies maximize). Tested via setupMainWindow (not setupMaximize directly)
-  // so a regression that read the wrong type or dropped the call would be caught.
   describe('setupMainWindow → maximize wiring', () => {
     beforeEach(() => {
       // Stub the other (heavy) setup steps so this isolates the read-back path.
@@ -1756,7 +1344,6 @@ describe('MainWindowService', () => {
       ]) {
         vi.spyOn(svc as any, m).mockImplementation(() => {})
       }
-      prefValues['app.tray.on_launch'] = false
     })
 
     it('reads the saved maximized flag from WindowManager and re-applies maximize', () => {
@@ -1801,7 +1388,6 @@ describe('MainWindowService', () => {
       ]) {
         vi.spyOn(svc as any, m).mockImplementation(() => {})
       }
-      prefValues['app.tray.on_launch'] = false
       windowManagerMock.peekWindowBounds.mockReturnValue(undefined)
     })
 

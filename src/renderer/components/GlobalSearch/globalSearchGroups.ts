@@ -91,7 +91,7 @@ export type GlobalSearchPanelGroup = {
 }
 
 const FILTER_TYPES: Record<GlobalSearchFilter, EntitySearchType[]> = {
-  all: ['topic', 'session', 'assistant', 'agent', 'knowledge-base'],
+  all: ['topic', 'assistant', 'knowledge-base'],
   topic: ['topic'],
   session: ['session'],
   assistant: ['assistant'],
@@ -101,7 +101,16 @@ const FILTER_TYPES: Record<GlobalSearchFilter, EntitySearchType[]> = {
 
 const INTERNAL_ROUTE_PREFIXES = ['/app/', '/settings']
 const COARSE_ENTITY_ROUTE_PATHS = new Set(['/app/chat', '/app/agents'])
-const LEGACY_ROUTE_PATHS = new Set(['/app/library'])
+const LEGACY_ROUTE_PATHS = new Set([
+  '/app/library',
+  '/app/launchpad',
+  '/app/agents',
+  '/app/marketplace',
+  '/app/translate',
+  '/app/code',
+  '/app/scheduled-tasks',
+  '/settings/local-agents'
+])
 
 export function getGlobalSearchTypes(filter: GlobalSearchFilter): EntitySearchType[] {
   return FILTER_TYPES[filter]
@@ -114,7 +123,7 @@ export function getMessageSearchSources(filter: GlobalMessageSearchSourceFilter)
     case 'session':
       return ['session']
     case 'all':
-      return ['topic', 'session']
+      return ['topic']
   }
 }
 
@@ -147,7 +156,7 @@ function getRoutePathname(url: string) {
 }
 
 function isLegacyRouteRecentEntry(entry: GlobalSearchRecentEntry) {
-  return entry.kind === 'route' && LEGACY_ROUTE_PATHS.has(getRoutePathname(entry.url))
+  return entry.kind === 'session' || (entry.kind === 'route' && LEGACY_ROUTE_PATHS.has(getRoutePathname(entry.url)))
 }
 
 export function sanitizeGlobalSearchRecentEntries(

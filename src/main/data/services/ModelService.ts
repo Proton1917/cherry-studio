@@ -525,10 +525,12 @@ class ModelService {
 
   private buildCreateValues(dto: CreateModelDto, registryData?: CreateModelRegistryData): NewUserModelInput {
     if (registryData?.providerModel) {
-      return {
-        ...dtoToNewUserModel({ ...registryData.providerModel, ...dto, presetModelId: undefined }),
-        reasoning: mergeUserReasoning(null, dto.reasoning)
-      }
+      const values = dtoToNewUserModel({ ...registryData.providerModel, ...dto, presetModelId: undefined })
+      const providerReasoning = values.capabilities?.includes(MODEL_CAPABILITY.REASONING)
+        ? registryData.providerModel.reasoning
+        : null
+      values.reasoning = mergeUserReasoning(providerReasoning, dto.reasoning)
+      return values
     }
     const presetModel = registryData?.presetModel ?? null
     const dtoValues = dtoToNewUserModel(dto)

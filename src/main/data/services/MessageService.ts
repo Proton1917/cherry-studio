@@ -595,27 +595,9 @@ export class MessageService {
       return { items: [], nextCursor: undefined, activeNodeId: null, assistantId: topic.assistantId, rootId }
     }
 
-    const pathIds = this.getPathIdsToNodeTx(db, nodeId, { topicId })
-
-    // Apply pagination on ids; only the returned page loads full rows.
-    let startIndex = 0
-    let endIndex = pathIds.length
-
-    if (cursor) {
-      const cursorIndex = pathIds.indexOf(cursor)
-      if (cursorIndex === -1) {
-        throw DataApiErrorFactory.notFound('Message (cursor)', cursor)
-      }
-      startIndex = Math.max(0, cursorIndex - limit)
-      endIndex = cursorIndex
-    } else {
-      startIndex = Math.max(0, pathIds.length - limit)
-    }
-
-    const paginatedPath = this.getRowsInOrderTx(db, pathIds.slice(startIndex, endIndex))
-
-    // Calculate nextCursor: if there are more historical messages
-    const nextCursor = startIndex > 0 ? pathIds[startIndex] : undefined
+    const page = this.getPathIdsToNodeTx(db, nodeId, { topicId, cursor, limit: limit + 1 })
+    const nextCursor = page.length > limit ? page[1] : undefined
+    const paginatedPath = this.getRowsInOrderTx(db, page.length > limit ? page.slice(1) : page)
 
     // Build result with optional siblings
     const result: BranchMessage[] = []
@@ -2205,9 +2187,9 @@ export class MessageService {
   getPathToNode(nodeId: string, options: { last?: number } = {}): Message[] {
     const db = application.get('DbService').getDb()
     this.getAddressableMessageRowTx(db, nodeId)
-    const ids = this.getPathIdsToNodeTx(db, nodeId)
-    const tail = options.last === undefined ? ids : ids.slice(Math.max(0, ids.length - options.last))
-    return this.getRowsInOrderTx(db, tail).map(rowToMessage)
+    if (options.last !== undefined && options.last <= 0) return []
+    const ids = this.getPathIdsToNodeTx(db, nodeId, { limit: options.last })
+    return this.getRowsInOrderTx(db, ids).map(rowToMessage)
   }
 
   /**
@@ -2220,42 +2202,31 @@ export class MessageService {
   }
 
   /** Root -> node path ids, without loading message rows. Same scoping as `getPathRowsToNodeTx`. */
-  private getPathIdsToNodeTx(tx: DbOrTx, nodeId: string, options: { topicId?: string } = {}): string[] {
-    // Raw CTE rows keep snake_case `parent_id`; they only feed this id walk, never rowToMessage.
-    // Rows come back in node → root order.
-    const ancestorRows = options.topicId
-      ? tx.all<{ id: string; parent_id: string | null }>(sql`
-          WITH RECURSIVE ancestors AS (
-            SELECT id, parent_id FROM message
-            WHERE id = ${nodeId} AND topic_id = ${options.topicId} AND deleted_at IS NULL
-            UNION ALL
-            SELECT m.id, m.parent_id FROM message m
-            INNER JOIN ancestors a ON m.id = a.parent_id
-            WHERE m.topic_id = ${options.topicId} AND m.deleted_at IS NULL
-          )
-          SELECT id, parent_id FROM ancestors
-        `)
-      : tx.all<{ id: string; parent_id: string | null }>(sql`
-          WITH RECURSIVE ancestors AS (
-            SELECT id, parent_id FROM message WHERE id = ${nodeId} AND deleted_at IS NULL
-            UNION ALL
-            SELECT m.id, m.parent_id FROM message m
-            INNER JOIN ancestors a ON m.id = a.parent_id
-            WHERE m.deleted_at IS NULL
-          )
-          SELECT id, parent_id FROM ancestors
-        `)
-
-    if (ancestorRows.length === 0) {
-      throw DataApiErrorFactory.notFound('Message', nodeId)
-    }
-
-    // root → node order, with the structural virtual root (the only parentId-null
-    // row) dropped: content paths start at the first-turn message, not the
-    // content-less root.
+  private getPathIdsToNodeTx(
+    tx: DbOrTx,
+    nodeId: string,
+    { topicId, cursor, limit }: { topicId?: string; cursor?: string; limit?: number } = {}
+  ): string[] {
+    const scope = topicId ? sql`AND m.topic_id = ${topicId}` : sql.empty()
+    const skip = cursor ? (cursor === nodeId ? 1 : 2) : 0
+    // 从分支末端沿父节点查找游标，SQLite 取得本页所需行数后停止递归。
+    const rows = tx.all<{ id: string; parent_id: string | null }>(sql`
+      WITH RECURSIVE ancestors(id, parent_id, in_page) AS (
+        SELECT m.id, m.parent_id, ${cursor ? sql`m.id = ${cursor}` : sql`1`}
+        FROM message m WHERE m.id = ${nodeId} AND m.deleted_at IS NULL ${scope}
+        UNION ALL
+        SELECT m.id, m.parent_id, ${cursor ? sql`a.in_page OR m.id = ${cursor}` : sql`1`}
+        FROM ancestors a JOIN message m ON m.id = a.parent_id
+        WHERE m.deleted_at IS NULL ${scope}
+      )
+      SELECT id, parent_id FROM ancestors WHERE in_page ${cursor ? sql`OR id = ${nodeId}` : sql.empty()}
+      ${limit === undefined ? sql.empty() : sql`LIMIT ${limit + skip}`}
+    `)
+    if (!rows.length) throw DataApiErrorFactory.notFound('Message', nodeId)
+    if (cursor && rows[skip - 1]?.parent_id == null) throw DataApiErrorFactory.notFound('Message (cursor)', cursor)
     const ids: string[] = []
-    for (let i = ancestorRows.length - 1; i >= 0; i--) {
-      if (ancestorRows[i].parent_id !== null) ids.push(ancestorRows[i].id)
+    for (let i = rows.length - 1; i >= skip; i--) {
+      if (rows[i].parent_id !== null) ids.push(rows[i].id)
     }
     return ids
   }

@@ -332,19 +332,5 @@
   "skill.import.directory_missing_skill_md": "Seçilen klasörde SKILL.md bulunamadı. Doğrudan SKILL.md içeren klasörü seçin.",
   "skill.import.directory_not_found": "Seçilen klasör kullanılamıyor. Mevcut, erişilebilir ve doğrudan SKILL.md içeren bir klasör seçin.",
   "skill.import.invalid_zip_file": "Bir .zip dosyası seçin. Bir beceri ZIP arşivi, kök dizininde veya bir alt dizinde SKILL.md içermelidir.",
-  "skill.import.zip_missing_skill_md": "Yüklenebilir bir beceri bulunamadı. Bir beceri ZIP arşivi, kök dizininde veya bir alt dizinde SKILL.md içermelidir.",
-  "tray.computer_use.active": "Kontrol ediliyor",
-  "tray.computer_use.all_apps": "Tüm uygulamalar",
-  "tray.computer_use.allow": "Kontrole yeniden izin ver",
-  "tray.computer_use.entry": "{{app}} · {{task}} — {{status}}",
-  "tray.computer_use.opening": "Bağlanıyor",
-  "tray.computer_use.stop": "Kontrolü durdur",
-  "tray.computer_use.stop_all": "Tüm masaüstü kontrolünü durdur",
-  "tray.computer_use.stopped": "Durduruldu",
-  "tray.computer_use.stopping": "Durduruluyor",
-  "tray.computer_use.title": "Masaüstü kontrolü",
-  "tray.computer_use.unconfirmed": "Temizlik doğrulanamadı",
-  "tray.quit": "Çıkış",
-  "tray.show_quick_assistant": "Hızlı Asistan",
-  "tray.show_window": "Pencereyi Göster"
+  "skill.import.zip_missing_skill_md": "Yüklenebilir bir beceri bulunamadı. Bir beceri ZIP arşivi, kök dizininde veya bir alt dizinde SKILL.md içermelidir."
 }

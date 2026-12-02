@@ -847,7 +847,7 @@ function renderPart(
           content={reasoningPart.text || ''}
           livePart={isReasoningStreaming ? reasoningPart : undefined}
           isStreaming={isReasoningStreaming}
-          showTitlePreview
+          durationMs={message.stats?.timeThinkingMs}
         />
       )
     }
@@ -1606,6 +1606,18 @@ const MessageProcessLayout = React.memo(function MessageProcessLayout({
               />
             )
           }
+          if (item.entries.every(({ part }) => part.type === 'reasoning')) {
+            return item.entries.map((entry) => (
+              <MessageContentEntryView
+                key={entry.partId ?? entry.index}
+                entry={entry}
+                enableAnimation={false}
+                isStreaming={isActive && isStreamLive}
+                message={message}
+                renderOptions={resultOptions}
+              />
+            ))
+          }
           if (isActive) {
             return (
               <ActiveMessageProcess
@@ -2306,6 +2318,8 @@ function AddressedProcessHistory({
           message={message}
           renderOptions={options}
         />
+      ) : section.reasoningOnly ? (
+        <PartRuns runs={section.runs} render={renderHistory} last={last && isStreamLive && !hasTail} />
       ) : (
         <LiveProcessSection
           canComplete={message.isBeforeLatestRunInput && !section.hasUnsettledPart}

@@ -128,21 +128,6 @@ describe('OAuthRuntimeService', () => {
     expect(shell.openExternal).toHaveBeenCalledWith('https://auth/x')
   })
 
-  it('returns provisioned API keys after loopback login without exposing OAuth tokens', async () => {
-    h.clientMock.exchangeCode.mockResolvedValue({ access_token: 'private-token', refresh_token: 'private-refresh' })
-    h.afterPersistMock.mockImplementation(async (_tokens, context) => {
-      expect(context.apiHost).toBe('https://open.cherryin.dev')
-      expect(h.providerStore.get('cherryin')?.authConfig).toMatchObject({ accessToken: 'private-token' })
-      return { apiKeys: 'provisioned-key' }
-    })
-    await expect(
-      service.signIn('win-1', 'cherryin', 'http-login', { apiHost: 'https://open.cherryin.dev' })
-    ).resolves.toEqual({
-      accountId: null,
-      apiKeys: 'provisioned-key'
-    })
-  })
-
   it('returns a still-valid token without refreshing', async () => {
     seedOAuth('codex', { accessToken: 'tok', expiresAt: FUTURE(), accountId: 'acc' })
     expect(await service.getValidAccessToken('codex')).toEqual({ accessToken: 'tok', accountId: 'acc' })
@@ -362,9 +347,6 @@ describe('OAuthRuntimeService', () => {
     expect(doFetch).toHaveBeenCalledTimes(1)
   })
 
-  // CherryIN path: still 401 after the forced-refresh retry → onUnauthorized fires
-  // once with the final response, and the 401 is returned (not thrown) for the
-  // caller to surface. `context` is accepted and threaded into token refresh.
   it('authenticatedFetch reports a persistent 401 to onUnauthorized and returns it', async () => {
     seedOAuth('cherryin', { accessToken: 'tok', refreshToken: 'r', expiresAt: FUTURE(), accountId: null })
     h.refreshMock.mockResolvedValue({ access_token: 'tok2', refresh_token: 'r2', expires_in: 3600 })
@@ -380,7 +362,6 @@ describe('OAuthRuntimeService', () => {
       () => ({ input: 'http://example/api', init: {} }),
       doFetch,
       {
-        context: { apiHost: 'https://open.cherryin.ai' },
         onUnauthorized
       }
     )

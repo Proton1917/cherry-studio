@@ -332,19 +332,5 @@
   "skill.import.directory_missing_skill_md": "Δεν βρέθηκε το SKILL.md στον επιλεγμένο φάκελο. Επιλέξτε τον φάκελο που περιέχει απευθείας το SKILL.md.",
   "skill.import.directory_not_found": "Ο επιλεγμένος φάκελος δεν είναι διαθέσιμος. Επιλέξτε έναν υπαρκτό, προσβάσιμο φάκελο που περιέχει απευθείας το SKILL.md.",
   "skill.import.invalid_zip_file": "Επιλέξτε ένα αρχείο .zip. Ένα αρχείο ZIP δεξιότητας πρέπει να περιέχει το SKILL.md στη ρίζα του ή σε έναν υποφάκελο.",
-  "skill.import.zip_missing_skill_md": "Δεν βρέθηκε δεξιότητα που μπορεί να εγκατασταθεί. Ένα αρχείο ZIP δεξιότητας πρέπει να περιέχει το SKILL.md στη ρίζα του ή σε έναν υποφάκελο.",
-  "tray.computer_use.active": "Σε έλεγχο",
-  "tray.computer_use.all_apps": "Όλες οι εφαρμογές",
-  "tray.computer_use.allow": "Νέα άδεια ελέγχου",
-  "tray.computer_use.entry": "{{app}} · {{task}} — {{status}}",
-  "tray.computer_use.opening": "Σύνδεση",
-  "tray.computer_use.stop": "Διακοπή ελέγχου",
-  "tray.computer_use.stop_all": "Διακοπή κάθε ελέγχου",
-  "tray.computer_use.stopped": "Διακόπηκε",
-  "tray.computer_use.stopping": "Διακοπή σε εξέλιξη",
-  "tray.computer_use.title": "Έλεγχος επιφάνειας εργασίας",
-  "tray.computer_use.unconfirmed": "Ο καθαρισμός δεν επιβεβαιώθηκε",
-  "tray.quit": "Έξοδος",
-  "tray.show_quick_assistant": "Σύντομη βοήθεια",
-  "tray.show_window": "Εμφάνιση παραθύρου"
+  "skill.import.zip_missing_skill_md": "Δεν βρέθηκε δεξιότητα που μπορεί να εγκατασταθεί. Ένα αρχείο ZIP δεξιότητας πρέπει να περιέχει το SKILL.md στη ρίζα του ή σε έναν υποφάκελο."
 }

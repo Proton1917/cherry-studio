@@ -176,9 +176,8 @@ describe('showNativePopupMenu', () => {
     expect(loggerMock.warn).toHaveBeenCalled()
   })
 
-  it('rejects app and tray menu payloads because they are not popup menus', () => {
+  it('rejects application menu payloads in popup menus', () => {
     void showNativePopupMenu(event, { ...createModel(), location: 'app.menu' }, undefined, neverExecute)
-    void showNativePopupMenu(event, { ...createModel(), location: 'tray.menu' }, undefined, neverExecute)
 
     expect(menuMock.buildFromTemplate).not.toHaveBeenCalled()
   })

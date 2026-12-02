@@ -1,35 +1,70 @@
-import { ChevronDown } from 'lucide-react'
-import React from 'react'
+import { ChevronRight, Lightbulb } from 'lucide-react'
+import { memo, useEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
-import { cn } from '@cherrystudio/ui/lib/utils'
+import { getReasoningLines } from '@renderer/utils/message/reasoningLines'
+import type { CherryMessagePart } from '@shared/data/types/message'
 
-interface Props {
-  thinkingTimeText: React.ReactNode
-  /** Optional node rendered between the title text and the chevron (used for the copy button). */
-  trailing?: React.ReactNode
-  /** Whether the thinking content panel is currently expanded. Controls chevron orientation. */
-  isExpanded?: boolean
-}
+import './ThinkingEffect.css'
 
-const ThinkingEffect: React.FC<Props> = ({ thinkingTimeText, trailing, isExpanded = false }) => {
+function ThinkingTime({ streaming, durationMs }: { streaming: boolean; durationMs?: number }) {
+  const { t } = useTranslation()
+  const [elapsed, setElapsed] = useState(0)
+  useEffect(() => {
+    if (!streaming) return
+    const start = performance.now()
+    const timer = window.setInterval(() => setElapsed(performance.now() - start), 100)
+    return () => window.clearInterval(timer)
+  }, [streaming])
+  const milliseconds = streaming ? elapsed : durationMs
   return (
-    <div
-      className={cn(
-        'pointer-events-none relative flex min-h-7 w-full items-center gap-1 overflow-hidden rounded-lg py-0.5 text-[13px] text-muted-foreground select-none'
-      )}>
-      <div className="flex shrink-0 items-center">
-        <div className="truncate text-[13px] leading-5 font-normal text-muted-foreground">{thinkingTimeText}</div>
-      </div>
-      {trailing}
-      <ChevronDown
-        aria-hidden="true"
-        className={cn(
-          'ml-auto size-3.5 shrink-0 opacity-60 transition-[transform,opacity] motion-reduce:transition-none group-hover/thought:opacity-100',
-          isExpanded && 'rotate-180'
-        )}
-      />
-    </div>
+    <>
+      {t(streaming ? 'message.tools.placeholder.thinking' : 'common.reasoning_content')}
+      {milliseconds != null && (
+        <span className="font-normal">
+          {' '}
+          ({t('message.tools.placeholder.elapsed.seconds', { seconds: (milliseconds / 1000).toFixed(1) })})
+        </span>
+      )}
+    </>
   )
 }
 
-export default ThinkingEffect
+export default memo(function ThinkingEffect({
+  content,
+  part,
+  expanded,
+  streaming,
+  durationMs
+}: {
+  content: string
+  part?: Extract<CherryMessagePart, { type: 'reasoning' }>
+  expanded: boolean
+  streaming: boolean
+  durationMs?: number
+}) {
+  const lines = useMemo(() => streaming && !expanded ? getReasoningLines(content, part) : [], [content, part, expanded, streaming])
+  return (
+    <span
+      className="thinking-effect"
+      data-expanded={expanded}
+      style={{ height: lines.length ? Math.min(75, (lines.length + 1) * 14 + 25) : 38 }}>
+      <span className="thinking-bulb" data-streaming={streaming}>
+        <Lightbulb size={14} />
+      </span>
+      <span className="thinking-lines">
+        <span className="thinking-title">
+          <ThinkingTime streaming={streaming} durationMs={durationMs} />
+        </span>
+        {lines.length > 0 && (
+          <span className="thinking-preview" aria-hidden="true">
+            {lines.map((line, index) => (
+              <span key={index}>{line}</span>
+            ))}
+          </span>
+        )}
+      </span>
+      <ChevronRight className="thinking-arrow" size={18} strokeWidth={1.5} />
+    </span>
+  )
+})

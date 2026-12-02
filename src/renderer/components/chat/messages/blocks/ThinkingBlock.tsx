@@ -1,32 +1,19 @@
+import { Copy } from 'lucide-react'
 import { type CSSProperties, memo, useCallback, useEffect, useId, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import BeatLoader from 'react-spinners/BeatLoader'
 
-import { type MarkdownSource, ScrollArea } from '@cherrystudio/ui'
+import { type MarkdownSource } from '@cherrystudio/ui'
 import { useProjectionPart } from '@renderer/hooks/agent/useProjectionPart'
+import { toast } from '@renderer/services/toast'
 import type { CherryMessagePart } from '@shared/data/types/message'
 
 import { useMessageDisclosureState } from '../hooks/useMessageDisclosureState'
-import { getDistanceToBottom, getRealBottom } from '../list/scrollGeometry'
-import { VERTICAL_SCROLL_OVERFLOW_TOLERANCE_PX } from '../list/ScrollOwnershipContext'
 import ChatMarkdown from '../markdown/ChatMarkdown'
 import { useMessageRenderConfig } from '../MessageListProvider'
 import ThinkingEffect from './ThinkingEffect'
-import { normalizeThinkingPreview, scanThinkingPreview, type ThinkingPreviewScanState } from './thinkingPreview'
-import { useMinimumDisplayDuration } from './useMinimumDisplayDuration'
 import { useScrollAnchor } from './useScrollAnchor'
 
-const THINKING_PREVIEW_MIN_DURATION_MS = 1000
-const THINKING_CONTENT_PANEL_BASE_CLASSNAME = 'mt-1.5 rounded-xl bg-muted text-[13px] leading-5 text-muted-foreground'
-const THINKING_CONTENT_PANEL_CAPPED_CLASSNAME = `${THINKING_CONTENT_PANEL_BASE_CLASSNAME} max-h-[min(32rem,60dvh)] overflow-auto`
-
-function getThinkingPreviewKey(preview: string): string {
-  return preview
-}
-
-function shouldBypassThinkingPreviewStabilization(currentPreview: string): boolean {
-  return !currentPreview
-}
+const panelClass = 'relative rounded-b-xl border-x border-b border-border p-4 text-muted-foreground'
 
 interface Props {
   /** Stable ID for heading prefix and block identity tracking */
@@ -36,8 +23,7 @@ interface Props {
   livePart?: CherryMessagePart
   /** Whether this block is currently streaming */
   isStreaming: boolean
-  /** Whether to expose a one-line content preview in the title row */
-  showTitlePreview?: boolean
+  durationMs?: number
 }
 
 interface ThinkingBlockContentProps {
@@ -86,146 +72,66 @@ const ThinkingBlock: React.FC<Props> = ({
   content: initialContent,
   livePart,
   isStreaming: initiallyStreaming,
-  showTitlePreview = false
+  durationMs
 }) => {
   const part = useProjectionPart(id, livePart)
   const isStreaming = initiallyStreaming && (part?.type !== 'reasoning' || part.state === 'streaming')
   const content = part?.type === 'reasoning' ? part.text : initialContent
+  const { t } = useTranslation()
   const { thoughtAutoCollapse } = useMessageRenderConfig()
   const [isExpanded, setIsExpanded] = useMessageDisclosureState(`reasoning:${id}`, !thoughtAutoCollapse)
   const contentId = useId()
-  const contentRef = useRef<HTMLDivElement>(null)
-  const followingRef = useRef(true)
-  const [previousThoughtAutoCollapse, setPreviousThoughtAutoCollapse] = useMessageDisclosureState(
-    `reasoning-preference:${id}`,
-    thoughtAutoCollapse
-  )
-  const hasContent = !!content
+  const lastState = useRef({ isStreaming, thoughtAutoCollapse })
 
   const toggleExpanded = useCallback(() => {
     setIsExpanded((expanded) => !expanded)
   }, [setIsExpanded])
 
-  useEffect(() => {
-    const panel = contentRef.current
-    if (!panel || !isExpanded || !isStreaming) return
-    const observer = new ResizeObserver(() => {
-      if (followingRef.current) panel.scrollTop = getRealBottom(panel)
-    })
-    observer.observe(panel)
-    if (panel.firstElementChild) observer.observe(panel.firstElementChild)
-    return () => observer.disconnect()
-  }, [hasContent, isExpanded, isStreaming])
-  const thinkingPreviewScanStateRef = useRef<ThinkingPreviewScanState | undefined>(undefined)
   const { anchorRef, withScrollAnchor } = useScrollAnchor<HTMLDivElement>()
-
-  const isThinking = isStreaming
-  const previewText = useMemo(
-    () => (!isThinking && showTitlePreview ? normalizeThinkingPreview(content ?? '') : ''),
-    [content, isThinking, showTitlePreview]
-  )
-  const thinkingPreviewScanResult = useMemo(
-    () => (isThinking ? scanThinkingPreview(content ?? '', thinkingPreviewScanStateRef.current) : undefined),
-    [content, isThinking]
-  )
-  const nextStreamingPreview = thinkingPreviewScanResult?.preview ?? ''
-  const streamingPreviewText = useMinimumDisplayDuration(nextStreamingPreview, {
-    enabled: isThinking,
-    getKey: getThinkingPreviewKey,
-    minimumDurationMs: THINKING_PREVIEW_MIN_DURATION_MS,
-    shouldBypass: shouldBypassThinkingPreviewStabilization
-  })
-
   useEffect(() => {
-    thinkingPreviewScanStateRef.current = thinkingPreviewScanResult?.state
-  }, [thinkingPreviewScanResult])
-
-  useEffect(() => {
-    if (previousThoughtAutoCollapse !== thoughtAutoCollapse) {
+    const previous = lastState.current
+    if (previous.isStreaming !== isStreaming || previous.thoughtAutoCollapse !== thoughtAutoCollapse) {
       setIsExpanded(!thoughtAutoCollapse)
     }
-    setPreviousThoughtAutoCollapse(thoughtAutoCollapse)
-  }, [previousThoughtAutoCollapse, setIsExpanded, setPreviousThoughtAutoCollapse, thoughtAutoCollapse])
+    lastState.current = { isStreaming, thoughtAutoCollapse }
+  }, [isStreaming, thoughtAutoCollapse, setIsExpanded])
 
   if (!content) {
     return null
   }
 
   return (
-    <div
-      ref={anchorRef}
-      data-ui="part:message-reasoning"
-      className="message-thought-container group/thought mb-0.5 max-w-full">
-      <div
-        role="button"
-        tabIndex={0}
+    <div ref={anchorRef} data-ui="part:message-reasoning" className="message-thought-container mb-3.5 max-w-full">
+      <button
+        type="button"
         aria-expanded={isExpanded}
         aria-controls={contentId}
-        className="w-full rounded border-0 bg-transparent p-0 text-left focus-visible:bg-accent/50 focus-visible:outline-none"
-        onClick={() => withScrollAnchor(toggleExpanded, { enterReadingMode: !isExpanded })}
-        onKeyDown={(e) => {
-          if (e.target !== e.currentTarget) return
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            withScrollAnchor(toggleExpanded, { enterReadingMode: !isExpanded })
-          }
-        }}>
-        <ThinkingEffect
-          thinkingTimeText={<ThinkingTimeSeconds isThinking={isThinking} />}
-          isExpanded={isExpanded}
-          trailing={
-            isThinking ? (
-              <>
-                <span
-                  aria-hidden="true"
-                  className="flex shrink-0 items-center text-foreground-tertiary"
-                  data-testid="thinking-loading-indicator">
-                  <BeatLoader color="currentColor" size={4} speedMultiplier={0.8} />
-                </span>
-                {streamingPreviewText && (
-                  <span
-                    aria-hidden="true"
-                    className="min-w-0 flex-1 overflow-hidden text-[13px] leading-5 whitespace-nowrap text-muted-foreground">
-                    {streamingPreviewText}
-                  </span>
-                )}
-              </>
-            ) : showTitlePreview && previewText ? (
-              <span
-                aria-hidden="true"
-                className="min-w-0 flex-1 truncate text-[13px] leading-5 whitespace-nowrap text-muted-foreground">
-                {previewText}
-              </span>
-            ) : null
-          }
-        />
-      </div>
-      <ScrollArea
-        viewportProps={{
-          ref: contentRef,
-          id: contentId,
-          onScroll: () => {
-            const panel = contentRef.current
-            if (!panel || !isExpanded || !isStreaming) return
-            followingRef.current = getDistanceToBottom(panel) <= VERTICAL_SCROLL_OVERFLOW_TOLERANCE_PX
-          }
-        }}
-
-        hidden={!isExpanded}
-        type="auto"
-        contentProps={{ className: 'px-4 py-3' }}
-        className={isStreaming ? THINKING_CONTENT_PANEL_CAPPED_CLASSNAME : THINKING_CONTENT_PANEL_BASE_CLASSNAME}>
-        <ThinkingBlockContent id={id} content={content} isStreaming={isStreaming} />
-      </ScrollArea>
+        className="block w-full rounded-[10px] text-muted-foreground"
+        onClick={() => withScrollAnchor(toggleExpanded, { enterReadingMode: !isExpanded })}>
+        <ThinkingEffect content={content} part={part?.type === 'reasoning' ? part : undefined} expanded={isExpanded} streaming={isStreaming} durationMs={durationMs} />
+      </button>
+      {isExpanded && (
+        <div id={contentId} className={panelClass}>
+          {!isStreaming && (
+            <button
+              type="button"
+              aria-label={t('common.copy')}
+              title={t('common.copy')}
+              className="absolute top-1 right-1 z-10 rounded p-1 text-muted-foreground hover:bg-accent"
+              onClick={() =>
+                void navigator.clipboard.writeText(content).then(
+                  () => toast.success(t('message.copied')),
+                  () => toast.error(t('message.copy.failed'))
+                )
+              }>
+              <Copy size={14} />
+            </button>
+          )}
+          <ThinkingBlockContent id={id} content={content} isStreaming={isStreaming} />
+        </div>
+      )}
     </div>
   )
 }
-
-const ThinkingTimeSeconds = memo(({ isThinking }: { isThinking: boolean }) => {
-  const { t } = useTranslation()
-
-  if (isThinking) return t('message.tools.placeholder.thinking')
-  return t('common.reasoning_content')
-})
 
 export default memo(ThinkingBlock)

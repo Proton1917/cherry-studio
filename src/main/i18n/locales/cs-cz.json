@@ -332,19 +332,5 @@
   "skill.import.directory_missing_skill_md": "V vybrané složce nebyl nalezen soubor SKILL.md. Vyberte složku, která přímo obsahuje soubor SKILL.md.",
   "skill.import.directory_not_found": "Vybraná složka není k dispozici. Vyberte existující, přístupnou složku, která přímo obsahuje soubor SKILL.md.",
   "skill.import.invalid_zip_file": "Vyberte soubor .zip. Archiv ZIP se skillem musí obsahovat soubor SKILL.md v kořenovém adresáři nebo v podadresáři.",
-  "skill.import.zip_missing_skill_md": "Nebyl nalezen žádný skill, který by bylo možné nainstalovat. Archiv ZIP se skillem musí obsahovat soubor SKILL.md v kořenovém adresáři nebo v podadresáři.",
-  "tray.computer_use.active": "Ovládání probíhá",
-  "tray.computer_use.all_apps": "Všechny aplikace",
-  "tray.computer_use.allow": "Znovu povolit ovládání",
-  "tray.computer_use.entry": "{{app}} · {{task}} — {{status}}",
-  "tray.computer_use.opening": "Připojování",
-  "tray.computer_use.stop": "Zastavit ovládání",
-  "tray.computer_use.stop_all": "Zastavit veškeré ovládání plochy",
-  "tray.computer_use.stopped": "Zastaveno",
-  "tray.computer_use.stopping": "Zastavování",
-  "tray.computer_use.title": "Ovládání plochy",
-  "tray.computer_use.unconfirmed": "Vyčištění nepotvrzeno",
-  "tray.quit": "Ukončit",
-  "tray.show_quick_assistant": "Rychlý asistent",
-  "tray.show_window": "Zobrazit okno"
+  "skill.import.zip_missing_skill_md": "Nebyl nalezen žádný skill, který by bylo možné nainstalovat. Archiv ZIP se skillem musí obsahovat soubor SKILL.md v kořenovém adresáři nebo v podadresáři."
 }
