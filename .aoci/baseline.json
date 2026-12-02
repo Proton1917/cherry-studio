@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-12-02T15:24:00Z",
-  "updated_at": "2026-12-02T15:51:05Z",
+  "updated_at": "2026-12-02T21:21:00Z",
   "files": {
     ".agents/notes/AGENTS.md": {
       "role": "index",
@@ -7619,9 +7619,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "61c2497fcf632a5fb57a2ec6006d59a8db99a86816be3147ddb38aebce19cf29",
-      "size": 164455,
-      "normalized_sha256": "61c2497fcf632a5fb57a2ec6006d59a8db99a86816be3147ddb38aebce19cf29"
+      "sha256": "6d03d364a1253633384b5c76c711cc42c96ee6cc9b7b6177805b0248a49b1c70",
+      "size": 1860089,
+      "normalized_sha256": "6d03d364a1253633384b5c76c711cc42c96ee6cc9b7b6177805b0248a49b1c70"
     },
     "aoci.meta.txt": {
       "role": "index",
