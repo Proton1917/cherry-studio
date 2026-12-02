@@ -44,6 +44,7 @@ import {
 import { readComposerFileTokenIdSuffix } from '@renderer/utils/message/composerFileTokenSource'
 import { getDisplayComposerTokens } from '@renderer/utils/message/composerTokens'
 import { collect, single, filterProjectionRow, type Range } from '@renderer/utils/message/projectionRange'
+import { getReasoningDisplayText } from '@renderer/utils/message/reasoningSummary'
 import {
   type CitationReferenceView,
   convertReferencesToCitationReferences,
@@ -130,6 +131,7 @@ import {
   ToolBlockGroupContent,
   ToolBlockGroupRow
 } from './ToolBlockGroup'
+import { ToolCallCard } from './ToolCallCard'
 import TranslationBlock from './TranslationBlock'
 
 const logger = loggerService.withContext('MessagePartsRenderer')
@@ -828,13 +830,14 @@ function renderPart(
       return <ImportedStatusBlock key={partId} status={part.data.status} />
     case 'reasoning': {
       const reasoningPart = part
+      const content = getReasoningDisplayText(reasoningPart)
       const isReasoningStreaming = !options?.settleStreamingReasoning && reasoningPart.state === 'streaming'
       if (options?.reasoningDisplay === 'content') {
         return (
           <ThinkingBlockContent
             key={partId}
             id={partId}
-            content={reasoningPart.text || ''}
+            content={content}
             livePart={isReasoningStreaming ? reasoningPart : undefined}
             isStreaming={isReasoningStreaming}
           />
@@ -844,7 +847,7 @@ function renderPart(
         <ThinkingBlock
           key={partId}
           id={partId}
-          content={reasoningPart.text || ''}
+          content={content}
           livePart={isReasoningStreaming ? reasoningPart : undefined}
           isStreaming={isReasoningStreaming}
           durationMs={message.stats?.timeThinkingMs}
@@ -1055,19 +1058,26 @@ function settleToolResponse(toolResponse: ToolResponseLike): ToolResponseLike {
 const ToolPartView = React.memo(function ToolPartView({
   part: fallback,
   partId,
-  settleActiveTools
+  settleActiveTools,
+  card
 }: {
   part: CherryMessagePart
   partId: string
   settleActiveTools?: boolean
+  card?: boolean
 }) {
   const messageId = useMessagePartsScopeId()
   const part = useProjectionPart(partId, fallback) ?? fallback
   const toolResponse = getCachedToolProjection(part, partId).toolResponse
   if (!toolResponse) return null
+  const response = settleActiveTools ? settleToolResponse(toolResponse) : toolResponse
   return (
     <ToolPartScopeProvider messageId={messageId} part={part}>
-      <MessageTools toolResponse={settleActiveTools ? settleToolResponse(toolResponse) : toolResponse} />
+      {card ? (
+        <ToolCallCard tool={response} waiting={'state' in part && part.state === 'approval-requested'} />
+      ) : (
+        <MessageTools toolResponse={response} />
+      )}
     </ToolPartScopeProvider>
   )
 })
@@ -1581,10 +1591,20 @@ const MessageProcessLayout = React.memo(function MessageProcessLayout({
   )
   const resultOptions = isActive ? activeResultRenderOptions : completedRenderOptions
   const openTextTailIndex = isActive && isStreamLive && !liveLayout ? findOpenTextTailIndex(entries) : null
+  const { processDisplay } = useMessageRenderConfig()
 
   return (
     <>
-      {liveLayout ? (
+      {processDisplay === 'thinking' && message.role === 'assistant' ? (
+        <ChatThinkingHistory
+          items={items}
+          boundary={boundary}
+          live={liveLayout}
+          streaming={isActive && isStreamLive && (liveLayout ? !liveLayout.tail : !tail.length)}
+          message={message}
+          options={resultOptions}
+        />
+      ) : liveLayout ? (
         <AddressedProcessHistory
           layout={liveLayout}
           collapseHistory={collapseHistory}
@@ -1659,6 +1679,72 @@ const MessageProcessLayout = React.memo(function MessageProcessLayout({
     </>
   )
 })
+
+function ChatThinkingHistory({
+  items,
+  boundary,
+  live,
+  streaming,
+  message,
+  options
+}: {
+  items: readonly MessagePartLayoutItem[]
+  boundary: number
+  live?: PartLayout
+  streaming: boolean
+  message: MessageListItem
+  options: RenderGroupedEntryOptions
+}) {
+  const flatOptions = useMemo(
+    () => ({ ...options, enableAnimation: false, reasoningDisplay: 'content' as const }),
+    [options]
+  )
+  const renderEntry = useCallback(
+    ({ part, key }: AddressedEntry) =>
+      isProcessToolPart(part) ? (
+        <ToolPartView key={key} partId={key} part={part} settleActiveTools={options.settleActiveTools} card />
+      ) : (
+        renderSingleEntry(part, key, message, streaming, flatOptions)
+      ),
+    [message, streaming, flatOptions, options.settleActiveTools]
+  )
+  const renderRun = useCallback(
+    (run: HistoryRun) => (run.kind === 'barrier' ? null : <PartRange range={run.entries} render={renderEntry} />),
+    [renderEntry]
+  )
+  const renderSection = useCallback(
+    (section: HistorySection) =>
+      section.kind === 'inline' ? renderEntry(section.entry) : <PartRuns runs={section.runs} render={renderRun} />,
+    [renderEntry, renderRun]
+  )
+  const history = useMemo(
+    () => items.slice(0, boundary + 1).flatMap((item) => (item.kind === 'part' ? [item.entry] : item.entries)),
+    [items, boundary]
+  )
+  if (!live?.history && !history.length) return null
+  const last = history.findLast((entry) => entry.part.type === 'reasoning')
+  const preview = last?.part.type === 'reasoning' ? getReasoningDisplayText(last.part) : ''
+  const count = live?.toolCount ?? history.filter((entry) => isProcessToolPart(entry.part)).length
+  return (
+    <ThinkingBlock
+      id={message.id}
+      previewId={live?.lastProcess ?? last?.partId}
+      content={preview}
+      isStreaming={streaming}
+      toolCount={count}
+      durationMs={message.stats?.timeThinkingMs}>
+      <div className="flex min-w-0 flex-col gap-3">
+        {live?.history ? (
+          <PartRuns runs={live.history} render={renderSection} />
+        ) : (
+          history.map((entry) =>
+            renderEntry({ part: entry.part, key: entry.partId ?? `${message.id}-part-${entry.index}` })
+          )
+        )}
+      </div>
+    </ThinkingBlock>
+  )
+}
 
 function CompletedProcessHistory({
   groupId,

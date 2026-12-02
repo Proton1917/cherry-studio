@@ -52,6 +52,7 @@ const ProviderSettingsCreateSchema = ProviderSettingsSchema.partial()
 
 /** RFC 7396 merge patch accepted while updating an existing provider. */
 const ProviderSettingsMergePatchSchema = z.object({
+  openRouterUpstreams: z.record(z.string(), z.string().min(1).nullable()).nullable().optional(),
   billing: z
     .strictObject({
       defaultMultiplier: ProviderBillingSchema.shape.defaultMultiplier.nullable().optional(),

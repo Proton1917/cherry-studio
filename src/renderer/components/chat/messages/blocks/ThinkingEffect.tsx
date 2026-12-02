@@ -35,15 +35,21 @@ export default memo(function ThinkingEffect({
   part,
   expanded,
   streaming,
-  durationMs
+  durationMs,
+  toolCount = 0
 }: {
   content: string
   part?: Extract<CherryMessagePart, { type: 'reasoning' }>
   expanded: boolean
   streaming: boolean
   durationMs?: number
+  toolCount?: number
 }) {
-  const lines = useMemo(() => streaming && !expanded ? getReasoningLines(content, part) : [], [content, part, expanded, streaming])
+  const { t } = useTranslation()
+  const lines = useMemo(
+    () => (streaming && !expanded ? getReasoningLines(content, part) : []),
+    [content, part, expanded, streaming]
+  )
   return (
     <span
       className="thinking-effect"
@@ -64,6 +70,11 @@ export default memo(function ThinkingEffect({
           </span>
         )}
       </span>
+      {toolCount > 0 && (
+        <span className="mr-2 shrink-0 text-xs text-muted-foreground">
+          {t('agent.right_pane.status.tool_uses', { count: toolCount })}
+        </span>
+      )}
       <ChevronRight className="thinking-arrow" size={18} strokeWidth={1.5} />
     </span>
   )

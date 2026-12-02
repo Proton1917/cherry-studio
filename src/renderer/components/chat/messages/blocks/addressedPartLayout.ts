@@ -35,6 +35,7 @@ export type HistorySection =
   | { key: string; kind: 'inline'; entry: AddressedEntry }
 
 export interface PartLayout {
+  toolCount?: number
   history?: Runs<HistorySection>
   tailHistory?: Runs<HistorySection>
   tail?: Range<AddressedEntry>
@@ -106,6 +107,7 @@ export function joinPartLayout(left: PartLayout, right: PartLayout): PartLayout 
   if (right === EMPTY_LAYOUT) return left
   const sealed = !!right.lastProcess
   return {
+    toolCount: (left.toolCount ?? 0) + (right.toolCount ?? 0),
     history: sealed ? joinSections(joinSections(left.history, left.tailHistory), right.history) : left.history,
     tailHistory: sealed ? right.tailHistory : joinSections(left.tailHistory, right.tailHistory),
     tail: sealed ? right.tail : concat(left.tail, right.tail),
@@ -151,6 +153,7 @@ export function layoutPart(
     : { key, kind: 'process', runs: { first: run }, hasUnsettledPart, reasoningOnly: part.type === 'reasoning' }
   return {
     history: process ? { first: section } : undefined,
+    toolCount: process && tool ? 1 : undefined,
     tailHistory: process ? undefined : { first: section },
     tail: process || kind === 'barrier' ? undefined : entries,
     lastProcess: process ? key : undefined,

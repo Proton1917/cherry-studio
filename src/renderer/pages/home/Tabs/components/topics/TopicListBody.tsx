@@ -1,5 +1,5 @@
 import dayjs from 'dayjs'
-import { Archive, FilePenLine, PinIcon } from 'lucide-react'
+import { Archive, FilePenLine } from 'lucide-react'
 import type { RefObject } from 'react'
 import { memo, useCallback, useMemo, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -280,7 +280,6 @@ const TopicRow = memo(function TopicRow({
           ? 'done'
           : null
   const hasTopicStreamIndicator = conversationRowStatus !== null && conversationRowStatus !== 'approval'
-  const showPinAction = !rowState.renaming
   const showLeadingSlot = displayMode !== 'time'
   const isArchiveBlocked = isTopicStreamPending || isTopicAwaitingApproval
   const [renameDialogOpen, setRenameDialogOpen] = useState(false)
@@ -361,8 +360,8 @@ const TopicRow = memo(function TopicRow({
       {!rowState.renaming && shortcutHint && (
         <Kbd className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-muted-foreground">{shortcutHint}</Kbd>
       )}
-      <ResourceList.ItemActions pinned={topic.pinned && showPinAction}>
-        {showPinAction && !topic.pinned && (
+      <ResourceList.ItemActions>
+        {!rowState.renaming && (
           <Tooltip title={t('common.archive')} delay={350}>
             <ResourceList.ItemAction
               aria-label={t('common.archive')}
@@ -372,20 +371,6 @@ const TopicRow = memo(function TopicRow({
                 void onDeleteFromMenu(topic)
               }}>
               <Archive size={14} />
-            </ResourceList.ItemAction>
-          </Tooltip>
-        )}
-        {showPinAction && (
-          <Tooltip title={topic.pinned ? t('chat.topics.unpin') : t('chat.topics.pin')} delay={500}>
-            <ResourceList.ItemAction
-              aria-label={topic.pinned ? t('chat.topics.unpin') : t('chat.topics.pin')}
-              aria-pressed={topic.pinned}
-              className={cn(topic.pinned && 'text-foreground')}
-              onClick={(event) => {
-                event.stopPropagation()
-                void onPinTopic(topic)
-              }}>
-              <PinIcon size={14} className={cn('size-3.5!', topic.pinned && 'fill-current')} />
             </ResourceList.ItemAction>
           </Tooltip>
         )}

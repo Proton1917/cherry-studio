@@ -803,6 +803,7 @@ export function useHomeMessageListProviderValue({
     [regenerateMessageUsingModel, t]
   )
 
+  const chatRenderConfig = useMemo(() => ({ ...renderConfig, processDisplay: 'thinking' as const }), [renderConfig])
   const state = useMemo<MessageListState>(
     () => ({
       topic,
@@ -817,7 +818,7 @@ export function useHomeMessageListProviderValue({
       afterMessages: normalInteractionsEnabled ? afterMessages : undefined,
       ...DEFAULT_MESSAGE_LIST_CONFIG,
       listKey: resolvedAssistantId,
-      renderConfig,
+      renderConfig: chatRenderConfig,
       menuConfig,
       selection: selectionController.selection,
       editingMessageId,
@@ -850,7 +851,7 @@ export function useHomeMessageListProviderValue({
       messageNavigation,
       normalInteractionsEnabled,
       partsByMessageId,
-      renderConfig,
+      chatRenderConfig,
       resolvedAssistantId,
       selectionController.selection,
       streamingLayers,

@@ -677,28 +677,11 @@ describe('classic layout entity resource list actions', () => {
 
     const assistantRow = screen.getByRole('region', { name: 'Assistant 1' })
     expect(within(assistantRow).getByTestId('assistant-1-context-menu')).toHaveTextContent('common.archive')
-    expect(within(assistantRow).getByTestId('assistant-1-context-menu')).toHaveTextContent('common.delete_permanently')
     expect(within(assistantRow).getByTestId('assistant-1-more-menu')).toHaveTextContent('common.archive')
-    expect(within(assistantRow).getByTestId('assistant-1-more-menu')).toHaveTextContent('common.delete_permanently')
-    expect(
-      within(assistantRow)
-        .getByTestId('assistant-1-context-menu')
-        .querySelector('[data-action-id="assistant-entity.archive"]')
-    ).toHaveAttribute('data-danger', 'false')
-    expect(
-      within(assistantRow)
-        .getByTestId('assistant-1-context-menu')
-        .querySelector('[data-action-id="assistant-entity.delete-permanently"]')
-    ).toHaveAttribute('data-danger', 'true')
-    expect(
-      within(assistantRow)
-        .getByTestId('assistant-1-more-menu')
-        .querySelector('[data-action-id="assistant-entity.delete-permanently"]')
-    ).toHaveAttribute('data-danger', 'true')
-    expect(screen.getByTestId('assistant-1-context-menu')).toHaveTextContent('assistants.clear.menu_title')
+    expect(within(assistantRow).getByTestId('assistant-1-more-menu')).not.toHaveTextContent('common.delete_permanently')
     expect(screen.getByTestId('assistant-1-more-menu')).toHaveTextContent('assistants.clear.menu_title')
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'common.archive' })[0])
+    fireEvent.click(within(screen.getByTestId('assistant-1-more-menu')).getByText('common.archive'))
 
     await waitFor(() =>
       expect(assistantDataMocks.deleteAssistant).toHaveBeenCalledWith('assistant-1', {
@@ -742,7 +725,7 @@ describe('classic layout entity resource list actions', () => {
         onActiveAssistantDeleted={onActiveAssistantDeleted}
       />
     )
-    fireEvent.click(screen.getAllByRole('button', { name: 'common.archive' })[0])
+    fireEvent.click(within(screen.getByTestId('assistant-1-more-menu')).getByText('common.archive'))
 
     await waitFor(() =>
       expect(assistantDataMocks.deleteAssistant).toHaveBeenCalledWith('assistant-1', {
@@ -757,402 +740,6 @@ describe('classic layout entity resource list actions', () => {
     expect(assistantDataMocks.restoreAssistant).toHaveBeenCalledWith('assistant-1')
     expect(assistantDataMocks.restoreTopic).toHaveBeenCalledWith('topic-1')
     expect(assistantDataMocks.restoreTopic).toHaveBeenCalledWith('topic-not-loaded')
-  })
-
-  it('does not permanently delete an assistant before confirm, and a second prompt is ignored', async () => {
-    let confirm: ((deleteChildren: boolean) => Promise<void>) | undefined
-    permanentDeletePopupMocks.show.mockImplementation(
-      ({ action }: { action: (deleteChildren: boolean) => Promise<void> }) => {
-        confirm = action
-        return new Promise(() => undefined)
-      }
-    )
-
-    render(
-      <TestAssistantResourceList
-        activeAssistantId="assistant-1"
-        activeTopicId="topic-1"
-        onSelectTopic={vi.fn()}
-        onCreateTopic={vi.fn()}
-        onActiveAssistantDeleted={vi.fn()}
-      />
-    )
-
-    const assistantRow = screen.getByRole('region', { name: 'Assistant 1' })
-    fireEvent.click(within(assistantRow).getAllByRole('button', { name: 'common.delete_permanently' })[0])
-    fireEvent.click(within(assistantRow).getAllByRole('button', { name: 'common.delete_permanently' })[1])
-
-    await waitFor(() => expect(permanentDeletePopupMocks.show).toHaveBeenCalledOnce())
-    expect(permanentDeletePopupMocks.show).toHaveBeenCalledWith({
-      kind: 'owner',
-      type: 'assistant',
-      name: 'Assistant 1',
-      action: expect.any(Function)
-    })
-    expect(assistantDataMocks.deleteAssistant).not.toHaveBeenCalled()
-    expect(conversationOwnerPopupMocks.show).not.toHaveBeenCalled()
-    expect(confirm).toEqual(expect.any(Function))
-  })
-
-  it('permanently deletes an assistant without children by default and does not undo or close tabs', async () => {
-    const onActiveAssistantDeleted = vi.fn()
-    permanentDeletePopupMocks.show.mockImplementation(
-      async ({ action }: { action: (deleteChildren: boolean) => Promise<void> }) => {
-        await action(false)
-        return true
-      }
-    )
-
-    render(
-      <TestAssistantResourceList
-        activeAssistantId="assistant-1"
-        activeTopicId="topic-1"
-        onSelectTopic={vi.fn()}
-        onCreateTopic={vi.fn()}
-        onActiveAssistantDeleted={onActiveAssistantDeleted}
-      />
-    )
-    fireEvent.click(screen.getAllByRole('button', { name: 'common.delete_permanently' })[0])
-
-    await waitFor(() =>
-      expect(assistantDataMocks.deleteAssistant).toHaveBeenCalledWith('assistant-1', {
-        deleteTopics: false,
-        permanent: true
-      })
-    )
-    expect(tabsContextMocks.closeConversationTabs).not.toHaveBeenCalled()
-    expect(onActiveAssistantDeleted).not.toHaveBeenCalled()
-    expect(recycleBinFeedbackMocks.showRecycleBinUndo).not.toHaveBeenCalled()
-    expect(conversationOwnerPopupMocks.show).not.toHaveBeenCalled()
-  })
-
-  it('permanently deletes checked assistant children and closes only the returned topic tabs', async () => {
-    const onActiveAssistantDeleted = vi.fn()
-    permanentDeletePopupMocks.show.mockImplementation(
-      async ({ action }: { action: (deleteChildren: boolean) => Promise<void> }) => {
-        await action(true)
-        return true
-      }
-    )
-    assistantDataMocks.deleteAssistant.mockResolvedValueOnce({
-      deleted: true,
-      deletedTopicIds: ['topic-1', 'topic-archived']
-    })
-
-    render(
-      <TestAssistantResourceList
-        activeAssistantId="assistant-1"
-        activeTopicId="topic-1"
-        onSelectTopic={vi.fn()}
-        onCreateTopic={vi.fn()}
-        onActiveAssistantDeleted={onActiveAssistantDeleted}
-      />
-    )
-    fireEvent.click(screen.getAllByRole('button', { name: 'common.delete_permanently' })[0])
-
-    await waitFor(() =>
-      expect(assistantDataMocks.deleteAssistant).toHaveBeenCalledWith('assistant-1', {
-        deleteTopics: true,
-        permanent: true
-      })
-    )
-    expect(tabsContextMocks.closeConversationTabs).toHaveBeenCalledWith('assistants', ['topic-1', 'topic-archived'])
-    expect(onActiveAssistantDeleted).toHaveBeenCalledWith('assistant-1')
-    expect(recycleBinFeedbackMocks.showRecycleBinUndo).not.toHaveBeenCalled()
-  })
-
-  it('does not reconcile selection when the user switches topics while permanent delete is still pending', async () => {
-    const onActiveAssistantDeleted = vi.fn()
-    let resolveDelete: (result: { deleted: boolean; deletedTopicIds: string[] }) => void = () => undefined
-    assistantDataMocks.deleteAssistant.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          resolveDelete = resolve
-        })
-    )
-    permanentDeletePopupMocks.show.mockImplementation(
-      async ({ action }: { action: (deleteChildren: boolean) => Promise<void> }) => {
-        const pending = action(true)
-        await waitFor(() => expect(assistantDataMocks.deleteAssistant).toHaveBeenCalledOnce())
-        rerender(
-          <TestAssistantResourceList
-            activeAssistantId="assistant-1"
-            activeTopicId="topic-2"
-            onSelectTopic={vi.fn()}
-            onCreateTopic={vi.fn()}
-            onActiveAssistantDeleted={onActiveAssistantDeleted}
-          />
-        )
-        resolveDelete({ deleted: true, deletedTopicIds: ['topic-1'] })
-        await pending
-        return true
-      }
-    )
-
-    const { rerender } = render(
-      <TestAssistantResourceList
-        activeAssistantId="assistant-1"
-        activeTopicId="topic-1"
-        onSelectTopic={vi.fn()}
-        onCreateTopic={vi.fn()}
-        onActiveAssistantDeleted={onActiveAssistantDeleted}
-      />
-    )
-    fireEvent.click(screen.getAllByRole('button', { name: 'common.delete_permanently' })[0])
-
-    await waitFor(() => expect(tabsContextMocks.closeConversationTabs).toHaveBeenCalledWith('assistants', ['topic-1']))
-    expect(onActiveAssistantDeleted).not.toHaveBeenCalled()
-    expect(recycleBinFeedbackMocks.showRecycleBinUndo).not.toHaveBeenCalled()
-  })
-
-  it('reconciles selection when the active topic closes while permanent delete is still pending', async () => {
-    const onActiveAssistantDeleted = vi.fn()
-    let resolveDelete: (result: { deleted: boolean; deletedTopicIds: string[] }) => void = () => undefined
-    assistantDataMocks.deleteAssistant.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          resolveDelete = resolve
-        })
-    )
-    permanentDeletePopupMocks.show.mockImplementation(
-      async ({ action }: { action: (deleteChildren: boolean) => Promise<void> }) => {
-        const pending = action(false)
-        await waitFor(() => expect(assistantDataMocks.deleteAssistant).toHaveBeenCalledOnce())
-        rerender(
-          <TestAssistantResourceList
-            activeAssistantId="assistant-1"
-            activeTopicId={null}
-            onSelectTopic={vi.fn()}
-            onCreateTopic={vi.fn()}
-            onActiveAssistantDeleted={onActiveAssistantDeleted}
-          />
-        )
-        resolveDelete({ deleted: true, deletedTopicIds: ['topic-1'] })
-        await pending
-        return true
-      }
-    )
-
-    const { rerender } = render(
-      <TestAssistantResourceList
-        activeAssistantId="assistant-1"
-        activeTopicId="topic-1"
-        onSelectTopic={vi.fn()}
-        onCreateTopic={vi.fn()}
-        onActiveAssistantDeleted={onActiveAssistantDeleted}
-      />
-    )
-    fireEvent.click(screen.getAllByRole('button', { name: 'common.delete_permanently' })[0])
-
-    await waitFor(() => expect(onActiveAssistantDeleted).toHaveBeenCalledWith('assistant-1'))
-    expect(tabsContextMocks.closeConversationTabs).toHaveBeenCalledWith('assistants', ['topic-1'])
-    expect(assistantDataMocks.deleteAssistant).toHaveBeenCalledWith('assistant-1', {
-      deleteTopics: false,
-      permanent: true
-    })
-  })
-
-  it('refreshes a stale permanent assistant delete without closing tabs or reconciling selection', async () => {
-    const onActiveAssistantDeleted = vi.fn()
-    permanentDeletePopupMocks.show.mockImplementation(
-      async ({ action }: { action: (deleteChildren: boolean) => Promise<void> }) => {
-        await action(true)
-        return true
-      }
-    )
-    assistantDataMocks.deleteAssistant.mockResolvedValueOnce({ deleted: false, deletedTopicIds: ['topic-1'] })
-
-    render(
-      <TestAssistantResourceList
-        activeAssistantId="assistant-1"
-        activeTopicId="topic-1"
-        onSelectTopic={vi.fn()}
-        onCreateTopic={vi.fn()}
-        onActiveAssistantDeleted={onActiveAssistantDeleted}
-      />
-    )
-    fireEvent.click(screen.getAllByRole('button', { name: 'common.delete_permanently' })[0])
-
-    await waitFor(() => expect(toast.info).toHaveBeenCalledWith('recycle_bin.delete.stale'))
-    expect(tabsContextMocks.closeConversationTabs).not.toHaveBeenCalled()
-    expect(onActiveAssistantDeleted).not.toHaveBeenCalled()
-    expect(recycleBinFeedbackMocks.showRecycleBinUndo).not.toHaveBeenCalled()
-    expect(assistantDataMocks.refetchAssistants).toHaveBeenCalled()
-    expect(assistantDataMocks.refreshTopics).toHaveBeenCalled()
-    expect(toast.info).not.toHaveBeenCalledWith('recycle_bin.already_moved')
-  })
-
-  it('rechecks assistant eligibility at confirm and skips a removed assistant', async () => {
-    let confirm: ((deleteChildren: boolean) => Promise<void>) | undefined
-    permanentDeletePopupMocks.show.mockImplementation(
-      ({ action }: { action: (deleteChildren: boolean) => Promise<void> }) => {
-        confirm = action
-        return Promise.resolve(true)
-      }
-    )
-
-    const { rerender } = render(
-      <TestAssistantResourceList
-        activeAssistantId="assistant-1"
-        activeTopicId="topic-1"
-        onSelectTopic={vi.fn()}
-        onCreateTopic={vi.fn()}
-      />
-    )
-    fireEvent.click(screen.getAllByRole('button', { name: 'common.delete_permanently' })[0])
-    await waitFor(() => expect(confirm).toEqual(expect.any(Function)))
-
-    assistantDataMocks.assistants = assistantDataMocks.assistants.filter((assistant) => assistant.id !== 'assistant-1')
-    rerender(
-      <TestAssistantResourceList
-        activeAssistantId="assistant-1"
-        activeTopicId="topic-1"
-        onSelectTopic={vi.fn()}
-        onCreateTopic={vi.fn()}
-      />
-    )
-    await confirm?.(false)
-
-    expect(assistantDataMocks.deleteAssistant).not.toHaveBeenCalled()
-    expect(toast.info).toHaveBeenCalledWith('recycle_bin.delete.stale')
-    expect(tabsContextMocks.closeConversationTabs).not.toHaveBeenCalled()
-    expect(recycleBinFeedbackMocks.showRecycleBinUndo).not.toHaveBeenCalled()
-  })
-
-  it('permanently deletes a pinned assistant owner', async () => {
-    assistantDataMocks.pinnedIds = ['assistant-1']
-    permanentDeletePopupMocks.show.mockImplementation(
-      async ({ action }: { action: (deleteChildren: boolean) => Promise<void> }) => {
-        await action(false)
-        return true
-      }
-    )
-
-    render(
-      <TestAssistantResourceList
-        activeAssistantId="assistant-1"
-        activeTopicId="topic-1"
-        onSelectTopic={vi.fn()}
-        onCreateTopic={vi.fn()}
-      />
-    )
-
-    const assistantRow = screen.getByRole('region', { name: 'Assistant 1' })
-    expect(resourceEntityRailMocks.permanentDelete?.isItemEligible?.({ id: 'assistant-1', name: 'Assistant 1' })).toBe(
-      true
-    )
-    expect(
-      within(assistantRow)
-        .getByTestId('assistant-1-context-menu')
-        .querySelector('[data-action-id="assistant-entity.delete-permanently"]')
-    ).toHaveAttribute('data-shortcut', 'Ctrl+Backspace')
-    fireEvent.click(within(assistantRow).getAllByRole('button', { name: 'common.delete_permanently' })[0])
-
-    await waitFor(() =>
-      expect(assistantDataMocks.deleteAssistant).toHaveBeenCalledWith('assistant-1', {
-        deleteTopics: false,
-        permanent: true
-      })
-    )
-    expect(toast.error).not.toHaveBeenCalled()
-    expect(recycleBinFeedbackMocks.showRecycleBinUndo).not.toHaveBeenCalled()
-  })
-
-  it('keeps keyboard permanent delete off unknown rows and while a prompt is open', async () => {
-    assistantDataMocks.topics = [
-      { id: 'topic-1', assistantId: 'assistant-1', name: 'Topic 1' },
-      { id: 'topic-missing', assistantId: 'missing-assistant', name: 'Orphan' }
-    ]
-    permanentDeletePopupMocks.show.mockImplementation(() => new Promise(() => undefined))
-
-    render(
-      <TestAssistantResourceList activeAssistantId="assistant-1" onSelectTopic={vi.fn()} onCreateTopic={vi.fn()} />
-    )
-
-    const isEligible = resourceEntityRailMocks.permanentDelete?.isItemEligible
-    expect(isEligible?.({ id: 'assistant-1', name: 'Assistant 1' })).toBe(true)
-    expect(isEligible?.({ id: 'assistant-entity:unlinked', name: 'Unknown' })).toBe(false)
-
-    fireEvent.click(screen.getAllByRole('button', { name: 'common.delete_permanently' })[0])
-    await waitFor(() => expect(permanentDeletePopupMocks.show).toHaveBeenCalledOnce())
-    expect(isEligible?.({ id: 'assistant-1', name: 'Assistant 1' })).toBe(false)
-    expect(assistantDataMocks.deleteAssistant).not.toHaveBeenCalled()
-  })
-
-  it('refreshes and rethrows a permanent assistant delete failure so the popup can retry', async () => {
-    permanentDeletePopupMocks.show.mockImplementation(
-      async ({ action }: { action: (deleteChildren: boolean) => Promise<void> }) => {
-        await expect(action(false)).rejects.toThrow('permanent failed')
-        return false
-      }
-    )
-    assistantDataMocks.deleteAssistant.mockRejectedValueOnce(new Error('permanent failed'))
-
-    render(
-      <TestAssistantResourceList
-        activeAssistantId="assistant-1"
-        activeTopicId="topic-1"
-        onSelectTopic={vi.fn()}
-        onCreateTopic={vi.fn()}
-        onActiveAssistantDeleted={vi.fn()}
-      />
-    )
-    fireEvent.click(screen.getAllByRole('button', { name: 'common.delete_permanently' })[0])
-
-    await waitFor(() => expect(permanentDeletePopupMocks.show).toHaveBeenCalledOnce())
-    expect(assistantDataMocks.refetchAssistants).toHaveBeenCalled()
-    expect(assistantDataMocks.refreshTopics).toHaveBeenCalled()
-    expect(tabsContextMocks.closeConversationTabs).not.toHaveBeenCalled()
-    expect(recycleBinFeedbackMocks.showRecycleBinUndo).not.toHaveBeenCalled()
-    expect(toast.info).not.toHaveBeenCalledWith('recycle_bin.already_moved')
-  })
-
-  it('maps a busy permanent assistant delete to the permanent busy notice after refresh', async () => {
-    permanentDeletePopupMocks.show.mockImplementation(
-      async ({ action }: { action: (deleteChildren: boolean) => Promise<void> }) => {
-        await expect(action(false)).rejects.toThrow('recycle_bin.delete.busy')
-        return false
-      }
-    )
-    assistantDataMocks.deleteAssistant.mockRejectedValueOnce(new IpcError(trashErrorCodes.TRASH_TOPIC_BUSY, 'busy'))
-
-    render(
-      <TestAssistantResourceList activeAssistantId="assistant-1" onSelectTopic={vi.fn()} onCreateTopic={vi.fn()} />
-    )
-    fireEvent.click(screen.getAllByRole('button', { name: 'common.delete_permanently' })[0])
-
-    await waitFor(() => expect(assistantDataMocks.refetchAssistants).toHaveBeenCalled())
-    expect(assistantDataMocks.refreshTopics).toHaveBeenCalled()
-    expect(toast.info).not.toHaveBeenCalledWith('recycle_bin.move.blocked_generation')
-    expect(recycleBinFeedbackMocks.showRecycleBinUndo).not.toHaveBeenCalled()
-  })
-
-  it('keeps a successful permanent assistant delete when the follow-up refresh fails', async () => {
-    const onActiveAssistantDeleted = vi.fn()
-    permanentDeletePopupMocks.show.mockImplementation(
-      async ({ action }: { action: (deleteChildren: boolean) => Promise<void> }) => {
-        await action(true)
-        return true
-      }
-    )
-    assistantDataMocks.deleteAssistant.mockResolvedValueOnce({ deleted: true, deletedTopicIds: ['topic-1'] })
-    assistantDataMocks.refetchAssistants.mockRejectedValueOnce(new Error('Assistant refresh failed'))
-
-    render(
-      <TestAssistantResourceList
-        activeAssistantId="assistant-1"
-        activeTopicId="topic-1"
-        onSelectTopic={vi.fn()}
-        onCreateTopic={vi.fn()}
-        onActiveAssistantDeleted={onActiveAssistantDeleted}
-      />
-    )
-    fireEvent.click(screen.getAllByRole('button', { name: 'common.delete_permanently' })[0])
-
-    await waitFor(() => expect(tabsContextMocks.closeConversationTabs).toHaveBeenCalledWith('assistants', ['topic-1']))
-    expect(onActiveAssistantDeleted).toHaveBeenCalledWith('assistant-1')
-    expect(recycleBinFeedbackMocks.showRecycleBinUndo).not.toHaveBeenCalled()
-    expect(loggerMocks.warn).toHaveBeenCalled()
   })
 
   it('does not offer permanent delete for the unknown assistant bucket', () => {
@@ -1199,7 +786,7 @@ describe('classic layout entity resource list actions', () => {
         />
       )
 
-      fireEvent.click(screen.getAllByRole('button', { name: 'common.archive' })[0])
+      fireEvent.click(within(screen.getByTestId('assistant-1-more-menu')).getByText('common.archive'))
 
       await waitFor(() => expect(recycleBinFeedbackMocks.showRecycleBinUndo).toHaveBeenCalled())
       expect(assistantDataMocks.refetchAssistants).toHaveBeenCalled()
@@ -1220,7 +807,7 @@ describe('classic layout entity resource list actions', () => {
     render(
       <TestAssistantResourceList activeAssistantId="assistant-1" onSelectTopic={vi.fn()} onCreateTopic={vi.fn()} />
     )
-    fireEvent.click(screen.getAllByRole('button', { name: 'common.archive' })[0])
+    fireEvent.click(within(screen.getByTestId('assistant-1-more-menu')).getByText('common.archive'))
     await waitFor(() => expect(recycleBinFeedbackMocks.showRecycleBinUndo).toHaveBeenCalled())
 
     await expect(recycleBinFeedbackMocks.showRecycleBinUndo.mock.calls.at(-1)?.[0].onUndo()).resolves.toBeUndefined()
@@ -1235,7 +822,7 @@ describe('classic layout entity resource list actions', () => {
     render(
       <TestAssistantResourceList activeAssistantId="assistant-1" onSelectTopic={vi.fn()} onCreateTopic={vi.fn()} />
     )
-    fireEvent.click(screen.getAllByRole('button', { name: 'common.archive' })[0])
+    fireEvent.click(within(screen.getByTestId('assistant-1-more-menu')).getByText('common.archive'))
     await waitFor(() => expect(recycleBinFeedbackMocks.showRecycleBinUndo).toHaveBeenCalled())
 
     await expect(recycleBinFeedbackMocks.showRecycleBinUndo.mock.calls.at(-1)?.[0].onUndo()).resolves.toBeUndefined()

@@ -572,29 +572,7 @@ export function AssistantResourceList({
       <ResourceEntityRail
         active={dataEnabled}
         variant="assistant"
-        items={items.map((item) =>
-          item.id === UNLINKED_ASSISTANT_ENTITY_ID
-            ? item
-            : {
-                ...item,
-                trailingAction: (
-                  <>
-                    <Tooltip title={t('common.archive')} delay={350}>
-                      <ResourceList.GroupHeaderActionButton
-                        type="button"
-                        aria-label={t('common.archive')}
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          void archiveAssistant(item.id)
-                        }}>
-                        <Archive size={14} />
-                      </ResourceList.GroupHeaderActionButton>
-                    </Tooltip>
-                    {item.trailingAction}
-                  </>
-                )
-              }
-        )}
+        items={items}
         selectedId={selectedId}
         selectedClickId={manageAssistantsActive ? null : activeAssistantEntityId}
         selectionSuppressed={manageAssistantsActive || historyRecordsActive}

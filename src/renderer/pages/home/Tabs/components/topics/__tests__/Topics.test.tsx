@@ -1096,13 +1096,10 @@ describe('Topics', () => {
     vi.useRealTimers()
   })
 
-  it('renders pinned and time groups and protects pinned rows from inline delete', () => {
+  it('selects a topic from the time group and keeps pinning in the menu', () => {
     MockUsePreferenceUtils.setPreferenceValue('topic.tab.display_mode' as never, 'time')
     const { setActiveTopic } = renderTopicList()
-    expect(getTopicRow('Beta pinned').querySelector('[aria-label="Unpin Conversation"]')).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    )
+    expect(getTopicRow('Beta pinned').querySelector('[aria-label="Unpin Conversation"]')).toBeNull()
 
     fireEvent.click(getByRowText('Gamma topic'))
     expect(setActiveTopic).toHaveBeenCalledWith(expect.objectContaining({ id: 'topic-c' }))
@@ -1433,23 +1430,6 @@ describe('Topics', () => {
     await vi.waitFor(() => expect(rowIndex('Gamma topic')).toBeLessThan(rowIndex('Alpha topic')))
   })
 
-  it('pins from the trailing row button without selecting the topic', async () => {
-    const { getByText, setActiveTopic } = renderTopicList()
-
-    const alphaRow = getByText('Alpha topic').closest('[data-testid="topic-list-row"]')
-    const pinButton = alphaRow?.querySelector('[aria-label="Pin Conversation"]')
-    expect(pinButton ?? null).toBeInTheDocument()
-
-    fireEvent.click(pinButton as Element)
-
-    await vi.waitFor(() =>
-      expect(pinMutationMocks.createPin).toHaveBeenCalledWith({
-        body: { entityType: 'topic', entityId: 'topic-a' }
-      })
-    )
-    expect(setActiveTopic).not.toHaveBeenCalled()
-  })
-
   it('keeps a pinned topic aligned with its assistant icon', () => {
     const { getByText } = renderTopicList()
     const pinnedRow = getByText('Beta pinned').closest('[data-testid="topic-list-row"]')
@@ -1466,18 +1446,6 @@ describe('Topics', () => {
     expect(pinnedRow?.querySelector('[data-resource-list-leading-slot="true"]') ?? null).toBeInTheDocument()
   })
 
-  it('unpins from the trailing row button', async () => {
-    const { getByText } = renderTopicList()
-
-    const betaRow = getByText('Beta pinned').closest('[data-testid="topic-list-row"]')
-    const unpinButton = betaRow?.querySelector('[aria-label="Unpin Conversation"]')
-    expect(unpinButton ?? null).toBeInTheDocument()
-
-    fireEvent.click(unpinButton as Element)
-
-    await vi.waitFor(() => expect(pinMutationMocks.deletePin).toHaveBeenCalledWith({ params: { id: 'pin-topic-b' } }))
-  })
-
   it('moves a topic into the pinned group immediately after pinning without refreshing topics', async () => {
     MockUsePreferenceUtils.setPreferenceValue('topic.tab.display_mode' as never, 'time')
     pinMutationMocks.createPin.mockResolvedValue(createTopicPin())
@@ -1486,12 +1454,13 @@ describe('Topics', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pinned' }))
     expect(queryByRowText('Alpha topic')).toBeInTheDocument()
 
-    const alphaRow = getByText('Alpha topic').closest('[data-testid="topic-list-row"]')
-    fireEvent.click(alphaRow?.querySelector('[aria-label="Pin Conversation"]') as Element)
+    fireEvent.contextMenu(getByText('Alpha topic'))
+    const menu = getByText('Alpha topic').closest('[data-testid="context-menu"]')!
+    fireEvent.click(within(menu as HTMLElement).getByText('Pin Conversation'))
     await vi.waitFor(() => expect(pinMutationMocks.createPin).toHaveBeenCalled())
 
     expect(topicDataMocks.refreshTopics).not.toHaveBeenCalled()
-    expect(queryByRowText('Alpha topic')).not.toBeInTheDocument()
+    await vi.waitFor(() => expect(queryByRowText('Alpha topic')).not.toBeInTheDocument())
 
     fireEvent.click(screen.getByRole('button', { name: 'Pinned' }))
     rerenderTopicList()
@@ -1570,65 +1539,11 @@ describe('Topics', () => {
     })
   })
 
-  it('offers Archive and a separate permanent delete in the topic context menu', () => {
-    const { getByText } = renderTopicList()
-
-    fireEvent.contextMenu(getByText('Alpha topic'))
-    const alphaMenu = getByText('Alpha topic').closest('[data-testid="context-menu"]')
-    const menuContent = alphaMenu?.querySelector('[data-testid="context-menu-content"]')
-    expect(menuContent ?? null).toBeInTheDocument()
-    expect(menuContent).not.toHaveTextContent('Edit Assistant')
-
-    expect(Array.from(menuContent?.querySelectorAll('[data-testid="context-menu-separator"]') ?? [])).toHaveLength(2)
-    expect(within(menuContent as HTMLElement).getByRole('button', { name: 'Archive' })).toBeEnabled()
-    expect(within(menuContent as HTMLElement).getByRole('button', { name: /Delete Permanently/ })).toBeEnabled()
-  })
-
-  it('does not delete a topic until permanent deletion is confirmed', async () => {
-    let confirm: (() => Promise<void>) | undefined
-    permanentDeletePopupMocks.show.mockImplementation((params: { action: () => Promise<void> }) => {
-      confirm = params.action
-      return new Promise(() => undefined)
-    })
-    const { getByText } = renderTopicList()
-
-    fireEvent.contextMenu(getByText('Alpha topic'))
-    const menuContent = getByText('Alpha topic')
-      .closest('[data-testid="context-menu"]')
-      ?.querySelector('[data-testid="context-menu-content"]')
-    fireEvent.click(within(menuContent as HTMLElement).getByRole('button', { name: /Delete Permanently/ }))
-
-    await vi.waitFor(() => expect(permanentDeletePopupMocks.show).toHaveBeenCalledOnce())
-    expect(confirm).toEqual(expect.any(Function))
-    expect(topicDataMocks.deleteTopic).not.toHaveBeenCalled()
-    expect(recycleBinFeedbackMocks.showRecycleBinUndo).not.toHaveBeenCalled()
-  })
-
-  it('permanently deletes the confirmed topic and keeps the neighbour when that topic was still selected', async () => {
-    permanentDeletePopupMocks.show.mockImplementation(async ({ action }: { action: () => Promise<void> }) => {
-      await action()
-      return true
-    })
-    topicDataMocks.deleteTopic.mockResolvedValueOnce({ deletedIds: ['topic-a'], deletedCount: 1 })
-    const { getByText, setActiveTopic, clearActiveTopic } = renderTopicList({
-      activeTopic: createRendererTopic({ id: 'topic-a', assistantId: 'assistant-1', name: 'Alpha topic' })
-    })
-
-    fireEvent.contextMenu(getByText('Alpha topic'))
-    const menuContent = getByText('Alpha topic')
-      .closest('[data-testid="context-menu"]')
-      ?.querySelector('[data-testid="context-menu-content"]')
-    fireEvent.click(within(menuContent as HTMLElement).getByRole('button', { name: /Delete Permanently/ }))
-
-    await vi.waitFor(() =>
-      expect(topicDataMocks.deleteTopic).toHaveBeenCalledExactlyOnceWith('topic-a', {
-        permanent: true,
-        targetState: 'active'
-      })
-    )
-    expect(setActiveTopic).toHaveBeenCalledWith(expect.objectContaining({ id: 'topic-b' }))
-    expect(clearActiveTopic).not.toHaveBeenCalled()
-    expect(recycleBinFeedbackMocks.showRecycleBinUndo).not.toHaveBeenCalled()
+  it('offers archive in the topic menu', () => {
+    renderTopicList()
+    const row = getTopicRow('Alpha topic')
+    fireEvent.contextMenu(row)
+    expect(getTopicArchiveAction(row)).toBeInTheDocument()
   })
 
   it('keeps same-assistant neighbor B when NOT_FOUND would otherwise activate globally latest C', async () => {
@@ -1689,146 +1604,6 @@ describe('Topics', () => {
     expect(pending).toEqual(['topic-a', null])
   })
 
-  it('clears selection after permanently deleting the last topic', async () => {
-    mockUseInfiniteQuery.mockReturnValue({
-      pages: [
-        {
-          items: [
-            createApiTopic({
-              id: 'topic-a',
-              name: 'Alpha topic',
-              assistantId: 'assistant-1',
-              orderKey: 'a'
-            })
-          ]
-        }
-      ],
-      isLoading: false,
-      isRefreshing: false,
-      error: undefined,
-      hasNext: false,
-      loadNext: vi.fn(),
-      refresh: vi.fn(),
-      reset: vi.fn(),
-      mutate: vi.fn()
-    })
-    permanentDeletePopupMocks.show.mockImplementation(async ({ action }: { action: () => Promise<void> }) => {
-      await action()
-      return true
-    })
-    topicDataMocks.deleteTopic.mockResolvedValueOnce({ deletedIds: ['topic-a'], deletedCount: 1 })
-    const { clearActiveTopic, setActiveTopic } = renderTopicList({
-      activeTopic: createRendererTopic({ id: 'topic-a', assistantId: 'assistant-1', name: 'Alpha topic' })
-    })
-
-    const topicRow = getTopicRow('Alpha topic')
-    fireEvent.contextMenu(getRowText(topicRow, 'Alpha topic'))
-    const menuContent = topicRow
-      .closest('[data-testid="context-menu"]')
-      ?.querySelector('[data-testid="context-menu-content"]')
-    fireEvent.click(within(menuContent as HTMLElement).getByRole('button', { name: /Delete Permanently/ }))
-
-    await vi.waitFor(() => expect(clearActiveTopic).toHaveBeenCalledOnce())
-    expect(setActiveTopic).not.toHaveBeenCalled()
-    expect(recycleBinFeedbackMocks.showRecycleBinUndo).not.toHaveBeenCalled()
-  })
-
-  it('does not change selection when permanent deletion is stale or fails', async () => {
-    const { getByText, setActiveTopic, clearActiveTopic } = renderTopicList({
-      activeTopic: createRendererTopic({ id: 'topic-a', assistantId: 'assistant-1', name: 'Alpha topic' })
-    })
-    const openPermanentDelete = () => {
-      fireEvent.contextMenu(getByText('Alpha topic'))
-      const menuContent = getByText('Alpha topic')
-        .closest('[data-testid="context-menu"]')
-        ?.querySelector('[data-testid="context-menu-content"]')
-      fireEvent.click(within(menuContent as HTMLElement).getByRole('button', { name: /Delete Permanently/ }))
-    }
-
-    topicDataMocks.deleteTopic.mockResolvedValueOnce({ deletedIds: [], deletedCount: 0 })
-    permanentDeletePopupMocks.show.mockImplementationOnce(async ({ action }: { action: () => Promise<void> }) => {
-      await action()
-      return true
-    })
-    openPermanentDelete()
-    await vi.waitFor(() =>
-      expect(toast.info).toHaveBeenCalledWith(
-        'This item has already been deleted or archived. Refresh the list and try again.'
-      )
-    )
-    expect(topicDataMocks.deleteTopic).toHaveBeenCalledExactlyOnceWith('topic-a', {
-      permanent: true,
-      targetState: 'active'
-    })
-    expect(setActiveTopic).not.toHaveBeenCalled()
-    expect(clearActiveTopic).not.toHaveBeenCalled()
-
-    let failure: unknown
-    topicDataMocks.deleteTopic.mockReset()
-    topicDataMocks.deleteTopic.mockRejectedValueOnce(
-      new IpcError(trashErrorCodes.TRASH_TARGET_NOT_FOUND, 'Topic already archived')
-    )
-    permanentDeletePopupMocks.show.mockImplementationOnce(async ({ action }: { action: () => Promise<void> }) => {
-      try {
-        await action()
-      } catch (error) {
-        failure = error
-        return false
-      }
-      return true
-    })
-    openPermanentDelete()
-    await vi.waitFor(() =>
-      expect(failure).toEqual(
-        expect.objectContaining({
-          message: 'This item has already been deleted or archived. Refresh the list and try again.'
-        })
-      )
-    )
-    expect(setActiveTopic).not.toHaveBeenCalled()
-    expect(clearActiveTopic).not.toHaveBeenCalled()
-    expect(recycleBinFeedbackMocks.showRecycleBinUndo).not.toHaveBeenCalled()
-  })
-
-  it('rechecks pinned and busy state when permanent deletion is confirmed', async () => {
-    let confirm: (() => Promise<void>) | undefined
-    permanentDeletePopupMocks.show.mockImplementation((params: { action: () => Promise<void> }) => {
-      confirm = params.action
-      return new Promise(() => undefined)
-    })
-    const { getByText, rerenderTopicList } = renderTopicList()
-    fireEvent.contextMenu(getByText('Alpha topic'))
-    const menuContent = getByText('Alpha topic')
-      .closest('[data-testid="context-menu"]')
-      ?.querySelector('[data-testid="context-menu-content"]')
-    fireEvent.click(within(menuContent as HTMLElement).getByRole('button', { name: /Delete Permanently/ }))
-    await vi.waitFor(() => expect(confirm).toEqual(expect.any(Function)))
-
-    setTopicStreamCacheStatus('topic-a', 'pending')
-    await expect(confirm?.()).rejects.toThrow('Stop generation before permanently deleting this conversation.')
-    expect(topicDataMocks.deleteTopic).not.toHaveBeenCalled()
-    expect(toast.info).not.toHaveBeenCalled()
-    expect(toast.error).not.toHaveBeenCalled()
-
-    clearTopicStreamCache('topic-a')
-    const pins = mockUseQuery.getMockImplementation()
-    if (!pins) throw new Error('mockUseQuery implementation is not configured')
-    mockUseQuery.mockImplementation((path, options) => {
-      const result = pins(path, options)
-      if (path === '/pins' && options?.query?.entityType !== 'assistant') {
-        return { ...result, data: [{ id: 'pin-topic-a', entityId: 'topic-a', entityType: 'topic' }] }
-      }
-      return result
-    })
-    await act(async () => {
-      rerenderTopicList()
-    })
-    await expect(confirm?.()).rejects.toThrow('Unpin this conversation before permanently deleting it.')
-    expect(topicDataMocks.deleteTopic).not.toHaveBeenCalled()
-    expect(toast.info).not.toHaveBeenCalled()
-    expect(toast.error).not.toHaveBeenCalled()
-  })
-
   it('adds a topic shortcut without changing its conversation pin', async () => {
     MockUsePreferenceUtils.setPreferenceValue('ui.sidebar_shortcut' as never, [])
     const { getByText } = renderTopicList()
@@ -1865,7 +1640,6 @@ describe('Topics', () => {
       expect.objectContaining({ title: 'Clear all messages?', okText: 'Confirm', action: expect.any(Function) })
     )
   })
-
 
   it('shows loading while exporting a right-clicked topic as an image without switching topics', async () => {
     const { getByText, setActiveTopic } = renderTopicList()
@@ -2139,11 +1913,11 @@ describe('Topics', () => {
     expect(toast.info).toHaveBeenCalledWith('Already in Recycle Bin')
   })
 
-  it('does not offer one-click archiving in the topic row', () => {
+  it('offers one-click archiving in the topic row', () => {
     const { getByText } = renderTopicList()
 
     const topicRow = getByText('Gamma topic').closest('[role="option"]')
-    expect(within(topicRow as HTMLElement).queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument()
+    expect(within(topicRow as HTMLElement).getByRole('button', { name: 'Archive' })).toBeInTheDocument()
   })
 
   it('selects the same assistant neighbouring topic after deleting the active topic in the right panel', async () => {

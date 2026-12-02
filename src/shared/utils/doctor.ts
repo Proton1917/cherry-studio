@@ -197,7 +197,7 @@ export type DoctorPanel = 'checks' | 'export' | 'report'
 export const DOCTOR_OPEN_QUERY_PARAM = 'doctor'
 
 export function doctorSettingsPath(panel: DoctorPanel = 'checks'): SettingsPath {
-  return `/settings/about?${DOCTOR_OPEN_QUERY_PARAM}=${panel}`
+  return `/settings/dependencies?${DOCTOR_OPEN_QUERY_PARAM}=${panel}`
 }
 
 export function doctorCheckTitleKey<Id extends DoctorCheckId>(id: Id) {

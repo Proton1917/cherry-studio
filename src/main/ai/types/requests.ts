@@ -131,6 +131,7 @@ export interface AiChatRequest extends AiRequest {
 export interface ListModelsRequest {
   providerId?: string
   assistantId?: string
+  syncMetadata?: boolean
   throwOnError?: boolean
 }
 

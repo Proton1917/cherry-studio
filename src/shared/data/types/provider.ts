@@ -159,6 +159,7 @@ const AnthropicCacheTtlSchema = z.enum(ANTHROPIC_CACHE_TTL_OPTIONS)
 export type AnthropicCacheTtl = z.infer<typeof AnthropicCacheTtlSchema>
 
 export const ProviderSettingsSchema = z.object({
+  openRouterUpstreams: z.record(z.string(), z.string().min(1)).optional(),
   billing: ProviderBillingSchema.optional(),
   streamOptions: z
     .object({

@@ -105,13 +105,6 @@ export class AppMenuService extends BaseService {
         type: 'submenu',
         label: app.name,
         children: [
-          {
-            type: 'custom',
-            label: t('appMenu.about') + ' ' + app.name,
-            click: () => {
-              openSettingsInMainWindow('/settings/about')
-            }
-          },
           getCommandItem('app.settings.open'),
           { type: 'separator' },
           { type: 'role', role: 'services', label: t('appMenu.services') },

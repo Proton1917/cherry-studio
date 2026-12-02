@@ -146,6 +146,20 @@ index 3c6c1b100611983d32172288e9e40a1e6736320d..4f53a6074e3f54b7bf862712d8064b87
      const args = __spreadValues(__spreadValues(__spreadValues({}, this.getArgs(options)), restOpenrouterOptions), cacheControl != null && !("cache_control" in restOpenrouterOptions) ? { cache_control: cacheControl } : {});
      const { value: response, responseHeaders } = await postJsonToApi({
        url: this.config.url({
+@@ -3873,3 +3876,4 @@ var OpenRouterChatLanguageModel = class {
+     let textStarted = false;
+     let reasoningStarted = false;
++    let previousSummaryIndex;
+     let textId;
+@@ -3992,4 +3996,7 @@ var OpenRouterChatLanguageModel = class {
+                     case "reasoning.summary" /* Summary */: {
+                       if (detail.summary) {
+-                        emitReasoningChunk(detail.summary);
++                        const indexed = detail.format === "openai-responses-v1" && typeof detail.index === "number";
++                        const newSection = indexed && previousSummaryIndex !== void 0 && previousSummaryIndex !== detail.index;
++                        emitReasoningChunk(newSection ? "\n\n" + detail.summary : detail.summary);
++                        previousSummaryIndex = indexed ? detail.index : void 0;
+                       }
 @@ -4542,7 +4545,7 @@ var OpenRouterCompletionLanguageModel = class {
    async doGenerate(options) {
      var _a16, _b16, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q;
@@ -266,6 +280,20 @@ index 6320306870c5f3ce5439f068b32b2848f6cb0c7e..6dd871944a3ccaaa36a7bd68c652cbd3
      const args = __spreadValues(__spreadValues(__spreadValues({}, this.getArgs(options)), restOpenrouterOptions), cacheControl != null && !("cache_control" in restOpenrouterOptions) ? { cache_control: cacheControl } : {});
      const { value: response, responseHeaders } = await postJsonToApi({
        url: this.config.url({
+@@ -3840,3 +3843,4 @@ var OpenRouterChatLanguageModel = class {
+     let textStarted = false;
+     let reasoningStarted = false;
++    let previousSummaryIndex;
+     let textId;
+@@ -3959,4 +3963,7 @@ var OpenRouterChatLanguageModel = class {
+                     case "reasoning.summary" /* Summary */: {
+                       if (detail.summary) {
+-                        emitReasoningChunk(detail.summary);
++                        const indexed = detail.format === "openai-responses-v1" && typeof detail.index === "number";
++                        const newSection = indexed && previousSummaryIndex !== void 0 && previousSummaryIndex !== detail.index;
++                        emitReasoningChunk(newSection ? "\n\n" + detail.summary : detail.summary);
++                        previousSummaryIndex = indexed ? detail.index : void 0;
+                       }
 @@ -4509,7 +4512,7 @@ var OpenRouterCompletionLanguageModel = class {
    async doGenerate(options) {
      var _a16, _b16, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q;

@@ -1040,11 +1040,12 @@ class ProviderRegistryService {
     context: ReasoningProviderContext,
     presetModel: ProtoModelConfig | null,
     registryOverride: ProtoProviderModelOverride | null,
-    fallbackModelId: string
+    fallbackModelId: string,
+    modelEndpoints?: Model['endpointTypes'] | null
   ): ResolvedReasoningProfile {
     const profileProvider = this.findProfileProvider(context)
     const endpointType = resolveChatEndpointType(
-      registryOverride?.endpointTypes,
+      modelEndpoints?.length ? modelEndpoints : registryOverride?.endpointTypes,
       context.defaultChatEndpoint ?? profileProvider?.defaultChatEndpoint ?? undefined
     )
     const contract = endpointType ? registryOverride?.reasoningContracts?.[endpointType] : undefined
@@ -1067,11 +1068,12 @@ class ProviderRegistryService {
 
   private resolveServiceTierControlForModelData(
     context: ReasoningProviderContext,
-    registryOverride: ProtoProviderModelOverride | null
+    registryOverride: ProtoProviderModelOverride | null,
+    modelEndpoints?: Model['endpointTypes'] | null
   ): ResolvedServiceTierControl | undefined {
     const profileProvider = this.findProfileProvider(context)
     const endpointType = resolveChatEndpointType(
-      registryOverride?.endpointTypes,
+      modelEndpoints?.length ? modelEndpoints : registryOverride?.endpointTypes,
       context.defaultChatEndpoint ?? profileProvider?.defaultChatEndpoint ?? undefined
     )
     const endpointControl = endpointType
@@ -1211,7 +1213,8 @@ class ProviderRegistryService {
   /** Resolve registry metadata from explicit provider context without querying SQLite. */
   resolveModel(
     providerContext: ReasoningProviderContext,
-    modelId: string
+    modelId: string,
+    modelEndpoints?: Model['endpointTypes'] | null
   ): {
     providerModel?: Model
     presetModel: ProtoModelConfig | null
@@ -1247,8 +1250,14 @@ class ProviderRegistryService {
     return {
       presetModel,
       registryOverride,
-      reasoningProfile: this.resolveProfileForModelData(providerContext, presetModel, registryOverride, modelId),
-      serviceTierControl: this.resolveServiceTierControlForModelData(providerContext, registryOverride)
+      reasoningProfile: this.resolveProfileForModelData(
+        providerContext,
+        presetModel,
+        registryOverride,
+        modelId,
+        modelEndpoints
+      ),
+      serviceTierControl: this.resolveServiceTierControlForModelData(providerContext, registryOverride, modelEndpoints)
     }
   }
 

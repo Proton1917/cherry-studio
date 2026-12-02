@@ -2,9 +2,11 @@ import * as z from 'zod'
 
 import { loggerService } from '@logger'
 import type { Model, ModelCapability, RuntimeModelPricing } from '@shared/data/types/model'
-import { MODALITY, MODEL_CAPABILITY, REASONING_EFFORT } from '@shared/data/types/model'
+import { ENDPOINT_TYPE, MODALITY, MODEL_CAPABILITY, REASONING_EFFORT } from '@shared/data/types/model'
+import type { Provider } from '@shared/data/types/provider'
 
 import { customFetch } from '../utils/customFetch'
+import { defaultHeaders } from '../utils/provider'
 
 const logger = loggerService.withContext('OpenRouterCatalog')
 export const OPENROUTER_CATALOG_URL = 'https://openrouter.ai/api/v1/models'
@@ -61,6 +63,7 @@ type Metadata = Partial<
   Pick<
     Model,
     | 'name'
+    | 'availableChatEndpoints'
     | 'capabilities'
     | 'inputModalities'
     | 'outputModalities'
@@ -105,7 +108,7 @@ function mapPricing(entry: NonNullable<z.infer<typeof modelEntry>['pricing']>): 
 function mapMetadata(entry: z.infer<typeof modelEntry>): Metadata | undefined {
   const { input_modalities: inputs, output_modalities: outputs } = entry.architecture
   if (
-    !entry.endpoints?.includes('/api/v1/chat/completions') ||
+    !openRouterChatEndpoints(entry.endpoints).length ||
     !inputs.includes(MODALITY.TEXT) ||
     outputs.length !== 1 ||
     outputs[0] !== MODALITY.TEXT
@@ -132,6 +135,7 @@ function mapMetadata(entry: z.infer<typeof modelEntry>): Metadata | undefined {
 
   return {
     name: entry.name,
+    availableChatEndpoints: openRouterChatEndpoints(entry.endpoints),
     capabilities,
     inputModalities: liveModalities.filter((modality) => inputs.includes(modality)),
     outputModalities: [MODALITY.TEXT],
@@ -145,37 +149,117 @@ function mapMetadata(entry: z.infer<typeof modelEntry>): Metadata | undefined {
   }
 }
 
-export function cacheOpenRouterCatalog(data: z.infer<typeof catalogResponse>['data']): Catalog {
+export function parseOpenRouterCatalog(data: z.infer<typeof catalogResponse>['data'], url: string): Catalog {
   const entries: Catalog = new Map()
   for (const raw of data) {
     const parsed = modelEntry.safeParse(raw)
     if (!parsed.success) continue
+    // 预设目录中的默认档位来自底层模型；留空时由远端预设处理。
+    if (raw.id.startsWith('@preset/') && parsed.data.reasoning) parsed.data.reasoning.default_effort = null
     const metadata = mapMetadata(parsed.data)
     if (metadata) entries.set(raw.id, metadata)
   }
-  catalog = { entries, readAt: Date.now() }
+  if (url === OPENROUTER_CATALOG_URL)
+    catalog = { entries: new Map([...entries].filter(([id]) => !id.startsWith('@preset/'))), readAt: Date.now() }
   return entries
 }
 
-async function readCatalog(): Promise<Catalog> {
-  const response = await customFetch(OPENROUTER_CATALOG_URL, { signal: AbortSignal.timeout(8_000) })
+export function openRouterCatalogUrl(provider: Provider): string {
+  return (
+    provider.endpointConfigs?.[ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]?.modelsApiUrls?.default ?? OPENROUTER_CATALOG_URL
+  )
+}
+
+function openRouterChatEndpoints(paths: readonly string[] = []) {
+  const protocols = [
+    ['/api/v1/chat/completions', ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS],
+    ['/api/v1/responses', ENDPOINT_TYPE.OPENAI_RESPONSES],
+    ['/api/v1/messages', ENDPOINT_TYPE.ANTHROPIC_MESSAGES]
+  ] as const
+  return protocols.filter(([path]) => paths.includes(path)).map(([, type]) => type)
+}
+
+export async function getOpenRouterRoutes(provider: Provider, modelId: string) {
+  const url = openRouterCatalogUrl(provider)
+  const headers = defaultHeaders(provider)
+  const read = async (target: string) => {
+    const response = await customFetch(target, { headers, redirect: 'error', signal: AbortSignal.timeout(8000) })
+    if (!response.ok) throw new Error('OpenRouter catalog HTTP ' + response.status)
+    return response.json()
+  }
+  const rows = catalogResponse.parse(await read(url)).data
+  const model = rows.find((row) => row.id === modelId)
+  const protocols = openRouterChatEndpoints(z.array(z.string()).optional().parse(model?.endpoints))
+  if (!model?.endpoints) return { protocols: [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS], upstreams: [] }
+  if (!protocols.length) return { protocols, upstreams: [] }
+  let targets = [modelId]
+  let only: string[] | undefined
+  let ignore: string[] | undefined
+  if (modelId.startsWith('@preset/')) {
+    const result = await read(new URL('presets/' + encodeURIComponent(modelId.slice(8)), url).href)
+    const config = z
+      .object({
+        model: z.string().optional(),
+        models: z.array(z.string()).optional(),
+        provider: z.object({ only: z.array(z.string()).optional(), ignore: z.array(z.string()).optional() }).nullish()
+      })
+      .parse(result.data.designated_version.config)
+    targets = [...new Set([...(config.model ? [config.model] : []), ...(config.models ?? [])])]
+    only = config.provider?.only?.map((slug) => slug.toLowerCase())
+    ignore = config.provider?.ignore?.map((slug) => slug.toLowerCase())
+  }
+  const routes = await Promise.all(
+    targets.map(async (target) => {
+      const path = 'models/' + target.split('/').map(encodeURIComponent).join('/') + '/endpoints'
+      const result = await read(new URL(path, url).href)
+      const endpoints = z
+        .array(z.object({ tag: z.string(), provider_name: z.string(), status: z.number() }))
+        .parse(result.data.endpoints)
+      const upstreams = new Map<string, string>()
+      for (const ep of endpoints) {
+        if (ep.status !== 0) continue
+        const tag = ep.tag.toLowerCase()
+        const matches = (slug: string) => tag === slug || tag.startsWith(slug + '/')
+        if (ignore?.some(matches) || (only?.length && !only.some(matches))) continue
+        const base = tag.split('/')[0]
+        const slug = only?.find(matches) ?? base
+        upstreams.set(slug, slug === base ? ep.provider_name : ep.tag)
+      }
+      return upstreams
+    })
+  )
+  const upstreams = [...(routes[0] ?? [])]
+    .filter(([id]) => routes.every((route) => route.has(id)))
+    .map(([id, name]) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+  return { protocols, upstreams }
+}
+
+async function readOpenRouterCatalog(provider?: Provider): Promise<Catalog> {
+  const url = provider ? openRouterCatalogUrl(provider) : OPENROUTER_CATALOG_URL
+  const response = await customFetch(url, {
+    headers: provider ? defaultHeaders(provider) : undefined,
+    redirect: 'error',
+    signal: AbortSignal.timeout(8_000)
+  })
   if (!response.ok) throw new Error('OpenRouter model catalog HTTP ' + response.status)
-  return cacheOpenRouterCatalog(catalogResponse.parse(await response.json()).data)
+  return parseOpenRouterCatalog(catalogResponse.parse(await response.json()).data, url)
 }
 
 export function isOpenRouterCatalogModel(providerId: string, modelId: string): boolean {
   return providerId === 'openrouter' && modelId.includes('/') && !modelId.startsWith('@') && !modelId.endsWith(':batch')
 }
 
-export function loadOpenRouterCatalog(): Promise<Catalog> {
-  if (catalog && Date.now() - catalog.readAt < CATALOG_REUSE_MS) return Promise.resolve(catalog.entries)
-  pendingCatalog ??= readCatalog()
-    .catch((error) => {
-      logger.warn('Could not read OpenRouter model metadata', error)
-      return new Map<string, Metadata>()
-    })
-    .finally(() => {
-      pendingCatalog = undefined
-    })
+export function loadOpenRouterCatalog(provider?: Provider): Promise<Catalog> {
+  if (!provider && catalog && Date.now() - catalog.readAt < CATALOG_REUSE_MS) return Promise.resolve(catalog.entries)
+  if (!provider && pendingCatalog) return pendingCatalog
+  const request = readOpenRouterCatalog(provider).catch((error) => {
+    logger.warn('Could not read OpenRouter model metadata', error)
+    return new Map<string, Metadata>()
+  })
+  if (provider) return request
+  pendingCatalog = request.finally(() => {
+    pendingCatalog = undefined
+  })
   return pendingCatalog
 }

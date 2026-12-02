@@ -58,11 +58,16 @@ function getInheritedTurnOptions(
   return source?.metadata?.turnOptions
 }
 
-function turnOptionsRequestFields(turnOptions: AssistantTurnOptions | undefined): AssistantTurnOptions {
+function turnOptionsRequestFields(
+  turnOptions: AssistantTurnOptions | undefined,
+  serviceTier = turnOptions?.serviceTier
+): AssistantTurnOptions {
   return {
     ...(turnOptions?.reasoningEffort !== undefined && { reasoningEffort: turnOptions.reasoningEffort }),
-    ...(turnOptions?.serviceTier !== undefined && { serviceTier: turnOptions.serviceTier }),
-    ...(turnOptions?.fastMode !== undefined && { fastMode: turnOptions.fastMode })
+    ...(serviceTier !== undefined && { serviceTier }),
+    ...(turnOptions?.fastMode !== undefined && {
+      fastMode: turnOptions.fastMode && serviceTier === turnOptions.serviceTier
+    })
   }
 }
 
@@ -282,6 +287,8 @@ export function useChatWriteActions(params: Params): Result {
     [assistant?.settings.enableWebSearch]
   )
 
+  const composerServiceTier = assistant ? (assistant.settings.service_tier ?? 'standard') : undefined
+
   /** Regenerate with capability body + target-driven anchor/model. */
   const regenerateWithCapabilities = useCallback(
     async (
@@ -308,7 +315,10 @@ export function useChatWriteActions(params: Params): Result {
       // Only a persisted explicit selection pins the model; sibling history cannot establish intent.
       const effectiveRegenerateModelId =
         target?.metadata?.modelSelection === 'explicit' ? retryModelId : regenerateModelId
-      const turnOptions = options?.turnOptions ?? getInheritedTurnOptions(uiMessages, target)
+      const turnOptions = turnOptionsRequestFields(
+        options?.turnOptions ?? getInheritedTurnOptions(uiMessages, target),
+        options?.turnOptions?.serviceTier ?? composerServiceTier
+      )
       const canRetryInPlace =
         isFailedAssistant &&
         parentAnchorId !== undefined &&
@@ -322,7 +332,7 @@ export function useChatWriteActions(params: Params): Result {
           parentAnchorId,
           retryMessageId: target.id,
           mentionedModelIds: [retryModelId],
-          ...turnOptionsRequestFields(turnOptions)
+          ...turnOptions
         })
         if (ack.mode === 'blocked') throw new Error(getStreamBlockedMessage(ack))
         await seedReservedMessages(ack.reservedMessages ?? [], {
@@ -340,7 +350,7 @@ export function useChatWriteActions(params: Params): Result {
           parentAnchorId,
           appendToLiveGroupMessageId: target.id,
           mentionedModelIds: [effectiveRegenerateModelId],
-          ...turnOptionsRequestFields(turnOptions)
+          ...turnOptions
         })
         if (ack.mode === 'blocked') throw new Error(getStreamBlockedMessage(ack))
         await seedReservedMessages(ack.reservedMessages ?? [], {
@@ -355,11 +365,11 @@ export function useChatWriteActions(params: Params): Result {
           ...capabilityBody,
           ...(parentAnchorId && { parentAnchorId }),
           ...(regenerateModelId && { mentionedModels: [regenerateModelId] }),
-          ...turnOptionsRequestFields(turnOptions)
+          ...turnOptions
         }
       })
     },
-    [regenerate, capabilityBody, uiMessages, seedReservedMessages, topic.id, composerModelId]
+    [regenerate, capabilityBody, uiMessages, seedReservedMessages, topic.id, composerModelId, composerServiceTier]
   )
 
   const handleForkAndResend = useCallback<ChatWriteActions['forkAndResend']>(
@@ -399,7 +409,7 @@ export function useChatWriteActions(params: Params): Result {
         topicId: topic.id,
         parentAnchorId: newMessage.id,
         ...(shouldPreserveInheritedModelIds && { mentionedModelIds: inheritedModelIds }),
-        ...turnOptionsRequestFields(effectiveTurnOptions)
+        ...turnOptionsRequestFields(effectiveTurnOptions, turnOptions?.serviceTier ?? composerServiceTier)
       })
 
       if (ack.mode === 'blocked') {
@@ -412,7 +422,16 @@ export function useChatWriteActions(params: Params): Result {
       })
       scrollToBottom()
     },
-    [createSiblingTrigger, seedReservedMessages, scrollToBottom, refresh, topic.id, topic.assistantId, uiMessages]
+    [
+      createSiblingTrigger,
+      seedReservedMessages,
+      scrollToBottom,
+      refresh,
+      topic.id,
+      topic.assistantId,
+      uiMessages,
+      composerServiceTier
+    ]
   )
 
   const handleResend = useCallback<ChatWriteActions['resend']>(
@@ -436,7 +455,7 @@ export function useChatWriteActions(params: Params): Result {
         topicId: topic.id,
         parentAnchorId,
         ...(modelId && { mentionedModelIds: [modelId] }),
-        ...turnOptionsRequestFields(turnOptions)
+        ...turnOptionsRequestFields(turnOptions, composerServiceTier)
       })
 
       if (ack.mode === 'blocked') {
@@ -449,7 +468,7 @@ export function useChatWriteActions(params: Params): Result {
       })
       scrollToBottom()
     },
-    [regenerateWithCapabilities, seedReservedMessages, scrollToBottom, topic.id, uiMessages]
+    [regenerateWithCapabilities, seedReservedMessages, scrollToBottom, topic.id, uiMessages, composerServiceTier]
   )
 
   const handleSetActiveNode = useCallback<ChatWriteActions['setActiveNode']>(
@@ -545,7 +564,6 @@ export function useChatWriteActions(params: Params): Result {
     (message: CherryUIMessage, modelId: UniqueModelId) =>
       regenerateWithCapabilities(message.id, {
         modelId,
-        turnOptions: message.metadata?.turnOptions,
         sourceMessage: { ...message, metadata: { ...message.metadata, status: 'error' } }
       }),
     [regenerateWithCapabilities]

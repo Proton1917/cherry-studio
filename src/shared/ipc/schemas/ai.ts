@@ -369,6 +369,7 @@ export const aiRequestSchemas = {
     input: z.strictObject({
       providerId: z.string().optional(),
       assistantId: z.string().optional(),
+      syncMetadata: z.boolean().optional(),
       throwOnError: z.boolean().optional()
     }),
     // A listing, not a bare array: a provider whose "models" are its own files

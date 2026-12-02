@@ -1,7 +1,17 @@
+import { openaiResponsesSummaryWire } from '../reasoningProfiles'
 import { CURRENCY } from '../schemas/enums'
+import type { ServiceTierDelivery, ServiceTierRequestControl } from '../schemas/provider'
 import { fixedSamplingParameterSupport } from './parameterSupports'
 import { defineProvider } from './types'
 import { EFFORT, modeWire } from './wires'
+
+function serviceTier(delivery: ServiceTierDelivery): ServiceTierRequestControl {
+  return {
+    default: 'standard',
+    options: ['standard', 'fast', 'ultrafast', 'flex'],
+    wire: { delivery, values: { standard: 'default', fast: 'priority', ultrafast: 'ultrafast', flex: 'flex' } }
+  }
+}
 
 export default defineProvider({
   id: 'openrouter',
@@ -13,19 +23,16 @@ export default defineProvider({
   reportedCostCurrency: CURRENCY.USD,
   defaultChatEndpoint: 'openai-chat-completions',
   endpointConfigs: {
+    'openai-responses': {
+      adapterFamily: 'openai',
+      baseUrl: 'https://openrouter.ai/api/v1/',
+      reasoningFormat: { type: 'openai-responses', wire: openaiResponsesSummaryWire },
+      requestControls: { serviceTier: serviceTier({ type: 'request-body', key: 'service_tier' }) }
+    },
     'anthropic-messages': {
       adapterFamily: 'anthropic',
       baseUrl: 'https://openrouter.ai/api',
-      requestControls: {
-        serviceTier: {
-          default: 'standard',
-          options: ['standard', 'fast', 'flex'],
-          wire: {
-            delivery: { type: 'request-body', key: 'service_tier' },
-            values: { standard: 'default', fast: 'priority', flex: 'flex' }
-          }
-        }
-      }
+      requestControls: { serviceTier: serviceTier({ type: 'request-body', key: 'service_tier' }) }
     },
     'openai-chat-completions': {
       adapterFamily: 'openrouter',
@@ -34,16 +41,7 @@ export default defineProvider({
         type: 'openai-chat',
         wire: modeWire('reasoning.effort', { off: 'none', auto: EFFORT, effort: EFFORT }, { autoEffort: 'medium' })
       },
-      requestControls: {
-        serviceTier: {
-          default: 'standard',
-          options: ['standard', 'fast', 'flex'],
-          wire: {
-            delivery: { type: 'provider-option', key: 'service_tier' },
-            values: { standard: 'default', fast: 'priority', flex: 'flex' }
-          }
-        }
-      },
+      requestControls: { serviceTier: serviceTier({ type: 'provider-option', key: 'service_tier' }) },
       modelsApiUrls: {
         default: 'https://openrouter.ai/api/v1/models',
         embedding: 'https://openrouter.ai/api/v1/embeddings/models',

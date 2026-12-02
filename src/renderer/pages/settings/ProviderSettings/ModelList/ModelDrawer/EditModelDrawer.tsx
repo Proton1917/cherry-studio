@@ -46,6 +46,7 @@ import {
   type ModelPurposeFields
 } from './modelPurpose'
 import { ModelPurposeFields as ModelPurposeFieldsControl } from './ModelPurposeFields'
+import { OpenRouterModelRouting } from './OpenRouterModelRouting'
 import type {
   ModelCapabilityToggle,
   ModelClassificationState,
@@ -216,7 +217,10 @@ export default function EditModelDrawer({ providerId, open, model: modelProp, on
           ? { endpointTypes: [...resolvedPurposeFields.endpointTypes] }
           : hasEndpointTypesOverride
             ? {
-                endpointTypes: mode === 'endpoint-types' ? [...(overrides.endpointTypes ?? [])] : undefined
+                endpointTypes:
+                  mode === 'endpoint-types' || providerId === 'openrouter'
+                    ? [...(overrides.endpointTypes ?? [])]
+                    : undefined
               }
             : {}),
         ...(resolvedPurposeFields
@@ -418,6 +422,16 @@ export default function EditModelDrawer({ providerId, open, model: modelProp, on
                 autoSave({ endpointTypes: nextEndpointTypes })
               }}
             />
+            {open && providerId === 'openrouter' && modelPurpose === 'chat' && (
+              <OpenRouterModelRouting
+                modelId={apiModelId}
+                selectedProtocol={endpointTypes[0] ?? defaultChatEndpoint}
+                onProtocolChange={(type) => {
+                  setEndpointTypes([type])
+                  autoSave({ endpointTypes: [type] })
+                }}
+              />
+            )}
             {mode === 'purpose' && (
               <ModelPurposeFieldsControl
                 purpose={modelPurpose}

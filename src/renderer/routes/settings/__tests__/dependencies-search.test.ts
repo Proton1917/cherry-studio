@@ -1,15 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-// Cut the component import chain — the validateSearch contract is under test.
-vi.mock('@renderer/pages/settings/AboutSettings', () => ({
-  AboutSettings: () => null
-}))
-
-import { Route } from '../about'
+import { Route } from '../dependencies'
 
 const validate = Route.options.validateSearch as (search: Record<string, unknown>) => Record<string, unknown>
 
-describe('about settings route validateSearch', () => {
+describe('dependencies settings route validateSearch', () => {
   it('keeps a supported Doctor panel and unrelated settings search', () => {
     expect(validate({ doctor: 'report', focusId: 'support' })).toEqual({ doctor: 'report', focusId: 'support' })
   })

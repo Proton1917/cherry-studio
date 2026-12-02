@@ -81,7 +81,7 @@ import {
   VercelGatewayModelsResponseSchema,
   VertexPublisherModelsResponseSchema
 } from './listModelsSchemas'
-import { cacheOpenRouterCatalog, OPENROUTER_CATALOG_URL } from './openRouterCatalog'
+import { openRouterCatalogUrl, parseOpenRouterCatalog } from './openRouterCatalog'
 import { isVertexMaasModelId } from './vertex'
 
 const logger = loggerService.withContext('ModelListService')
@@ -699,7 +699,7 @@ const openRouterFetcher: ModelFetcher = {
   fetch: async (provider, signal, options) => {
     const headers = defaultHeaders(provider)
     const modelsApiUrls = provider.endpointConfigs?.[ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]?.modelsApiUrls
-    const catalogUrl = modelsApiUrls?.default ?? OPENROUTER_CATALOG_URL
+    const catalogUrl = openRouterCatalogUrl(provider)
     const [modelsResponse, embedModelsResponse, imageModelsResponse, rerankModelsResponse] = await Promise.all([
       getFromApi({
         url: catalogUrl,
@@ -748,7 +748,7 @@ const openRouterFetcher: ModelFetcher = {
       imageModelsResponse,
       rerankModelsResponse
     )
-    if (catalogUrl === OPENROUTER_CATALOG_URL) cacheOpenRouterCatalog(modelsResponse.data)
+    const catalog = parseOpenRouterCatalog(modelsResponse.data, catalogUrl)
     const imageModelsById = new Map(imageModelsResponse.data.map((model) => [model.id, model]))
     const rerankModelIds = new Set(rerankModelsResponse.data.map((model) => model.id.trim()))
     const all = [
@@ -757,25 +757,27 @@ const openRouterFetcher: ModelFetcher = {
       ...imageModelsResponse.data,
       ...rerankModelsResponse.data
     ]
-    return listing(
-      dedup(all, (m) => m.id).map((m) => {
-        const imageModel = imageModelsById.get(m.id)
-        const model = toModel(m.id, provider, {
-          name: imageModel?.name ?? m.name,
-          ownedBy: m.owned_by,
-          ...(imageModel
-            ? {
-                capabilities: [MODEL_CAPABILITY.IMAGE_GENERATION],
-                endpointTypes: [ENDPOINT_TYPE.OPENAI_IMAGE_GENERATION]
-              }
-            : {})
-        })
-        if (rerankModelIds.has(m.id.trim())) {
-          model.capabilities = Array.from(new Set([...(model.capabilities ?? []), MODEL_CAPABILITY.RERANK]))
-        }
-        return model
+    const models = dedup(all, (m) => m.id).map((m) => {
+      const imageModel = imageModelsById.get(m.id)
+      const metadata = catalog.get(m.id)
+      const model = toModel(m.id, provider, {
+        ...metadata,
+        ...(metadata?.availableChatEndpoints?.length ? { endpointTypes: [metadata.availableChatEndpoints[0]] } : {}),
+        name: imageModel?.name ?? m.name,
+        ownedBy: m.owned_by,
+        ...(imageModel
+          ? {
+              capabilities: [...(catalog.get(m.id)?.capabilities ?? []), MODEL_CAPABILITY.IMAGE_GENERATION],
+              endpointTypes: [ENDPOINT_TYPE.OPENAI_IMAGE_GENERATION]
+            }
+          : {})
       })
-    )
+      if (rerankModelIds.has(m.id.trim())) {
+        model.capabilities = Array.from(new Set([...(model.capabilities ?? []), MODEL_CAPABILITY.RERANK]))
+      }
+      return model
+    })
+    return listing(models)
   }
 }
 

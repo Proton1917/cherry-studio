@@ -130,17 +130,10 @@ describe('AppMenuService', () => {
     expect(commandServiceMock.execute).toHaveBeenCalledWith('app.settings.open', undefined)
   })
 
-  it('opens the About settings route from the native app menu', async () => {
+  it('omits the About page from the application menu', async () => {
     await (service as any).onInit()
-
-    const appSubmenu = latestTemplate().flatMap(
-      (item) => (item.submenu as MenuItemConstructorOptions[] | undefined) ?? []
-    )
-    const aboutItem = appSubmenu.find((item) => String(item.label).startsWith('About '))
-
-    aboutItem?.click?.(undefined as never, undefined, undefined as never)
-
-    expect(openSettingsInMainWindowMock).toHaveBeenCalledWith('/settings/about')
+    const submenu = latestTemplate()[0].submenu as MenuItemConstructorOptions[]
+    expect(submenu.some((item) => item.label?.startsWith('About'))).toBe(false)
   })
 
   it('moves the window-close accelerator off CommandOrControl+W so the tab bar can claim it', async () => {

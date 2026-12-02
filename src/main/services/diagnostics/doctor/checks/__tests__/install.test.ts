@@ -112,12 +112,10 @@ describe('install-version-channel', () => {
       status: 'warn',
       attribution: 'user-fixable',
       detail: { variant: 'mismatch', params: { runningChannel: 'beta', selectedChannel: 'rc' } },
-      actions: [{ kind: 'navigate', target: '/settings/about' }]
+      actions: [{ kind: 'navigate', target: '/settings/dependencies' }]
     })
   })
 })
-
-describe('install-update-available', () => {})
 
 describe('install-native-modules', () => {
   it('passes when the native capture backend loads', async () => {
@@ -215,7 +213,7 @@ describe('install-provider-registry-readable', () => {
       status: 'warn',
       attribution: 'user-fixable',
       detail: { variant: 'unreadable', params: { file: 'providers.json' } },
-      actions: [{ kind: 'navigate', target: '/settings/about' }, { kind: 'report' }],
+      actions: [{ kind: 'navigate', target: '/settings/dependencies' }, { kind: 'report' }],
       evidence: expect.arrayContaining([
         { key: 'file', value: 'providers.json', dataClass: 'public' },
         { key: 'namespace', value: 'bundled', dataClass: 'public' },
@@ -262,7 +260,7 @@ describe('install-provider-registry-readable', () => {
       status: 'warn',
       attribution: 'user-fixable',
       detail: { variant: 'unreadable_override', params: { file: 'provider-models.json' } },
-      actions: [{ kind: 'navigate', target: '/settings/about' }, { kind: 'report' }],
+      actions: [{ kind: 'navigate', target: '/settings/dependencies' }, { kind: 'report' }],
       evidence: expect.arrayContaining([
         { key: 'file', value: 'provider-models.json', dataClass: 'public' },
         { key: 'namespace', value: 'override', dataClass: 'public' },

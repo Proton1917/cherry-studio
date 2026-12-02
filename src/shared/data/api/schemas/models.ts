@@ -172,6 +172,12 @@ export type ResolveProviderModelsQuery = z.infer<typeof ResolveProviderModelsQue
  * Model API Schema definitions
  */
 export type ModelSchemas = {
+  '/providers/openrouter/models/:modelId*/routes': {
+    GET: {
+      params: { modelId: string }
+      response: { protocols: NonNullable<Model['endpointTypes']>; upstreams: { id: string; name: string }[] }
+    }
+  }
   /**
    * Models collection endpoint
    *

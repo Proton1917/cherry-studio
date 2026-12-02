@@ -280,6 +280,7 @@ export interface AnchorMessage {
 }
 
 export interface MessageRenderConfig {
+  processDisplay?: 'thinking'
   subagentListTitle?: string
   userName: string
   narrowMode: boolean

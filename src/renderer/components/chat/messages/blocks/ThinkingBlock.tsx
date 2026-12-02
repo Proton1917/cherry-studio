@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { type MarkdownSource } from '@cherrystudio/ui'
 import { useProjectionPart } from '@renderer/hooks/agent/useProjectionPart'
 import { toast } from '@renderer/services/toast'
+import { getReasoningDisplayText } from '@renderer/utils/message/reasoningSummary'
 import type { CherryMessagePart } from '@shared/data/types/message'
 
 import { useMessageDisclosureState } from '../hooks/useMessageDisclosureState'
@@ -16,6 +17,9 @@ import { useScrollAnchor } from './useScrollAnchor'
 const panelClass = 'relative rounded-b-xl border-x border-b border-border p-4 text-muted-foreground'
 
 interface Props {
+  children?: React.ReactNode
+  previewId?: string
+  toolCount?: number
   /** Stable ID for heading prefix and block identity tracking */
   id: string
   /** Markdown content to render */
@@ -37,7 +41,10 @@ export const ThinkingBlockContent = memo(
   ({ id, content: initialContent, livePart, isStreaming: initiallyStreaming }: ThinkingBlockContentProps) => {
     const part = useProjectionPart(id, livePart)
     const isStreaming = initiallyStreaming && (part?.type !== 'reasoning' || part.state === 'streaming')
-    const content = part?.type === 'reasoning' ? part.text : initialContent
+    const content = useMemo(
+      () => (part?.type === 'reasoning' ? getReasoningDisplayText(part) : initialContent),
+      [part, initialContent]
+    )
     const block = useMemo<MarkdownSource>(
       () => ({
         id,
@@ -69,14 +76,20 @@ ThinkingBlockContent.displayName = 'ThinkingBlockContent'
 
 const ThinkingBlock: React.FC<Props> = ({
   id,
+  previewId = id,
+  toolCount = 0,
+  children,
   content: initialContent,
   livePart,
   isStreaming: initiallyStreaming,
   durationMs
 }) => {
-  const part = useProjectionPart(id, livePart)
+  const part = useProjectionPart(previewId, livePart)
   const isStreaming = initiallyStreaming && (part?.type !== 'reasoning' || part.state === 'streaming')
-  const content = part?.type === 'reasoning' ? part.text : initialContent
+  const content = useMemo(
+    () => (part?.type === 'reasoning' ? getReasoningDisplayText(part) : initialContent),
+    [part, initialContent]
+  )
   const { t } = useTranslation()
   const { thoughtAutoCollapse } = useMessageRenderConfig()
   const [isExpanded, setIsExpanded] = useMessageDisclosureState(`reasoning:${id}`, !thoughtAutoCollapse)
@@ -96,7 +109,7 @@ const ThinkingBlock: React.FC<Props> = ({
     lastState.current = { isStreaming, thoughtAutoCollapse }
   }, [isStreaming, thoughtAutoCollapse, setIsExpanded])
 
-  if (!content) {
+  if (!content && !children) {
     return null
   }
 
@@ -108,11 +121,18 @@ const ThinkingBlock: React.FC<Props> = ({
         aria-controls={contentId}
         className="block w-full rounded-[10px] text-muted-foreground"
         onClick={() => withScrollAnchor(toggleExpanded, { enterReadingMode: !isExpanded })}>
-        <ThinkingEffect content={content} part={part?.type === 'reasoning' ? part : undefined} expanded={isExpanded} streaming={isStreaming} durationMs={durationMs} />
+        <ThinkingEffect
+          content={content}
+          part={part?.type === 'reasoning' ? part : undefined}
+          expanded={isExpanded}
+          toolCount={toolCount}
+          streaming={isStreaming}
+          durationMs={durationMs}
+        />
       </button>
       {isExpanded && (
         <div id={contentId} className={panelClass}>
-          {!isStreaming && (
+          {!isStreaming && content && !toolCount && (
             <button
               type="button"
               aria-label={t('common.copy')}
@@ -127,7 +147,7 @@ const ThinkingBlock: React.FC<Props> = ({
               <Copy size={14} />
             </button>
           )}
-          <ThinkingBlockContent id={id} content={content} isStreaming={isStreaming} />
+          {children ?? <ThinkingBlockContent id={id} content={content} isStreaming={isStreaming} />}
         </div>
       )}
     </div>

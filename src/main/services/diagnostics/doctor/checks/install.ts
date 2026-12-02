@@ -39,7 +39,7 @@ export const installArchitectureMatch = defineDoctorCheck({
       status: 'warn',
       attribution: 'user-fixable',
       detail: { variant: 'translated', params: { arch: process.arch } },
-      actions: [{ kind: 'navigate', target: '/settings/about' }],
+      actions: [{ kind: 'navigate', target: '/settings/dependencies' }],
       devMessage: `Running the ${process.arch} build under ARM64 translation on ${process.platform}`,
       evidence: [
         { key: 'processArch', value: process.arch, dataClass: 'public' },
@@ -66,7 +66,7 @@ export const installVersionChannel = defineDoctorCheck({
       status: 'warn',
       attribution: 'user-fixable',
       detail: { variant: 'mismatch', params: { runningChannel, selectedChannel } },
-      actions: [{ kind: 'navigate', target: '/settings/about' }],
+      actions: [{ kind: 'navigate', target: '/settings/dependencies' }],
       devMessage: `Running ${runningChannel} build while the update channel is ${selectedChannel}`,
       evidence: [
         { key: 'version', value: version, dataClass: 'public' },
@@ -125,7 +125,7 @@ function unreadableRegistry(
     status: 'warn',
     attribution: 'user-fixable',
     detail: { variant: namespace === 'override' ? 'unreadable_override' : 'unreadable', params: { file } },
-    actions: [{ kind: 'navigate', target: '/settings/about' }, { kind: 'report' }],
+    actions: [{ kind: 'navigate', target: '/settings/dependencies' }, { kind: 'report' }],
     devMessage: `Using the in-bundle provider registry for ${file} (namespace: ${namespace})`,
     evidence: [
       { key: 'file', value: file, dataClass: 'public' },

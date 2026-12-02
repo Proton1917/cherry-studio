@@ -418,7 +418,7 @@ describe('ModelSpeedControl service tiers', () => {
     )
     const savedRadio = screen.getByRole('radio', { name: 'agent.speed.service_tier.auto' })
     expect(savedRadio).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByText('agent.speed.service_tier.unsupported')).toBeInTheDocument()
+    expect(savedRadio.closest('label')).toHaveAttribute('title', 'agent.speed.service_tier.unsupported')
     // The three declared tiers plus the disabled saved tier render; nothing else.
     expect(screen.getByRole('radio', { name: 'agent.speed.service_tier.flex' })).toBeInTheDocument()
     expect(screen.getAllByRole('radio')).toHaveLength(4)
@@ -458,28 +458,17 @@ describe('ModelSpeedControl service tiers', () => {
     expect(resolveSupportedServiceTier(noControlModel, 'flex')).toBe('standard')
   })
 
-  it('reveals provider terms only behind the Details toggle, never as primary labels', async () => {
-    const wiredModel: Model = {
+  it('selects Ultrafast when the endpoint declares it', async () => {
+    const model: Model = {
       ...groqModel,
-      requestControls: {
-        serviceTier: {
-          default: 'standard',
-          options: ['standard', 'fast'],
-          values: { standard: 'default', fast: 'priority' }
-        }
-      }
+      requestControls: { serviceTier: { default: 'standard', options: ['standard', 'fast', 'ultrafast', 'flex'] } }
     }
-    render(<ControlledServiceTier model={wiredModel} initialTier="standard" />)
-
-    expect(screen.queryByText('agent.speed.service_tier.provider_value')).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'agent.speed.service_tier.details' }))
-    expect(screen.getAllByText('agent.speed.service_tier.provider_value')).toHaveLength(2)
-    // Primary labels stay the shared tier names.
-    expect(screen.getByRole('radio', { name: 'agent.speed.service_tier.fast' })).toBeInTheDocument()
-  })
-
-  it('omits the Details toggle when the endpoint carries no provider terms', () => {
-    render(<ControlledServiceTier model={groqModel} initialTier="standard" />)
-    expect(screen.queryByRole('button', { name: 'agent.speed.service_tier.details' })).not.toBeInTheDocument()
+    render(<ControlledServiceTier model={model} initialTier="standard" />)
+    await userEvent.click(screen.getByRole('radio', { name: 'agent.speed.service_tier.ultrafast' }))
+    expect(screen.getByRole('radiogroup', { name: 'agent.speed.service_tier.label' })).toHaveAttribute(
+      'data-value',
+      'ultrafast'
+    )
+    expect(screen.queryByRole('radio', { name: 'agent.speed.service_tier.auto' })).not.toBeInTheDocument()
   })
 })

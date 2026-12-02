@@ -202,7 +202,7 @@ type ExtractedContent = {
 /**
  * Extract preview content from MCP tool response using SDK schema
  */
-const extractPreviewContent = (response: unknown): ExtractedContent => {
+export const extractPreviewContent = (response: unknown): ExtractedContent => {
   if (!response) return { text: '', images: [], links: [] }
 
   // Agent results may already have been unwrapped by the message adapter.

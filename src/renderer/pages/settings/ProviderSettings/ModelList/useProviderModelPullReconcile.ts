@@ -123,7 +123,7 @@ export function useProviderModelPullReconcile(providerId: string) {
     setHasLoadedCompleteRemoteModels(false)
     setLoadErrorMessage(null)
     try {
-      const { models, skippedModels = [] } = await fetchResolvedProviderModels(providerId)
+      const { models, skippedModels = [] } = await fetchResolvedProviderModels(providerId, true)
       if (!isLatestLoad()) return null
 
       const fetched = models.filter((model) => model.name?.trim())

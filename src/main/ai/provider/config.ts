@@ -428,6 +428,26 @@ export async function resolveProviderAiSdkConfig(
   // that install their own fetch wrapper (e.g. CherryAI request signing) compose
   // on top of customFetch; `??=` preserves them rather than clobbering them.
   config.providerSettings.fetch ??= customFetch
+  const upstream =
+    provider.id === 'openrouter' && model.apiModelId
+      ? provider.settings.openRouterUpstreams?.[model.apiModelId]
+      : undefined
+  if (upstream) {
+    const fetch = config.providerSettings.fetch
+    config.providerSettings.fetch = (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : input.toString())
+      if (
+        init?.method === 'POST' &&
+        typeof init.body === 'string' &&
+        /\/(?:chat\/completions|responses|messages)\/?$/.test(url.pathname)
+      ) {
+        const body = JSON.parse(init.body)
+        body.provider = { ...body.provider, only: [upstream], order: [upstream], allow_fallbacks: false }
+        return fetch(input, { ...init, body: JSON.stringify(body) })
+      }
+      return fetch(input, init)
+    }
+  }
 
   return {
     config,

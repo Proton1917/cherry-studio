@@ -8,8 +8,13 @@
 
 import { modelService } from '@data/services/ModelService'
 import { providerRegistryService } from '@data/services/ProviderRegistryService'
+import { providerService } from '@data/services/ProviderService'
 import { loggerService } from '@logger'
-import { isOpenRouterCatalogModel, loadOpenRouterCatalog } from '@main/ai/provider/openRouterCatalog'
+import {
+  getOpenRouterRoutes,
+  isOpenRouterCatalogModel,
+  loadOpenRouterCatalog
+} from '@main/ai/provider/openRouterCatalog'
 import { DataApiErrorFactory, ErrorCode, isDataApiError } from '@shared/data/api/errors'
 import type { CreateModelDto } from '@shared/data/api/schemas/models'
 import {
@@ -48,16 +53,17 @@ const parseOrValidationError = (uniqueModelId: string) => {
 }
 
 async function enrichCreateItems(dtos: CreateModelDto[]) {
+  let accountCatalog: ReturnType<typeof loadOpenRouterCatalog> | undefined
   return await Promise.all(
     dtos.map(async (dto) => {
       try {
         const registryData = providerRegistryService.lookupModel(dto.providerId, dto.modelId)
-        if (
-          !registryData.presetModel &&
-          !registryData.providerModel &&
-          isOpenRouterCatalogModel(dto.providerId, dto.modelId)
-        ) {
-          const metadata = (await loadOpenRouterCatalog()).get(dto.modelId)
+        const isPreset = dto.providerId === 'openrouter' && dto.modelId.startsWith('@preset/')
+        if (isPreset || isOpenRouterCatalogModel(dto.providerId, dto.modelId)) {
+          const catalog = isPreset
+            ? (accountCatalog ??= loadOpenRouterCatalog(providerService.getByProviderId(dto.providerId)))
+            : loadOpenRouterCatalog()
+          const metadata = (await catalog).get(dto.modelId)
           if (metadata) {
             registryData.providerModel = {
               id: createUniqueModelId(dto.providerId, dto.modelId),
@@ -66,6 +72,7 @@ async function enrichCreateItems(dtos: CreateModelDto[]) {
               isEnabled: true,
               isHidden: false,
               supportsStreaming: true,
+              ...registryData.providerModel,
               ...metadata,
               name: metadata.name ?? dto.modelId,
               capabilities: metadata.capabilities ?? []
@@ -103,6 +110,9 @@ async function enrichCreateItems(dtos: CreateModelDto[]) {
 }
 
 export const modelHandlers: HandlersFor<ModelSchemas> = {
+  '/providers/openrouter/models/:modelId*/routes': {
+    GET: ({ params }) => getOpenRouterRoutes(providerService.getByProviderId('openrouter'), params.modelId)
+  },
   '/models': {
     GET: async ({ query }) => {
       const parsed = ListModelsQuerySchema.parse(query ?? {})

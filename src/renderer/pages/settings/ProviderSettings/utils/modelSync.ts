@@ -136,6 +136,13 @@ async function enrichFetchedModels(providerId: string, fetchedModels: Partial<Mo
     const keepFetchedName = !!base.name && base.name !== base.apiModelId
 
     for (const field of REGISTRY_FIELDS) {
+      if (
+        providerId === 'openrouter' &&
+        base.outputModalities?.length &&
+        (base[field] != null || field === 'reasoning') &&
+        field !== 'name'
+      )
+        continue
       if (field === 'endpointTypes' && base.endpointTypes?.length) {
         continue
       }
@@ -158,11 +165,15 @@ async function enrichFetchedModels(providerId: string, fetchedModels: Partial<Mo
  * surfaces upstream failures so the UI can show a real reason rather than
  * a silent empty list.
  */
-export async function fetchResolvedProviderModels(providerId: string): Promise<ListedModels<Model>> {
+export async function fetchResolvedProviderModels(
+  providerId: string,
+  syncMetadata = false
+): Promise<ListedModels<Model>> {
   try {
     logger.info('Fetching provider models via IPC', { providerId })
     const { models: fetched, skippedModels } = await ipcApi.request('ai.provider.model.list', {
       providerId,
+      ...(syncMetadata && providerId === 'openrouter' ? { syncMetadata: true } : {}),
       throwOnError: true
     })
     logger.info('Fetched provider models', { providerId, fetchedModelCount: fetched.length })

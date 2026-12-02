@@ -33,7 +33,7 @@ export type ProviderEdition = z.infer<typeof ProviderEditionSchema>
  */
 export const FastModeTransportSchema = z.enum(['openai-priority', 'claude-code'])
 
-export const ServiceTierSelectionSchema = z.enum(['standard', 'auto', 'fast', 'flex'])
+export const ServiceTierSelectionSchema = z.enum(['standard', 'auto', 'fast', 'ultrafast', 'flex'])
 
 export const ServiceTierOptionsSchema = z
   .array(ServiceTierSelectionSchema)

@@ -13,6 +13,7 @@ import { isEqual } from 'es-toolkit/compat'
 import { application } from '@application'
 import type { ModelLookupResult } from '@cherrystudio/provider-registry'
 import { inferReasoningOwnedBy } from '@cherrystudio/provider-registry'
+import { notifyDataApiDataChange } from '@data/dataApiDataChange'
 import type { InsertUserModelRow, UserModelRow } from '@data/db/schemas/userModel'
 import { userModelTable } from '@data/db/schemas/userModel'
 import { userProviderTable } from '@data/db/schemas/userProvider'
@@ -54,7 +55,7 @@ import type {
   RuntimeParameterSupport,
   RuntimeReasoning
 } from '@shared/data/types/model'
-import { createUniqueModelId, MODEL_CAPABILITY, ReasoningConfigSchema } from '@shared/data/types/model'
+import { createUniqueModelId, ENDPOINT_TYPE, MODEL_CAPABILITY, ReasoningConfigSchema } from '@shared/data/types/model'
 import { projectModelParameterSupport } from '@shared/utils/model'
 
 const logger = loggerService.withContext('DataApi:ModelService')
@@ -413,12 +414,16 @@ function presetDeltaToNewUserModel(
   }
 }
 
-function applyStoredPresetDeltas(baseline: Model, row: UserModelRow): Model {
+function applyStoredPresetDeltas(baseline: Model, row: UserModelRow, wire?: ResolvedReasoningProfile['wire']): Model {
   return applyUserOverlay(baseline, {
     name: row.name,
     description: row.description,
     group: row.group,
     capabilities: row.capabilities,
+    reasoning:
+      row.providerId === 'openrouter' && wire && row.reasoning?.controls
+        ? projectRuntimeReasoning(row.reasoning, wire)
+        : undefined,
     inputModalities: row.inputModalities,
     outputModalities: row.outputModalities,
     endpointTypes: row.endpointTypes,
@@ -492,6 +497,11 @@ function applyStoredModelState(model: Model, row: UserModelRow): Model {
     apiModelId: row.modelId,
     presetModelId: row.presetModelId,
     isEnabled: row.isEnabled,
+    ...(row.providerId === 'openrouter' &&
+    row.reasoning?.controls &&
+    !model.capabilities.includes(MODEL_CAPABILITY.REASONING)
+      ? { reasoning: undefined }
+      : {}),
     isHidden: row.isHidden,
     isDeprecated: row.isDeprecated,
     notes: row.notes ?? undefined
@@ -504,10 +514,71 @@ function createPresetFallback(
   serviceTierControl?: ResolvedServiceTierControl
 ): Model {
   const baseline = createCustomModel(row.providerId, row.modelId, profile, serviceTierControl)
-  return applyStoredModelState(applyStoredPresetDeltas(baseline, row), row)
+  return applyStoredModelState(applyStoredPresetDeltas(baseline, row, profile), row)
 }
 
 class ModelService {
+  syncOpenRouterMetadata(listing: readonly Partial<Model>[]): void {
+    const catalog = new Map(
+      listing.filter((model) => model.outputModalities?.length).map((model) => [model.apiModelId, model])
+    )
+    const updatedIds: string[] = []
+    application
+      .get('DbService')
+      .getDb()
+      .transaction((tx) => {
+        const rows = tx.select().from(userModelTable).where(eq(userModelTable.providerId, 'openrouter')).all()
+        for (const row of rows) {
+          const remote = catalog.get(row.modelId)
+          if (!remote || row.modelId.endsWith(':batch')) continue
+          const patch: Partial<InsertUserModelRow> = {}
+          const protocol = row.endpointTypes?.[0] ?? ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS
+          if (
+            remote.availableChatEndpoints?.length &&
+            [
+              ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
+              ENDPOINT_TYPE.OPENAI_RESPONSES,
+              ENDPOINT_TYPE.ANTHROPIC_MESSAGES
+            ].some((p) => p === protocol) &&
+            !remote.availableChatEndpoints.includes(protocol)
+          ) {
+            patch.endpointTypes = [remote.availableChatEndpoints[0]]
+          }
+          if (remote.capabilities && !isEqual(row.capabilities, remote.capabilities))
+            patch.capabilities = remote.capabilities
+          if (
+            !row.inputModalitiesExplicit &&
+            remote.inputModalities &&
+            !isEqual(row.inputModalities, remote.inputModalities)
+          ) {
+            patch.inputModalities = remote.inputModalities
+          }
+          if (remote.outputModalities && !isEqual(row.outputModalities, remote.outputModalities))
+            patch.outputModalities = remote.outputModalities
+          const reasoning = remote.reasoning ?? { controls: [], selectableEfforts: [] }
+          const preferred = row.reasoning?.defaultEffort
+          const nextReasoning =
+            preferred && reasoning.selectableEfforts.includes(preferred)
+              ? { ...reasoning, defaultEffort: preferred }
+              : reasoning
+          if (!isEqual(row.reasoning, nextReasoning)) patch.reasoning = nextReasoning
+          for (const key of ['contextWindow', 'maxInputTokens', 'maxOutputTokens'] as const) {
+            if (!row[key] && remote[key]) patch[key] = remote[key]
+          }
+          if (!row.pricing && remote.pricing) patch.pricing = remote.pricing
+          if (Object.keys(patch).length) {
+            tx.update(userModelTable).set(patch).where(eq(userModelTable.id, row.id)).run()
+            updatedIds.push(row.id)
+          }
+        }
+      })
+    if (updatedIds.length)
+      notifyDataApiDataChange([
+        { endpoint: '/models', kind: 'projection', entityIds: updatedIds },
+        { endpoint: '/models/:uniqueModelId*', entityIds: updatedIds }
+      ])
+  }
+
   private getRegistryBaseline(providerContext: ReasoningProviderContext, modelId: string): Model | null {
     const { providerModel, presetModel, registryOverride, reasoningProfile, serviceTierControl } =
       providerRegistryService.resolveModel(providerContext, modelId)
@@ -526,6 +597,7 @@ class ModelService {
   private buildCreateValues(dto: CreateModelDto, registryData?: CreateModelRegistryData): NewUserModelInput {
     if (registryData?.providerModel) {
       const values = dtoToNewUserModel({ ...registryData.providerModel, ...dto, presetModelId: undefined })
+      values.inputModalitiesExplicit = dto.inputModalities !== undefined
       const providerReasoning = values.capabilities?.includes(MODEL_CAPABILITY.REASONING)
         ? registryData.providerModel.reasoning
         : null
@@ -759,9 +831,12 @@ class ModelService {
       if (row.presetModelId) {
         try {
           const { providerModel, presetModel, registryOverride, reasoningProfile, serviceTierControl } =
-            providerRegistryService.resolveModel(providerContext, row.modelId)
+            providerRegistryService.resolveModel(providerContext, row.modelId, row.endpointTypes)
           if (providerModel) {
-            return { ...applyStoredModelState(applyStoredPresetDeltas(providerModel, row), row), presetModelId: null }
+            return {
+              ...applyStoredModelState(applyStoredPresetDeltas(providerModel, row, reasoningProfile.wire), row),
+              presetModelId: null
+            }
           }
           if (!presetModel) {
             return createPresetFallback(row, reasoningProfile.wire, serviceTierControl)
@@ -775,7 +850,7 @@ class ModelService {
             reasoningProfile.support,
             serviceTierControl
           )
-          const resolved = applyStoredPresetDeltas(baseline, row)
+          const resolved = applyStoredPresetDeltas(baseline, row, reasoningProfile.wire)
           const imageGeneration = registryOverride?.imageGeneration ?? presetModel.imageGeneration
           return applyStoredModelState(imageGeneration ? { ...resolved, imageGeneration } : resolved, row)
         } catch (error) {
@@ -793,9 +868,12 @@ class ModelService {
       if (!modelId) return model
       try {
         const { providerModel, presetModel, registryOverride, reasoningProfile, serviceTierControl } =
-          providerRegistryService.resolveModel(providerContext, modelId)
+          providerRegistryService.resolveModel(providerContext, modelId, row.endpointTypes)
         if (providerModel) {
-          return { ...applyStoredModelState(applyStoredPresetDeltas(providerModel, row), row), presetModelId: null }
+          return {
+            ...applyStoredModelState(applyStoredPresetDeltas(providerModel, row, reasoningProfile.wire), row),
+            presetModelId: null
+          }
         }
         const imageGeneration = registryOverride?.imageGeneration ?? presetModel?.imageGeneration
         const registryModel = presetModel
@@ -850,7 +928,11 @@ class ModelService {
         const ownedBy = registryOverride?.ownedBy ?? presetModel?.ownedBy ?? inferReasoningOwnedBy(modelId)
         if (ownedBy) updates.ownedBy = ownedBy
         let reasoning: RuntimeReasoning | undefined
-        if (registryModel) {
+        if (model.providerId === 'openrouter' && model.reasoning?.controls) {
+          reasoning = model.capabilities.includes(MODEL_CAPABILITY.REASONING)
+            ? projectRuntimeReasoning(model.reasoning, reasoningProfile.wire)
+            : undefined
+        } else if (registryModel) {
           reasoning = registryModel.reasoning
         } else if (model.reasoning?.controls?.length) {
           reasoning = projectRuntimeReasoning(model.reasoning, reasoningProfile.wire)

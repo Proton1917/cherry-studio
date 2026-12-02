@@ -1587,6 +1587,7 @@ export class AiService extends BaseService {
       }
     }
     const remote = await listModelsFromProvider(provider, undefined, { throwOnError: request.throwOnError })
+    if (request.syncMetadata && providerId === 'openrouter') modelService.syncOpenRouterMetadata(remote.models)
     if (!provider.supplementModelsFromRegistry) {
       return remote
     }

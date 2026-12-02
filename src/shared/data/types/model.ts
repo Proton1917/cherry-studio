@@ -37,7 +37,8 @@ import {
   objectValues,
   REASONING_EFFORT,
   ReasoningControlSchema,
-  SERVER_TOOL
+  SERVER_TOOL,
+  ServiceTierSelectionSchema
 } from '@cherrystudio/provider-registry'
 
 // Re-export const objects for consumers
@@ -94,7 +95,7 @@ const ReasoningEffortSchema = z.enum(objectValues(REASONING_EFFORT))
 export const ReasoningSummarySchema = z.enum(['auto', 'concise', 'detailed'])
 export type ReasoningSummary = z.infer<typeof ReasoningSummarySchema>
 
-export const ServiceTierSelectionSchema = z.enum(['standard', 'auto', 'fast', 'flex'])
+export { ServiceTierSelectionSchema }
 export type ServiceTierSelection = z.infer<typeof ServiceTierSelectionSchema>
 
 /** Common reasoning fields shared across all reasoning type variants */
@@ -406,6 +407,7 @@ export const ModelSchema = z.object({
   maxInputTokens: z.number().optional(),
   /** Supported endpoint types */
   endpointTypes: z.array(z.enum(objectValues(ENDPOINT_TYPE))).optional(),
+  availableChatEndpoints: z.array(z.enum(objectValues(ENDPOINT_TYPE))).optional(),
   /** Whether streaming is supported */
   supportsStreaming: z.boolean(),
   /** Reasoning configuration */

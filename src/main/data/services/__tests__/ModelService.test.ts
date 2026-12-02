@@ -1592,9 +1592,9 @@ describe('ModelService.list — registry enrichment', () => {
   })
 
   it('adds image-generation (and imageGeneration metadata) when the preset declares it but the user row lacks it', async () => {
-    await dbh.db.insert(userProviderTable).values(providerRow('cherryin', 'CherryIn'))
+    await dbh.db.insert(userProviderTable).values(providerRow('dashscope', 'DashScope'))
     await dbh.db.insert(userModelTable).values(
-      modelRow('cherryin', 'qwen-image-edit-2509', {
+      modelRow('dashscope', 'qwen-image-edit-2509', {
         presetModelId: 'qwen-image-edit-2509',
         name: 'Qwen Image Edit',
         // Provider's /models endpoint shipped it untagged.
@@ -1603,7 +1603,7 @@ describe('ModelService.list — registry enrichment', () => {
     )
 
     resolveModelMock.mockImplementation((providerContext, modelId) => {
-      if (providerContext.id === 'cherryin' && modelId === 'qwen-image-edit-2509') {
+      if (providerContext.id === 'dashscope' && modelId === 'qwen-image-edit-2509') {
         return {
           presetModel: {
             id: 'qwen-image-edit-2509',
@@ -1617,16 +1617,16 @@ describe('ModelService.list — registry enrichment', () => {
       return { presetModel: null, registryOverride: null, reasoningProfile: OPENAI_CHAT_REASONING_PROFILE }
     })
 
-    const [model] = modelService.list({ providerId: 'cherryin' })
+    const [model] = modelService.list({ providerId: 'dashscope' })
 
     expect(model.capabilities).toContain(MODEL_CAPABILITY.IMAGE_GENERATION)
     expect(model.imageGeneration).toEqual(imageGenerationMeta)
   })
 
   it('does not re-add image-generation when the user overrode capabilities', async () => {
-    await dbh.db.insert(userProviderTable).values(providerRow('cherryin', 'CherryIn'))
+    await dbh.db.insert(userProviderTable).values(providerRow('dashscope', 'DashScope'))
     await dbh.db.insert(userModelTable).values(
-      modelRow('cherryin', 'qwen-image-edit-2509', {
+      modelRow('dashscope', 'qwen-image-edit-2509', {
         presetModelId: 'qwen-image-edit-2509',
         name: 'Qwen Image Edit',
         capabilities: []
@@ -1634,7 +1634,7 @@ describe('ModelService.list — registry enrichment', () => {
     )
 
     resolveModelMock.mockImplementation((providerContext, modelId) => {
-      if (providerContext.id === 'cherryin' && modelId === 'qwen-image-edit-2509') {
+      if (providerContext.id === 'dashscope' && modelId === 'qwen-image-edit-2509') {
         return {
           presetModel: {
             id: 'qwen-image-edit-2509',
@@ -1648,9 +1648,9 @@ describe('ModelService.list — registry enrichment', () => {
       return { presetModel: null, registryOverride: null, reasoningProfile: OPENAI_CHAT_REASONING_PROFILE }
     })
 
-    const [model] = modelService.list({ providerId: 'cherryin' })
+    const [model] = modelService.list({ providerId: 'dashscope' })
     const imageModels = modelService.list({
-      providerId: 'cherryin',
+      providerId: 'dashscope',
       capability: MODEL_CAPABILITY.IMAGE_GENERATION
     })
 

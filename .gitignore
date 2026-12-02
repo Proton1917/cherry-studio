@@ -81,7 +81,7 @@ AGENTS.override.md
 coverage
 .vitest-cache
 vitest.config.*.timestamp-*
-.context/vitest-temp/
+/.context/
 
 # TanStack Router (generated code-splitting cache)
 .tanstack/
