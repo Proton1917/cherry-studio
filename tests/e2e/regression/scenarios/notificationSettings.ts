@@ -61,16 +61,9 @@ export async function notificationSettings(app: RegressionApp, initialPage: Page
     'app.notification.assistant.enabled',
     'app.notification.backup.enabled',
     'app.notification.knowledge.enabled',
-    'app.notification.mini_app.enabled',
     'app.notification.update.enabled'
   ] as const
-  const rows = [
-    'assistant-notification',
-    'backup-notification',
-    'knowledge-embed-notification',
-    'mini-app-notification',
-    'update-notification'
-  ]
+  const rows = ['assistant-notification', 'backup-notification', 'knowledge-embed-notification', 'update-notification']
   const readPreferences = () =>
     page.evaluate(async (keys) => Promise.all(keys.map((key) => window.api.preference.get(key))), keys)
   const original = await readPreferences()

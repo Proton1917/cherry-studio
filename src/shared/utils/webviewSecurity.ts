@@ -1,5 +1,6 @@
+export const PROVIDER_WEB_SESSION_PARTITION = 'persist:webview'
+
 export const WebviewSecurityProfile = {
-  MiniApp: 'mini-app',
   AgentBrowser: 'agent-browser',
   AgentDevPreview: 'agent-dev-preview',
   AgentHtmlArtifact: 'agent-html-artifact',
@@ -10,7 +11,6 @@ export type WebviewSecurityProfile = (typeof WebviewSecurityProfile)[keyof typeo
 
 export const WEBVIEW_SECURITY_PARTITIONS = {
   [WebviewSecurityProfile.AgentBrowser]: 'persist:agent-browser',
-  [WebviewSecurityProfile.MiniApp]: 'persist:webview',
   [WebviewSecurityProfile.AgentDevPreview]: 'agent-dev-preview',
   [WebviewSecurityProfile.AgentHtmlArtifact]: 'agent-html-artifact',
   [WebviewSecurityProfile.HtmlArtifactPreview]: 'html-artifact-preview'

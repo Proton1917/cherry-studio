@@ -3,11 +3,7 @@ import * as z from 'zod'
 import { LogoKeySchema } from '@shared/data/api/schemas/logoKey'
 
 /**
- * Shared entity-image schema atoms — the `LogoImageIntent` union and its byte
- * guard, reused by the per-domain set-logo commands (`provider.set_logo` in
- * `./provider`, `mini_app.settings.set_logo` in `./miniApp`). The routes live in those
- * domain files; this module holds only the shared pieces. `LogoKeySchema` is the
- * shared no-dep leaf, also used by the DataApi `logo.ts`.
+ * `provider.set_logo` 使用 `LogoImageIntent`，`profile.set_avatar` 复用图像字节约束。
  */
 
 /**

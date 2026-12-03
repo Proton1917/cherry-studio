@@ -55,7 +55,6 @@ export interface PreferenceSchemas {
     // target-key-definitions/complex/complex
     'agent.session.sort': PreferenceTypes.ConversationListSort
     // target-key-definitions/complex/complex
-    // target-key-definitions/complex/complex
     'app.browser.agent_control.enabled': boolean
     // target-key-definitions/complex/complex
     'app.browser.auto_open_panel': boolean
@@ -105,8 +104,6 @@ export interface PreferenceSchemas {
     'app.notification.daily_budget.tokens': number
     // redux/settings/notification.knowledge
     'app.notification.knowledge.enabled': boolean
-    // target-key-definitions/complex/complex
-    'app.notification.mini_app.enabled': boolean
     // target-key-definitions/complex/complex
     'app.notification.update.enabled': boolean
     // target-key-definitions/complex/complex
@@ -451,14 +448,6 @@ export interface PreferenceSchemas {
     'feature.file_processing.overrides': PreferenceTypes.FileProcessorOverrides
     // target-key-definitions/complex/complex
     'feature.local_model.hardware_acceleration.enabled': boolean
-    // target-key-definitions/complex/complex
-    'feature.mini_app.check_updates_on_open': boolean
-    // redux/settings/maxKeepAliveMinapps
-    'feature.mini_app.max_keep_alive': number
-    // redux/settings/minappsOpenLinkExternal
-    'feature.mini_app.open_link_external': boolean
-    // redux/settings/minAppRegion
-    'feature.mini_app.region': PreferenceTypes.MiniAppRegionFilter
     // redux/note/settings.defaultEditMode
     'feature.notes.default_edit_mode': string
     // redux/note/settings.defaultViewMode
@@ -705,7 +694,6 @@ export interface PreferenceSchemas {
     'ui.custom_css': string
     // target-key-definitions/complex/complex
     'ui.launchpad.app_order': PreferenceTypes.SidebarFavorite[]
-    // target-key-definitions/complex/complex
     // redux/settings/navbarPosition
     'ui.navbar.position': 'left' | 'top'
     // target-key-definitions/complex/complex
@@ -762,7 +750,6 @@ export const DefaultPreferences: PreferenceSchemas = {
     'app.notification.daily_budget.threshold': 80,
     'app.notification.daily_budget.tokens': 0,
     'app.notification.knowledge.enabled': false,
-    'app.notification.mini_app.enabled': true,
     'app.notification.update.enabled': false,
     'app.notification.usage.os.enabled': false,
     'app.onboarding.provider_setup.status': 'pending',
@@ -935,10 +922,6 @@ export const DefaultPreferences: PreferenceSchemas = {
     'feature.file_processing.default_image_to_text': null,
     'feature.file_processing.overrides': {},
     'feature.local_model.hardware_acceleration.enabled': true,
-    'feature.mini_app.check_updates_on_open': true,
-    'feature.mini_app.max_keep_alive': 3,
-    'feature.mini_app.open_link_external': false,
-    'feature.mini_app.region': 'auto',
     'feature.notes.default_edit_mode': 'preview',
     'feature.notes.default_view_mode': 'edit',
     'feature.notes.font_family': 'default',
@@ -1078,9 +1061,9 @@ export const DefaultPreferences: PreferenceSchemas = {
 
 /**
  * 生成统计:
- * - 总配置项: 351
+ * - 总配置项: 337
  * - electronStore项: 2
- * - redux项: 173
+ * - redux项: 166
  * - localStorage项: 0
  * - dexieSettings项: 5
  */

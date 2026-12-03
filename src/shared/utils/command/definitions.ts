@@ -20,7 +20,7 @@ export const COMMAND_DEFINITIONS = [
       defaultBinding: ['Escape'],
       editable: false,
       enableToggle: true,
-      // A MiniApp guest owns Escape (closing its own dialogs); the host must not steal it.
+      // 焦点在内嵌网页时，由网页处理 Escape。
       when: '!webview.focused'
     }
   }),

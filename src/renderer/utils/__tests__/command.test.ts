@@ -145,7 +145,7 @@ describe('sidebar item shortcuts', () => {
   )
 
   it.each(['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const)(
-    'leaves CommandOrControl+%s to a focused MiniApp guest',
+    'leaves CommandOrControl+%s to a focused WebView guest',
     (n) => {
       expect(
         resolveCommandByKeybinding({

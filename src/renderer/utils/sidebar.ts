@@ -8,14 +8,6 @@ import {
 import { CONVERSATION_ROUTES, conversationRouteUrl } from '@shared/utils/conversationRoute'
 
 /**
- * Context passed to sidebar navigation handlers. Carries per-call state the
- * registry can't know on its own (preferences).
- */
-export interface SidebarNavContext {
-  defaultPaintingProvider: string
-}
-
-/**
  * Apps that hold conversations (chat→topic, agent→session) carry a
  * `conversationRoute`: the conversation-key↔URL mapping. Which
  * conversation a bare entry lands on is resolved by the routes' own `beforeLoad`
@@ -32,10 +24,6 @@ export interface SidebarConversationRoute {
 interface SidebarAppDefinition<Id extends SidebarFavorite = SidebarFavorite> {
   id: Id
   routePrefix: string
-  /** Url to open when no tab exists yet (defaults to `routePrefix`). */
-  resolveUrl?: (ctx: SidebarNavContext) => string
-  /** Highlight the sidebar entry only on the exact base route, not on sub-routes owned by the app. */
-  exactRouteFocus?: boolean
   conversationRoute?: SidebarConversationRoute
 }
 
@@ -72,8 +60,7 @@ const SIDEBAR_APP_DEFINITIONS = [
   },
   {
     id: 'paintings',
-    routePrefix: '/app/paintings',
-    resolveUrl: ({ defaultPaintingProvider }) => `/app/paintings/${defaultPaintingProvider}`
+    routePrefix: '/app/paintings'
   },
   {
     id: 'marketplace',
@@ -82,11 +69,6 @@ const SIDEBAR_APP_DEFINITIONS = [
   {
     id: 'translate',
     routePrefix: '/app/translate'
-  },
-  {
-    id: 'mini_app',
-    routePrefix: '/app/mini-app',
-    exactRouteFocus: true
   },
   {
     id: 'knowledge',
@@ -110,7 +92,7 @@ const SIDEBAR_APP_DEFINITIONS = [
 export type SidebarAppId = (typeof SIDEBAR_APP_DEFINITIONS)[number]['id']
 export type SidebarApp = SidebarAppDefinition<SidebarAppId>
 
-export const SIDEBAR_APPS: readonly SidebarApp[] = SIDEBAR_APP_DEFINITIONS
+const SIDEBAR_APPS: readonly SidebarApp[] = SIDEBAR_APP_DEFINITIONS
 
 const SIDEBAR_APP_BY_ID: Record<SidebarAppId, SidebarApp> = SIDEBAR_APPS.reduce(
   (acc, app) => {
@@ -133,22 +115,10 @@ export function tabBelongsToApp(app: SidebarApp, url: string): boolean {
   return url === app.routePrefix || url.startsWith(`${app.routePrefix}/`) || url.startsWith(`${app.routePrefix}?`)
 }
 
-/**
- * 侧边栏支持的完整菜单顺序。
- * Preference 默认值可能不包含新菜单，管理态列表仍需要覆盖当前全部支持项。
- */
-export const SIDEBAR_FAVORITE_ORDER: SidebarAppId[] = SIDEBAR_APPS.map((app) => app.id)
-
-const sidebarFavoriteSet = new Set<SidebarAppId>(SIDEBAR_FAVORITE_ORDER)
-
-export function getSidebarMenuPath(favorite: SidebarAppId, defaultPaintingProvider: string): string {
-  const app = getSidebarApp(favorite)
-  if (!app) return ''
-  return app.resolveUrl?.({ defaultPaintingProvider }) ?? app.routePrefix
-}
+const sidebarFavoriteSet = new Set<SidebarAppId>(SIDEBAR_APPS.map((app) => app.id))
 
 export function resolveSidebarActiveItem(url: string): SidebarAppId | '' {
-  const match = SIDEBAR_APPS.find((app) => (app.exactRouteFocus ? url === app.routePrefix : tabBelongsToApp(app, url)))
+  const match = SIDEBAR_APPS.find((app) => tabBelongsToApp(app, url))
   return match?.id ?? ''
 }
 
@@ -158,7 +128,6 @@ export function isSidebarAppId(value: string): value is SidebarAppId {
 
 export const SIDEBAR_SHORTCUT_PROVIDER_IDS = {
   APP: 'core.app',
-  MINI_APP: 'core.mini-app',
   AGENT: 'core.agent',
   ASSISTANT: 'core.assistant',
   KNOWLEDGE_BASE: 'core.knowledge-base',
@@ -169,7 +138,12 @@ export const SIDEBAR_SHORTCUT_PROVIDER_IDS = {
   LOCAL_AGENT: 'core.local-agent'
 } as const
 
-const RETIRED_SIDEBAR_SHORTCUT_PROVIDER_IDS = new Set(['core.skill', 'core.mcp-server', 'core.provider'])
+const RETIRED_SIDEBAR_SHORTCUT_PROVIDER_IDS = new Set([
+  'core.mini-app',
+  'core.skill',
+  'core.mcp-server',
+  'core.provider'
+])
 
 export function createSidebarShortcutTarget(
   providerId: string,
@@ -185,7 +159,6 @@ export function createSidebarShortcutTarget(
 
 const LEGACY_PROVIDER_BY_TYPE = {
   app: SIDEBAR_SHORTCUT_PROVIDER_IDS.APP,
-  mini_app: SIDEBAR_SHORTCUT_PROVIDER_IDS.MINI_APP,
   agent: SIDEBAR_SHORTCUT_PROVIDER_IDS.AGENT,
   assistant: SIDEBAR_SHORTCUT_PROVIDER_IDS.ASSISTANT
 } as const
@@ -215,7 +188,9 @@ export function isSidebarShortcutItem(value: unknown): value is SidebarShortcutI
 function normalizeKnownSidebarShortcut(value: StoredSidebarItem): SidebarShortcutItem | undefined {
   if (value.type === 'shortcut') {
     if (!isSidebarShortcutTarget(value.target)) return undefined
-    if (RETIRED_SIDEBAR_SHORTCUT_PROVIDER_IDS.has(value.target.locator.providerId)) return undefined
+    const { providerId, resourceId } = value.target.locator
+    if (RETIRED_SIDEBAR_SHORTCUT_PROVIDER_IDS.has(providerId)) return undefined
+    if (providerId === SIDEBAR_SHORTCUT_PROVIDER_IDS.APP && resourceId === 'mini_app') return undefined
     return {
       type: 'shortcut',
       id: createSidebarShortcutId(value.target),
@@ -246,6 +221,7 @@ function isForwardCompatibleSidebarItem(value: StoredSidebarItem): boolean {
   return (
     typeof value.type === 'string' &&
     value.type !== 'shortcut' &&
+    value.type !== 'mini_app' &&
     !Object.hasOwn(LEGACY_PROVIDER_BY_TYPE, value.type) &&
     typeof value.id === 'string' &&
     value.id.length > 0
@@ -289,13 +265,6 @@ function isBuiltInAppShortcutTarget(target: SidebarShortcutTarget): target is Si
     (target.activationId === undefined || target.activationId === 'reveal') &&
     isSidebarAppId(target.locator.resourceId)
   )
-}
-
-export function getVisibleSidebarAppIds(values: readonly unknown[] | undefined): SidebarAppId[] {
-  return getVisibleSidebarShortcutItems(values).flatMap((item) => {
-    const { target } = item
-    return isBuiltInAppShortcutTarget(target) ? [target.locator.resourceId] : []
-  })
 }
 
 export function addSidebarShortcut(

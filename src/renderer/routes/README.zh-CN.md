@@ -90,9 +90,8 @@ function MyComponent() {
   // 强制新开 Tab（即使已有相同 URL）
   openTab('/settings', { forceNew: true })
 
-  // 打开 Webview Tab
-  openTab('https://example.com', {
-    type: 'webview',
+  // 在应用的浏览器页面打开网站
+  openTab('/app/browser?url=https%3A%2F%2Fexample.com', {
     title: 'Example Site'
   })
 
@@ -148,26 +147,11 @@ function SettingsPage() {
 |-----|------|-------|------|
 | `forceNew` | `boolean` | `false` | 强制新开 Tab |
 | `title` | `string` | URL 路径 | Tab 标题 |
-| `type` | `'route' \| 'webview'` | `'route'` | Tab 类型 |
 | `id` | `string` | 自动生成 | 自定义 Tab ID |
 
 ## 架构说明
 
-```text
-AppShell
-├── Sidebar
-├── TabBar
-└── Content Area
-    ├── TabRouter #1 (Home)
-    │   └── Activity(visible) → MemoryRouter → RouterProvider
-    ├── TabRouter #2 (Settings)
-    │   └── Activity(hidden) → MemoryRouter → RouterProvider
-    └── WebviewContainer (for webview tabs)
-```
-
-- 每个 Tab 拥有独立的 `MemoryRouter` 实例
-- 使用 React 19 `<Activity>` 组件控制可见性
-- Tab 切换时组件不卸载，状态完全保持（KeepAlive）
+`AppShell` 渲染窗口标题栏、工作区导航和当前页面。每个打开的页面由独立的 `TabRouter` 管理并维护自己的内存路由历史。React 的 `<Activity>` 控制页面可见性，路由挂载期间保留组件状态。
 
 ## 错误处理
 
@@ -189,7 +173,7 @@ src/renderer/
 │   ├── settings.index.tsx    # /settings/ 索引路由（平铺点记法——禁止裸 index.tsx）
 │   └── README.md             # 本文档
 ├── components/layout/
-│   ├── AppShell.tsx          # 主布局（Sidebar + TabBar + Content）
+│   ├── AppShell.tsx          # 主窗口布局与工作区导航
 │   └── TabRouter.tsx         # Tab 路由容器（MemoryRouter + Activity）
 ├── hooks/
 │   └── useTabs.ts            # Tab 状态管理 Hook

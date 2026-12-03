@@ -65,6 +65,10 @@ describe('sidebar shortcut storage transforms', () => {
 
     expect(
       normalizeSidebarShortcutItems([
+        { type: 'mini_app', id: 'old-app' },
+        { type: 'app', id: 'mini_app' },
+        shortcut('core.mini-app', 'old-app'),
+        shortcut('core.app', 'mini_app'),
         shortcut('core.skill', 'skill-1'),
         shortcut('core.mcp-server', 'server-1'),
         shortcut('core.provider', 'provider-1'),

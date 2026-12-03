@@ -14,7 +14,6 @@ const routeTitleKeys: Record<string, string> = {
   '/app/marketplace': 'title.marketplace',
   '/app/translate': 'title.translate',
   '/app/launchpad': 'title.launchpad',
-  '/app/mini-app': 'title.apps',
   '/app/knowledge': 'title.knowledge',
   '/app/files': 'title.files',
   '/app/code': 'title.code',

@@ -13,7 +13,7 @@ import { getSensitiveConfigValues } from '../../../../scripts/e2e/regression/con
 import { captureMaskedScreenshot } from '../../../../scripts/e2e/regression/screenshotEvidence'
 import { startMockChatServer } from '../../../helpers/http/mockChatServer'
 import { sendChatMarker } from '../helpers/chat'
-import { openLaunchpadApp, selectSidebarApp } from '../helpers/navigation'
+import { selectSidebarApp } from '../helpers/navigation'
 import type { RegressionApp } from '../RegressionApp'
 
 export async function messageOperations(app: RegressionApp, page: Page, testInfo: TestInfo): Promise<void> {
@@ -176,7 +176,7 @@ export async function messageOperations(app: RegressionApp, page: Page, testInfo
       if (!info.ok) throw new Error('Cannot resolve the test notes directory')
       await window.api.file.mkdir(info.data.notesPath)
     })
-    await openLaunchpadApp(page, 'Notes')
+    await selectSidebarApp(page, 'Notes')
     const notes = page.locator('[data-ui~="notes.view"]:visible')
     await expect(notes).toBeVisible()
     await attachScreenshot('MP-28 Notes application window')

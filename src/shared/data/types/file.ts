@@ -5,7 +5,7 @@
  * - **FileEntry** — the managed-file entity (this section).
  * - **FileHandle** — a call-site reference to a file, by entry-id or raw path.
  * - **FileRef** — the association linking a business entity (chat message,
- *   painting, job, translate history, provider logo, mini-app logo) to a
+ *   painting, job, translate history, provider logo) to a
  *   `FileEntry`.
  *
  * The legacy v1 `FileMetadata` shape lives separately in `./legacyFile.ts`.
@@ -619,13 +619,9 @@ function defineSingleFileRef<const T extends string>(sourceType: T) {
 export const agentAvatarRef = defineSingleFileRef('agent_avatar')
 export const assistantAvatarRef = defineSingleFileRef('assistant_avatar')
 export const providerLogoRef = defineSingleFileRef('provider_logo')
-export const miniAppLogoRef = defineSingleFileRef('mini_app_logo')
 
-/**
- * Mini-app sandbox files. Roleless like the logo slots, but a **collection**:
- * one app holds many files, keyed by the ref row's `logicalName`. It therefore
- * stays out of `singleFileRefTablesBySourceType` (the set-replace slot registry).
- */
+// 历史小程序文件来源用于读取已保存的文件引用。
+export const miniAppLogoRef = defineSingleFileRef('mini_app_logo')
 export const miniAppFileRef = defineSingleFileRef('mini_app_file')
 
 /**
@@ -635,7 +631,7 @@ export const miniAppFileRef = defineSingleFileRef('mini_app_file')
  * file IPC; every other form (emoji / default `''`) passes through. Distinct
  * from an already-resolved `file://…` URL.
  *
- * Provider / mini-app uploaded logos do NOT use this tag — their file id lives
+ * Provider uploaded logos do NOT use this tag — their file id lives
  * in the logo `file_ref` table and resolves main-side onto the DTO's `logoSrc`.
  */
 export const STORED_FILE_REF_PREFIX = 'file:'

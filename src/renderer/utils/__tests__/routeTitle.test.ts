@@ -11,7 +11,6 @@ vi.mock('@renderer/i18n/resolver', () => ({
         'title.work': '工作',
         'title.paintings': '绘画',
         'title.translate': '翻译',
-        'title.apps': '小程序',
         'title.knowledge': '知识库',
         'title.files': '文件',
         'title.code': 'Code',

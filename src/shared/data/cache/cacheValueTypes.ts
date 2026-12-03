@@ -1,6 +1,5 @@
 import type { UpdateInfo } from 'builder-util-runtime'
 
-import type { LocalAgentModelCatalog } from '@shared/ai/localAgent'
 import type { DoctorState } from '@shared/types/doctor'
 import type { DoctorAgentState } from '@shared/types/doctorAgent'
 import type { AbsoluteFilePath, FileType } from '@shared/types/file'
@@ -52,13 +51,7 @@ export type McpRuntimeStatus = {
  */
 export type McpAvailableServers = Record<string, McpServer[]>
 
-/**
- * Tab type for browser-like tabs
- *
- * - 'route': Internal app routes rendered via MemoryRouter
- * - 'webview': External web content rendered via Electron webview
- */
-export type TabType = 'route' | 'webview'
+export type TabType = 'route'
 
 /**
  * Tab saved state for hibernation recovery
@@ -119,8 +112,6 @@ export type TranslatingState =
       isTranslating: false
       abortKey: null
     }
-
-export type OpenClawGatewayStatus = 'stopped' | 'starting' | 'running' | 'error'
 
 /**
  * Saved scroll position for a chat topic / agent-session message list.
@@ -246,26 +237,8 @@ export type WindowBoundsState = {
   displayBounds: { x: number; y: number; width: number; height: number }
 }
 
-/**
- * Why a mini app's tile carries a dot. Derived by main, identical in every window; an
- * entry exists only while at least one reason does.
- */
-export type CacheMiniAppAttention = {
-  appId: string
-  /** The version the last update check found, or null. */
-  updateVersion: string | null
-  /** Leaves a Cherry release added under a namespace the app declared, still awaiting the user. */
-  pendingPermissions: string[]
-  /** An update in flight: the version landing, and how far its download is (`null` = not measurable yet). */
-  updating: { version: string; fraction: number | null } | null
-}
-
 /** System Doctor run state; see `@shared/types/doctor`. */
 export type CacheDoctorState = DoctorState
 
-export interface LocalAgentModelCacheEntry {
-  catalog: LocalAgentModelCatalog
-  updatedAt: number
-}
 /** Doctor Agent analysis state; see `@shared/types/doctorAgent`. */
 export type CacheDoctorAgentState = DoctorAgentState

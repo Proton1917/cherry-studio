@@ -154,7 +154,6 @@ export const SIDEBAR_FAVORITES = [
   'paintings',
   'marketplace',
   'translate',
-  'mini_app',
   'knowledge',
   'files',
   'code_tools',
@@ -175,7 +174,6 @@ export type SidebarFavorite = (typeof SIDEBAR_FAVORITES)[number]
  */
 export type SidebarFavoriteItem =
   | { type: 'app'; id: SidebarFavorite }
-  | { type: 'mini_app'; id: string }
   | { type: 'agent'; id: string }
   | { type: 'assistant'; id: string }
 
@@ -426,11 +424,6 @@ export type FileProcessorOverride = {
 }
 
 export type FileProcessorOverrides = Partial<Record<FileProcessorId, FileProcessorOverride>>
-
-/** Region types for miniApps visibility */
-export type MiniAppRegion = 'CN' | 'Global'
-
-export type MiniAppRegionFilter = 'auto' | MiniAppRegion
 
 /** User-configurable settings for BinaryManager's isolated mise install environment. */
 export type BinaryInstallSettings = {

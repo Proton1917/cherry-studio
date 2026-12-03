@@ -1,8 +1,7 @@
-import { Activity, type CSSProperties, useCallback, useEffect, useRef } from 'react'
+import { type CSSProperties, useCallback, useEffect, useRef } from 'react'
 
 import { WindowFrameProvider } from '@renderer/components/chat/shell/WindowFrameContext'
 import { TabRouter } from '@renderer/components/layout/TabRouter'
-import MiniAppTabsPool from '@renderer/components/MiniApp/MiniAppTabsPool'
 import { ResourceViewSourceProvider } from '@renderer/components/ResourceViewSourceProvider'
 import { WINDOW_CONTROLS_OVERLAY_WIDTH } from '@renderer/components/WindowControls'
 import { useCommandHandler } from '@renderer/hooks/command'
@@ -18,16 +17,6 @@ import type { SubWindowInitData } from '@shared/types/subWindow'
 import { SubWindowTitleBar } from './SubWindowTitleBar'
 
 const WINDOW_FRAME: WindowFrame = { mode: 'window' }
-
-// Mock Webview component (TODO: Replace with actual MinApp/Webview)
-const WebviewContainer = ({ url, isActive }: { url: string; isActive: boolean }) => (
-  <Activity mode={isActive ? 'visible' : 'hidden'}>
-    <div className="flex h-full w-full flex-col items-center justify-center bg-background">
-      <div className="mb-2 text-lg font-bold">Webview App</div>
-      <code className="rounded bg-muted p-2">{url}</code>
-    </div>
-  </Activity>
-)
 
 export const SubWindowAppShell = () => {
   const { tabs, activeTabId, updateTab, attachTab } = useTabs()
@@ -57,9 +46,6 @@ export const SubWindowAppShell = () => {
     })
   }, [init, attachTab])
 
-  // Sync internal navigation back to tab state. Mirror the main AppShell:
-  // clear the per-entity icon override so a mini-app logo doesn't stick onto
-  // an unrelated route after navigation inside the same tab.
   const handleUrlChange = (tabId: string, url: string) => {
     // Chat / agent tabs are page-titled (topic / session name + emoji), so navigation keeps them.
     if (isPageTitledRoute(url)) {
@@ -92,7 +78,7 @@ export const SubWindowAppShell = () => {
           {/* Route Tabs: Only render non-dormant tabs */}
           <ResourceViewSourceProvider>
             {tabs
-              .filter((t) => t.type === 'route' && !t.isDormant)
+              .filter((t) => !t.isDormant)
               .map((tab) => (
                 <TabRouter
                   key={tab.id}
@@ -102,16 +88,6 @@ export const SubWindowAppShell = () => {
                 />
               ))}
           </ResourceViewSourceProvider>
-
-          {/* Webview Tabs: Only render non-dormant tabs */}
-          {tabs
-            .filter((t) => t.type === 'webview' && !t.isDormant)
-            .map((tab) => (
-              <WebviewContainer key={tab.id} url={tab.url} isActive={tab.id === activeTabId} />
-            ))}
-
-          {/* Keep window-local guests outside route Activities so page dormancy does not release them. */}
-          <MiniAppTabsPool />
         </main>
       </div>
     </WindowFrameProvider>

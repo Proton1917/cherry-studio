@@ -1,4 +1,4 @@
-/** `Tab.icon` descriptor prefix marking an emoji glyph (vs mini-app id / image url). */
+/** `Tab.icon` 中表情符号的前缀。 */
 export const TAB_ICON_EMOJI_PREFIX = 'emoji:'
 
 /** Build a `Tab.icon` value for an assistant/agent emoji, or undefined when blank. */

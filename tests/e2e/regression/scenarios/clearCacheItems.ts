@@ -215,7 +215,7 @@ export async function clearCacheItems(app: RegressionApp, page: Page, testInfo: 
       await expect(dialog).toBeVisible()
       for (const name of [
         'App cache',
-        'Website and mini app data',
+        'Website data',
         'Leftover files and knowledge bases',
         'Old logs',
         'Leftover data from v1'

@@ -90,9 +90,8 @@ function MyComponent() {
   // Force new Tab (even if same URL exists)
   openTab('/settings', { forceNew: true })
 
-  // Open Webview Tab
-  openTab('https://example.com', {
-    type: 'webview',
+  // Open a website through the browser page
+  openTab('/app/browser?url=https%3A%2F%2Fexample.com', {
     title: 'Example Site'
   })
 
@@ -148,26 +147,11 @@ function SettingsPage() {
 |--------|------|---------|-------------|
 | `forceNew` | `boolean` | `false` | Force create new Tab |
 | `title` | `string` | URL path | Tab title |
-| `type` | `'route' \| 'webview'` | `'route'` | Tab type |
 | `id` | `string` | Auto-generated | Custom Tab ID |
 
 ## Architecture Overview
 
-```text
-AppShell
-├── Sidebar
-├── TabBar
-└── Content Area
-    ├── TabRouter #1 (Home)
-    │   └── Activity(visible) → MemoryRouter → RouterProvider
-    ├── TabRouter #2 (Settings)
-    │   └── Activity(hidden) → MemoryRouter → RouterProvider
-    └── WebviewContainer (for webview tabs)
-```
-
-- Each Tab has its own independent `MemoryRouter` instance
-- Uses React 19 `<Activity>` component to control visibility
-- Components are not unmounted on Tab switch, state is fully preserved (KeepAlive)
+`AppShell` renders the window title bar, the workspace navigation, and the active page. Each open page has a `TabRouter` and its own memory history. React's `<Activity>` controls visibility and preserves component state while the router remains mounted.
 
 ## Error Handling
 
@@ -189,7 +173,7 @@ src/renderer/
 │   ├── settings.index.tsx    # /settings/ index route (flat dot form — never a bare index.tsx)
 │   └── README.md             # This document
 ├── components/layout/
-│   ├── AppShell.tsx          # Main layout (Sidebar + TabBar + Content)
+│   ├── AppShell.tsx          # Main window layout and workspace navigation
 │   └── TabRouter.tsx         # Tab router container (MemoryRouter + Activity)
 ├── hooks/
 │   └── useTabs.ts            # Tab state management hook

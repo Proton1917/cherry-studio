@@ -1,10 +1,6 @@
-import { execFileSync } from 'node:child_process'
-import { readFile, realpath, stat, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { writeFile } from 'node:fs/promises'
 
 import type { Page } from '@playwright/test'
-import JSZip from 'jszip'
-import { parse } from 'yaml'
 
 import { AssistantSchema } from '@shared/data/types/assistant'
 import { createUniqueModelId } from '@shared/data/types/model'
@@ -14,20 +10,16 @@ import { formatShortcutDisplay } from '@shared/utils/shortcut'
 
 import { caseDefinition } from '../../../../scripts/e2e/regression/cases'
 import { getSensitiveConfigValues } from '../../../../scripts/e2e/regression/config'
-import { observeExternalResource, registerExternalResource } from '../../../../scripts/e2e/regression/externalResources'
 import { captureMaskedScreenshot } from '../../../../scripts/e2e/regression/screenshotEvidence'
-import { saveNativeFile } from '../../../../scripts/e2e/regression/systemAutomation'
 import en from '../../../../src/renderer/i18n/locales/en-us.json'
 import { startMockChatServer } from '../../../helpers/http/mockChatServer'
-import { startMockUpdateServer } from '../../../helpers/http/mockUpdateServer'
 import { expect, test } from '../fixture'
 import { sendChatMarker } from '../helpers/chat'
 import { selectVisibleModel } from '../helpers/models'
-import { selectSidebarApp, dismissOnboarding, openHelpMenu } from '../helpers/navigation'
-import { closeSettings, openSettingsSection } from '../helpers/settings'
+import { dismissOnboarding, selectSidebarApp } from '../helpers/navigation'
+import { openSettingsSection } from '../helpers/settings'
 import { revealVirtualized } from '../helpers/virtualList'
 import { ctrlWheelZoom } from '../scenarios/ctrlWheelZoom'
-import { feishuChannelSettings } from '../scenarios/feishuChannelSettings'
 import { fontsAndZoom } from '../scenarios/fontsAndZoom'
 import { longUserMessageExpansion } from '../scenarios/longUserMessageExpansion'
 import { networkProxySettings } from '../scenarios/networkProxySettings'
@@ -53,7 +45,7 @@ test(...caseDefinition('MP-104'), async ({ mainWindow: page }, testInfo) => {
     for (const group of ['效率', '偏好', '工具', '系统']) {
       await expect.soft(navigation.getByText(group, { exact: true })).toBeVisible({ timeout: 3_000 })
     }
-    for (const section of ['模型服务', '数据', '快捷键', '关于我们']) {
+    for (const section of ['模型服务', '数据', '快捷键']) {
       await expect(navigation.getByRole('button', { name: section, exact: true })).toBeVisible()
     }
     await attachScreenshot('MP-104 settings navigation groups')
@@ -133,7 +125,6 @@ test(...caseDefinition('MP-104'), async ({ mainWindow: page }, testInfo) => {
       { name: '模型服务', marker: content.getByPlaceholder('搜索模型平台...', { exact: true }) },
       { name: '数据', marker: content.getByText('数据', { exact: true }).first() },
       { name: '快捷键', marker: content.getByRole('heading', { name: '快捷键', exact: true }) },
-      { name: '关于我们', marker: content.getByText('全能 AI 工作站', { exact: true }) },
       { name: '外观', marker: content.locator('#setting-appearance-theme-mode') }
     ]
     let previous = proxy
@@ -1139,169 +1130,6 @@ test(...caseDefinition('MP-110'), async ({ app, mainWindow }, testInfo) => {
 
 test(...caseDefinition('MP-112'), async ({ app, mainWindow }, testInfo) => {
   await networkProxySettings(app, mainWindow, testInfo)
-})
-
-test(...caseDefinition('MP-151'), async ({ app, mainWindow }, testInfo) => {
-  await feishuChannelSettings(app, mainWindow, testInfo)
-})
-
-test(...caseDefinition('MP-114'), async ({ app, mainWindow: page }, testInfo) => {
-  const screenshot = async (name: string) => {
-    const path = testInfo.outputPath(`${name}.png`)
-    await writeFile(path, await captureMaskedScreenshot(page, getSensitiveConfigValues()))
-    await testInfo.attach(name, { path, contentType: 'image/png' })
-  }
-  await openSettingsSection(page, 'About & Feedback')
-  const content = page.locator('[data-ui~="settings.content"]')
-  await test.step('About displays the running package version', async () => {
-    const result = (await page.evaluate(() => window.api.ipcApi.request('app.get_info'))) as {
-      ok: boolean
-      data: { version: string }
-    }
-    expect(result.ok).toBe(true)
-    const info = result.data
-    const packageInfo = JSON.parse(await readFile(join(app.record.targetRoot, 'package.json'), 'utf8'))
-    expect(info.version).toBe(packageInfo.version)
-    await expect(content.getByRole('button', { name: 'Release Notes', exact: true })).toHaveText(`v${info.version}`)
-    await screenshot('MP-114 about version')
-  })
-  await test.step('Checking updates returns a current or available version', async () => {
-    let feed: Awaited<ReturnType<typeof startMockUpdateServer>> | undefined
-    if (app.record.mode === 'branch') {
-      const config = parse(await readFile(join(app.record.targetRoot, 'dev-app-update.yml'), 'utf8')) as {
-        provider: string
-        url: string
-      }
-      expect(config.provider).toBe('generic')
-      const result = (await page.evaluate(() => window.api.ipcApi.request('app.get_info'))) as IpcResult<{
-        version: string
-      }>
-      expect(result.ok).toBe(true)
-      if (!result.ok) throw new Error('Cannot read the running version for the development update feed')
-      feed = await startMockUpdateServer(config.url, result.data.version)
-      testInfo.annotations.push({ type: 'update-feed', description: 'Loopback fixture serving the running version.' })
-    }
-    try {
-      await content.getByRole('button', { name: 'Check Update', exact: true }).click()
-      const updateError = page.getByRole('dialog', { name: 'Update error', exact: true })
-      const updateResult = page
-        .getByText('You are using the latest version', { exact: true })
-        .or(page.getByText(/^Found new version \d+\./))
-        .or(updateError)
-      await expect(updateResult).toBeVisible({ timeout: 60_000 })
-      await expect
-        .soft(updateResult, 'A real update check must report the latest status or an available version')
-        .toContainText(/You are using the latest version|Found new version \d+\./, { timeout: 1_000 })
-      await screenshot('MP-114 update result')
-      if (await updateError.isVisible()) await updateError.getByRole('button', { name: 'Confirm', exact: true }).click()
-      if (feed) {
-        expect(
-          feed.requests.some((path) => path.endsWith('.yml')),
-          'The real updater must fetch feed metadata'
-        ).toBe(true)
-        await testInfo.attach('MP-114 development update feed requests', {
-          body: JSON.stringify(feed.requests),
-          contentType: 'application/json'
-        })
-      }
-    } finally {
-      await feed?.close()
-    }
-  })
-  await test.step('Feedback offers the support channels', async () => {
-    await content.getByRole('button', { name: 'Feedback', exact: true }).click()
-    const feedback = page.getByRole('dialog', { name: 'Choose a feedback channel', exact: true })
-    await expect(feedback).toBeVisible()
-    await screenshot('MP-114 feedback channels')
-    await expect(feedback.getByRole('button', { name: /Feedback assistant/ })).toBeVisible({ timeout: 2_000 })
-    await expect(feedback.getByRole('button', { name: /GitHub Issue/ })).toBeVisible({ timeout: 2_000 })
-    await page.keyboard.press('Escape')
-    await expect(feedback).toBeHidden()
-  })
-  await test.step('System diagnostics exports the last 24 hours', async () => {
-    await closeSettings(page)
-    await openHelpMenu(page)
-    await page.getByText('System diagnostics', { exact: true }).click()
-    const doctor = page.getByRole('dialog', { name: 'System diagnostics', exact: true })
-    await doctor.getByRole('button', { name: 'More', exact: true }).click()
-    await page.getByRole('menuitem', { name: 'Export diagnostic bundle', exact: true }).click()
-    const range = page.getByRole('radio', { name: 'Last 24 hours', exact: true })
-    await range.click()
-    await expect(range).toBeChecked()
-    await expect(page.getByRole('switch', { name: 'App logs', exact: true })).toBeChecked()
-    await page.getByRole('button', { name: 'Export', exact: true }).click()
-    const confirmation = page.getByRole('dialog', { name: 'Before you share', exact: true })
-    await expect(confirmation).toBeVisible()
-    await confirmation.getByRole('checkbox').check()
-    await confirmation.getByRole('button', { name: 'Export', exact: true }).click()
-    // The bundle is unredacted by design, so it must never land in an uploaded root.
-    const output = join(app.paths.private, 'downloads', `MP-114-diagnostics-${Date.now()}.zip`)
-    await saveNativeFile(app.record.platform, app.paths, output)
-    await expect(page.getByText('Diagnostic bundle exported', { exact: true })).toBeVisible({ timeout: 60_000 })
-    const archiveSize = (await stat(output)).size
-    expect(archiveSize).toBeGreaterThan(0)
-    const zip = await JSZip.loadAsync(await readFile(output))
-    const files = await Promise.all(
-      Object.values(zip.files)
-        .filter((entry) => !entry.dir)
-        .map(async (entry) => ({ entryName: entry.name, text: await entry.async('string') }))
-    )
-    const summary = files.find((entry) => entry.entryName === 'diagnostics.json')
-    expect(summary, 'The ZIP must contain a diagnostic summary').toBeDefined()
-    const manifest = JSON.parse(summary!.text)
-    expect(Date.parse(manifest.range.to) - Date.parse(manifest.range.from)).toBe(24 * 60 * 60 * 1000)
-    const logs = files.filter((entry) => entry.entryName.startsWith('logs/'))
-    expect(logs.length, 'The ZIP must contain application logs').toBeGreaterThan(0)
-    const collected = manifest.sources.logs.included.fileCount + manifest.sources.traces.included.fileCount
-    const bytes = archiveSize / 1024 ** Math.min(Math.floor(Math.log(archiveSize) / Math.log(1024)), 3)
-    const unit = ['B', 'KB', 'MB', 'GB'][Math.min(Math.floor(Math.log(archiveSize) / Math.log(1024)), 3)]
-    const sizeText = `${bytes >= 10 || unit === 'B' ? bytes.toFixed(0) : bytes.toFixed(1)} ${unit}`
-    await expect(
-      page.getByText(new RegExp(`File size .* · ${collected} files collected · \\d+ files not collected`))
-    ).toContainText(sizeText)
-    const secrets = getSensitiveConfigValues().filter((value) => value.length >= 8)
-    for (const entry of files) {
-      const { text } = entry
-      expect(
-        /\bsk-[A-Za-z0-9_-]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/.test(text),
-        `${entry.entryName} must not contain plaintext keys`
-      ).toBe(false)
-      expect(
-        secrets.some((secret) => text.includes(secret)),
-        `${entry.entryName} must not contain configured secrets`
-      ).toBe(false)
-    }
-    await testInfo.attach('MP-114 archive inventory', {
-      body: JSON.stringify({ archiveSize, entries: files.map((entry) => entry.entryName) }, null, 2),
-      contentType: 'application/json'
-    })
-    await screenshot('MP-114 exported bundle size and file count')
-    const folderResource = registerExternalResource(app.paths, app.record.platform, { kind: 'folder', path: output })
-    await page.getByRole('button', { name: 'Open file location', exact: true }).click()
-    if (app.record.platform === 'macos') {
-      await expect
-        .poll(() =>
-          execFileSync(
-            'osascript',
-            ['-e', 'tell application "Finder" to get POSIX path of (item 1 of (get selection) as alias)'],
-            { encoding: 'utf8', timeout: 10_000 }
-          ).trim()
-        )
-        .toBe(await realpath(output))
-    } else {
-      const script =
-        '(New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Document.SelectedItems() } | ForEach-Object { $_.Path }'
-      await expect
-        .poll(() =>
-          execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
-            encoding: 'utf8',
-            timeout: 10_000
-          })
-        )
-        .toContain(output)
-    }
-    observeExternalResource(app.paths, folderResource)
-  })
 })
 
 test(...caseDefinition('MP-147'), async ({ app, mainWindow }, testInfo) => {

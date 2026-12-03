@@ -1,15 +1,9 @@
 import { expect, type Page } from '@playwright/test'
 
-import { dismissOnboarding, openLaunchpadApp, selectSidebarApp } from './navigation'
+import { dismissOnboarding, selectSidebarApp } from './navigation'
 
 export async function openMcpServers(page: Page): Promise<void> {
-  await openLaunchpadApp(page, 'Marketplace')
-  const marketplace = page.getByTestId('marketplace-page').filter({ visible: true })
-  await marketplace
-    .getByRole('complementary', { name: 'Resource types' })
-    .getByRole('button', { name: /\bMCP\b/ })
-    .click()
-  await marketplace.getByRole('button', { name: 'Manage MCP', exact: true }).click()
+  await openSettingsSection(page, 'MCP')
   await expect(
     page.locator('[data-ui~="settings.content"]:visible').getByRole('button', { name: 'Add', exact: true })
   ).toBeVisible()
@@ -50,7 +44,7 @@ export async function openSettingsSection(page: Page, section: string): Promise<
 
 export async function closeSettings(page: Page): Promise<void> {
   await closeOpenSettingsDrawer(page)
-  await page.locator('[data-ui~="app.tab-bar"]').getByRole('button', { name: 'Back', exact: true }).click()
+  await page.locator('[data-ui~="app.title-bar"]').getByRole('button', { name: 'Back', exact: true }).click()
   await expect(page.locator('[data-ui~="settings.view"]:visible')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Chat', exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Apps', exact: true })).toBeVisible()
 }

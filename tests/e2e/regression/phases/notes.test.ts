@@ -19,7 +19,7 @@ import {
   controlMacPrintDialog
 } from '../../../../scripts/e2e/regression/systemAutomation'
 import { expect, test } from '../fixture'
-import { openLaunchpadApp, selectSidebarApp } from '../helpers/navigation'
+import { selectSidebarApp } from '../helpers/navigation'
 import { noteKnowledgeExport } from '../scenarios/noteKnowledgeExport'
 import { notesAndExport } from '../scenarios/notesAndExport'
 function appleScript(script: string, ...args: string[]): string {
@@ -266,7 +266,7 @@ test(...caseDefinition('MP-75'), async ({ app, mainWindow: page }, testInfo) => 
       notesDirectory
     )
     await page.reload()
-    await openLaunchpadApp(page, 'Notes')
+    await selectSidebarApp(page, 'Notes')
     await expect(navigation).toBeVisible()
     await drop(source)
     await verifyImported([single])
@@ -314,7 +314,7 @@ test(...caseDefinition('MP-76'), async ({ app, mainWindow: page }, testInfo) => 
     await Promise.all(fixtures.map(({ name, content }) => writeFile(join(root, `${name}.md`), content)))
     await page.evaluate((path) => window.api.preference.set('feature.notes.path', path), root)
     await page.reload()
-    await openLaunchpadApp(page, 'Notes')
+    await selectSidebarApp(page, 'Notes')
     const navigation = page.locator('[data-ui~="notes.navigation"]')
     const result = (name: string) => navigation.getByText(name, { exact: true })
     await screenshot('MP-76 five-note fixture directory')
@@ -421,7 +421,7 @@ test(...caseDefinition('MP-77'), async ({ app, mainWindow: page }, testInfo) => 
       await window.api.preference.setMultiple({ 'feature.notes.path': path, 'feature.notes.default_view_mode': 'read' })
     }, notesDirectory)
     await page.reload()
-    await openLaunchpadApp(page, 'Notes')
+    await selectSidebarApp(page, 'Notes')
     await page.getByText(title, { exact: true }).click()
     const editor = page.locator('[data-ui~="notes.editor"][data-file-edit]')
     await expect(editor).toContainText('中文标题')

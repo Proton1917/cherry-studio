@@ -34,12 +34,6 @@ executes `get-sum` in that process, verifies the actual tool response and persis
 input/output, and reconnects after a restart. External model behavior is outside
 this case; provider-backed chat cases retain their separate coverage.
 
-Development update checks in `MP-114` start the [loopback update feed](../../helpers/http/README.md#mock-development-update-feed)
-from `dev-app-update.yml`, serving the running version without an installer.
-The real updater performs the HTTP request and version comparison; installer
-runs keep their packaged feed. Diagnostic export uses Help → System diagnostics → More.
-The separate assertion about the feedback dialog's Report a problem entrance remains in place.
-
 The `knowledge-smoke` task is one end-to-end case (`K-01`): create and index a knowledge
 base, verify recall, restart the application, then query the persisted base and
 verify the answer and citations. It imports the fixtures only once. The `knowledge`
@@ -54,7 +48,8 @@ module task also includes the implemented knowledge case-library scenarios.
 ### Code preview, settings, and file library
 
 - `MP-10` and `MP-40` reopen the conversation sidebar after reload when needed and reveal their assistant in the virtualized list. `MP-40` then positions the code preview inside the message list and measures wheel scrolling in the list and preview separately.
-- `MP-107` opens Settings through the sidebar account trigger, which can display a profile name. The case verifies the keyboard bindings, long-paste attachment, delete confirmation, and persisted preferences.
+- `MP-107` opens Settings from the main window title bar and verifies the keyboard bindings, long-paste attachment, delete confirmation, and persisted preferences.
+- `MP-131` opens Settings in a separate window, selects General there, and returns that page to the main window. Closing Settings reveals the previous workspace.
 - `MP-68` reconnects to the controller-owned profile for file cleanup if a restart closes the original page. See the [controller shutdown contract](../../../scripts/e2e/regression/README.md#responsibilities) for the Windows CDP release check. `MP-70` uses case-specific file names so its open and reveal actions resolve to the files it imported.
 - `CODE-03` starts OpenClaw from Agent Services using a prepared provider selection, then opens its dashboard explicitly. Older releases use the legacy Code Mate controls. A failure reports launch alerts and, in branch runs, redacted OpenClaw entries from the run-owned application log. The case verifies the real gateway and dashboard.
 
@@ -81,11 +76,8 @@ with no matches show different prompts.
 `native-notifications` selects MP-110 for notification settings, actual system delivery,
 native activation and disabled-category suppression. `native-settings` selects the same case.
 
-`marketplace-smoke` selects MARKET-01: open Marketplace from Launchpad, switch resource
-categories, search the built-in MCP catalog, and open server management. `scheduled-tasks`
-selects MP-58 through the standalone Scheduled Tasks app, including task creation,
-execution conversations, pause and resume. MCP server creation and persistence continue
-to run in `everything-mcp`, reached through Marketplace's Manage MCP action.
+`everything-mcp` starts in Settings → MCP and verifies server creation,
+tool execution, and reconnection after a restart.
 
 The run's task selection controls which cases execute. Use `--task notes` for all
 implemented Notes cases, including those in other phases, or `--task notes-smoke` for

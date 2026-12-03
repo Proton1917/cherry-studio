@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  hasMultiLanguageReleaseNotes,
-  localizeReleaseNotes,
-  mergeReleaseHistory,
-  mergeReleaseNotes,
-  parseReleaseHistory,
-  validateCurrentReleaseHistory
-} from '../releaseNotes'
+import { parseReleaseHistory, validateCurrentReleaseHistory } from '../releaseNotes'
 
 const releaseNotes = `<!--LANG:en-->
 New features
@@ -18,23 +11,6 @@ New features
 <!--LANG:END-->`
 
 describe('releaseNotes', () => {
-  it.each(['zh-CN', 'zh-TW'])('returns Chinese notes for %s', (language) => {
-    expect(localizeReleaseNotes(releaseNotes, language)).toBe('新功能\n- 中文项目')
-  })
-
-  it.each(['en-US', 'ja-JP', null])('returns English notes for %s', (language) => {
-    expect(localizeReleaseNotes(releaseNotes, language)).toBe('New features\n- English item')
-  })
-
-  it('leaves unmarked release notes unchanged', () => {
-    expect(localizeReleaseNotes('Simple release notes', 'zh-CN')).toBe('Simple release notes')
-    expect(hasMultiLanguageReleaseNotes('Simple release notes')).toBe(false)
-  })
-
-  it('removes markers when a marked document is incomplete', () => {
-    expect(localizeReleaseNotes('<!--LANG:en-->English only', 'zh-CN')).toBe('English only')
-  })
-
   it('parses bundled stable release history without changing its order or bilingual notes', () => {
     expect(
       parseReleaseHistory(
@@ -63,35 +39,6 @@ describe('releaseNotes', () => {
     ]
   ])('rejects %s in bundled history', (_case, source) => {
     expect(() => parseReleaseHistory(source)).toThrow('release-history.json')
-  })
-
-  it('keeps the current release first and removes its historical duplicate', () => {
-    const current = { releaseNotes: 'Current', version: '2.0.1' }
-    const history = [
-      { releaseNotes: 'Stale current', version: '2.0.1' },
-      { releaseNotes: 'Previous', version: '2.0.0' }
-    ]
-
-    expect(mergeReleaseNotes(current, history)).toEqual([current, { releaseNotes: 'Previous', version: '2.0.0' }])
-  })
-
-  it('merges remote and bundled history by version while preferring remote notes', () => {
-    const remote = [
-      { releaseNotes: 'Remote current', version: '2.0.2' },
-      { releaseNotes: 'Remote previous', version: '2.0.1' }
-    ]
-    const bundled = [
-      { releaseNotes: 'Bundled newer', version: '2.0.3' },
-      { releaseNotes: 'Bundled stale current', version: '2.0.2' },
-      { releaseNotes: 'Bundled oldest', version: '2.0.0' }
-    ]
-
-    expect(mergeReleaseHistory(remote, bundled)).toEqual([
-      { releaseNotes: 'Bundled newer', version: '2.0.3' },
-      { releaseNotes: 'Remote current', version: '2.0.2' },
-      { releaseNotes: 'Remote previous', version: '2.0.1' },
-      { releaseNotes: 'Bundled oldest', version: '2.0.0' }
-    ])
   })
 
   it('accepts a stable current release whose bundled history notes match', () => {

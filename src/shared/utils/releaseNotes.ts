@@ -1,4 +1,4 @@
-import { rcompare as compareSemverDescending, valid } from 'semver'
+import { valid } from 'semver'
 
 const RELEASE_NOTE_MARKERS = {
   english: '<!--LANG:en-->',
@@ -63,55 +63,10 @@ export function parseReleaseHistory(source: string): ReleaseNotesEntry[] {
   })
 }
 
-export function mergeReleaseNotes(
-  current: ReleaseNotesEntry,
-  history: readonly ReleaseNotesEntry[]
-): ReleaseNotesEntry[] {
-  return [current, ...history.filter(({ version }) => version !== current.version)]
-}
-
-export function mergeReleaseHistory(
-  preferred: readonly ReleaseNotesEntry[],
-  fallback: readonly ReleaseNotesEntry[]
-): ReleaseNotesEntry[] {
-  const preferredVersions = new Set(preferred.map(({ version }) => version))
-  return [...preferred, ...fallback.filter(({ version }) => !preferredVersions.has(version))].sort((left, right) =>
-    compareSemverDescending(left.version, right.version)
-  )
-}
-
 export function validateCurrentReleaseHistory(current: ReleaseNotesEntry, history: readonly ReleaseNotesEntry[]): void {
   if (!STABLE_RELEASE_VERSION_PATTERN.test(current.version)) return
 
   if (!history.some(({ version }) => version === current.version)) {
     throw new Error(`release-history.json must contain current stable version ${current.version}`)
   }
-}
-
-export function hasMultiLanguageReleaseNotes(releaseNotes: string): boolean {
-  return releaseNotes.includes(RELEASE_NOTE_MARKERS.english)
-}
-
-export function localizeReleaseNotes(releaseNotes: string, language: string | null | undefined): string {
-  if (!hasMultiLanguageReleaseNotes(releaseNotes)) return releaseNotes
-
-  const englishStart = releaseNotes.indexOf(RELEASE_NOTE_MARKERS.english) + RELEASE_NOTE_MARKERS.english.length
-  const chineseMarker = releaseNotes.indexOf(RELEASE_NOTE_MARKERS.chinese, englishStart)
-  const chineseStart = chineseMarker + RELEASE_NOTE_MARKERS.chinese.length
-  const endMarker = releaseNotes.indexOf(RELEASE_NOTE_MARKERS.end, chineseStart)
-  const isChinese = language === 'zh-CN' || language === 'zh-TW'
-
-  if (isChinese && chineseMarker >= englishStart && endMarker >= chineseStart) {
-    return releaseNotes.slice(chineseStart, endMarker).trim()
-  }
-
-  if (chineseMarker >= englishStart) {
-    return releaseNotes.slice(englishStart, chineseMarker).trim()
-  }
-
-  return releaseNotes
-    .replaceAll(RELEASE_NOTE_MARKERS.english, '')
-    .replaceAll(RELEASE_NOTE_MARKERS.chinese, '')
-    .replaceAll(RELEASE_NOTE_MARKERS.end, '')
-    .trim()
 }

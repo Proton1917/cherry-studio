@@ -7,13 +7,10 @@ import type { JobProgress, JobSnapshot } from '@shared/data/api/schemas/jobs'
 import type { LocalModelStatusSnapshots } from '@shared/data/presets/localModel'
 import type { ChannelStatus } from '@shared/data/types/channel'
 import type { FileProcessingTask } from '@shared/data/types/fileProcessing'
-import type { MiniAppRegion, TransientMiniApp } from '@shared/data/types/miniApp'
 import type { Currency } from '@shared/data/types/model'
 import type { CherryCloudPlanModel } from '@shared/ipc/schemas/cherryCloud'
 import type { AutoBackupEvent, AutoBackupType } from '@shared/types/backup'
-import type { BinaryToolSnapshot } from '@shared/types/binary'
 import type { AbsoluteFilePath } from '@shared/types/file'
-import type { CodeBuddyWebUiStatus, ManagedToolStatusState } from '@shared/types/managedTool'
 import type { SelectionAgentCapsule } from '@shared/types/selection'
 import type { StorageHealth } from '@shared/types/storageMonitor'
 
@@ -166,18 +163,12 @@ export type UseCacheSchema = {
   // Notes page state
   'notes.active_file_path': AbsoluteFilePath | undefined
 
-  // MiniApp management
-  'mini_app.detected_region': MiniAppRegion | null
-  'mini_app.split': { appId: string | null } | null
-
   // Topic management
   'topic.renaming': string[]
   'topic.newly_renamed': string[]
 
   // Agent management
   'agent.session.waiting_id_map': Record<string, boolean>
-  'local_agent.versions': Record<string, { path: string; current?: string; latest?: string; canUpgrade: boolean }>
-  'code_cli.versions': Record<string, { snapshot?: BinaryToolSnapshot; latest?: string }>
   // Per-session composer draft. Renderer memory only; app restart discards it.
   'agent.composer_draft.${sessionId}': CacheValueTypes.CacheAgentComposerDraft
   // Unsubmitted AskUserQuestion answers. Renderer memory only; cleared on submit/dismiss.
@@ -253,18 +244,12 @@ export const DefaultUseCache: UseCacheSchema = {
   'knowledge.recall.search_queries': {},
   'notes.active_file_path': undefined,
 
-  // MiniApp management
-  'mini_app.detected_region': null,
-  'mini_app.split': null,
-
   // Topic management
   'topic.renaming': [],
   'topic.newly_renamed': [],
 
   // Agent management
   'agent.session.waiting_id_map': {},
-  'local_agent.versions': {},
-  'code_cli.versions': {},
   'agent.composer_draft.${sessionId}': {
     text: '',
     tokens: [],
@@ -332,12 +317,6 @@ export type SharedCacheSchema = {
   'message.context.compacting.${messageId}': boolean
   'topic.stream.statuses.${topicId}': TopicStatusSnapshotEntry | null
   'topic.stream.last_seen_completion.${topicId}': number | null
-  'feature.openclaw.gateway_owned': boolean
-  'feature.openclaw.gateway_status': CacheValueTypes.OpenClawGatewayStatus
-  'feature.deepseek_harness.status': ManagedToolStatusState
-  'feature.local_agent.web_ui.status': Record<string, ManagedToolStatusState>
-  'feature.codebuddy.web_ui.status': CodeBuddyWebUiStatus
-  'feature.hermes_dashboard.status': ManagedToolStatusState
   // API gateway  runtime running state.
   'feature.api_gateway.running': boolean
   'feature.api_gateway.endpoint': { host: string; port: number } | null
@@ -364,19 +343,6 @@ export type SharedCacheSchema = {
   // active, then left to linger under a short TTL after the job exits so the
   // polled item status can reach its terminal state before the value vanishes.
   'knowledge.item.embedding_progress.${itemId}': number | null
-  // A mini app opened via `openSmartMiniApp` (OpenClaw's dashboard, the S3 help page,
-  // the release notes) has no database row, so `/app/mini-app/<id>` is unresolvable
-  // through DataApi. Publishing the descriptor here — not into the keep-alive list,
-  // which doubles as the per-window WebView LRU — makes it readable by every window
-  // and outlives any single window's eviction, so detaching such a tab and attaching
-  // it back both keep resolving. Memory-only: the URL can hold a session secret (the
-  // OpenClaw dashboard embeds the gateway auth token) and must not reach disk.
-  // Nothing evicts an entry — that is the point, and it costs a handful of rows per
-  // session. Null is the cache miss (see the `jobs.state` precedent above).
-  'mini_app.transient_descriptor.${appId}': TransientMiniApp | null
-  // Apps that want the user's attention, and why (a host-added permission, or an update).
-  // Main-owned runtime state, shared with every renderer window.
-  'mini_app.attention': CacheValueTypes.CacheMiniAppAttention[]
   'channel.status.${channelId}': ChannelStatus | null
   'storage.health': StorageHealth
   'backup.auto_sync.state.${type}': AutoBackupEvent | null
@@ -425,12 +391,6 @@ export const DefaultSharedCache: SharedCacheSchema = {
   'message.context.compacting.${messageId}': false,
   'topic.stream.statuses.${topicId}': null,
   'topic.stream.last_seen_completion.${topicId}': null,
-  'feature.openclaw.gateway_owned': false,
-  'feature.openclaw.gateway_status': 'stopped',
-  'feature.deepseek_harness.status': { status: 'stopped' },
-  'feature.local_agent.web_ui.status': {},
-  'feature.codebuddy.web_ui.status': { status: 'stopped', owned: false },
-  'feature.hermes_dashboard.status': { status: 'stopped' },
   'feature.api_gateway.running': false,
   'feature.api_gateway.endpoint': null,
   'feature.remote_access.discovery_status': 'inactive',
@@ -445,8 +405,6 @@ export const DefaultSharedCache: SharedCacheSchema = {
   'jobs.state.${jobId}': null,
   'jobs.progress.${jobId}': { progress: 0 },
   'knowledge.item.embedding_progress.${itemId}': null,
-  'mini_app.transient_descriptor.${appId}': null,
-  'mini_app.attention': [],
   'channel.status.${channelId}': null,
   'storage.health': { level: 'ok', freeBytes: 0, totalBytes: 0, checkedAt: 0 },
   'backup.auto_sync.state.${type}': null,
@@ -460,7 +418,6 @@ export const DefaultSharedCache: SharedCacheSchema = {
  * This ensures type safety and prevents key conflicts
  */
 export type RendererPersistCacheSchema = {
-  'local_agent.model_catalogs': Record<string, CacheValueTypes.LocalAgentModelCacheEntry>
   'ui.model_selector.presentation': 'popover' | 'dialog'
   'ui.model_selector.cherryai_pinned': boolean
   'ui.browser.import_prompt_hidden': boolean
@@ -552,7 +509,6 @@ export type RendererPersistCacheSchema = {
 }
 
 export const DefaultRendererPersistCache: RendererPersistCacheSchema = {
-  'local_agent.model_catalogs': {},
   'ui.model_selector.presentation': 'popover',
   'ui.model_selector.cherryai_pinned': true,
   'ui.browser.import_prompt_hidden': false,
@@ -637,6 +593,7 @@ export type MainPersistCacheSchema = {
   // a @main enum (no reverse import), so the key type is `string`; the
   // windowBoundsTracker is the sole writer and controls which keys appear.
   'window.bounds': Record<string, CacheValueTypes.WindowBoundsState>
+  // 保留旧版用户为本地智能体会话设置的参数。
   'local_agent.session_overrides': Record<string, LocalAgentSessionOverrides>
 }
 

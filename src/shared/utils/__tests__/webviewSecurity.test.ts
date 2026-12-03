@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { getWebviewPartition, WEBVIEW_SECURITY_PARTITIONS, WebviewSecurityProfile } from '../webviewSecurity'
+import {
+  getWebviewPartition,
+  getWebviewSecurityProfile,
+  PROVIDER_WEB_SESSION_PARTITION,
+  WEBVIEW_SECURITY_PARTITIONS,
+  WebviewSecurityProfile
+} from '../webviewSecurity'
 
 describe('webview security profiles', () => {
   it('gives each profile a distinct centrally owned partition', () => {
@@ -10,8 +16,8 @@ describe('webview security profiles', () => {
     )
   })
 
-  it('keeps only MiniApps in the existing persistent WebView session', () => {
-    expect(getWebviewPartition(WebviewSecurityProfile.MiniApp)).toBe('persist:webview')
+  it('keeps preview sessions in memory and provider windows outside the guest profiles', () => {
+    expect(getWebviewSecurityProfile(PROVIDER_WEB_SESSION_PARTITION)).toBeUndefined()
     expect(getWebviewPartition(WebviewSecurityProfile.AgentDevPreview)).not.toMatch(/^persist:/)
     expect(getWebviewPartition(WebviewSecurityProfile.AgentHtmlArtifact)).not.toMatch(/^persist:/)
     expect(getWebviewPartition(WebviewSecurityProfile.HtmlArtifactPreview)).not.toMatch(/^persist:/)
