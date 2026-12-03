@@ -17,14 +17,9 @@ import { parse } from 'yaml'
 import pkg from './package.json'
 import { buildFlatContractCss } from './packages/ui/scripts/build-theme-css'
 import { chunkExportGuardPlugin } from './scripts/checkChunkExports'
-import { claudeCodeBinaryManifest } from './scripts/claudeCodeBinaryManifest'
 import { uiContractPlugin } from './scripts/uiContract/vitePlugin'
 import { parseReleaseHistory, validateCurrentReleaseHistory } from './src/shared/utils/releaseNotes'
 import { getSentryBuildContext } from './src/shared/utils/sentry'
-
-const { buildSelectionPanel, sourcePath: selectionPanelSource } = createRequire(import.meta.url)(
-  './native/selection-panel/build'
-)
 
 const { buildExternalApp, sourceFiles: externalAppSources } = createRequire(import.meta.url)(
   './native/external-app/build.cjs'
@@ -187,17 +182,9 @@ export default defineConfig({
   main: {
     oxc: false,
     define: {
-      __APP_EDITION__: JSON.stringify(rendererEdition),
-      __CLAUDE_CODE_BINARY_MANIFEST__: JSON.stringify(claudeCodeBinaryManifest(__dirname))
+      __APP_EDITION__: JSON.stringify(rendererEdition)
     },
     plugins: [
-      {
-        name: 'cherry-selection-panel',
-        buildStart() {
-          this.addWatchFile(selectionPanelSource)
-          if (process.env.CHERRY_RELEASE_JS_ONLY !== 'true') buildSelectionPanel()
-        }
-      },
       {
         name: 'cherry-external-app',
         apply: 'build',
@@ -363,10 +350,6 @@ export default defineConfig({
         input: {
           index: resolve(__dirname, 'src/renderer/windows/main/index.html'),
           quickAssistant: resolve(__dirname, 'src/renderer/windows/quickAssistant/index.html'),
-          selectionToolbar: resolve(__dirname, 'src/renderer/windows/selection/toolbar/index.html'),
-          selectionAction: resolve(__dirname, 'src/renderer/windows/selection/action/index.html'),
-          selectionAgent: resolve(__dirname, 'src/renderer/windows/selection/agent/index.html'),
-          selectionCapsule: resolve(__dirname, 'src/renderer/windows/selection/capsule/index.html'),
           legacyUpgrade: resolve(__dirname, 'src/renderer/windows/legacyUpgrade/index.html'),
           userDataRelocation: resolve(__dirname, 'src/renderer/windows/userDataRelocation/index.html'),
           subWindow: resolve(__dirname, 'src/renderer/windows/subWindow/index.html'),

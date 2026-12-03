@@ -185,14 +185,6 @@ export default defineConfig({
       {
         extends: true,
         test: {
-          name: 'system-speech',
-          environment: 'node',
-          include: ['native/system-speech/tests/**/*.test.ts']
-        }
-      },
-      {
-        extends: true,
-        test: {
           name: 'sandbox',
           environment: 'node',
           include: ['packages/sandbox/tests/**/*.test.ts'],
@@ -228,15 +220,7 @@ export default defineConfig({
         }
       },
       ...[
-        ['agent-behavior', 'tests'],
         ['agent-runtime', 'tests'],
-        ['agent-runtime-pi', 'tests'],
-        ['agent-runtime-pi-acp', 'tests'],
-        ['agent-runtime-pi-durable', 'tests'],
-        ['agent-runtime-acp', 'tests'],
-        ['agent-runtime-codex', 'tests'],
-        ['agent-runtime-cursor', 'tests'],
-        ['agent-runtime-claude-code', 'tests'],
         ['ai-sdk-provider', 'src'],
         ['remote-protocol', 'tests'],
         ['remote-transport', 'tests']
