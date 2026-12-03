@@ -91,8 +91,8 @@ describe('getCommandShortcutLabel', () => {
       )
     ).toBe('')
     expect(
-      resolveCommandPresentationKeybinding('selection.toggle', undefined, {
-        context: { 'feature.selection.enabled': false },
+      resolveCommandPresentationKeybinding('quick_assistant.toggle', undefined, {
+        context: { 'feature.quick_assistant.enabled': false },
         platform: 'darwin'
       })
     ).toBeUndefined()
@@ -102,13 +102,6 @@ describe('getCommandShortcutLabel', () => {
     expect(getCommandShortcutLabel('topic.create', { binding: [], enabled: true }, { context: {}, isMac: true })).toBe(
       ''
     )
-    expect(
-      getCommandShortcutLabel('selection.toggle', undefined, {
-        context: { 'feature.selection.enabled': true },
-        isMac: false,
-        platform: 'linux'
-      })
-    ).toBe('')
   })
 })
 

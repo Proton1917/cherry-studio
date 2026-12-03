@@ -1,17 +1,12 @@
 import * as z from 'zod'
 
-import { AGENT_RUNTIME_CAPABILITIES } from '@shared/ai/agentRuntimeCapabilities'
-import type { AgentPermissionMode } from '@shared/data/api/schemas/agents'
-import type { AgentType } from '@shared/data/types/agent'
 import { toAvatarEmoji } from '@shared/utils/emoji'
 
-export type AutoConfigKind = 'assistant' | 'agent'
+export type AutoConfigKind = 'assistant'
 
 export type AutoConfigCatalogItem = { id: string; name: string; description?: string | null }
 
 export type AutoConfigCatalogs = {
-  /** Installed non-builtin skills; builtins are always enabled for new agents. */
-  skills: AutoConfigCatalogItem[]
   knowledgeBases: AutoConfigCatalogItem[]
   /** Installed servers, plus uninstalled configuration-free featured servers under {@link toFeaturedMcpId}. */
   mcpServers: AutoConfigCatalogItem[]
@@ -35,9 +30,6 @@ export type AutoConfigDraft = {
   prompt: string
   knowledgeBaseIds: string[]
   mcpServerIds: string[]
-  skillIds: string[]
-  /** Agent only; always one of the runtime's modes and never `bypassPermissions`. */
-  permissionMode?: AgentPermissionMode
   /** Assistant only. */
   enableWebSearch: boolean
 }
@@ -47,7 +39,7 @@ export type AutoConfigDraft = {
  * configuration. The reply is parsed by {@link parseAutoConfigDraft}.
  */
 export const RESOURCE_AUTO_CONFIG_SYSTEM_PROMPT = [
-  'You configure a new AI assistant or agent in Cherry Studio from the name the user gave and, when given, the purpose they describe.',
+  'Configure a Cherry Studio assistant from its name and purpose.',
   'Reply with exactly one JSON object and nothing else — no Markdown, no code fences, no commentary.',
   '',
   'Fields:',
@@ -57,9 +49,7 @@ export const RESOURCE_AUTO_CONFIG_SYSTEM_PROMPT = [
   '- "prompt": a complete system prompt in Markdown: role, goals, working style, and boundaries.',
   '- "knowledgeBaseIds": ids of listed knowledge bases that clearly match the purpose, otherwise [].',
   '- "mcpServerIds": ids of listed MCP servers that the purpose clearly needs, otherwise [].',
-  '- Agent only — "permissionMode": one of the listed permission modes. Prefer "default" when the purpose only reads or advises.',
-  '- Assistant only — "enableWebSearch": true only when the purpose needs current or online information.',
-  '- Agent only — "skillIds": ids of listed skills that clearly help with the purpose, otherwise [].',
+  '- "enableWebSearch": true only when the purpose needs current or online information.',
   '',
   'Rules:',
   '- Write the fields in the order listed above.',
@@ -75,20 +65,13 @@ function formatCatalog(items: AutoConfigCatalogItem[]): string {
   return items.map((item) => `- ${item.id}: ${item.name}${item.description ? ` — ${item.description}` : ''}`).join('\n')
 }
 
-/** Permission modes auto create may choose; `bypassPermissions` is never offered or accepted. */
-export function getAutoConfigPermissionModes(agentType: AgentType): AgentPermissionMode[] {
-  return AGENT_RUNTIME_CAPABILITIES[agentType].permissionModes.filter((mode) => mode !== 'bypassPermissions')
-}
-
 export function buildAutoConfigInput({
   kind,
-  agentType,
   purpose,
   name,
   catalogs
 }: {
   kind: AutoConfigKind
-  agentType: AgentType
   purpose: string
   name?: string
   catalogs: AutoConfigCatalogs
@@ -100,12 +83,6 @@ export function buildAutoConfigInput({
     `Knowledge bases:\n${formatCatalog(catalogs.knowledgeBases)}`,
     `MCP servers:\n${formatCatalog(catalogs.mcpServers)}`
   ]
-  if (kind === 'agent') {
-    sections.push(
-      `Skills:\n${formatCatalog(catalogs.skills)}`,
-      `Permission modes: ${getAutoConfigPermissionModes(agentType).join(', ')}`
-    )
-  }
   return sections.join('\n\n')
 }
 
@@ -117,8 +94,6 @@ const DraftSchema = z.object({
   prompt: z.string(),
   knowledgeBaseIds: IdListSchema,
   mcpServerIds: IdListSchema,
-  skillIds: IdListSchema,
-  permissionMode: z.string().optional().catch(undefined),
   enableWebSearch: z.boolean().catch(false)
 })
 
@@ -141,7 +116,7 @@ function keepKnown(ids: string[], catalog: AutoConfigCatalogItem[]): string[] {
 /** Returns `null` when the reply is not a usable configuration (no JSON, or no name / prompt). */
 export function parseAutoConfigDraft(
   text: string,
-  { kind, agentType, catalogs }: { kind: AutoConfigKind; agentType: AgentType; catalogs: AutoConfigCatalogs }
+  { catalogs }: { catalogs: AutoConfigCatalogs }
 ): AutoConfigDraft | null {
   const parsed = DraftSchema.safeParse(extractJsonObject(text))
   if (!parsed.success) return null
@@ -151,10 +126,6 @@ export function parseAutoConfigDraft(
   const prompt = raw.prompt.trim()
   if (!name || !prompt) return null
 
-  const isAgent = kind === 'agent'
-  const permissionModes = getAutoConfigPermissionModes(agentType)
-  const permissionMode = permissionModes.find((mode) => mode === raw.permissionMode)
-
   return {
     name,
     emoji: toAvatarEmoji(raw.emoji),
@@ -162,11 +133,7 @@ export function parseAutoConfigDraft(
     prompt,
     knowledgeBaseIds: keepKnown(raw.knowledgeBaseIds, catalogs.knowledgeBases),
     mcpServerIds: keepKnown(raw.mcpServerIds, catalogs.mcpServers),
-    skillIds: isAgent ? keepKnown(raw.skillIds, catalogs.skills) : [],
-    permissionMode: isAgent
-      ? (permissionMode ?? AGENT_RUNTIME_CAPABILITIES[agentType].createDefaults.permissionMode)
-      : undefined,
-    enableWebSearch: !isAgent && raw.enableWebSearch
+    enableWebSearch: raw.enableWebSearch
   }
 }
 
@@ -176,9 +143,8 @@ export type AutoConfigProgress = {
   prompt: string
   promptDone: boolean
   /** MCP servers, plus the permission mode (Agent) or web search (Assistant). */
-  tools: { done: boolean; mcpServerIds: string[]; permissionMode?: string; enableWebSearch?: boolean }
+  tools: { done: boolean; mcpServerIds: string[]; enableWebSearch?: boolean }
   /** Agent only. */
-  skills: { done: boolean; skillIds: string[] }
 }
 
 const keyPattern = (key: string, opener: string) => new RegExp(`"${key}"\\s*:\\s*${opener}`)
@@ -221,22 +187,18 @@ function readStringArray(text: string, key: string): { items: string[]; closed: 
 }
 
 /** Reads a partial reply from {@link RESOURCE_AUTO_CONFIG_SYSTEM_PROMPT}, whose fields arrive in order. */
-export function readAutoConfigProgress(text: string, kind: AutoConfigKind): AutoConfigProgress {
+export function readAutoConfigProgress(text: string): AutoConfigProgress {
   const prompt = readStringValue(text, 'prompt')
   const mcp = readStringArray(text, 'mcpServerIds')
-  const skills = readStringArray(text, 'skillIds')
-  const permission = readStringValue(text, 'permissionMode')
   const webSearch = /"enableWebSearch"\s*:\s*(true|false)/.exec(text)?.[1]
-  const toolsDone = kind === 'agent' ? Boolean(permission?.closed || skills) : webSearch !== undefined
+  const toolsDone = webSearch !== undefined
   return {
     prompt: prompt?.value ?? '',
     promptDone: prompt?.closed ?? false,
     tools: {
       done: toolsDone,
       mcpServerIds: mcp?.items ?? [],
-      ...(permission?.closed ? { permissionMode: permission.value } : {}),
       ...(webSearch === undefined ? {} : { enableWebSearch: webSearch === 'true' })
-    },
-    skills: { done: skills?.closed ?? false, skillIds: skills?.items ?? [] }
+    }
   }
 }

@@ -441,10 +441,6 @@ export class VoiceService {
     return this.invoke(() => this.ipc.request('ai.voice.microphone.status'))
   }
 
-  openSystemVoiceSettings(): Promise<void> {
-    return this.invoke(() => this.ipc.request('ai.voice.resources.open_settings'))
-  }
-
   openMicrophoneSettings(): Promise<void> {
     return this.invoke(() => this.ipc.request('ai.voice.microphone.open_settings'))
   }

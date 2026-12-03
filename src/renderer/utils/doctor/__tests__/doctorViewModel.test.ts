@@ -61,11 +61,11 @@ describe('buildDoctorViewModel', () => {
       selectedCheckIds: [
         'install-version-channel',
         'permission-screen-capture',
-        'permission-accessibility',
+        'storage-userdata-location',
         'network-online'
       ],
       startedAt: '2026-09-04T08:59:00.000Z',
-      activeCheckIds: ['permission-accessibility', 'network-online'],
+      activeCheckIds: ['storage-userdata-location', 'network-online'],
       results: [result('permission-screen-capture', 'fail'), result('install-version-channel', 'pass')]
     }
 
@@ -76,7 +76,7 @@ describe('buildDoctorViewModel', () => {
     expect(viewModel.rows.find((row) => row.id === 'provider-model-list')).toBeUndefined()
     expect(viewModel.rows.find((row) => row.id === 'network-model-endpoint')).toBeUndefined()
     expect(viewModel.rows.find((row) => row.id === 'install-version-channel')).toMatchObject({ status: 'pass' })
-    expect(viewModel.activeCheckIds).toEqual(['permission-accessibility', 'network-online'])
+    expect(viewModel.activeCheckIds).toEqual(['storage-userdata-location', 'network-online'])
     expect(viewModel.groups.find((group) => group.domain === 'permission')?.status).toBe('fail')
   })
 
@@ -133,7 +133,7 @@ describe('buildDoctorViewModel', () => {
   it('never synthesizes actions for findings', () => {
     const state: DoctorState = {
       status: 'completed',
-      report: report([result('permission-screen-capture', 'pass'), result('permission-accessibility', 'fail')])
+      report: report([result('permission-screen-capture', 'pass'), result('storage-userdata-location', 'fail')])
     }
 
     const viewModel = buildDoctorViewModel(state, NOW)
@@ -189,7 +189,7 @@ describe('buildDoctorViewModel', () => {
       report: report([
         result('logs-recent-findings', 'error'),
         result('config-hardware-acceleration', 'pass'),
-        result('permission-accessibility', 'warn'),
+        result('storage-userdata-location', 'warn'),
         result('network-online', 'skip')
       ])
     }
@@ -197,7 +197,7 @@ describe('buildDoctorViewModel', () => {
     const viewModel = buildDoctorViewModel(state, NOW)
 
     expect(viewModel.rows.map((row) => row.id)).toEqual([
-      'permission-accessibility',
+      'storage-userdata-location',
       'config-hardware-acceleration',
       'network-online',
       'logs-recent-findings'

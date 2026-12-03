@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi }
 
 import type * as PreferenceServiceModule from '@renderer/data/PreferenceService'
 import { preferenceService } from '@renderer/data/PreferenceService'
-import { APPLE_ASR_MODEL_ID, FUNASR_MODEL_ID, TranscriptionLanguageSource } from '@shared/ai/localVoice'
+import { QWEN3_ASR_MODEL_ID, FUNASR_MODEL_ID, TranscriptionLanguageSource } from '@shared/ai/localVoice'
 
 import { DictationService } from '../DictationService'
 import type { ResolvedTranscriptionPreferences, VoiceCommandEvent } from '../VoiceService'
@@ -100,11 +100,11 @@ function createHarness(
     resolveTranscriptionPreferences: vi.fn<
       (captured?: ResolvedTranscriptionPreferences) => Promise<ResolvedTranscriptionPreferences | null>
     >(async () => ({
-      modelId: APPLE_ASR_MODEL_ID,
+      modelId: QWEN3_ASR_MODEL_ID,
       language: { source: TranscriptionLanguageSource.Explicit, locale: 'zh-CN' }
     })),
     readTranscriptionPreferenceInput: vi.fn<() => Promise<ResolvedTranscriptionPreferences | null>>(async () => ({
-      modelId: APPLE_ASR_MODEL_ID,
+      modelId: QWEN3_ASR_MODEL_ID,
       language: { source: TranscriptionLanguageSource.Explicit, locale: 'zh-CN' }
     })),
     startRecording: vi.fn(() => {
@@ -293,7 +293,7 @@ describe('DictationService recording lifecycle', () => {
     try {
       if (oldValue !== undefined) await preferences.set(key, oldValue)
       set.mockReturnValueOnce(write.promise)
-      const writing = preferences.set(key, APPLE_ASR_MODEL_ID)
+      const writing = preferences.set(key, QWEN3_ASR_MODEL_ID)
       const failedWrite = expect(writing).rejects.toThrow('write failed')
       const alignment = preferences.ensureFreshSubscription(key)
       await vi.waitFor(() => expect(get).toHaveBeenCalledOnce())
@@ -419,7 +419,7 @@ describe('DictationService recording lifecycle', () => {
     await preferenceService.setMultiple({ 'feature.voice.recognition.model_id': 'off' })
     await vi.waitFor(() => expect(h.service.getSnapshot().phase).toBe('idle'))
     await preferenceService.set('feature.voice.recognition.model_id', '')
-    preferences.resolve({ modelId: APPLE_ASR_MODEL_ID })
+    preferences.resolve({ modelId: QWEN3_ASR_MODEL_ID })
     await b.result
     expect(h.voice.startRecording).not.toHaveBeenCalled()
     expect(h.getUserMedia).not.toHaveBeenCalled()
@@ -497,7 +497,7 @@ describe('DictationService recording lifecycle', () => {
     const old = h.service.startScoped()
     await vi.waitFor(() => expect(h.voice.readTranscriptionPreferenceInput).toHaveBeenCalledOnce())
     await preferenceService.set('feature.voice.recognition.model_id', 'off')
-    await preferenceService.set('feature.voice.recognition.model_id', APPLE_ASR_MODEL_ID)
+    await preferenceService.set('feature.voice.recognition.model_id', QWEN3_ASR_MODEL_ID)
     const next = h.service.startScoped()
     await next.result
     oldRead.resolve(null)
@@ -540,7 +540,7 @@ describe('DictationService recording lifecycle', () => {
     await preferenceService.set('feature.voice.recognition.model_id', 'off')
     expect(h.recorders[0].state).toBe('inactive')
     h.tracks.forEach((track) => expect(track.stop).toHaveBeenCalled())
-    await preferenceService.set('feature.voice.recognition.model_id', APPLE_ASR_MODEL_ID)
+    await preferenceService.set('feature.voice.recognition.model_id', QWEN3_ASR_MODEL_ID)
     const next = h.service.startScoped()
     cleanup.resolve()
     await next.result
@@ -620,7 +620,7 @@ describe('DictationService recording lifecycle', () => {
     const firstConfiguration = deferred<ResolvedTranscriptionPreferences>()
     const harness = createHarness()
     const firstSelection = {
-      modelId: APPLE_ASR_MODEL_ID,
+      modelId: QWEN3_ASR_MODEL_ID,
       language: { source: TranscriptionLanguageSource.Explicit, locale: 'zh-CN' as const }
     }
     const secondSelection = {
@@ -656,7 +656,7 @@ describe('DictationService recording lifecycle', () => {
     expect(harness.service.getSnapshot().phase).toBe('recording')
 
     harness.voice.readTranscriptionPreferenceInput.mockResolvedValue({
-      modelId: APPLE_ASR_MODEL_ID,
+      modelId: QWEN3_ASR_MODEL_ID,
       language: { source: TranscriptionLanguageSource.Explicit, locale: 'ja-JP' }
     })
     await harness.service.stop()
@@ -670,7 +670,7 @@ describe('DictationService recording lifecycle', () => {
     expect(harness.voice.discardSession).toHaveBeenCalledWith('session-2')
 
     const thirdSelection = {
-      modelId: APPLE_ASR_MODEL_ID,
+      modelId: QWEN3_ASR_MODEL_ID,
       language: { source: TranscriptionLanguageSource.Explicit, locale: 'ja-JP' as const }
     }
     harness.voice.readTranscriptionPreferenceInput
@@ -762,7 +762,7 @@ describe('DictationService recording lifecycle', () => {
 
       harness.emitInterruption()
       waiting.resolve({
-        modelId: APPLE_ASR_MODEL_ID,
+        modelId: QWEN3_ASR_MODEL_ID,
         language: { source: TranscriptionLanguageSource.Explicit, locale: 'zh-CN' }
       })
       await starting
@@ -883,7 +883,7 @@ describe('DictationService recording lifecycle', () => {
     expect(harness.voice.transcribe).toHaveBeenCalledWith({
       sessionId: 'session-1',
       fileEntryId: 'file-1',
-      modelId: APPLE_ASR_MODEL_ID,
+      modelId: QWEN3_ASR_MODEL_ID,
       language: { source: TranscriptionLanguageSource.Explicit, locale: 'zh-CN' }
     })
     expect(harness.replaceRange).toHaveBeenCalledWith({ from: 2, to: 5 }, 'hello world')
@@ -1102,7 +1102,7 @@ describe('DictationService recording lifecycle', () => {
 
     harness.emitInterruption()
     waiting.resolve({
-      modelId: APPLE_ASR_MODEL_ID,
+      modelId: QWEN3_ASR_MODEL_ID,
       language: { source: TranscriptionLanguageSource.Explicit, locale: 'zh-CN' }
     })
     await starting
@@ -1253,7 +1253,7 @@ describe('DictationService failure and retry', () => {
     expect(harness.service.getSnapshot().phase).toBe('transcribing')
     expect(harness.voice.retryTranscription).not.toHaveBeenCalled()
     preferences.resolve({
-      modelId: APPLE_ASR_MODEL_ID,
+      modelId: QWEN3_ASR_MODEL_ID,
       language: { source: TranscriptionLanguageSource.Explicit, locale: 'en-US' }
     })
     await retrying
@@ -1261,7 +1261,7 @@ describe('DictationService failure and retry', () => {
     expect(harness.voice.retryTranscription).toHaveBeenCalledExactlyOnceWith({
       sessionId: 'session-1',
       fileEntryId: 'file-1',
-      modelId: APPLE_ASR_MODEL_ID,
+      modelId: QWEN3_ASR_MODEL_ID,
       language: { source: TranscriptionLanguageSource.Explicit, locale: 'en-US' }
     })
     expect(harness.replaceRange).toHaveBeenCalledExactlyOnceWith({ from: 2, to: 5 }, 'retry text')
@@ -1280,11 +1280,11 @@ describe('DictationService failure and retry', () => {
     const retrying = harness.service.retry()
     await harness.service.cancel()
     if (action === 'replace') {
-      harness.voice.resolveTranscriptionPreferences.mockReset().mockResolvedValue({ modelId: APPLE_ASR_MODEL_ID })
+      harness.voice.resolveTranscriptionPreferences.mockReset().mockResolvedValue({ modelId: QWEN3_ASR_MODEL_ID })
       await harness.service.start()
     }
     preferences.resolve({
-      modelId: APPLE_ASR_MODEL_ID,
+      modelId: QWEN3_ASR_MODEL_ID,
       language: { source: TranscriptionLanguageSource.Explicit, locale: 'en-US' }
     })
     await retrying

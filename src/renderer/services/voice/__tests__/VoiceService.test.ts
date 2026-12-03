@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   TranscriptionLanguageSource,
-  APPLE_ASR_MODEL_ID,
-  APPLE_TTS_MODEL_ID,
+  QWEN3_ASR_MODEL_ID,
+  KOKORO_TTS_MODEL_ID,
   FUNASR_MODEL_ID,
   QWEN3_TTS_MODEL_ID
 } from '@shared/ai/localVoice'
@@ -112,7 +112,7 @@ describe('VoiceService state ownership', () => {
 
   it('resolves empty speech preferences through Main without persisting a guessed voice', async () => {
     request.mockResolvedValue({
-      modelId: APPLE_TTS_MODEL_ID,
+      modelId: KOKORO_TTS_MODEL_ID,
       voice: 'recommended',
       language: 'zh-CN',
       speed: 1,
@@ -125,7 +125,7 @@ describe('VoiceService state ownership', () => {
       readSpeechPreferences: async () => ({ modelId: '', voice: '', language: '', speed: 1 })
     })
     await expect(service.resolveSpeechPreferences()).resolves.toEqual({
-      modelId: APPLE_TTS_MODEL_ID,
+      modelId: KOKORO_TTS_MODEL_ID,
       voice: 'recommended',
       language: 'zh-CN',
       speed: 1
@@ -156,7 +156,7 @@ describe('VoiceService state ownership', () => {
   it('resolves a captured recognition selection without reading preferences again', async () => {
     const readTranscriptionPreferences = vi.fn(async () => ({ modelId: FUNASR_MODEL_ID, language: 'en-US' }))
     request.mockResolvedValue({
-      modelId: APPLE_ASR_MODEL_ID,
+      modelId: QWEN3_ASR_MODEL_ID,
       language: { source: TranscriptionLanguageSource.Explicit, locale: 'zh-CN' },
       status: { status: 'ready' }
     })
@@ -167,7 +167,7 @@ describe('VoiceService state ownership', () => {
     }
 
     await expect(service.resolveTranscriptionPreferences(captured)).resolves.toEqual({
-      modelId: APPLE_ASR_MODEL_ID,
+      modelId: QWEN3_ASR_MODEL_ID,
       language: { source: TranscriptionLanguageSource.Explicit, locale: 'zh-CN' }
     })
 
@@ -179,7 +179,7 @@ describe('VoiceService state ownership', () => {
   })
 
   it.each([
-    [APPLE_TTS_MODEL_ID, 'japanese', 'ja-JP'],
+    [KOKORO_TTS_MODEL_ID, 'japanese', 'ja-JP'],
     [QWEN3_TTS_MODEL_ID, 'vivian', 'zh-CN']
   ] as const)(
     'resolves follow-interface independently of the selected %s voice',
@@ -200,20 +200,20 @@ describe('VoiceService state ownership', () => {
 
   it('surfaces missing resources before opening the microphone', async () => {
     request.mockResolvedValue({
-      modelId: APPLE_ASR_MODEL_ID,
+      modelId: QWEN3_ASR_MODEL_ID,
       status: { status: 'not_installed', reason: 'asset_required' }
     })
     const service = new VoiceService({
       ipc: { request, on },
       ownerWindow,
-      readTranscriptionPreferences: async () => ({ modelId: APPLE_ASR_MODEL_ID, language: '' })
+      readTranscriptionPreferences: async () => ({ modelId: QWEN3_ASR_MODEL_ID, language: '' })
     })
     await expect(service.resolveTranscriptionPreferences()).rejects.toMatchObject({ reason: 'asset_required' })
   })
 
   it('keeps an unavailable explicit voice as an error instead of choosing a replacement', async () => {
     request.mockResolvedValue({
-      modelId: APPLE_TTS_MODEL_ID,
+      modelId: KOKORO_TTS_MODEL_ID,
       voice: 'removed',
       status: { status: 'not_installed', reason: 'voice_unavailable' }
     })
@@ -221,7 +221,7 @@ describe('VoiceService state ownership', () => {
       ipc: { request, on },
       ownerWindow,
       readSpeechPreferences: async () => ({
-        modelId: APPLE_TTS_MODEL_ID,
+        modelId: KOKORO_TTS_MODEL_ID,
         voice: 'removed',
         language: 'en-US',
         speed: 1
@@ -636,7 +636,7 @@ describe('VoiceService state ownership', () => {
     const recording = service.startRecording({ source: 'dictation' })
     await recording.result
     const install = service.installTranscriptionAsset({
-      modelId: APPLE_ASR_MODEL_ID,
+      modelId: QWEN3_ASR_MODEL_ID,
       language: 'en-US',
       source: 'settings'
     })
@@ -691,7 +691,7 @@ describe('VoiceService error boundary', () => {
   it('maps unknown failures to operation_failed', async () => {
     request.mockRejectedValueOnce(new IpcError('VOICE_FUTURE_FAILURE', 'private provider response'))
 
-    await expect(createService().listVoices(APPLE_TTS_MODEL_ID)).rejects.toMatchObject({ reason: 'operation_failed' })
+    await expect(createService().listVoices(KOKORO_TTS_MODEL_ID)).rejects.toMatchObject({ reason: 'operation_failed' })
   })
 })
 
@@ -707,14 +707,14 @@ describe('VoiceService route facade', () => {
     const service = createService()
     const sessionId = ids[0]
     const install = service.installTranscriptionAsset({
-      modelId: APPLE_ASR_MODEL_ID,
+      modelId: QWEN3_ASR_MODEL_ID,
       sessionId,
       requestId: ids[1],
       language: 'en-US',
       source: 'settings'
     })
     const duplicateInstall = service.installTranscriptionAsset({
-      modelId: APPLE_ASR_MODEL_ID,
+      modelId: QWEN3_ASR_MODEL_ID,
       sessionId,
       requestId: ids[2],
       language: 'en-US',

@@ -1,12 +1,10 @@
-import type { AgentCreateValues } from '@shared/ai/agentCreateCommand'
+import type { AssistantCreateValues } from '@shared/ai/assistantCreateDto'
 import type { Tool } from '@shared/ai/tool'
 import type { AgentEntity } from '@shared/data/api/schemas/agents'
-import type { InstalledSkill } from '@shared/data/types/agent'
 import type { Assistant } from '@shared/data/types/assistant'
 import type { Prompt } from '@shared/data/types/prompt'
-import type { SkillCatalogEntry } from '@shared/types/skill'
 
-export type ResourceType = 'agent' | 'assistant' | 'skill' | 'prompt'
+export type ResourceType = 'agent' | 'assistant' | 'prompt'
 
 export type ResourceEditDialogTarget = (
   | { kind: 'assistant'; id: string }
@@ -16,11 +14,7 @@ export type ResourceEditDialogTarget = (
   initialTab?: string
 }
 
-/** Validated values shared by every Assistant / Agent creation entry point. */
-export type ResourceCreateValues = AgentCreateValues & {
-  /** Assistant-only web search switch, set by auto create. */
-  enableWebSearch?: boolean
-}
+export type ResourceCreateValues = AssistantCreateValues
 
 export type SortKey = 'updatedAt' | 'createdAt' | 'name'
 
@@ -44,10 +38,6 @@ interface ResourceItemBase<TType extends ResourceType, TRaw> {
 export type ResourceItem =
   | (ResourceItemBase<'assistant', Assistant> & { groupId?: string; groupName?: string })
   | (ResourceItemBase<'agent', AgentDetail> & { groupId?: never; groupName?: never })
-  | (ResourceItemBase<'skill', InstalledSkill & Partial<Pick<SkillCatalogEntry, 'scope'>>> & {
-      groupId?: never
-      groupName?: never
-    })
   | (ResourceItemBase<'prompt', Prompt> & { groupId?: never; groupName?: never })
 
 export interface GroupItem {
