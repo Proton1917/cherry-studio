@@ -31,5 +31,3 @@ export const webviewRequestSchemas = {
     output: z.string().max(WEBVIEW_ANNOTATION_LIMITS.exportMarkdown)
   })
 }
-
-export type WebviewEventSchemas = {}
