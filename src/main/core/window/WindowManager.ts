@@ -627,26 +627,6 @@ export class WindowManager extends BaseService {
     return true
   }
 
-  public maximize(windowId: string): boolean {
-    const managed = this.windows.get(windowId)
-    if (!managed) return false
-    managed.window.maximize()
-    return true
-  }
-
-  public unmaximize(windowId: string): boolean {
-    const managed = this.windows.get(windowId)
-    if (!managed) return false
-    managed.window.unmaximize()
-    return true
-  }
-
-  public isMaximized(windowId: string): boolean {
-    const managed = this.windows.get(windowId)
-    if (!managed) return false
-    return managed.window.isMaximized()
-  }
-
   public setFullScreen(windowId: string, value: boolean): boolean {
     const managed = this.windows.get(windowId)
     if (!managed) return false
@@ -1701,19 +1681,9 @@ export class WindowManager extends BaseService {
     //   from createWindow); pooled windows reuse the same instance + listeners on
     //   recycle, so there is no listener accumulation. The window.on('closed')
     //   handler below calls window.removeAllListeners() as a final safety net.
-    // - macOS does NOT reliably fire 'maximize'/'unmaximize' (electron#3325, #28699)
-    //   so MaximizedChanged is Win/Linux-effective. Renderer code on macOS should
-    //   treat FullscreenChanged as the source of truth (the green button defaults
-    //   to native fullscreen, which fires reliably).
     // - HTML5 element.requestFullscreen() and macOS setSimpleFullScreen() are
     //   intentionally NOT bridged here: the renderer's fullscreen handling
     //   (useWindowRuntime) is OS-level native fullscreen only.
-    window.on('maximize', () => {
-      application.get('IpcApiService').send(windowId, 'window.maximized_changed', true)
-    })
-    window.on('unmaximize', () => {
-      application.get('IpcApiService').send(windowId, 'window.maximized_changed', false)
-    })
     window.on('enter-full-screen', () => {
       application.get('IpcApiService').send(windowId, 'window.fullscreen_changed', true)
     })

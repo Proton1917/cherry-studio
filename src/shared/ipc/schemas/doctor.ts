@@ -9,7 +9,6 @@ import {
   type DoctorRunResult,
   type DoctorScopeKey
 } from '@shared/types/doctor'
-import type { DoctorConnectivityResult } from '@shared/types/doctorConnectivity'
 import { isDoctorFixRequest, isDoctorScopeKey } from '@shared/utils/doctor'
 
 import { defineRoute } from '../define'
@@ -37,14 +36,6 @@ export const doctorRequestSchemas = {
   'diagnostics.doctor.confirm_check': defineRoute({
     input: z.object({ scope: scopeKeySchema, runId: z.string().min(1), requestId: z.uuid() }).strict(),
     output: z.custom<DoctorConfirmResult>()
-  }),
-  'diagnostics.doctor.connectivity': defineRoute({
-    input: z.object({ subject: contextualSubjectSchema, runId: z.uuid() }).strict(),
-    output: z.custom<DoctorConnectivityResult>()
-  }),
-  'diagnostics.doctor.cancel_connectivity': defineRoute({
-    input: z.object({ scope: scopeKeySchema, runId: z.uuid() }).strict(),
-    output: z.custom<DoctorCancelResult>()
   }),
   'diagnostics.doctor.run': defineRoute({
     input: z

@@ -1,15 +1,10 @@
-import { dialog } from 'electron'
-
 import { application } from '@application'
 import { loggerService } from '@logger'
 import { logFailure } from '@main/core/logger/logFailure'
-import { t } from '@main/i18n'
 import {
   assertOutsideManagedStorageMutation,
   ContentCommittedMetadataPendingError,
   classifyFileFailure,
-  copyFileToClipboard,
-  getClipboardCopyStatus,
   dispatchHandle,
   getMetadataByPath,
   isInsideManagedStorage,
@@ -22,13 +17,11 @@ import {
 import { DirectoryTreeStoppedError, StaleVersionError, type TreeOwner } from '@main/services/file'
 import { validateNotesDirectory } from '@main/services/notesDirectory'
 import { copyNew, PathStaleVersionError, probeReadable } from '@main/utils/file'
-import { DataApiError, ErrorCode } from '@shared/data/api/errors'
 import type { FileHandle } from '@shared/data/types/file'
 import { fileErrorCodes } from '@shared/ipc/errors/file'
 import { IpcError } from '@shared/ipc/errors/IpcError'
 import type { fileRequestSchemas } from '@shared/ipc/schemas/file'
 import type { IpcHandlersFor, WindowId } from '@shared/ipc/types'
-import { AbsoluteFilePathSchema } from '@shared/types/file'
 
 /**
  * The caller window's WebContents — the directory tree addresses its mutation
@@ -206,45 +199,9 @@ const handlers: IpcHandlersFor<typeof fileRequestSchemas> = {
       (path) => safeOpen(path, { channel: 'file.open' })
     )
   },
-  'file.select_folder': async ({ defaultPath }) => {
-    const { canceled, filePaths } = await dialog.showOpenDialog({
-      title: t('dialog.select_folder'),
-      properties: ['openDirectory'],
-      defaultPath
-    })
-    return canceled || !filePaths[0] ? null : AbsoluteFilePathSchema.parse(filePaths[0])
-  },
   'file.show_in_folder': async (handle) => {
     const fileManager = application.get('FileManager')
     return dispatchHandle(handle as FileHandle, (entryId) => fileManager.showInFolder(entryId), showPathInFolder)
-  },
-  'file.copy_to_clipboard': async (handle, { senderId }) => {
-    if (senderId == null) throw new Error('file.copy_to_clipboard requires a managed window sender')
-    return dispatchHandle(
-      handle as FileHandle,
-      (id) => application.get('FileManager').copyToClipboard(id),
-      copyFileToClipboard
-    )
-  },
-  'file.get_clipboard_status': async (handle) => {
-    return dispatchHandle(
-      handle as FileHandle,
-      async (id) => {
-        try {
-          return await getClipboardCopyStatus(application.get('FileManager').getPhysicalPath(id))
-        } catch (error) {
-          if (
-            error instanceof DataApiError &&
-            error.code === ErrorCode.NOT_FOUND &&
-            error.details?.resource === 'FileEntry' &&
-            error.details.id === id
-          )
-            return { ok: false as const, reason: 'missing' as const }
-          throw error
-        }
-      },
-      getClipboardCopyStatus
-    )
   },
   'file.validate_notes_directory': async (path) => validateNotesDirectory(path),
   'file.tree.create': async ({ rootPath, options, refresh }, { senderId }) => {

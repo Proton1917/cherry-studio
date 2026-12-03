@@ -3,46 +3,33 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
   getDeviceTypeMock,
-  getCountryMock,
   getFontsMock,
-  isTrustedMock,
   openPathMock,
   openRequestPathMock,
   openExternalMock,
   isSafeMock,
   nativeThemeMock,
-  platform,
   screenCaptureStatusMock,
   requestScreenCaptureMock,
   openScreenCaptureSettingsMock
 } = vi.hoisted(() => ({
   getDeviceTypeMock: vi.fn(),
-  getCountryMock: vi.fn(),
   getFontsMock: vi.fn(),
-  isTrustedMock: vi.fn(),
   openPathMock: vi.fn(),
   openRequestPathMock: vi.fn(),
   openExternalMock: vi.fn(),
   isSafeMock: vi.fn(),
   nativeThemeMock: { shouldUseDarkColors: false },
-  platform: { isMac: true },
   screenCaptureStatusMock: vi.fn(),
   requestScreenCaptureMock: vi.fn(),
   openScreenCaptureSettingsMock: vi.fn()
 }))
 
 vi.mock('@main/utils/system', () => ({ getDeviceType: getDeviceTypeMock }))
-vi.mock('@main/services/RegionService', () => ({ regionService: { getCountry: getCountryMock } }))
 vi.mock('@main/services/file', () => ({ openRequestPath: openRequestPathMock }))
 vi.mock('@main/utils/externalUrlSafety', () => ({ isSafeExternalUrl: isSafeMock }))
-vi.mock('@main/core/platform', () => ({
-  get isMac() {
-    return platform.isMac
-  }
-}))
 vi.mock('electron', () => ({
   nativeTheme: nativeThemeMock,
-  systemPreferences: { isTrustedAccessibilityClient: isTrustedMock },
   shell: { openPath: openPathMock, openExternal: openExternalMock }
 }))
 vi.mock('font-list', () => ({ default: { getFonts: getFontsMock } }))
@@ -72,7 +59,6 @@ const ctx = (senderId: string | null) => ({ senderId })
 
 beforeEach(() => {
   vi.clearAllMocks()
-  platform.isMac = true
   nativeThemeMock.shouldUseDarkColors = false
   MockApplicationUtils.resetServices()
   MockApplicationUtils.setService('WindowManager', windowManager)
@@ -126,25 +112,6 @@ describe('systemHandlers', () => {
 
     expect(webContents.openDevTools).not.toHaveBeenCalled()
     expect(webContents.closeDevTools).not.toHaveBeenCalled()
-  })
-
-  it('mac.is_process_trusted queries systemPreferences on darwin', async () => {
-    isTrustedMock.mockReturnValue(true)
-    expect(await systemHandlers['system.mac.is_process_trusted'](undefined, ctx('w1'))).toBe(true)
-    expect(isTrustedMock).toHaveBeenCalledWith(false)
-  })
-
-  it('mac.request_process_trust prompts on darwin', async () => {
-    isTrustedMock.mockReturnValue(false)
-    expect(await systemHandlers['system.mac.request_process_trust'](undefined, ctx('w1'))).toBe(false)
-    expect(isTrustedMock).toHaveBeenCalledWith(true)
-  })
-
-  it('mac.* routes are resident and return false off darwin without touching systemPreferences', async () => {
-    platform.isMac = false
-    expect(await systemHandlers['system.mac.is_process_trusted'](undefined, ctx('w1'))).toBe(false)
-    expect(await systemHandlers['system.mac.request_process_trust'](undefined, ctx('w1'))).toBe(false)
-    expect(isTrustedMock).not.toHaveBeenCalled()
   })
 
   it('mac.screen_capture_status reports the OS permission state to the renderer', async () => {

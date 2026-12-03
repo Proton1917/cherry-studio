@@ -40,7 +40,6 @@ interface ExportAnnotationsInput {
 export class WebviewService extends BaseService {
   private readonly annotationSessions = new Map<number, AnnotationSession>()
   private debuggingMonitor?: RemoteDebuggingMonitor
-  private debuggingRevision = 0
   private readonly debuggingTargets = new Map<string, number>()
   private readonly hiddenGuests = new HiddenGuestFreezer((guest) => this.isGuestDebugging(guest.id))
 
@@ -74,7 +73,6 @@ export class WebviewService extends BaseService {
         return activePort
       },
       (targetId, attached) => {
-        const revision = ++this.debuggingRevision
         const previousOwner = this.debuggingTargets.get(targetId)
         const guest = webContents.fromDevToolsTargetId(targetId)
         const owner =
@@ -82,11 +80,6 @@ export class WebviewService extends BaseService {
         if (!attached) this.debuggingTargets.delete(targetId)
         if (owner === undefined) return
         if (attached) this.debuggingTargets.set(targetId, owner)
-        application.get('IpcApiService').broadcast('webview.debugging.changed', {
-          webviewId: owner,
-          attached: this.isGuestDebugging(owner),
-          revision
-        })
       }
     )
     this.debuggingMonitor = monitor
@@ -95,14 +88,6 @@ export class WebviewService extends BaseService {
       if (this.debuggingMonitor === monitor) this.debuggingMonitor = undefined
     })
     monitor.start()
-  }
-
-  getDebuggingState(webviewId: number, senderId: WindowId | null) {
-    const guest = this.requireOwnedGuest(webviewId, senderId)
-    return {
-      attached: this.isGuestDebugging(guest.id),
-      revision: this.debuggingRevision
-    }
   }
 
   private isGuestDebugging(webviewId: number): boolean {
@@ -188,12 +173,6 @@ export class WebviewService extends BaseService {
       throw new Error('The caller does not own this webview')
     }
 
-    return guest
-  }
-
-  private requireOwnedGuest(webviewId: number, senderId: WindowId | null) {
-    const guest = this.findOwnedGuest(webviewId, senderId)
-    if (!guest) throw new Error('The caller does not own this webview')
     return guest
   }
 

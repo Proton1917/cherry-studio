@@ -96,11 +96,6 @@ export class ComputerUseService extends BaseService {
   protected onInit(): void {
     this.shutdown = new AbortController()
     this.registerDisposable(
-      this.onControlsChanged(() => {
-        application.get('IpcApiService').broadcast('computer_use.controls_changed', this.getControls())
-      })
-    )
-    this.registerDisposable(
       application.get('PreferenceService').subscribeChange('app.computer_use.agent_control.enabled', (enabled) => {
         if (!enabled) void this.stopAll()
       })

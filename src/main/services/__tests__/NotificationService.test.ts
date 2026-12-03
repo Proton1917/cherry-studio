@@ -1019,7 +1019,7 @@ describe('NotificationService', () => {
     )
   })
 
-  it('preserves the existing click behavior for unrelated system notifications', async () => {
+  it('brings the main window forward when an unrelated system notification is clicked', async () => {
     const notification = {
       id: 'other',
       type: 'info' as const,
@@ -1032,7 +1032,6 @@ describe('NotificationService', () => {
 
     mocks.electronNotifications[0].click?.()
     expect(mocks.showMainWindow).toHaveBeenCalledOnce()
-    expect(mocks.broadcastToType).toHaveBeenCalledWith(WindowType.Main, 'notification.clicked', notification)
   })
 
   it('keeps a delivered conversation notification clickable after garbage collection', async () => {

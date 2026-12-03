@@ -193,7 +193,6 @@ export class NotificationService extends BaseService {
       }
 
       application.get('MainWindowService').showMainWindow()
-      application.get('IpcApiService').broadcastToType(WindowType.Main, 'notification.clicked', notification)
     })
 
     this.showNotification(electronNotification)

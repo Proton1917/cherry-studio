@@ -30,12 +30,9 @@ Two layers: **Consumer** methods are the universal API and should be used by all
 |--------|-----------|-------------|
 | `show` | `(windowId: string) => boolean` | Show a window. Does NOT change macOS Dock state — the Dock tracks window existence + per-type override, not visibility (matching native macOS: Cmd+W hiding a window does not remove the app from the Dock). |
 | `hide` | `(windowId: string) => boolean` | Hide the window. Its Dock contribution lasts until destruction. |
-| `minimize` | `(windowId: string) => boolean` | Minimize a window. |
-| `maximize` | `(windowId: string) => boolean` | Maximize a window. |
-| `unmaximize` | `(windowId: string) => boolean` | Unmaximize a window. |
-| `isMaximized` | `(windowId: string) => boolean` | Return whether a window is maximized. |
 | `setFullScreen` | `(windowId: string, value: boolean) => boolean` | Enter or leave full-screen mode. |
 | `isFullScreen` | `(windowId: string) => boolean` | Return whether a window is in full-screen mode. |
+| `minimize` | `(windowId: string) => boolean` | Minimize a window. |
 | `restore` | `(windowId: string) => boolean` | Restore a minimized window. |
 | `focus` | `(windowId: string) => boolean` | Focus a window. |
 
@@ -120,12 +117,12 @@ All methods above are main-process APIs. The renderer has a deliberately narrowe
 | Route/event | Direction | Input/payload | Effect |
 |---|---|---|---|
 | `window.close` | renderer → main | void | Ask `MainWindowService.requestClose` first, otherwise close the caller through WindowManager. |
-| `window.minimize` / `window.maximize` / `window.unmaximize` | renderer → main | void | Operate on the caller window. |
 | `window.set_full_screen` | renderer → main | `boolean` | Set full-screen state on the caller window. |
-| `window.is_maximized` / `window.is_full_screen` | renderer → main | void | Query caller-window state; returns `false` for an unmanaged sender. |
+| `window.minimize` | renderer → main | void | Minimize the caller window. |
+| `window.is_full_screen` | renderer → main | void | Query caller-window state; returns `false` for an unmanaged sender. |
 | `window.get_init_data` | renderer → main | void | Read the caller's stored init data, or `null` for an unmanaged sender. |
 | `window.reused` | main → renderer | `unknown` | Directed event sent on reuse/live init-data update. |
-| `window.maximized_changed` / `window.fullscreen_changed` | main → renderer | `boolean` | Directed state-change events for the affected window. |
+| `window.fullscreen_changed` | main → renderer | `boolean` | Directed state-change event for the affected window. |
 
 `window.main.*` and `window.sub.*` routes in the same schema are explicit domain operations delegated to `MainWindowService` or `SubWindowService`; they are not generic cross-window targeting. Opening named windows remains a navigation/domain capability rather than part of the caller-window surface.
 

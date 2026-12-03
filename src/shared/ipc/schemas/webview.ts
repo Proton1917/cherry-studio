@@ -10,10 +10,6 @@ import { defineRoute } from '../define'
 
 /** 嵌入页面的宿主操作通过 webContents ID 指定目标。 */
 export const webviewRequestSchemas = {
-  'webview.debugging.get_state': defineRoute({
-    input: z.strictObject({ webviewId: z.number().int().positive() }),
-    output: z.strictObject({ attached: z.boolean(), revision: z.number().int().nonnegative() })
-  }),
   'webview.set_spell_check_enabled': defineRoute({
     input: z.object({ webviewId: z.number(), isEnable: z.boolean() }),
     output: z.void()
@@ -36,6 +32,4 @@ export const webviewRequestSchemas = {
   })
 }
 
-export type WebviewEventSchemas = {
-  'webview.debugging.changed': { webviewId: number; attached: boolean; revision: number }
-}
+export type WebviewEventSchemas = {}

@@ -1,10 +1,8 @@
-import { nativeTheme, systemPreferences } from 'electron'
+import { nativeTheme } from 'electron'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
-import { isMac } from '@main/core/platform'
 import { openRequestPath } from '@main/services/file'
-import { regionService } from '@main/services/RegionService'
 import {
   getScreenCapturePermissionStatus,
   openScreenCaptureSettings,
@@ -22,12 +20,7 @@ const logger = loggerService.withContext('systemHandlers')
  * acts on the caller window, resolved from `ctx.senderId` via WindowManager (the legacy
  * handler used `BrowserWindow.fromWebContents(event.sender)`).
  *
- * The two `mac.*` accessibility routes are resident on ALL platforms and short-circuit to
- * `false` off darwin — the legacy handlers were only registered inside `if (isMac)`, so a
- * non-darwin invoke used to reject; returning `false` keeps the typed surface uniform.
- * `request_process_trust` prompts the OS dialog and returns the trust state at call time.
- *
- * The three screen-recording routes are resident the same way — the screenshot module
+ * The three screen-recording routes are resident on all platforms — the screenshot module
  * already answers 'authorized' and no-ops off darwin, so no branch is needed here.
  * `request_screen_capture` returns the status re-read after prompting, which is the only
  * way the caller can tell granted from denied from "the prompt never appeared".
@@ -60,10 +53,6 @@ export const systemHandlers: IpcHandlersFor<typeof systemRequestSchemas> = {
       return []
     }
   },
-  'system.get_ip_country': async () => regionService.getCountry(),
-  'system.mac.is_process_trusted': async () => (isMac ? systemPreferences.isTrustedAccessibilityClient(false) : false),
-  'system.mac.request_process_trust': async () =>
-    isMac ? systemPreferences.isTrustedAccessibilityClient(true) : false,
   'system.mac.screen_capture_status': async () => getScreenCapturePermissionStatus(),
   'system.mac.request_screen_capture': async () => requestScreenCapturePermission(),
   'system.mac.open_screen_capture_settings': async () => {

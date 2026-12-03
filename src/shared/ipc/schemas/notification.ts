@@ -14,10 +14,6 @@ import { defineRoute } from '../define'
  * only the fields it renders. It is fully serializable: callbacks are not carried across IPC;
  * an 'action' notification uses the string `actionKey` instead (see @shared/types/notification).
  *
- * Event `notification.clicked`: fires when the user clicks an OS notification that is not handled
- * directly by the main process. NotificationService broadcasts the originating Notification back
- * to the renderer as the existing action-click dispatch seam.
- *
  * Event `notification.conversation`: carries a presentation-ready approval-request
  * notification to one foreground full-chrome renderer. Background system notifications stay
  * main-owned.
@@ -28,7 +24,6 @@ export const notificationRequestSchemas = {
 }
 
 export type NotificationEventSchemas = {
-  'notification.clicked': Notification
   'notification.conversation': ConversationNotification
   'notification.present': NotificationRecord
   'notification.completion_sound': { id: string }

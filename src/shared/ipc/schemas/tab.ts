@@ -21,8 +21,7 @@ export const tabRequestSchemas = {
       y: z.number().optional()
     }),
     output: z.void()
-  }),
-  'tab.drag_end': defineRoute({ input: z.void(), output: z.void() })
+  })
 }
 
 export type TabEventSchemas = {

@@ -198,7 +198,7 @@ import {
 import { showInFolder as internalShellShowInFolder } from './internal/system/shell'
 import { withTempCopy as internalWithTempCopy } from './internal/system/tempCopy'
 import { runPathMutationExclusive } from './pathMutationLock'
-import { copyFileToClipboard, type DefaultOpenContext, safeOpen } from './system'
+import { type DefaultOpenContext, safeOpen } from './system'
 import { createContentHashBackfillJobHandler } from './tasks/contentHashBackfillJobHandler'
 import { ensureContentMetadataGeneration } from './tasks/contentMetadataGeneration'
 import { readEditSnapshot as readEditingSnapshot } from './utils/editSnapshot'
@@ -709,9 +709,6 @@ export interface IFileManager {
 
   /** Reveal in the system file manager. */
   showInFolder(id: FileEntryId): Promise<void>
-
-  /** Copy the entry's physical file while retaining its storage origin for failure reporting. */
-  copyToClipboard(id: FileEntryId): Promise<void>
 }
 
 // ─── Runtime ───
@@ -1352,11 +1349,6 @@ export class FileManager extends BaseService implements IFileManager {
   async showInFolder(id: FileEntryId): Promise<void> {
     const entry = this.deps.fileEntryService.getById(id)
     return internalShellShowInFolder(resolvePhysicalPath(entry))
-  }
-
-  async copyToClipboard(id: FileEntryId): Promise<void> {
-    const entry = this.deps.fileEntryService.getById(id)
-    return copyFileToClipboard(resolvePhysicalPath(entry), entry.origin === 'external')
   }
 
   // ─── Dangling state ───

@@ -190,8 +190,6 @@ const cherryCloudAccountRefreshResultSchema = z.discriminatedUnion('outcome', [
 export type CherryCloudAccountRefreshResult = z.infer<typeof cherryCloudAccountRefreshResultSchema>
 
 export const cherryCloudRequestSchemas = {
-  'cherry_cloud.status.get': defineRoute({ input: z.void(), output: cherryCloudStatusSchema }),
-  'cherry_cloud.account_origin.get': defineRoute({ input: z.void(), output: z.url() }),
   'cherry_cloud.login.start': defineRoute({ input: z.void(), output: cherryCloudLoginResultSchema }),
   'cherry_cloud.subscription.start': defineRoute({ input: z.void(), output: z.void() }),
   'cherry_cloud.amd_entry.open': defineRoute({
@@ -209,16 +207,10 @@ export const cherryCloudRequestSchemas = {
     input: z.strictObject({ scopeId: z.string(), reason: z.enum(['initial', 'focus_refresh']) }),
     output: cherryCloudAccountRefreshResultSchema
   }),
-  'cherry_cloud.account_portal.open': defineRoute({
-    input: z.strictObject({ scopeId: z.string() }),
-    output: z.strictObject({ outcome: z.enum(['opened', 'superseded']) })
-  }),
   'cherry_cloud.public_plans.get': defineRoute({ input: z.void(), output: cherryCloudPublicPlanCatalogSchema }),
-  'cherry_cloud.amd_status.get': defineRoute({ input: z.void(), output: cherryCloudAmdStatusSchema.nullable() }),
-  'cherry_cloud.notifications.active.get': defineRoute({ input: z.void(), output: z.boolean() })
+  'cherry_cloud.amd_status.get': defineRoute({ input: z.void(), output: cherryCloudAmdStatusSchema.nullable() })
 }
 
 export type CherryCloudEventSchemas = {
-  'cherry_cloud.status_changed': CherryCloudStatus
   'cherry_cloud.account_changed': CherryCloudAccountReceipt
 }

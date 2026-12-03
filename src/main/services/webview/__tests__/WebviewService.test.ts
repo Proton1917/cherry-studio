@@ -6,7 +6,6 @@ import { app, session } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WebSocketServer } from 'ws'
 
-import { application } from '@application'
 import type * as LifecycleModule from '@main/core/lifecycle'
 import { WEBVIEW_ANNOTATION_BRIDGE_CHANNEL, type WebviewAnnotation } from '@shared/types/webviewAnnotation'
 import { getWebviewPartition, WebviewSecurityProfile } from '@shared/utils/webviewSecurity'
@@ -269,15 +268,7 @@ describe('WebviewService webview ownership', () => {
     service = new WebviewService()
   })
 
-  it('only discloses debugging state for a guest owned by the calling window', () => {
-    const guest = createContents(7, host)
-    guestById.set(7, guest)
-    expect(service.getDebuggingState(7, 'owner')).toEqual({ attached: false, revision: 0 })
-    getWindow.mockReturnValue(undefined)
-    expect(() => service.getDebuggingState(7, 'other')).toThrow('The caller does not own this webview')
-  })
-
-  it('keeps the page indicator until the last attached frame is gone', async () => {
+  it('treats a guest as debugged until its last attached frame is gone', async () => {
     let port = 0
     const server = createServer((_request, response) => {
       response.setHeader('Content-Type', 'application/json')
@@ -300,27 +291,17 @@ describe('WebviewService webview ownership', () => {
     guestByTarget.set('child', guest)
     vi.mocked(app.commandLine.hasSwitch).mockReturnValue(true)
     vi.mocked(app.commandLine.getSwitchValue).mockReturnValue(String(port))
-    const broadcast = vi.mocked(application.get('IpcApiService').broadcast)
+    const debugging = () => (service as unknown as { isGuestDebugging(id: number): boolean }).isGuestDebugging(7)
     try {
       await (service as unknown as { onInit(): Promise<void> }).onInit()
-      await vi.waitFor(() => expect(service.getDebuggingState(7, 'owner').attached).toBe(true))
+      await vi.waitFor(() => expect(debugging()).toBe(true))
       notify('Target.targetInfoChanged', { targetInfo: { targetId: 'child', attached: true } })
-      await vi.waitFor(() =>
-        expect(broadcast).toHaveBeenLastCalledWith(
-          'webview.debugging.changed',
-          expect.objectContaining({ webviewId: 7, attached: true })
-        )
-      )
       notify('Target.targetInfoChanged', { targetInfo: { targetId: 'main', attached: false } })
-      await vi.waitFor(() => expect(service.getDebuggingState(7, 'owner').revision).toBeGreaterThan(2))
-      expect(service.getDebuggingState(7, 'owner').attached).toBe(true)
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(debugging()).toBe(true)
       guestByTarget.delete('child')
       notify('Target.targetDestroyed', { targetId: 'child' })
-      await vi.waitFor(() => expect(service.getDebuggingState(7, 'owner').attached).toBe(false))
-      expect(broadcast).toHaveBeenLastCalledWith(
-        'webview.debugging.changed',
-        expect.objectContaining({ webviewId: 7, attached: false })
-      )
+      await vi.waitFor(() => expect(debugging()).toBe(false))
     } finally {
       await (service as unknown as { onStop(): Promise<void> }).onStop()
       for (const socket of sockets.clients) socket.terminate()

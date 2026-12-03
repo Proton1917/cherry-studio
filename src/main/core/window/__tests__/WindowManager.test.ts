@@ -1396,51 +1396,6 @@ describe('WindowManager', () => {
   // ─── Window state operations ───────────────────────────
 
   describe('window state operations', () => {
-    it('maximize() invokes BrowserWindow.maximize without toggling', () => {
-      const id = wm.open('default' as never)
-      const win = createdWindows[0]
-      win.isMaximized.mockReturnValue(true) // pre-condition irrelevant — must NOT toggle
-
-      const ok = wm.maximize(id)
-
-      expect(ok).toBe(true)
-      expect(win.maximize).toHaveBeenCalledTimes(1)
-      expect(win.unmaximize).not.toHaveBeenCalled()
-    })
-
-    it('maximize() returns false for unknown windowId', () => {
-      expect(wm.maximize('does-not-exist')).toBe(false)
-    })
-
-    it('unmaximize() invokes BrowserWindow.unmaximize', () => {
-      const id = wm.open('default' as never)
-      const win = createdWindows[0]
-
-      const ok = wm.unmaximize(id)
-
-      expect(ok).toBe(true)
-      expect(win.unmaximize).toHaveBeenCalledTimes(1)
-    })
-
-    it('unmaximize() returns false for unknown windowId', () => {
-      expect(wm.unmaximize('does-not-exist')).toBe(false)
-    })
-
-    it('isMaximized() reflects BrowserWindow.isMaximized', () => {
-      const id = wm.open('default' as never)
-      const win = createdWindows[0]
-
-      win.isMaximized.mockReturnValue(true)
-      expect(wm.isMaximized(id)).toBe(true)
-
-      win.isMaximized.mockReturnValue(false)
-      expect(wm.isMaximized(id)).toBe(false)
-    })
-
-    it('isMaximized() returns false for unknown windowId', () => {
-      expect(wm.isMaximized('does-not-exist')).toBe(false)
-    })
-
     it('setFullScreen() forwards value to BrowserWindow.setFullScreen', () => {
       const id = wm.open('default' as never)
       const win = createdWindows[0]
@@ -1475,26 +1430,6 @@ describe('WindowManager', () => {
   // ─── Window state forwarding (OS events → renderer) ────
 
   describe('window state forwarding', () => {
-    it("forwards BrowserWindow 'maximize' event to a directed window.maximized_changed(true)", () => {
-      const id = wm.open('default' as never)
-      const win = createdWindows[0]
-      ipcSend().mockClear()
-
-      win.emit('maximize')
-
-      expect(ipcSend()).toHaveBeenCalledWith(id, 'window.maximized_changed', true)
-    })
-
-    it("forwards BrowserWindow 'unmaximize' event to a directed window.maximized_changed(false)", () => {
-      const id = wm.open('default' as never)
-      const win = createdWindows[0]
-      ipcSend().mockClear()
-
-      win.emit('unmaximize')
-
-      expect(ipcSend()).toHaveBeenCalledWith(id, 'window.maximized_changed', false)
-    })
-
     it("forwards BrowserWindow 'enter-full-screen' event to a directed window.fullscreen_changed(true)", () => {
       const id = wm.open('default' as never)
       const win = createdWindows[0]
@@ -1521,10 +1456,10 @@ describe('WindowManager', () => {
       const [winA] = createdWindows
       ipcSend().mockClear()
 
-      winA.emit('maximize')
+      winA.emit('enter-full-screen')
 
-      expect(ipcSend()).toHaveBeenCalledWith(idA, 'window.maximized_changed', true)
-      expect(ipcSend()).not.toHaveBeenCalledWith(idB, 'window.maximized_changed', expect.anything())
+      expect(ipcSend()).toHaveBeenCalledWith(idA, 'window.fullscreen_changed', true)
+      expect(ipcSend()).not.toHaveBeenCalledWith(idB, 'window.fullscreen_changed', expect.anything())
     })
   })
 

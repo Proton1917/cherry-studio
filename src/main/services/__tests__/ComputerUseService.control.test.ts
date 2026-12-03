@@ -1,4 +1,3 @@
-import { defaultServiceInstances } from '@test-mocks/main/application'
 import { MockMainPreferenceServiceUtils } from '@test-mocks/main/PreferenceService'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -528,7 +527,7 @@ describe('desktop control ownership and user stop', () => {
     )
   })
 
-  it('broadcasts snapshots for service changes and does not duplicate the bridge after restart', async () => {
+  it('reports control status transitions through onControlsChanged', async () => {
     const stopped = Promise.withResolvers<void>()
     const native = backend({
       stopAppSession: async ({ appSessionId }) => {
@@ -537,37 +536,34 @@ describe('desktop control ownership and user stop', () => {
       }
     })
     vi.mocked(ComputerUse.start).mockResolvedValue(native.client)
-    const broadcast = defaultServiceInstances.IpcApiService.broadcast
     const service = new TestService()
+    const snapshots: ReturnType<typeof service.getControls>[] = []
+    service.onControlsChanged(() => snapshots.push(service.getControls()))
     await service._doInit()
     const task = service.createTask('owner', 'Conversation')
     await service.openApp(task, 'app')
     const stopping = service.stopApp('owner', 'app')
     stopped.resolve()
     await stopping
-    const snapshots = broadcast.mock.calls.map(([, rows]) => rows as { status: string; appId?: string }[])
     expect(snapshots.map((rows) => rows.find((row) => row.appId === 'app')?.status)).toEqual(
       expect.arrayContaining(['opening', 'active', 'stopping', 'stopped'])
     )
-    expect(broadcast.mock.calls.every(([event]) => event === 'computer_use.controls_changed')).toBe(true)
-    await service._doStop()
-    await service._doInit()
-    broadcast.mockClear()
+    snapshots.length = 0
     await service.stopApp('owner', 'missing')
-    expect(broadcast.mock.calls).toHaveLength(1)
-    expect(broadcast.mock.calls[0][1]).toEqual(
+    expect(snapshots).toHaveLength(1)
+    expect(snapshots[0]).toEqual(
       expect.arrayContaining([expect.objectContaining({ appId: 'missing', status: 'stopped' })])
     )
     service.allowControl('owner')
     const normal = service.createTask('normal', 'Normal')
     await service.openApp(normal, 'another')
     await service.finishTask(normal)
-    expect(broadcast.mock.calls.at(-1)?.[1]).toEqual([])
+    expect(snapshots.at(-1)).toEqual([])
     await service._doStop()
     await service._doDestroy()
   })
 
-  it('broadcasts an unconfirmed snapshot when stop-all cleanup fails', async () => {
+  it('reports an unconfirmed control when stop-all cleanup fails', async () => {
     const native = backend({
       close: async () => {
         throw new Error('cleanup failed')
@@ -578,13 +574,8 @@ describe('desktop control ownership and user stop', () => {
     await service._doInit()
     await service.openApp(service.createTask('owner', 'Conversation'), 'app')
     await service.stopAll()
-    expect(defaultServiceInstances.IpcApiService.broadcast.mock.calls).toEqual(
-      expect.arrayContaining([
-        [
-          'computer_use.controls_changed',
-          expect.arrayContaining([expect.objectContaining({ appId: 'app', status: 'unconfirmed' })])
-        ]
-      ])
+    expect(service.getControls()).toEqual(
+      expect.arrayContaining([expect.objectContaining({ appId: 'app', status: 'unconfirmed' })])
     )
     await service._doStop()
     await service._doDestroy()

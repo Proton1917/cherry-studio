@@ -26,11 +26,8 @@ export const windowRequestSchemas = {
   // rule: a result with no meaning to the caller is void).
   'window.close': defineRoute({ input: z.void(), output: z.void() }),
   'window.minimize': defineRoute({ input: z.void(), output: z.void() }),
-  'window.maximize': defineRoute({ input: z.void(), output: z.void() }),
-  'window.unmaximize': defineRoute({ input: z.void(), output: z.void() }),
   'window.set_full_screen': defineRoute({ input: z.boolean(), output: z.void() }),
   // Queries whose result the caller reads.
-  'window.is_maximized': defineRoute({ input: z.void(), output: z.boolean() }),
   'window.is_full_screen': defineRoute({ input: z.void(), output: z.boolean() }),
   // The init data WindowManager stored for the caller window; its shape varies per
   // window type, so it is opaque (unknown) and the consumer casts (see useWindowInitData).
@@ -51,10 +48,9 @@ export const windowRequestSchemas = {
 }
 
 // ── Event: main→renderer pushes (pure types, never parsed) ──
-// All three are sent *directed* to the affected window (IpcApiService.send), never
+// Both are sent *directed* to the affected window (IpcApiService.send), never
 // broadcast — a window only cares about its own state transitions.
 export type WindowEventSchemas = {
-  'window.maximized_changed': boolean
   'window.fullscreen_changed': boolean
   // Payload = the initData passed to open()/pushInitData(); opaque, consumer casts.
   'window.reused': unknown

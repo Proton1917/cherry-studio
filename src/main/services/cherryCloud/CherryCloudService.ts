@@ -735,7 +735,6 @@ export class CherryCloudService extends BaseService {
   private emitStatus(): void {
     this.revision += 1
     const status = this.currentStatus()
-    application.get('IpcApiService').broadcast('cherry_cloud.status_changed', status)
     this._onStatusChanged.fire(status)
     application.get('IpcApiService').broadcast('cherry_cloud.account_changed', this.getAccountReceipt())
   }

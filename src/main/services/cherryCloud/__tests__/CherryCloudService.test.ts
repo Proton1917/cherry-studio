@@ -983,11 +983,9 @@ describe('CherryCloudService', () => {
       await vi.advanceTimersByTimeAsync(5_000)
 
       expect(mocks.broadcast).toHaveBeenCalledWith(
-        'cherry_cloud.status_changed',
+        'cherry_cloud.account_changed',
         expect.objectContaining({
-          phase: 'signed-out',
-          accountId: null,
-          displayName: null
+          status: expect.objectContaining({ phase: 'signed-out', accountId: null, displayName: null })
         })
       )
     } finally {
@@ -1121,11 +1119,9 @@ describe('CherryCloudService', () => {
     expect(mocks.netFetch).toHaveBeenCalledTimes(1)
     expect(mocks.savedSession).toBeNull()
     expect(mocks.broadcast).toHaveBeenCalledWith(
-      'cherry_cloud.status_changed',
+      'cherry_cloud.account_changed',
       expect.objectContaining({
-        phase: 'signed-out',
-        accountId: null,
-        displayName: null
+        status: expect.objectContaining({ phase: 'signed-out', accountId: null, displayName: null })
       })
     )
   })
@@ -3514,11 +3510,9 @@ describe('CherryCloudService', () => {
 
       expect(mocks.sessionClear).toHaveBeenCalledOnce()
       expect(mocks.broadcast).toHaveBeenCalledWith(
-        'cherry_cloud.status_changed',
+        'cherry_cloud.account_changed',
         expect.objectContaining({
-          phase: 'signed-out',
-          accountId: null,
-          displayName: null
+          status: expect.objectContaining({ phase: 'signed-out', accountId: null, displayName: null })
         })
       )
       expect(await service.getStatus()).toMatchObject({ phase: 'signed-out', accountId: null, displayName: null })

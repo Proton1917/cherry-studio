@@ -31,8 +31,6 @@ async function runCloudCommand<T>(command: () => Promise<T>): Promise<T> {
 }
 
 export const cherryCloudHandlers: IpcHandlersFor<typeof cherryCloudRequestSchemas> = {
-  'cherry_cloud.status.get': async () => application.get('CherryCloudService').getStatus(),
-  'cherry_cloud.account_origin.get': async () => application.get('CherryCloudService').getAccountOrigin(),
   'cherry_cloud.login.start': async () => runCloudCommand(() => application.get('CherryCloudService').startLogin()),
   'cherry_cloud.subscription.start': async (_input, ctx) =>
     runCloudCommand(() => application.get('CherryCloudService').startSubscription(ctx.senderId)),
@@ -47,9 +45,6 @@ export const cherryCloudHandlers: IpcHandlersFor<typeof cherryCloudRequestSchema
     return service.getAccountReceipt()
   },
   'cherry_cloud.account.refresh': async (input) => application.get('CherryCloudService').refreshAccount(input),
-  'cherry_cloud.account_portal.open': async (input, ctx) =>
-    application.get('CherryCloudService').openAccountPortal(input, ctx.senderId),
   'cherry_cloud.public_plans.get': async () => application.get('CherryCloudService').getPublicPlans(),
-  'cherry_cloud.amd_status.get': async () => application.get('CherryCloudService').getAmdStatus(),
-  'cherry_cloud.notifications.active.get': async () => application.get('CherryCloudNotificationService').isActive()
+  'cherry_cloud.amd_status.get': async () => application.get('CherryCloudService').getAmdStatus()
 }

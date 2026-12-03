@@ -2,9 +2,6 @@ import type { EmbeddingModelUsage, LanguageModelUsage, ModelMessage } from 'ai'
 import * as z from 'zod'
 
 import { imageParamsSchema } from '@cherrystudio/provider-registry'
-import { type AgentImportSnapshot } from '@shared/ai/agentImport'
-import type { ClaudeCodeBinaryStatus } from '@shared/ai/claudeCodeBinary'
-import { type LocalAgentSessionView, type LocalAgentNotice } from '@shared/ai/localAgent'
 import type { ProjectionNotification, MessageProjectionView, ProjectionTarget } from '@shared/ai/messageProjection'
 import { ProfileStarterModeSchema, ProfileStartersSchema } from '@shared/ai/profileStarters'
 import type {
@@ -420,26 +417,15 @@ export const aiRequestSchemas = {
  * its coalescing/liveness intact — it does not `broadcast`.
  */
 export type AiEventSchemas = {
-  'ai.local_agents.auth_prompt': { requestId: string; url?: string; code?: string }
-  'ai.local_agents.auth_consent': { requestId: string; promptId: string; prompt?: { url: string; message: string } }
-  'ai.local_agents.notice': { sessionId: string; notice: LocalAgentNotice }
-  'ai.local_agents.session_updated': LocalAgentSessionView & {
-    sessionId: string
-    restoreUnavailable?: boolean
-  }
-  'ai.agent.import.progress': AgentImportSnapshot
   'ai.projection.changed': { subscriptionId: string; update: ProjectionNotification }
-  'ai.claude_code.binary.changed': ClaudeCodeBinaryStatus
-  'ai.agent.attachment_selections.changed': { sessionId: string }
   'ai.stream.chunk': StreamChunkPayload
   'ai.stream.done': StreamDonePayload
   'ai.stream.error': StreamErrorPayload
   // Directed `send` to the caller of a streamed one-shot `ai.text.generate`, keyed by its requestId.
   'ai.text.delta': { requestId: string; delta: string }
-  // Auto-rename push (broadcast): a background job renamed a topic / agent session; any
-  // window showing it should invalidate its cache.
+  // Auto-rename push (broadcast): a background job renamed a topic; any window showing it
+  // should invalidate its cache.
   'ai.topic.auto_renamed': { topicId: string }
-  'ai.agent.session.auto_renamed': { sessionId: string }
   // Auto-rename failure (broadcastToType Main): a background naming job's summarization call
   // failed (e.g. the naming model returned an auth error). Delivered to the main window only
   // — the job has no origin window — which surfaces it as a toast so the failure isn't silent.

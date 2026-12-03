@@ -10,10 +10,7 @@ import { windowHandlers } from '../window'
 const windowManager = {
   close: vi.fn(() => true),
   minimize: vi.fn(() => true),
-  maximize: vi.fn(() => true),
-  unmaximize: vi.fn(() => true),
   setFullScreen: vi.fn(() => true),
-  isMaximized: vi.fn(() => true),
   isFullScreen: vi.fn(() => false),
   getInitData: vi.fn(() => ({ path: '/settings/provider' })),
   getWindow: vi.fn()
@@ -55,13 +52,9 @@ describe('windowHandlers', () => {
     expect(windowManager.close).toHaveBeenCalledWith('w2')
   })
 
-  it('minimize/maximize/unmaximize act on the caller window by its senderId', async () => {
+  it('minimize acts on the caller window by its senderId', async () => {
     await windowHandlers['window.minimize'](undefined, ctx('w2'))
-    await windowHandlers['window.maximize'](undefined, ctx('w3'))
-    await windowHandlers['window.unmaximize'](undefined, ctx('w4'))
     expect(windowManager.minimize).toHaveBeenCalledWith('w2')
-    expect(windowManager.maximize).toHaveBeenCalledWith('w3')
-    expect(windowManager.unmaximize).toHaveBeenCalledWith('w4')
   })
 
   it('set_full_screen forwards the value and the caller senderId', async () => {
@@ -69,10 +62,8 @@ describe('windowHandlers', () => {
     expect(windowManager.setFullScreen).toHaveBeenCalledWith('w1', true)
   })
 
-  it('is_maximized / is_full_screen return the queried boolean for the caller window', async () => {
-    expect(await windowHandlers['window.is_maximized'](undefined, ctx('w1'))).toBe(true)
+  it('is_full_screen returns the queried boolean for the caller window', async () => {
     expect(await windowHandlers['window.is_full_screen'](undefined, ctx('w1'))).toBe(false)
-    expect(windowManager.isMaximized).toHaveBeenCalledWith('w1')
     expect(windowManager.isFullScreen).toHaveBeenCalledWith('w1')
   })
 
@@ -93,10 +84,8 @@ describe('windowHandlers', () => {
   })
 
   it('queries fall back to the legacy "no window" defaults when senderId is null', async () => {
-    expect(await windowHandlers['window.is_maximized'](undefined, ctx(null))).toBe(false)
     expect(await windowHandlers['window.is_full_screen'](undefined, ctx(null))).toBe(false)
     expect(await windowHandlers['window.get_init_data'](undefined, ctx(null))).toBeNull()
-    expect(windowManager.isMaximized).not.toHaveBeenCalled()
     expect(windowManager.getInitData).not.toHaveBeenCalled()
   })
 

@@ -26,17 +26,9 @@ export const windowHandlers: IpcHandlersFor<typeof windowRequestSchemas> = {
   'window.minimize': async (_input, { senderId }) => {
     if (senderId) application.get('WindowManager').minimize(senderId)
   },
-  'window.maximize': async (_input, { senderId }) => {
-    if (senderId) application.get('WindowManager').maximize(senderId)
-  },
-  'window.unmaximize': async (_input, { senderId }) => {
-    if (senderId) application.get('WindowManager').unmaximize(senderId)
-  },
   'window.set_full_screen': async (value, { senderId }) => {
     if (senderId) application.get('WindowManager').setFullScreen(senderId, value)
   },
-  'window.is_maximized': async (_input, { senderId }) =>
-    senderId ? application.get('WindowManager').isMaximized(senderId) : false,
   'window.is_full_screen': async (_input, { senderId }) =>
     senderId ? application.get('WindowManager').isFullScreen(senderId) : false,
   'window.get_init_data': async (_input, { senderId }) =>

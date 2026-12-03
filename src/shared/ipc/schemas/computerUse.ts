@@ -48,7 +48,6 @@ const computerUseControlSchema = z.object({
 export type ComputerUseControl = z.infer<typeof computerUseControlSchema>
 export type ControlStatus = ComputerUseControl['status']
 export type ComputerUseEventSchemas = {
-  'computer_use.controls_changed': ComputerUseControl[]
   'computer_use.approvals_changed': undefined
 }
 
@@ -70,12 +69,6 @@ export const computerUseRequestSchemas = {
     input: z.strictObject({ identity: z.string().min(1).max(512) }),
     output: computerUseAppIconSchema
   }),
-  'computer_use.get_controls': defineRoute({ input: z.void(), output: z.array(computerUseControlSchema) }),
-  'computer_use.stop_app': defineRoute({
-    input: z.strictObject({ ownerId: z.string().min(1), appId: z.string().min(1) }),
-    output: z.void()
-  }),
-  'computer_use.stop_all': defineRoute({ input: z.void(), output: z.void() }),
   'computer_use.get_permission_status': defineRoute({
     input: z.void(),
     output: permissionStatusSchema

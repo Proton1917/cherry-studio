@@ -1,6 +1,5 @@
 import { MockMainPreferenceService } from '@test-mocks/main/PreferenceService'
 import { mockMainLoggerService } from '@test-mocks/MainLoggerService'
-import { dialog } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type * as FileFailureModule from '@main/services/file/failureFacts'
@@ -12,8 +11,6 @@ import { getSentryLogContext } from '@shared/utils/sentry'
 
 const {
   appGetMock,
-  clipboardCopyMock,
-  clipboardStatusMock,
   assertOutsideManagedStorageMutationMock,
   copyNewMock,
   getMetadataByPathMock,
@@ -25,8 +22,6 @@ const {
   writeIfUnchangedByPathMock
 } = vi.hoisted(() => ({
   appGetMock: vi.fn(),
-  clipboardCopyMock: vi.fn(),
-  clipboardStatusMock: vi.fn(),
   assertOutsideManagedStorageMutationMock: vi.fn(),
   copyNewMock: vi.fn(),
   getMetadataByPathMock: vi.fn(),
@@ -73,8 +68,6 @@ vi.mock('@main/services/file', async () => {
     isInsideManagedStorage: vi.fn().mockResolvedValue(false),
     assertOutsideManagedStorageMutation: assertOutsideManagedStorageMutationMock,
     dispatchHandle,
-    copyFileToClipboard: clipboardCopyMock,
-    getClipboardCopyStatus: clipboardStatusMock,
     getMetadataByPath: getMetadataByPathMock,
     readByPath: readByPathMock,
     readChunkByPath: readChunkByPathMock,
@@ -86,7 +79,6 @@ vi.mock('@main/services/file', async () => {
 
 import { ContentCommittedMetadataPendingError, DirectoryTreeStoppedError } from '@main/services/file'
 import { PathStaleVersionError } from '@main/utils/file'
-import { DataApiErrorFactory } from '@shared/data/api/errors'
 import { fileErrorCodes } from '@shared/ipc/errors/file'
 import { IpcError } from '@shared/ipc/errors/IpcError'
 
@@ -119,7 +111,6 @@ const fileManager = {
   readChunk: vi.fn(),
   open: vi.fn(),
   showInFolder: vi.fn(),
-  copyToClipboard: vi.fn(),
   writeIfUnchanged: vi.fn(),
   batchCreateInternalEntries: vi.fn()
 }
@@ -153,53 +144,6 @@ const ctx = { senderId: null }
 const windowCtx = { senderId: 'win-1' }
 
 describe('fileHandlers', () => {
-  it('returns the folder picked in the native dialog and null on cancellation', async () => {
-    const defaultPath = '/projects/current' as AbsoluteFilePath
-    vi.mocked(dialog.showOpenDialog)
-      .mockResolvedValueOnce({ canceled: false, filePaths: ['/projects/new folder'] })
-      .mockResolvedValueOnce({ canceled: true, filePaths: [] })
-
-    await expect(fileHandlers['file.select_folder']({ defaultPath }, windowCtx)).resolves.toBe('/projects/new folder')
-    expect(dialog.showOpenDialog).toHaveBeenLastCalledWith(
-      expect.objectContaining({ defaultPath, properties: ['openDirectory'] })
-    )
-    await expect(fileHandlers['file.select_folder']({}, windowCtx)).resolves.toBeNull()
-  })
-
-  it('dispatches clipboard copies to the path or entry owner, and refuses unmanaged callers first', async () => {
-    const path = '/tmp/physical' as AbsoluteFilePath
-    const pathHandle = { kind: 'path' as const, path }
-    const entryHandle = { kind: 'entry' as const, entryId: ids[0] } as Parameters<
-      (typeof fileHandlers)['file.copy_to_clipboard']
-    >[0]
-    await fileHandlers['file.copy_to_clipboard'](pathHandle, windowCtx)
-    await fileHandlers['file.copy_to_clipboard'](entryHandle, windowCtx)
-    expect(clipboardCopyMock.mock.calls.map(([target]) => target)).toEqual([path])
-    expect(fileManager.copyToClipboard.mock.calls.map(([id]) => id)).toEqual([ids[0]])
-    vi.clearAllMocks()
-    await expect(fileHandlers['file.copy_to_clipboard'](entryHandle, ctx)).rejects.toThrow('managed window sender')
-    expect(appGetMock).not.toHaveBeenCalled()
-    expect(clipboardCopyMock).not.toHaveBeenCalled()
-    expect(fileManager.copyToClipboard).not.toHaveBeenCalled()
-  })
-
-  it('maps only removed entry errors to missing', async () => {
-    const handle = { kind: 'entry', entryId: ids[0] } as Parameters<
-      (typeof fileHandlers)['file.get_clipboard_status']
-    >[0]
-    fileManager.getPhysicalPath.mockImplementationOnce(() => {
-      throw DataApiErrorFactory.notFound('FileEntry', ids[0])
-    })
-    await expect(fileHandlers['file.get_clipboard_status'](handle, ctx)).resolves.toEqual({
-      ok: false,
-      reason: 'missing'
-    })
-    fileManager.getPhysicalPath.mockImplementationOnce(() => {
-      throw new Error('database failure')
-    })
-    await expect(fileHandlers['file.get_clipboard_status'](handle, ctx)).rejects.toThrow('database failure')
-  })
-
   it('reads binary content by path through the generic FileHandle route', async () => {
     const result = { content: new Uint8Array([3, 4]), mime: 'text/markdown', version }
     readByPathMock.mockResolvedValueOnce(result)

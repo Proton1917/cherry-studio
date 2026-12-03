@@ -15,7 +15,6 @@ export const fileErrorCodes = {
   /** Default-open was refused because the target is not an existing absolute path. `data.reason` narrows it. */
   OPEN_TARGET_UNAVAILABLE: 'FILE_OPEN_TARGET_UNAVAILABLE',
   /** Clipboard copy was refused because the target is unavailable. */
-  COPY_TARGET_UNAVAILABLE: 'FILE_COPY_TARGET_UNAVAILABLE',
   /** An optimistic file write was rejected because the on-disk version changed. */
   STALE_VERSION: 'FILE_STALE_VERSION',
   /** New bytes committed, but FileEntry metadata must be recovered before retrying. */
