@@ -26,6 +26,7 @@ files:
   - "!release-bundle.json"
   - "!electron.vite.entries.config.ts"
   - "!.*"
+  - "!aoci{.code,.meta,}.txt"
   - "!.context/**/*"
   - "!dist/**/*"
   - "!components.json"
@@ -75,7 +76,8 @@ files:
   - "!node_modules/onnxruntime-node/bin/**" # native binary is downloaded on first use (Toolchain/onnxruntime), never bundled — see OnnxRuntimeBinaryService
   - "!node_modules/sherpa-onnx-{darwin,linux,win}-*/**" # binaries are downloaded on first use; only the JS wrapper ships
   - "!**/*.{h,iobj,ipdb,tlog,recipe,vcxproj,vcxproj.filters,Makefile,*.Makefile}" # filter .node build files
-  - "resources/**/*" # include all files in resources, and unpack them from asar for runtime access
+  - "resources/**/*"
+  - "!resources/cherry-studio/release-history.json"
   - "!resources/devtools/**" # dev-only extensions are loaded from source in development
 asarUnpack:
   - resources/**
@@ -86,7 +88,6 @@ asarUnpack:
   - "node_modules/@img/colour/**"
   - "node_modules/detect-libc/**"
   - "node_modules/semver/**"
-  - "node_modules/node-pty/**"
   - "node_modules/koffi/**"
   - "node_modules/@koromix/koffi-*/**"
   - "node_modules/yaml/**"

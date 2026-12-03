@@ -2,13 +2,6 @@ import { MODEL_ICON_META_CATALOG, type ModelIconKey } from './models/meta-catalo
 import { PROVIDER_ICON_META_CATALOG, type ProviderIconKey } from './providers/meta-catalog'
 import type { IconMeta } from './types'
 
-// NOTE: the vendor-level regex below duplicate `@cherrystudio/provider-registry`'s
-// `VENDOR_PATTERNS` (anthropic, gemini, gemma, grok, doubao, hunyuan, kimi, zhipu,
-// mimo, ling, qwen). Kept in sync manually until UI's build surface lets us
-// import from `@cherrystudio/provider-registry` directly. When adding / tweaking
-// a vendor pattern, update BOTH places — or, better, fix the UI → registry import
-// story and swap these inline regex for `VENDOR_PATTERNS.<vendor>`.
-
 /**
  * Model ID regex patterns mapped to model icon keys.
  * Order matters: more specific patterns must come before general ones.
@@ -122,7 +115,7 @@ const MODEL_ICON_PATTERNS: ReadonlyArray<[RegExp, string]> = [
   [/gemma/i, 'gemma'],
   // Widely used model families with dedicated model marks
   [/deepseek/i, 'deepseek'],
-  [/nous-|hermes|deephermes/i, 'nousresearch'],
+  [/nous-|hermes/i, 'nousresearch'],
   [/(?:^|[-_/ ])inkling(?:[-_ .:]|$)/i, 'inkling'],
   [/(?:^|[-_/ ])muse(?:[- ]?spark|[- ]image)(?:[-_ .:]|$)/i, 'meta'],
   [/llama|meta-/i, 'meta'],
@@ -213,7 +206,7 @@ const MODEL_TO_PROVIDER_PATTERNS: ReadonlyArray<[RegExp, string]> = [
   // Inflection
   [/inflection/i, 'inflection'],
   // Nous Research
-  [/nous-|hermes|deephermes/i, 'nousresearch'],
+  [/nous-|hermes/i, 'nousresearch'],
   // Databricks
   [/dbrx/i, 'databricks'],
   // Allen AI
@@ -314,9 +307,7 @@ const PROVIDER_ID_ALIASES: Record<string, string> = {
   'grok-cli': 'grok',
   'azure-openai': 'azureai',
   'new-api': 'newapi',
-  'tencent-cloud-ti': 'tencent-cloud-ti',
   tokenhub: 'tencent-cloud-ti',
-  'baidu-cloud': 'baidu-cloud',
   'aws-bedrock': 'aws-bedrock',
   'gitee-ai': 'gitee-ai',
   yi: 'zero-one',

@@ -65,7 +65,7 @@ Each renderer shares a latest-value LRU bounded to 16 MiB of serialized UTF-8 re
 
 `useTopicStreamStatus(topicId)` still reads `topic.stream.statuses.<topicId>` from shared cache. Sidebar status, read receipts and approval anchors remain cross-window mirrors; message bodies travel through directed projection delivery.
 
-The low-level `ai.stream.attach/detach` and chunk events remain available for existing raw-stream consumers. SSE, channel and one-shot prompt listeners keep their stream-specific contracts. Desktop root/child views no longer use chunk replay or `IpcChatTransport`.
+Translation streams deliver chunk and terminal events to their originating window. Gateway SSE responses use a dedicated listener.
 
 ## One-shot text generation
 

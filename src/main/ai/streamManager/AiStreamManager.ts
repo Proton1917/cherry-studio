@@ -34,9 +34,6 @@ import type { MessageProjectionUpdate, MessageProjectionView } from '@shared/ai/
 import { getSafeProviderErrorMessage } from '@shared/ai/providerError'
 import type {
   ActiveExecution,
-  AiStreamAttachRequest,
-  AiStreamAttachResponse,
-  AiStreamDetachRequest,
   AiStreamOpenResponse
 } from '@shared/ai/transport'
 import { aiStreamAdmissionReasons } from '@shared/ai/transport'
@@ -58,16 +55,16 @@ import type {
   InProcessUsageContext
 } from '../types'
 import { AiStreamAdmissionError, type LiveExecutionChangeAdmission, type LiveExecutionChangeIntent } from './admission'
-import { buildCompactReplay, mergeDeltaPayload, splitDeltaPayload } from './buildCompactReplay'
+import { mergeDeltaPayload, splitDeltaPayload } from './deltaSegments'
 import { dispatchStreamRequest, type MainDispatchRequest } from './context/dispatch'
 import { createChatStreamLifecycle } from './lifecycle/ChatStreamLifecycle'
 import { promptStreamLifecycle } from './lifecycle/PromptStreamLifecycle'
 import type { StreamLifecycle } from './lifecycle/StreamLifecycle'
 import { TerminalPersistenceError } from './listeners/PersistenceListener'
-import { isRendererListener, WebContentsListener } from './listeners/WebContentsListener'
+import { isRendererListener } from './listeners/WebContentsListener'
 import { MessageRuntimeTimingCollector } from './MessageRuntimeTimingCollector'
 import { pipeStreamLoop } from './pipeStreamLoop'
-import { projectStreamChunkPayloadForRenderer, projectStreamMessageForRenderer } from './rendererPayload'
+import { projectStreamMessageForRenderer } from './rendererPayload'
 import { TopicMessageProjection } from './TopicMessageProjection'
 import type { AiStreamSource } from './types'
 import type {
@@ -136,7 +133,7 @@ type ManagedAiStreamRequest = AiStreamRequest & {
   resolvedModel?: AsInProcess<AiStreamRequest>['resolvedModel']
 }
 
-// Renderer→main stream requests (open/attach/detach/abort) are validated by the IpcApi
+// Renderer→main stream requests are validated by the IpcApi
 // router against `aiRequestSchemas` (src/shared/ipc/schemas/ai.ts) before reaching the
 // handlers in `src/main/ipc/handlers/ai.ts`, which delegate to the public methods below.
 
@@ -1239,15 +1236,6 @@ export class AiStreamManager extends BaseService {
 
   // ── Public: listener management ───────────────────────────────────
 
-  getInteractionWindow(topicId: string): string | undefined {
-    const listeners = this.activeStreams.get(topicId)?.listeners.values()
-    if (!listeners) return undefined
-    for (const listener of listeners) {
-      if (listener.isAlive() && listener.windowId) return listener.windowId
-    }
-    return undefined
-  }
-
   addListener(topicId: string, listener: StreamListener): boolean {
     const stream = this.activeStreams.get(topicId)
     if (!stream) return false
@@ -1266,11 +1254,6 @@ export class AiStreamManager extends BaseService {
       }
     }
     return true
-  }
-
-  removeListener(topicId: string, listenerId: string): void {
-    const stream = this.activeStreams.get(topicId)
-    stream?.listeners.delete(listenerId)
   }
 
   /**
@@ -1888,87 +1871,6 @@ export class AiStreamManager extends BaseService {
       listenerIds: [...stream.listeners.keys()],
       executions
     }
-  }
-
-  // ── Public: attach / detach ──────────────────────────────────────
-  // Registered as IPC handlers in `onInit`. Public so tests can drive
-  // the same code path with a fake `WebContents`-shaped sender.
-
-  attach(sender: Electron.WebContents, req: AiStreamAttachRequest): AiStreamAttachResponse {
-    const stream = this.activeStreams.get(req.topicId)
-    if (!stream) return { status: 'not-found' }
-    // Prompt-stream lifecycle returns false here — re-attach is meaningless
-    // for one-shot ad-hoc streams, and the listener was already consumed by
-    // the original caller.
-    if (!stream.lifecycle.canAttach(stream)) return { status: 'not-found' }
-
-    if (stream.status === 'done' || stream.status === 'aborted') {
-      // Map per-execution finalMessages so multi-model topics can rebuild
-      // every sibling — not just the first. `finalMessage` (singular) is a
-      // backwards-compat convenience pointing at the first iteration; both
-      // are undefined-safe when the stream errored before any execution
-      // accumulated content.
-      const finalMessages: Partial<Record<ExecutionId, CherryUIMessage>> = {}
-      let firstFinalMessage: CherryUIMessage | undefined
-      for (const exec of stream.executions.values()) {
-        const message = exec.finalMessage
-        if (!message) continue
-        const finalMessage = projectStreamMessageForRenderer(req.topicId, message)
-        finalMessages[exec.modelId] = finalMessage
-        if (!firstFinalMessage) firstFinalMessage = finalMessage
-      }
-      return {
-        status: stream.status === 'aborted' ? 'paused' : 'done',
-        finalMessage: firstFinalMessage,
-        finalMessages
-      }
-    }
-    if (stream.status === 'error') {
-      // Pick the first execution that surfaced an error; undefined when no
-      // execution recorded one (rare — implies the stream entered the error
-      // state via a topic-level path with no per-exec error attached).
-      let firstError: SerializedError | undefined
-      for (const exec of stream.executions.values()) {
-        if (exec.error) {
-          firstError = exec.error
-          break
-        }
-      }
-      return { status: 'error', error: firstError }
-    }
-
-    // Reconnect: compact-replay each execution's buffer in isolation so
-    // text-delta / reasoning-delta merging stays per-execution.
-    const listener = new WebContentsListener(sender, req.topicId)
-    const previous = stream.listeners.get(listener.id)
-    // A coalesced delta must not straddle the replay cutoff, including for existing consumers.
-    if (previous instanceof WebContentsListener) previous.flushPending()
-    stream.listeners.set(listener.id, listener)
-
-    const totalDropped = [...stream.executions.values()].reduce((sum, exec) => sum + exec.droppedChunks, 0)
-    if (totalDropped > 0) {
-      logger.warn('attach: replay has gaps due to buffer overflow', {
-        topicId: req.topicId,
-        droppedChunks: totalDropped
-      })
-    }
-
-    const bufferedChunks: StreamChunkPayload[] = []
-    const replayThrough: Record<number, number> = {}
-    const replayFrom: Record<number, number> = {}
-    for (const exec of stream.executions.values()) {
-      replayThrough[exec.attemptId] = exec.sequence
-      const first = exec.buffer[0]
-      replayFrom[exec.attemptId] = first?.firstSequence ?? first?.sequence ?? exec.sequence + 1
-      bufferedChunks.push(
-        ...buildCompactReplay(exec.buffer, this.config.maxDeltaBytes).map(projectStreamChunkPayloadForRenderer)
-      )
-    }
-    return { status: 'attached', bufferedChunks, replayThrough, replayFrom }
-  }
-
-  detach(sender: Electron.WebContents, req: AiStreamDetachRequest): void {
-    this.removeListener(req.topicId, `wc:${sender.id}:${req.topicId}`)
   }
 
   /** Full output of a deferred tool call, while the stream that produced it is still active. */

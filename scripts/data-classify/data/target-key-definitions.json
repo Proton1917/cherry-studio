@@ -303,17 +303,6 @@
       "description": "Ordered tool ids pinned on the chat composer toolbar (v2 new feature, no v1 source)"
     },
     {
-      "targetKey": "agent.input.toolbar.pinned_tools",
-      "type": "string[]",
-      "defaultValue": [
-        "composer:new-session",
-        "skills",
-        "permission-mode"
-      ],
-      "status": "classified",
-      "description": "Ordered tool ids pinned on the agent composer toolbar (v2 new feature, no v1 source)"
-    },
-    {
       "targetKey": "chat.web_search.exclude_domains",
       "type": "string[]",
       "defaultValue": [],
@@ -338,7 +327,6 @@
       "targetKey": "ui.sidebar.favorites",
       "type": "PreferenceTypes.SidebarFavoriteItem[]",
       "defaultValue": [
-        { "id": "agents", "type": "app" },
         { "id": "assistants", "type": "app" },
         { "id": "translate", "type": "app" },
         { "id": "paintings", "type": "app" },
@@ -352,18 +340,8 @@
       "type": "PreferenceTypes.SidebarShortcutItem[]",
       "defaultValue": [
         {
-          "id": "sidebar-shortcut:core.app:agents",
-          "target": { "kind": "resource", "locator": { "providerId": "core.app", "resourceId": "agents" } },
-          "type": "shortcut"
-        },
-        {
           "id": "sidebar-shortcut:core.app:assistants",
           "target": { "kind": "resource", "locator": { "providerId": "core.app", "resourceId": "assistants" } },
-          "type": "shortcut"
-        },
-        {
-          "id": "sidebar-shortcut:core.app:scheduled_tasks",
-          "target": { "kind": "resource", "locator": { "providerId": "core.app", "resourceId": "scheduled_tasks" } },
           "type": "shortcut"
         },
         {
@@ -384,13 +362,6 @@
       ],
       "status": "classified",
       "description": "Left sidebar shortcuts, an ordered list of generic resource targets with provider-owned activation"
-    },
-    {
-      "targetKey": "ui.launchpad.app_order",
-      "type": "PreferenceTypes.SidebarFavorite[]",
-      "defaultValue": [],
-      "status": "classified",
-      "description": "Launchpad built-in app tile order, independent from the sidebar favorites order (new v2 preference, no v1 source). Empty defaults to the canonical app order; unknown/missing apps are normalized at read time"
     },
     {
       "targetKey": "ui.custom_css",

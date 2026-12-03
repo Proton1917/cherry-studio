@@ -24,7 +24,7 @@ README.md[SG5M]: F:汇总 Cherry Studio 上游的产品简介、功能、文档�
 SECURITY.md[SS5T]: F:说明项目的漏洞报告、支持版本与披露政策 | R:- | A:通过 GitHub Security Advisories 私下提交问题及影响，维护方提供确认和后续状态 | S:-
 components.json[FU4T]: F:向 shadcn 声明渲染进程 Tailwind 入口、组件别名、CSS 变量及图标库 | R:code:src/renderer/assets/styles/tailwind.css | A:- | S:共享 UI 指向 @cherrystudio/ui。
 dev-app-update.yml[FV5T]: F:声明桌面开发版更新器使用的本地配置 | R:code:docs/dev/contrib/app-upgrade.md | A:使用通用更新提供商和回环地址 127.0.0.1:3378，关闭多范围请求 | S:-
-electron-builder.yml[FV7M]: F:配置 Windows、macOS 和 Linux 安装产物、归档资源、签名及双语发行说明 | R:code:scripts/packaging/before-pack.js,code:scripts/packaging/after-pack.js,code:scripts/packaging/notarize.js,code:scripts/packaging/artifact-build-completed.js | A:files,asarUnpack,extraResources,win,mac,linux | S:Claude Agent SDK 及平台文件由匹配规则过滤。原生 SQLite 扩展资源在磁盘上供运行时加载。公开产物命名由产物完成钩子处理，构建器发布功能关闭。
+electron-builder.yml[FV7M]: F:配置 Windows、macOS 和 Linux 安装产物、归档资源、签名及双语发行说明 | R:code:scripts/packaging/before-pack.js,code:scripts/packaging/after-pack.js,code:scripts/packaging/notarize.js,code:scripts/packaging/artifact-build-completed.js | A:files,asarUnpack,extraResources,win,mac,linux | S:SQLite 扩展位于归档外供运行时加载。开发索引排除在归档外，稳定版发行历史通过发布流程单独上传。公开产物由完成钩子命名，构建器的发布功能关闭。
 electron.vite.config.ts[FV7M]: F:配置 Electron 主进程、预加载和渲染进程的入口、构建插件、运行资源与依赖解析 | R:code:electron-builder.yml,code:electron.vite.entries.config.ts,code:native/external-app/build.cjs,code:src/shared/utils/releaseNotes.ts | A:resolveSentryBuildSettings,sentrySourceMapPlugins,mainExternalModules,isMainExternalModule,mainResolveAlias | S:主进程和工具子进程共用模块别名，正式和可选依赖外置。配置加载时核对当前版本的发行说明与历史。生产源码映射上传由显式开关及 Sentry 凭据控制。
 electron.vite.entries.config.ts[FV6T]: F:配置 Electron 工具进程的独立 Vite 构建 | R:code:electron.vite.config.ts,code:scripts/utilityProcessEntryGuard.ts | A:复用主进程别名与外部模块策略，生成供新 Node 进程加载的独立入口 | S:工具进程入口需要单独重建，开发热更新不刷新该产物
 eslint.config.mjs[FQ6L]: F:按工作区和进程配置 TypeScript 与 React 的 ESLint 检查 | R:- | A:export default,files,ignores | S:路径覆盖决定导入边界和类型检查的适用范围。
@@ -1374,7 +1374,7 @@ sources-index.json[FQ5L]: F:保存开发文档与其描述的源码路径之间�
 sponsor.md[SU3T]: F:展示赞助二维码和支持入口 | R:- | A:- | S:-
 
 ===/<repository>/docs/dev/contrib/===
-app-upgrade.md[SV6T]: F:说明文档所述托管更新服务、发布渠道及历史日志 | R:code:src/main/services/AppUpdaterService.ts,code:dev-app-update.yml | A:客户端查询携带版本、平台和地区，服务端选择目标与镜像，稳定历史随发布生成并随包提供离线副本 | S:开发与托管更新配置分别见对应文件
+app-upgrade.md[SV6T]: F:记录上游桌面端托管更新、差分下载及稳定版发行历史流程 | R:code:electron-builder.yml,code:resources/cherry-studio/release-history.json | A:- | S:个人版保留稳定版发行历史作为发布资产，安装包排除该文件。
 branching-strategy.md[SV5T]: F:说明上游 main、发布分支与贡献拉取请求的管理策略 | R:- | A:- | S:正常流程由 Pre Release 工作流按 main 的确切分支头创建发布分支。
 development.md[SW5S]: F:说明开发环境设置、启动、调试及验证命令 | R:code:.node-version,code:.env.example | A:覆盖 Node.js 与 pnpm 选择、Windows 链接设置、安装依赖及构建 | S:-
 feishu-notify.md[SO5S]: F:说明在 GitHub Actions 中使用命令行工具向飞书 Webhook 发送卡片 | R:code:scripts/feishu-notify.ts | A:- | S:凭据经环境变量传入，支持 HMAC-SHA256 签名。
@@ -2676,7 +2676,7 @@ server-tool-constraints.gen.ts[FC5T]: F:保存生成的内置服务工具限制 
 server-tool-models.gen.ts[FN5L]: F:保存从供应商目录生成的服务端网页搜索与 URL 上下文工具型号声明 | R:code:packages/provider-registry/scripts/generate-catalog.ts,code:packages/provider-registry/src/patterns/serverToolModelEligibility.ts | A:PROVIDER_SERVER_TOOL_MODEL_IDS,ServerToolModelDeclaration | S:资格检查以供应商、工具和归一化型号匹配同一声明；声明省略端点列表时覆盖该供应商配置的各协议。型号选择器由供应商目录维护。
 serverToolConstraints.ts[DC5T]: F:查询指定模型的服务商工具兼容限制 | R:- | A:以规范模型 ID 查表，判断原生工具能否与函数一起使用及是否支持指定检索等级 | S:-
 serverToolModelEligibility.ts[DN5T]: F:按供应商、端点及模型判断原生服务端工具是否适用 | R:code:packages/provider-registry/src/patterns/server-tool-models.gen.ts | A:isServerToolModelEligible | S:资格来源为生成的供应商与模型交集。
-vendor-patterns.ts[DC5S]: F:维护模型名称所指供应商的公共匹配规则 | R:- | A:提供供应商查找及谓词，供模型能力推断和图标映射复用 | S:-
+vendor-patterns.ts[DC5T]: F:根据去除命名空间的模型 ID 识别模型所属供应商 | R:code:packages/provider-registry/src/patterns/reasoning-heuristics.ts,code:packages/provider-registry/src/schemas/provider.ts,code:src/shared/utils/provider.ts | A:VENDOR_PATTERNS,matchVendor,isVendor,VendorKey | S:matchVendor 按声明顺序返回首个命中的供应商，OpenAI 的 GPT 一词允许出现在名称中间。
 
 ===/<repository>/packages/provider-registry/src/providers/===
 302ai.ts[FN4T]: F:声明 302.AI 国际版 OpenAI 兼容服务的供应商配置 | R:- | A:- | S:-
@@ -3074,7 +3074,7 @@ zcode-cli.tsx[DU3T]: F:在 SVG 容器中呈现 ZCode 命令行工具图像 | R:-
 index.ts[LU5T]: F:公开共享图标系统的通用组件及异步目录接口 | R:- | A:汇集通用图标、品牌元数据、指标、异步加载和 useIcon | S:-
 loader.ts[AU5S]: F:按图标引用按需加载供应商和模型图标并查询已载入对象 | R:- | A:loadProviderIconCatalog,loadProviderIcon,loadModelIcon,loadIcon,getLoadedIcon | S:-
 provider-icon-metrics.ts[CU5T]: F:按图标目录和图案类型查找供应商或模型的绘制缩放 | R:- | A:getProviderIconAssetMetrics | S:整块图案比例为 1；留白标识按供应商或模型采用不同缩放值。
-registry.ts[DU6L]: F:解析模型和服务商身份对应的图标引用 | R:code:packages/provider-registry/src/patterns/vendor-patterns.ts | A:依据模型及服务商目录选择专用或厂商品牌图标 | S:厂商正则在界面包和注册表包分别维护，变更须同步
+registry.ts[DU6M]: F:从模型或供应商 ID 解析供界面加载的图标引用 | R:code:packages/ui/src/components/icons/models/meta-catalog.ts,code:packages/ui/src/components/icons/providers/meta-catalog.ts | A:modelIconRef,providerIconRef,resolveIconRef,resolveModelIconRef,resolveModelToProviderIconRef,resolveProviderIconRef | S:依次尝试专用模型图标、由模型 ID 推断的供应商图标和供应商 ID 对应的图标。按供应商 ID 查询时先解析别名，再依次查询供应商和模型目录。
 types.ts[LU4T]: F:定义图标、复合变体、元数据及头像共享属性 | R:- | A:IconComponent,CompoundIcon,IconMeta,IconAvatarProps | S:-
 use-icon.ts[AU5T]: F:按引用加载并缓存 React 图标组件 | R:code:packages/ui/src/components/icons/loader.ts | A:读取同步已加载项，并随引用改变发起异步加载及更新 | S:-
 
@@ -6378,11 +6378,11 @@ AiStreamManager.ts[AW8L]: F:管理话题 AI SDK 消息块流、并行模型执�
 MessageRuntimeTimingCollector.ts[AO6S]: F:收集消息执行的时间数据 | R:- | A:记录和合并执行阶段时间范围并生成独立快照 | S:-
 TopicMessageProjection.ts[AM6S]: F:维护话题消息流的实时投影，供订阅端读取活动执行、最终消息和持久化故障 | R:code:src/main/ai/streamManager/AiStreamManager.ts,code:src/main/ai/messages/MessageProjection.ts,code:src/shared/ai/messageProjection.ts | A:TopicMessageProjection,begin,accumulate,snapshot | S:用执行及尝试编号筛除旧更新，保存成功时才提供持久消息标识。保存失败保留已接收正文和故障，并将相关执行标成未解决。
 admission.ts[FW6T]: F:定义活动执行变更的准入契约 | R:- | A:描述追加、替换和新建执行的输入意图、准入结果及错误原因 | S:-
-buildCompactReplay.ts[KP7M]: F:压缩消息流的重放记录 | R:- | A:合并相邻增量并按 UTF-8 字节边界拆分过长负载 | S:-
+deltaSegments.ts[KM5S]: F:按 UTF-8 字节分割文本、思考及工具输入增量，并合并同一消息部分的相邻增量 | R:code:src/main/ai/streamManager/AiStreamManager.ts,code:src/shared/ai/transport/stream.ts | A:splitDeltaPayload,mergeDeltaPayload | S:分割保留完整 Unicode 码点。合并保留首尾流序号，文本及思考保留最后一个已设置的供应商元数据。字节计数用 WeakMap 保存。
 index.ts[CG5T]: F:提供主进程消息流管理模块的统一导入入口 | R:code:src/main/ai/streamManager/AiStreamManager.ts,code:src/main/ai/streamManager/types.ts,code:src/main/ai/streamManager/persistence/PersistenceBackend.ts | A:AiStreamManager,AiStreamAdmissionError,MainDispatchRequest,PersistenceListener,StreamListener,PersistenceBackend | S:-
 pipeStreamLoop.ts[AM6S]: F:将上游流分别送入事件广播和消息快照累积 | R:- | A:pipeStreamLoop | S:上游失败关闭输入边界，已排队内容可以继续排空。
-rendererPayload.ts[IM6T]: F:生成供渲染进程消费的消息和流分片 | R:- | A:转换消息片段及分片内容，复用无需转换的载荷 | S:-
-types.ts[LM6M]: F:定义话题消息块、模型执行、监听器、终态与持久化结果的主进程契约 | R:code:src/main/ai/streamManager/AiStreamManager.ts,code:src/shared/ai/transport.ts,code:src/main/ai/streamManager/persistence/PersistenceBackend.ts | A:AiStreamSource,ActiveStream,StreamExecution,StreamListener,StreamDoneResult,StreamErrorResult | S:当前流入口接收 AI SDK UIMessageChunk。每次尝试独立编号，终态区分生成结果和数据库保存结果。缓冲超限时淘汰旧消息块，工具审批期间暂停淘汰。
+rendererPayload.ts[IM6T]: F:将话题消息的内容片段转换为渲染进程使用的消息表示 | R:code:src/main/utils/messageOutputProjection.ts,code:src/main/ai/streamManager/AiStreamManager.ts | A:projectStreamMessageForRenderer | S:-
+types.ts[LM6M]: F:定义话题消息块、模型执行、监听器、终态与持久化结果的主进程契约 | R:code:src/main/ai/streamManager/AiStreamManager.ts,code:src/shared/ai/transport/stream.ts,code:src/main/ai/streamManager/persistence/PersistenceBackend.ts | A:AiStreamSource,ActiveStream,StreamExecution,StreamListener,StreamDoneResult,StreamErrorResult | S:当前流入口接收 AI SDK UIMessageChunk。每次尝试独立编号，终态分开记录生成结果和数据库保存结果。缓冲超限时淘汰旧消息块，工具审批期间暂停淘汰。
 withReasoningTimingMetadata.ts[MO6S]: F:为推理分片附加时间元数据 | R:- | A:以流转换器处理推理阶段并保留原提供方元数据 | S:-
 
 ===/<repository>/src/main/ai/streamManager/context/===
@@ -6394,8 +6394,8 @@ dispatch.ts[AW8M]: F:为临时及持久话题挑选上下文提供方，准备�
 modelResolution.ts[DD5T]: F:准备助手或显式提及的模型并解析多回复分组身份 | R:- | A:resolveModels,resolveAssistantModelId,resolvePersistentSiblingsGroupId | S:-
 
 ===/<repository>/src/main/ai/streamManager/lifecycle/===
-ChatStreamLifecycle.ts[AW6S]: F:构造聊天流生命周期，广播话题状态、完成事件和重连期限 | R:code:src/main/ai/streamManager/AiStreamManager.ts,code:src/main/ai/streamManager/types.ts | A:createChatStreamLifecycle | S:终态广播保留最近成功完成时间；完成事件要求持久话题整体成功，多个已答复任务以数量汇报。缓存广播失败只记录告警。
-PromptStreamLifecycle.ts[AW5T]: F:定义独立提示流的生命周期 | R:- | A:结束清理时立即逐出流，接入判定恒为拒绝 | S:-
+ChatStreamLifecycle.ts[AW6S]: F:构造聊天流生命周期，向各窗口广播话题状态并在宽限期结束后逐出流 | R:code:src/main/ai/streamManager/AiStreamManager.ts,code:src/main/ai/streamManager/types.ts | A:createChatStreamLifecycle | S:状态为 done 时更新共享缓存的完成时间，其余状态沿用该值。持久话题在 done 且 completionFailed 为假时发出完成事件，多个已答复任务一起报告数量。缓存广播异常记录为告警。
+PromptStreamLifecycle.ts[AW5T]: F:定义独立提示流的静默生命周期，在终态清理时立即逐出流 | R:code:src/main/ai/streamManager/lifecycle/StreamLifecycle.ts | A:promptStreamLifecycle | S:-
 StreamLifecycle.ts[LW5T]: F:定义流管理器在固定生命周期节点调用的策略接口 | R:- | A:StreamLifecycle | S:-
 
 ===/<repository>/src/main/ai/streamManager/listeners/===
@@ -7241,7 +7241,7 @@ IpcApiService.ts[EG7S]: F:注册主进程 IPC 请求入口，验证发送方并�
 IpcRouter.ts[EN7T]: F:向主进程 IPC 处理器分派请求 | R:- | A:按路由解析输入并携带请求上下文调用对应处理器 | S:-
 
 ===/<repository>/src/main/ipc/handlers/===
-ai.ts[EB9S]: F:提供 AI 单次生成、话题流、消息投影、模型探测及工具审批的 IPC 路由 | R:code:src/main/ai/AiService.ts,code:src/main/ai/streamManager/AiStreamManager.ts,code:src/main/ai/messages/toolResultRead.ts,code:src/shared/ipc/schemas/ai.ts | A:aiHandlers,ai.stream.open,ai.stream.attach,ai.projection.attach,ai.tool.respond_approval | S:流式与投影订阅要求受管理窗口。发起窗口由主进程传给交互处理，流准入异常映射为稳定 IPC 错误，取消话题等待流结束。
+ai.ts[EB9S]: F:提供 AI 单次生成、话题流调度与取消、消息投影、模型探测及工具审批的 IPC 路由 | R:code:src/main/ai/AiService.ts,code:src/main/ai/streamManager/AiStreamManager.ts,code:src/main/ai/messages/toolResultRead.ts,code:src/shared/ipc/schemas/ai.ts | A:aiHandlers,ai.stream.open,ai.stream.abort,ai.projection.attach,ai.tool.respond_approval | S:话题流开启和投影订阅要求受管理窗口。主进程将实际发起窗口交给流调度，流准入异常映射为类型化 IPC 错误，话题取消等待流结束。
 apiGateway.ts[EN5T]: F:提供网关启停、局域网设置、模型目录及远程配对操作的 IPC 接口 | R:code:src/main/features/apiGateway/ApiGatewayService.ts,code:src/main/features/apiGateway/utils/models.ts | A:apiGatewayHandlers | S:-
 app.ts[EG6T]: F:提供应用级操作的 IPC 处理器 | R:- | A:按共享应用请求模式登记对应操作 | S:-
 assistant.ts[EU4T]: F:把助手头像设置请求交给主进程头像服务 | R:code:src/main/services/AssistantAvatarService.ts | A:assistantHandlers | S:-
@@ -7378,11 +7378,10 @@ toolchainDownloads.ts[RP6T]: F:统计和清理工具链下载缓存 | R:- | A:�
 ===/<repository>/src/main/services/cherryCloud/===
 CherryAccountCredentialStore.ts[PI6T]: F:读取并校验 Cherry 账户凭据，替换凭据文件或清除会话字段 | R:- | A:CherryAccountCredentialStore,cherryAccountCredentialStore,CherryAccountCredentials,CherryAccountStoredSession | S:-
 CherryCloudLoopbackCallback.ts[EI7T]: F:接收 Cherry Cloud 的本地登录回调 | R:- | A:管理回环回调入口以完成应用内认证 | S:-
-CherryCloudNotificationService.ts[IM6M]: F:接收 Cherry Cloud 通知事件，按游标补收离线消息并依据心跳和重试策略重连 | R:code:src/main/services/cherryCloud/contracts.ts | A:CherryCloudNotificationService,isActive | S:-
-CherryCloudService.ts[AI9L]: F:管理 Cherry Cloud 账户及远端请求 | R:- | A:处理登录状态、凭据有效期和账户服务错误 | S:-
+CherryCloudService.ts[AI9L]: F:管理 Cherry Cloud 设备会话、账户与套餐刷新、模型授权及签名请求 | R:code:src/main/services/cherryCloud/CherryAccountCredentialStore.ts,code:src/main/services/cherryCloud/contracts.ts,code:src/main/services/cherryCloud/cloudOrigin.ts,code:src/main/ipc/handlers/cherryCloud.ts | A:CherryCloudService,startLogin,refreshAccount,syncEntitledModelsIfStale,authenticatedFetch,modelFetch | S:登录和令牌刷新先持久化设备凭据再更新会话。签名请求限定在选定的 API 源。账户刷新按会话代际隔离，登录状态和账户结果通过 IPC 发布。
 README.md[SI5S]: F:说明 Cherry Cloud 客户端账户和登录操作的职责、桌面地区、AMD 入口及登录请求签名约定 | R:code:src/main/services/cherryCloud/contracts.ts | A:- | S:-
 cloudOrigin.ts[CS6T]: F:解析并核对 Cherry Cloud 服务来源 | R:- | A:按账户发行版检查已配置或存储的服务地址 | S:-
-contracts.ts[IN5S]: F:定义 Cherry Cloud 授权、账户、会话更新、AMD 入口、模型列表和通知响应的 Zod 模式 | R:- | A:createDesktopAuthorizationResponseSchema,accountSnapshotSchema,refreshProductSessionResponseSchema,amdDesktopEntryResponseSchema,cloudModelListSchema,cloudNotificationSchema | S:-
+contracts.ts[IN5S]: F:定义 Cherry Cloud 桌面授权、账户快照与套餐、令牌刷新、AMD 入口及模型目录的 Zod 模式 | R:code:src/main/services/cherryCloud/CherryCloudService.ts,code:src/shared/ipc/schemas/cherryCloud.ts | A:createDesktopAuthorizationResponseSchema,accountSnapshotSchema,accountPlansSchema,refreshProductSessionResponseSchema,amdDesktopEntryResponseSchema,cloudModelListSchema | S:授权 URL 仅接受 HTTPS、回环 HTTP 或配置的开发源，并拒绝嵌入式凭据。模型 ID 须符合唯一模型 ID 的路由格式。
 crypto.ts[CS7T]: F:生成 Cherry Cloud 认证和设备签名材料 | R:- | A:生成授权状态、PKCE、设备密钥及幂等请求标识 | S:-
 machineCode.ts[DS5T]: F:从操作系统设备标识派生 Cherry Cloud 专用设备码 | R:- | A:getMachineCode | S:-
 
@@ -7397,8 +7396,8 @@ systemInfo.ts[IO5T]: F:收集诊断报告需要的系统版本与应用信息，
 types.ts[FO6T]: F:定义诊断包收集和归档类型 | R:- | A:描述来源类别、时间范围、文件身份和告警 | S:-
 
 ===/<repository>/src/main/services/diagnostics/doctor/===
-DoctorService.ts[AO6L]: F:组织全局和普通聊天上下文的系统诊断、连通性检查、用户确认、取消与复查修复 | R:code:src/main/services/diagnostics/doctor/engine.ts,code:src/main/services/diagnostics/doctor/registry.ts,code:src/shared/types/doctor.ts | A:run,checkConnectivity,confirmCheck,runContextualDiagnosis,cancel,fix | S:修复绑定检查作用域、运行标识及有效报告，并在动手前重跑该检查；运行与修复共用该作用域的占用状态。普通聊天诊断以请求给出的供应商和模型为主体。
-README.md[SO7S]: F:说明系统诊断模块的职责和扩展方式 | R:- | A:记录检查注册、数据分类、执行确认和智能体分析 | S:-
+DoctorService.ts[AO6L]: F:组织全局和普通聊天的系统诊断、模型连通性检查、用户确认与修复，并发布共享报告 | R:code:src/main/services/diagnostics/doctor/engine.ts,code:src/main/services/diagnostics/doctor/execution.ts,code:src/main/services/diagnostics/doctor/registry.ts,code:src/shared/types/doctor.ts | A:DoctorService,run,runContextualDiagnosis,confirmCheck,cancel,fix | S:同一作用域的运行、确认和修复互斥。修复绑定运行标识及有效报告，在执行前后复查该检查。普通聊天诊断使用请求给出的服务商和模型。
+README.md[SO7S]: F:说明系统诊断的检查注册、证据分类、报告发布、运行确认、模型连通性与修复流程 | R:code:src/main/services/diagnostics/doctor/DoctorService.ts,code:src/main/services/diagnostics/doctor/registry.ts,code:src/shared/ipc/schemas/doctor.ts | A:diagnostics.doctor.run,diagnostics.doctor.run_contextual,diagnostics.doctor.confirm_check,diagnostics.doctor.fix | S:-
 engine.ts[AO5S]: F:按依赖层执行诊断检查，处理单项超时、整体取消、依赖跳过和异常结果 | R:- | A:EngineCheck,EngineResult,EngineAdmission,EngineOptions,DoctorEngineError,runDoctorChecks | S:-
 execution.ts[AO7S]: F:执行系统诊断检查 | R:- | A:组织检查运行及其执行结果 | S:-
 logScan.ts[DO4T]: F:共享最近七天错误日志的扫描结果，并根据截断、跳过和解析失败情况报告完整性 | R:- | A:recentLogScan | S:-
@@ -8493,7 +8492,7 @@ ConversationComposerSlot.tsx[AU4T]: F:为会话输入插槽装配输入上下文
 ConversationComposerStage.tsx[EU6T]: F:布局会话的聊天输入阶段 | R:- | A:根据停靠位置和传入配置挂载输入界面 | S:-
 ModelSetupNotice.tsx[DU4T]: F:展示配置模型的提示与前往相应设置的操作 | R:- | A:ModelSetupNotice | S:-
 PromptVariableToken.tsx[DU5S]: F:渲染可编辑提示词变量，处理焦点、输入和按失焦或键盘触发的提交 | R:- | A:PromptVariableToken,PromptVariableTokenProps,PromptVariableCommitReason | S:-
-ProviderQuotaNotice.tsx[EU6T]: F:显示模型提供方额度提示 | R:- | A:将额度状态呈现在聊天输入界面 | S:-
+ProviderQuotaNotice.tsx[EU6T]: F:在聊天输入区域提示第三方模型服务商额度已用完，并提供切换模型操作 | R:code:src/renderer/components/composer/variants/ChatComposer.tsx,code:src/shared/utils/command/definitions.ts | A:ProviderQuotaNotice,chat.model.select | S:-
 QueuedFollowupsDock.tsx[DU5M]: F:呈现排队的后续消息及其令牌，提供重排、编辑、移除和暂停继续操作 | R:- | A:QueuedFollowupsDock | S:-
 chatTokenView.ts[FU5T]: F:定义聊天输入令牌的显示数据 | R:- | A:声明令牌类型及其界面表示 | S:-
 composerDraft.ts[DU6L]: F:在输入器文档、序列化草稿、令牌快照与消息组成项之间转换，处理恢复及边界空行 | R:code:src/renderer/components/composer/composerLimits.ts | A:createComposerDocumentContent,createComposerDraftContent,resolveComposerRestoreTokens,serializeComposerDocument,createComposerMessageSnapshot,createComposerUserMessageParts | S:-
@@ -8605,7 +8604,7 @@ entityReferenceContext.ts[AM7T]: F:读取被引用的话题消息并生成限长
 useComposerFileCapabilities.ts[DU4T]: F:依据会话模型的音视频能力及支持的文件扩展名生成附件选择条件 | R:- | A:ComposerFileCapabilities,useComposerFileCapabilities | S:-
 useComposerKnowledgeBaseScope.ts[AU7S]: F:维护聊天输入区所选的知识库范围 | R:- | A:按知识库标识集合安排选择状态和范围更新 | S:-
 useComposerPrefill.tsx[AU5T]: F:向指定会话投递输入器预填文本，处理挂载前缓存和覆盖已有内容的确认 | R:- | A:requestComposerPrefill,useComposerPrefill | S:-
-useComposerToolbarPinnedTools.tsx[AU4T]: F:读取和更新输入器工具栏的固定项偏好，提供重置与定制入口 | R:- | A:useComposerToolbarPinnedTools | S:-
+useComposerToolbarPinnedTools.tsx[AU4T]: F:读取和写入聊天输入栏的固定工具，提供重置操作和定制入口 | R:code:src/renderer/data/hooks/usePreference.ts,code:src/shared/data/preference/preferenceUtils.ts | A:useComposerToolbarPinnedTools,chat.input.toolbar.pinned_tools | S:固定项的顺序参与默认值比较，重置按默认顺序写回。
 useEntityReferenceMentionSource.tsx[AU8M]: F:为输入区 @ 提及查询话题，并把所选话题内容填入引用令牌 | R:code:src/renderer/components/composer/variants/shared/entityReferenceContext.ts | A:useEntityReferenceMentionItems,useEntityReferenceMentionSource | S:异步读取结果只更新仍在编辑器中且标识匹配的令牌。
 useScreenshotChat.ts[AU5S]: F:登记当前截图聊天目标，接收截图附件和识别文本并确认投递结果 | R:- | A:useScreenshotChat | S:同一次截图的收取回执跨输入器重新挂载保留
 
@@ -8871,7 +8870,7 @@ useChatWithHistory.ts[AU4T]: F:组合会话流命令和活动执行状态，并�
 useCherryAccountSession.ts[AI6T]: F:读取 Cherry 账户会话 | R:- | A:按启用状态提供当前登录会话 | S:-
 useCherryCloudAmdStatus.ts[AU4T]: F:读取当前账户的 AMD 激活状态，在窗口恢复焦点时重新查询 | R:code:src/renderer/hooks/useCherryCloudReceipt.ts | A:useCherryCloudAmdStatus | S:-
 useCherryCloudModelAvailability.ts[AB7S]: F:读取 Cherry Cloud 模型的可用状态 | R:- | A:按固定间隔刷新模型可用性数据 | S:-
-useCherryCloudPlans.ts[AU5T]: F:读取当前 Cherry Cloud 账号的套餐信息，区分已生效与将生效的付费权益，并决定是否显示订阅入口 | R:code:src/renderer/hooks/useCherryCloudReceipt.ts,code:src/renderer/hooks/useCherryAccountSession.ts | A:useCherryCloudPlans,useCherryCloudSubscriptionOffer | S:账户范围必须匹配。旧套餐仍可展示，已登录账号的订阅入口依最新套餐结果决定。
+useCherryCloudPlans.ts[AU5T]: F:读取当前 Cherry Cloud 账户的套餐资料，识别已生效和即将生效的付费权益 | R:code:src/renderer/hooks/useCherryCloudReceipt.ts,code:src/renderer/hooks/useCherryAccountSession.ts | A:useCherryCloudPlans | S:套餐回执按登录账户范围匹配。过期数据仍可展示，当前权益判断要求套餐资料的新鲜度为 fresh。
 useCherryCloudQuotaExhaustion.ts[AB7S]: F:计算 Cherry Cloud 模型的额度耗尽状态 | R:- | A:从账户计划解析模型额度及预计恢复时间 | S:-
 useCherryCloudReceipt.ts[AU5T]: F:查询刷新 Cherry Cloud 账户回执，并在账户状态事件到来时更新缓存 | R:- | A:CHERRY_CLOUD_RECEIPT_KEY,useCherryCloudReceipt | S:-
 useClassicLayoutRightPaneOpen.ts[AU6T]: F:维护经典布局右侧面板开关 | R:- | A:根据当前范围读取和更新缓存中的覆盖值 | S:-
@@ -9034,11 +9033,11 @@ de-de.json[FL4L]: F:提供渲染界面的德国德语译文，覆盖设置、聊
 el-gr.json[FL4L]: F:提供渲染界面的希腊语文本，覆盖设置、聊天、文件库、绘画和知识库 | R:code:src/renderer/i18n/resolver.ts | A:el-GR | S:语言资源按需加载，点分键按完整字符串查找。
 en-us.json[FL8L]: F:维护渲染进程的美式英语基准目录，覆盖聊天、设置、消息操作、绘画和知识库 | R:code:src/renderer/i18n/resolver.ts,code:scripts/i18n-sync.ts | A:en-US | S:翻译同步以本文件为键和源文案依据，渲染器在其他语言缺项时读取此目录。点分键按完整字符串查找。
 es-es.json[FL4L]: F:提供渲染进程西班牙语界面文案，覆盖聊天、设置、知识库、绘画和消息操作 | R:code:src/renderer/i18n/resolver.ts | A:es-ES | S:语言资源按需加载，点分键按完整字符串查找。
-fr-fr.json[FL7L]: F:提供法国法语界面译文，涵盖导航、聊天、语音及通用供应商请求头操作 | R:code:src/renderer/i18n/resolver.ts | A:fr-FR,settings.provider.headers | S:点分翻译键按完整字面量解析，语言包按需加载。
-it-it.json[FL4L]: F:提供渲染进程意大利语译文，覆盖聊天搜索、转写状态与供应商设置 | R:code:src/renderer/i18n/resolver.ts | A:it-IT,settings.provider.headers | S:翻译使用扁平键，语言加载按 it-IT 地区标识匹配。
-ja-jp.json[FL7L]: F:提供日语界面文本，包括对话搜索、语音交互及通用请求头编辑 | R:code:src/renderer/i18n/resolver.ts | A:ja-JP,settings.provider.headers | S:点分翻译键按完整字面量解析，语言包按需加载。
-ko-kr.json[FL4L]: F:提供渲染界面的韩语译文，包括聊天、语音操作及请求头编辑器 | R:code:src/renderer/i18n/resolver.ts | A:ko-KR,settings.provider.headers | S:翻译使用扁平键，语言加载按 ko-KR 地区标识匹配。
-pl-pl.json[FL7L]: F:提供渲染界面的波兰语译文，覆盖导航、聊天、转写与通用供应商请求头操作 | R:code:src/renderer/i18n/resolver.ts | A:pl-PL,settings.provider.headers | S:点分翻译键按完整字面量解析，语言包按需加载。
+fr-fr.json[FL7L]: F:提供法国法语界面译文，涵盖导航、聊天、语音及通用供应商请求头操作 | R:code:src/renderer/i18n/resolver.ts | A:fr-FR,settings.provider.headers.custom_headers | S:点分翻译键按完整字面量解析，语言包按需加载。
+it-it.json[FL4L]: F:提供渲染进程意大利语译文，覆盖聊天搜索、转写状态与供应商设置 | R:code:src/renderer/i18n/resolver.ts | A:it-IT,settings.provider.headers.custom_headers | S:翻译使用扁平键，语言加载按 it-IT 地区标识匹配。
+ja-jp.json[FL7L]: F:提供日语界面文本，包括对话搜索、语音交互及通用请求头编辑 | R:code:src/renderer/i18n/resolver.ts | A:ja-JP,settings.provider.headers.custom_headers | S:点分翻译键按完整字面量解析，语言包按需加载。
+ko-kr.json[FL4L]: F:提供渲染界面的韩语译文，包括聊天、语音操作及请求头编辑器 | R:code:src/renderer/i18n/resolver.ts | A:ko-KR,settings.provider.headers.custom_headers | S:翻译使用扁平键，语言加载按 ko-KR 地区标识匹配。
+pl-pl.json[FL7L]: F:提供渲染界面的波兰语译文，覆盖导航、聊天、转写与通用供应商请求头操作 | R:code:src/renderer/i18n/resolver.ts | A:pl-PL,settings.provider.headers.custom_headers | S:点分翻译键按完整字面量解析，语言包按需加载。
 pt-pt.json[FL4L]: F:提供渲染界面的葡萄牙葡语译文，包括话题搜索、转写与请求头设置 | R:code:src/renderer/i18n/resolver.ts | A:pt-PT,settings.provider.headers | S:翻译使用扁平键，语言加载按 pt-PT 地区标识匹配。
 ro-ro.json[FL7L]: F:提供罗马尼亚语界面文案，包括话题搜索、语音状态及供应商请求头编辑 | R:code:src/renderer/i18n/resolver.ts | A:ro-RO,settings.provider.headers | S:点分翻译键按完整字面量解析，语言包按需加载。
 ru-ru.json[FL4L]: F:提供渲染器俄语界面译文，包括导航、聊天和通用供应商请求头设置 | R:code:src/renderer/i18n/resolver.ts | A:ru-RU,settings.provider.headers | S:翻译使用扁平键，语言加载按 ru-RU 地区标识匹配。
@@ -10233,7 +10232,7 @@ applyApprovalDecisions.ts[DM5T]: F:将审批决定应用到消息工具组成项
 deferredToolResult.ts[FM6T]: F:定义延迟提供的工具结果结构 | R:- | A:描述结果引用和预览，并提供结果检测及值读取 | S:-
 index.ts[LM4T]: F:导出 AI 流消息协议、回合状态、延迟工具结果及审批更新接口 | R:code:src/shared/ai/transport/applyApprovalDecisions.ts | A:applyApprovalDecisions,DeferredToolOutput,DeferredToolResultRef,isDeferredToolOutput,classifyTurn,TURN_STATE | S:-
 persistedToolOutput.ts[PD6T]: F:定义超限工具输出的持久化引用、首尾摘录及完整文件引用读取接口 | R:code:src/main/data/db/schemas/fileRelations.ts | A:PersistedToolOutput,PersistedToolOutputRef,isPersistedToolOutput,blobRefsOf,envelopeDisplayExcerpt | S:完整输出仅保存在文件条目，由消息的 tool_output 文件引用维持其生命周期
-stream.ts[FM8M]: F:定义聊天流传输所用的请求和事件 | R:- | A:声明执行准入、消息分片、主题状态和排队输入数据 | S:-
+stream.ts[FM8M]: F:定义聊天流发起和停止请求、执行准入、消息事件、话题共享状态、排队草稿及工具结果与审批的数据契约 | R:code:src/shared/ipc/schemas/ai.ts,code:src/main/ai/streamManager/AiStreamManager.ts,code:src/shared/data/cache/cacheSchemas.ts | A:AiStreamOpenRequest,AiStreamOpenResponse,AiStreamAbortRequest,StreamChunkPayload,TopicStatusSnapshotEntry,AiToolResultRequest | S:执行尝试编号在主进程存活期间递增，模型和消息锚点复用时以该编号区分尝试。工具审批可在模型流结束后继续等待，跨窗口状态保留对应锚点。发起回执 injected 也表示仅将补充消息入队。
 turnState.ts[DM6T]: F:把话题流状态统一映射为运行、等待审批、完成及失败等界面标志 | R:- | A:TurnStateFlags,TURN_STATE,classifyTurn | S:以跨进程共享的话题流状态为分类输入
 
 ===/<repository>/src/shared/data/===
@@ -10362,7 +10361,7 @@ voice.ts[EU5T]: F:定义语音操作的稳定 IPC 错误代码和错误原因类
 webSearch.ts[FN5T]: F:登记网页搜索的 IPC 错误代码 | R:- | A:为网页工具操作共享错误标识 | S:-
 
 ===/<repository>/src/shared/ipc/schemas/===
-ai.ts[FB9L]: F:定义主进程与渲染端的模型生成、聊天流、话题投影、工具结果与审批、临时话题请求及 AI 事件 | R:code:src/main/ipc/handlers/ai.ts,code:src/shared/ipc/schemas/ipcSchemas.ts,code:src/shared/ai/messageProjection.ts,code:src/shared/ai/transport.ts | A:aiRequestSchemas,AiEventSchemas,ai.projection.attach,ai.stream.open,ai.tool.get_result,ai.tool.respond_approval | S:投影订阅只接受话题目标和 UUID 订阅号。流式请求区分提交、重试与向现有回复组追加，模式专用的标识分支互斥。
+ai.ts[FB9L]: F:定义主进程与渲染端的模型生成、聊天流、话题投影、工具结果与审批、临时话题请求及 AI 事件 | R:code:src/main/ipc/handlers/ai.ts,code:src/shared/ipc/schemas/ipcSchemas.ts,code:src/shared/ai/messageProjection.ts,code:src/shared/ai/transport/stream.ts | A:aiRequestSchemas,AiEventSchemas,ai.projection.attach,ai.stream.open,ai.tool.get_result,ai.tool.respond_approval | S:投影订阅接收话题目标和 UUID 订阅号。提交请求携带用户消息片段，重新生成请求携带现有父消息锚点。重试原消息与向现有回复组追加为互斥选项，同一请求中的模型标识须唯一。
 apiGateway.ts[EN5T]: F:定义 API 网关运行、局域网、模型列表和远程配对相关 IPC 接口 | R:- | A:apiGatewayRequestSchemas,ApiGatewayEventSchemas | S:-
 app.ts[FG7T]: F:定义应用级 IPC 请求和事件 | R:- | A:为主进程与界面规定应用操作的参数和事件类型 | S:-
 assistant.ts[EU4T]: F:声明助手头像更新命令的输入和结果模式 | R:code:src/shared/ipc/schemas/entityImage.ts | A:assistantRequestSchemas | S:-
@@ -10421,7 +10420,7 @@ cacheCleanupIpc.ts[DR4T]: F:从 IPC 输出类型派生缓存清理检查、占�
 command.ts[FU7S]: F:定义应用命令及键位配置 | R:- | A:描述执行范围、上下文表达式和平台默认快捷键 | S:-
 doctor.ts[DO7L]: F:为主进程和渲染进程定义系统诊断检查、证据、修复及报告类型 | R:- | A:DOCTOR_CHECK_IDS,DOCTOR_CHECK_CATALOG,DoctorFixId | S:每种检查的详情与操作由其目录声明约束。
 doctorAgent.ts[FO7T]: F:定义系统诊断智能体的数据结构 | R:- | A:声明诊断事件、写入建议、变更记录和运行状态 | S:-
-doctorConnectivity.ts[DO5T]: F:定义模型连通性诊断目标、检查集合及结果报告类型 | R:code:src/shared/types/doctor.ts | A:DoctorConnectivitySubject,DOCTOR_CONNECTIVITY_CHECK_IDS,ModelConnectivityReport,DoctorConnectivityResult | S:-
+doctorConnectivity.ts[DO5T]: F:定义上下文诊断的目标和三项模型连通性检查 | R:code:src/shared/types/doctor.ts,code:src/main/services/diagnostics/doctor/DoctorService.ts | A:DoctorConnectivitySubject,DOCTOR_CONNECTIVITY_CHECK_IDS | S:-
 error.ts[FO5T]: F:定义可跨组件传递的序列化错误 | R:- | A:声明共享错误对象的数据类型 | S:-
 errorReporting.ts[DO4T]: F:定义错误观测及失败事实的来源、类别、结果与运行时信息 | R:- | A:FailureFacts,ErrorObservation | S:-
 externalApp.ts[FU5T]: F:定义系统外部打开目标 | R:- | A:区分系统默认程序、应用、文件管理器和终端 | S:-

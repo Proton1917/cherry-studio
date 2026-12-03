@@ -100,7 +100,6 @@ Choose by **consumer / producer fanout**:
 ### Rules that follow from the channel split
 
 - **Desktop views attach explicitly.** `ai.projection.attach` returns the current baseline and installs directed patch delivery. Revisions count published batches; a gap obtains a new baseline. See [Execution Overlay](./execution-overlay.md).
-- **Raw replay retains source cutoffs.** `ai.stream.attach` returns attempt-scoped `replayFrom` and `replayThrough` with compact replay, and flushes the old window listener before replacement. This remains a bounded raw-stream contract, not the desktop message-projection protocol.
 - **Bootstrap needs no extra IPC.** A new window pulls all shared cache
   entries via `Cache_GetAllShared` on mount; every
   `topic.stream.statuses.${topicId}` entry comes through without a
@@ -128,7 +127,7 @@ Choose by **consumer / producer fanout**:
 |---|---|
 | `AiService.ts`, `runtime/aiSdk/Agent.ts` | Model streaming, one-shot calls and the AI SDK execution loop |
 | `streamManager/AiStreamManager.ts` | Registry, admission, execution and listener dispatch |
-| `streamManager/pipeStreamLoop.ts`, `streamManager/buildCompactReplay.ts` | Message accumulation and compact reconnect replay |
+| `streamManager/pipeStreamLoop.ts`, `streamManager/deltaSegments.ts` | Message accumulation and bounded delta merging |
 | `streamManager/context/` | Dispatch and preparation for persistent and temporary chat |
 | `streamManager/lifecycle/` | Chat status, reconnect grace and prompt cleanup |
 | `streamManager/listeners/` | Renderer and SSE delivery, persistence and trace flushing |
@@ -402,10 +401,7 @@ class AiStreamManager {
   }): SendResult
 
   // ── Subscription management ───────────────────────────────────────
-  attach(sender: WebContents, req: { topicId }): AiStreamAttachResponse
-  detach(sender: WebContents, req: { topicId }): void
   addListener(topicId: string, listener: StreamListener): boolean
-  removeListener(topicId: string, listenerId: string): void
 
   // ── Control ───────────────────────────────────────────────────────
   abort(topicId: string, reason: string): void
@@ -578,7 +574,6 @@ interface StreamLifecycle {
   onCreated(stream): void                         // freshly registered
   onPromotedToStreaming(stream): void             // first chunk
   onTerminal(stream): void                        // every isTopicDone
-  canAttach(stream): boolean                      // gate for `attach`
   cleanup(stream, evict: () => void): void        // when to remove from activeStreams
 }
 ```
@@ -586,7 +581,6 @@ interface StreamLifecycle {
 | | `ChatStreamLifecycle` | `PromptStreamLifecycle` |
 |---|---|---|
 | Status broadcast | writes `topic.stream.statuses.<topicId>` on `pending → streaming → terminal` (with `awaitingApprovalAnchors` derived from `exec.pendingApprovalToolCallIds`) | none |
-| `canAttach` | `true` | `false` |
 | `cleanup` | sets a `setTimeout(evict, gracePeriodMs)`; chat reconnects within 30 s | calls `evict()` immediately |
 
 `send()` defaults to `chatLifecycle`; `streamPrompt()` passes
@@ -657,7 +651,6 @@ duplicated; the rest are stream-manager-specific.
 | Steering — chat resubmit | `ai.stream.open` on a live chat topic | provider persists the steer user row + `enqueuePendingSteer` → `pendingSteers`; `steerYield` stops the running turn cleanly; `onExecutionDone` chains a `steer-continuation` | prior turn persisted as **`success`**; the continuation answers the steer — see [Steering](#steering) |
 | Tool-approval pause and resume | approval-request chunk → `awaiting-approval` | `ai.tool.respond_approval` records the decision and dispatches `continue-conversation` after the final decision | card clears when the resumed stream broadcasts `pending` — see [Tool Approval](./tool-approval.md) |
 | Desktop reconnect | `ai.projection.attach` on mount | Register a window-scoped subscription and return the current message baseline; subsequent revisions arrive through `ai.projection.changed` | live messages resume; a committed reply yields to its history row; attach never changes runtime state |
-| Raw-stream reconnect | `ai.stream.attach` | `manager.attach`: `not-found` / streaming (register listener + compact replay) / done-paused (`finalMessage(s)`) / error | bounded raw replay or terminal result for consumers that still require chunks |
 | Stop | `ai.stream.abort` | `abortAndDrain` holds the topic dispatch lock, aborts live executions and awaits their loops through terminal persistence | The partial reply persists as **`paused`** before the next same-topic dispatch is admitted |
 | Abort — no observers | `backgroundMode === 'abort'`, no non-projection listeners and no projection observers | After pruning dead listeners, `onChunk` excludes the manager-owned projection listener from the raw-listener check and checks `projection.observed`; when both are empty it calls `abort(topicId, 'no-subscribers')` | partial persisted as **`paused`** |
 | Multi-window | window B opens a live topic | B sends `ai.projection.attach` → baseline + its own subscription; Main delivers the same message revisions to A and B | both windows render the same current messages |
@@ -666,8 +659,7 @@ duplicated; the rest are stream-manager-specific.
 live?" (sidebar loading indicators, topic-list status dots) don't register a
 projection subscription. Every status transition writes the SharedCache key
 `topic.stream.statuses.${topicId}`; observers read it via `useSharedCacheValue`
-directly. Desktop message views use `ai.projection.attach`; only raw-stream
-consumers use `ai.stream.attach`.
+directly. Desktop message views use `ai.projection.attach`.
 
 ### Chat and prompt listeners
 
@@ -691,8 +683,6 @@ chunks-only prompt stream with no message target. See
 | `ai.stream.open` | `AiStreamOpenRequest` (`submit-message` \| `regenerate-message`) | `{ mode, activeExecutions?, reservedMessages?, preserveActiveNode? }` | Open / inject; provider routes by topicId |
 | `ai.projection.attach` | `{ target, subscriptionId }` | message baseline or `null` | Subscribe to a desktop topic projection |
 | `ai.projection.detach` | `{ subscriptionId }` | void | Release the window's projection subscription |
-| `ai.stream.attach` | `{ topicId }` | `AiStreamAttachResponse` | Raw-stream consumers: subscribe and receive compact replay when streaming |
-| `ai.stream.detach` | `{ topicId }` | void | Unsubscribe a raw-stream listener (stream continues) |
 | `ai.stream.abort` | `{ topicId }` | void | Stop the current generation and wait for terminal persistence |
 
 > Topic status snapshots need no dedicated IPC: a new window pulls every
@@ -885,8 +875,8 @@ still completes, but a stale callback cannot mutate its replacement.
 | All windows closed + `backgroundMode='continue'` | Stream continues; `PersistenceListener` persists when done |
 | All windows closed + `backgroundMode='abort'` | `onChunk` aborts only when no non-projection listener and no projection observer remain; partial persisted as `paused` |
 | Multi-window on same topic | Each window has its own `ai.projection.attach` subscription; all receive the same current message revisions |
-| Same window re-attaches | Desktop views use a fresh subscription ID and ignore events from the old subscription; raw listeners use stable `wc:${wc.id}:${topicId}` IDs and upsert by ID |
-| Attach mid-stream | `ai.projection.attach` returns the current message baseline; raw `ai.stream.attach` returns compact ring replay per execution. Neither changes runtime state |
+| Same window re-attaches | Desktop views use a fresh subscription ID and ignore events from the old subscription. |
+| Attach mid-stream | `ai.projection.attach` returns the current message baseline. |
 | Ring overflow with pending approval | Eviction pauses while `pendingApprovalToolCallIds` is non-empty, so the approval's tool-input chunks stay replayable; it resumes with the chunk that resolves the approval |
 | Multi-model + resubmit | the steer is queued once per topic; every model's execution yields via `steerYield`, and the single continuation answers it after the turn completes |
 | Stream emits `tool-approval-request` | Its `toolCallId` enters `exec.pendingApprovalToolCallIds`; on stream end the topic surfaces `awaiting-approval` via the shared cache |
