@@ -88,9 +88,7 @@ requests retain unknown attribution.
 
 ## Invariants and ownership
 
-- Provider invocation usage and cost come from `ai_usage_record`. ACP cumulative
-  costs are local diagnostic snapshots. See
-  [Local Agent Runtime](./local-agent-runtime.md#protocol-behavior).
+- Provider invocation usage and cost come from `ai_usage_record`.
 - Invocation amounts and request-time snapshots are insert-only. A duplicate
   `requestId` is ignored; a different payload logs an integrity warning.
 - Native response correlation can fill an initially unknown message link, including

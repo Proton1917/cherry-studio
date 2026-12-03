@@ -15,17 +15,11 @@ each subsystem.
 
 ## Layered view
 
-```text
-Renderer: commands → ai.stream.open/abort → AiStreamManager
-          views    ← ai.projection.* ← root/child message publishers
-Main: context provider → AiService → one source per execution
-      chunks → pipeStreamLoop → readUIMessageStream → CherryUIMessage
-      messages → pipeMessageStream → CherryUIMessage
-      current CherryUIMessage → root projection + listeners + persistence
-      child native observation → reconciliation/archive → independent child projection
-Terminal: persistence → projection and other subscriber notifications → cleanup
-Model requests: existing provider registry / gateway / AI SDK paths remain unchanged
-```
+The renderer sends commands through `ai.stream.open` and `ai.stream.abort` and
+observes the topic through `ai.projection.*`. The main process resolves the
+chat context, starts the model request through `AiService` and publishes
+incremental message updates. Terminal listeners persist the final message
+and publish the final state to the topic's subscribers.
 
 ## Sequence: a fresh chat turn
 
@@ -46,9 +40,6 @@ Model requests: existing provider registry / gateway / AI SDK paths remain uncha
      via `steerYield` (persisting as `success`) and `onExecutionDone` chains a
      `steer-continuation` — steering is enqueue + yield + chain, not
      abort-and-restart and not mid-turn injection.
-   - **agent-session follow-up**: the stream is left running and `send()`
-     **injects** — it upserts `listeners` onto the running stream, `models`
-     ignored (the message was already enqueued on the session's `pendingTurns`).
    - **no live stream**: `send()` **starts** — evict any grace-period stream,
      create an `ActiveStream`, launch one `StreamExecution` per model.
 7. For each `StreamExecution`, `AiStreamManager`'s private `runExecutionLoop`
@@ -57,18 +48,11 @@ Model requests: existing provider registry / gateway / AI SDK paths remain uncha
    `applyDeferExposition` + per-feature hooks), constructs an `Agent`
    (`composeHooks` folds observers + caller + features inside `Agent`), and
    calls `agent.stream(messages, signal)` — which opens AI SDK's stream and
-   yields `UIMessageChunk`s. Agent-session runtime requests skip the generic
-   agent loop here: `AiService.streamText()` calls
-   `AgentSessionRuntimeService.openTurnStream()` so the registered driver
-   can own the concrete agent runtime. Model requests sent through the gateway
-   use `contextOwner: 'caller'` and a single AI SDK invocation. The runtime
-   owns tool execution and continuation; SDK message rules, provider adapters,
-   middleware, tracing, and usage capture remain shared.
-8. The returned `AiStreamSource` selects one consumer. `chunks` uses `pipeStreamLoop`
-   and `readUIMessageStream`; `messages` uses `pipeMessageStream` to relay changes accepted
-   by the Agent owner. Message readers and terminal persistence can materialize a view of its
-   current parts. Pi, Pi Durable, and Claude select
-   `messages`; Chat retains its chunk source.
+   yields `UIMessageChunk`s. Model requests sent through the gateway use
+   `contextOwner: 'caller'` and a single AI SDK invocation. The two paths share
+   provider adapters, middleware, tracing and usage capture.
+8. `pipeStreamLoop` and `readUIMessageStream` build the current message from
+   chunks for projection and terminal persistence.
 9. On terminal (`done` / `error` / `aborted` / `awaiting-approval`):
    - `PersistenceListener` writes the final assistant message.
    - `TopicMessageProjection` publishes the final message and terminal state to subscribed windows.
@@ -78,17 +62,14 @@ Model requests: existing provider registry / gateway / AI SDK paths remain uncha
 
 ## Sequence: tool approval pause + resume
 
-1. AI SDK calls `tool.execute(args, toolCallContext)`. The wrapper sees
-   `needsApproval(args)` returns true and the assistant's auto-approve
-   policy says "ask". It writes an `approval-requested` part on the
-   accumulated message and holds the promise.
+1. The AI SDK checks `needsApproval` before executing the tool. A call that
+   requires a decision produces an `approval-requested` part on the message.
 2. Manager flips status to `awaiting-approval` on the shared cache.
 3. Renderer's `useTopicAwaitingApproval(topicId)` returns true; the UI
    shows the approval card.
 4. User decides → `useToolApprovalBridge` → `ai.tool.respond_approval`.
-5. Main applies the decision to the anchor row, resumes the stream
-   (agent-session runtime: resolves the live approval registry entry; MCP:
-   dispatches a `continue-conversation` so the existing stream rebroadcasts).
+5. Main applies the decision to the anchor row and dispatches `continue-conversation`
+   after all decisions for the turn are recorded.
 6. Status flips back to `streaming`; UI hides the card.
 
 See [Tool Approval](./tool-approval.md) for invariants and the
@@ -99,7 +80,6 @@ overlay-vs-persist conditional write.
 | Subsystem | Reference |
 |---|---|
 | Active-stream registry, listeners, persistence backends, reconnect, abort, grace-period eviction | [Stream Manager](./stream-manager.md) |
-| Agent-session host plus Claude Code and Pi runtime drivers | [Agent Session Runtime](./agent-session-runtime.md) |
 | `Agent.stream` single-pass loop, hooks model, error/abort | [Agent Loop](./agent-loop.md) |
 | `buildAgentParams`, `RequestFeature` composition, `INTERNAL_FEATURES` order | [Params Pipeline](./params-pipeline.md) |
 | Tool registry, MCP sync, meta-tools (`tool_search` / `tool_inspect` / `tool_invoke` / `tool_exec`), defer exposition | [Tool Registry](./tool-registry.md) |

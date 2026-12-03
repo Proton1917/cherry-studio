@@ -6,13 +6,11 @@ sources:
   - src/main/ai/messages/AcceptedToolResults.ts
   - src/main/ai/messages/ProjectionSubscriptions.ts
   - src/main/ai/streamManager/TopicMessageProjection.ts
-  - src/main/ai/agentSession/ChildThreadProjection.ts
   - src/renderer/services/aiTransport/MessageProjectionService.ts
   - src/renderer/hooks/useStreamCommands.ts
   - src/renderer/hooks/useHistoryReplies.ts
   - src/renderer/hooks/useTopicSpeech.ts
   - src/renderer/hooks/useTopicCompletion.ts
-  - src/renderer/hooks/agent/useAgentChildProjection.ts
 ---
 
 # Execution Overlay
@@ -106,4 +104,3 @@ Home Chat, Agent Chat, Quick Assistant and Selection all consume this projection
 
 - [IPC Transport](./ipc-transport.md) — command and observation routes.
 - [Stream Manager](./stream-manager.md) — execution, SDK accumulation and terminal persistence.
-- [Agent Session Runtime](./agent-session-runtime.md) — session and child ownership.

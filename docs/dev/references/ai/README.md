@@ -7,9 +7,8 @@ sources:
 
 # AI Reference
 
-This is the entry point for Cherry Studio's AI pipeline: main-process provider
-calls, AI SDK chat execution, registered agent-session runtimes, and the
-renderer-side transport that connects to them.
+This is the entry point for Cherry Studio's AI pipeline. It covers main-process
+provider calls, AI SDK chat execution and renderer transport.
 
 ## Quick navigation
 
@@ -19,15 +18,11 @@ renderer-side transport that connects to them.
 |---|---|
 | [Core Architecture](./core-architecture.md) | End-to-end call flow: `ai.stream.open` IpcApi route → context provider → AiStreamManager → runtime → broadcast / persist |
 | [Stream Manager](./stream-manager.md) | Active-stream registry, listeners, reconnect, abort, queue/yield/continuation steering, persistence backends |
-| [Agent Session Runtime](./agent-session-runtime.md) | Agent-session host/driver split, follow-up admission, resume persistence, and the registered Claude Code, Pi and Pi Durable drivers |
-| [Local Agent Runtime](./local-agent-runtime.md) | Installed CLI discovery, ACP and native connections, model ownership, and compatibility |
-| [Agent Session Fork](./agent-session-fork.md) | Native fork behavior, service ownership, opaque checkpoints, workspace handling, publication, and recovery |
 | [Agent Lifecycle](./agent-lifecycle.md) | Archive, restore, purge, schedule recovery, ownership boundaries, and Agent-side backup quiescing |
 | [Remote Agent API Design](./remote-agent-access.md) | Target network and package APIs: device-level authorization, complete incremental events, receipts, and weak-network recovery |
 | [Remote Agent Sequences and Modules](./remote-agent-sequences.md) | Target module map, connection states, and thirteen normal/failure sequence diagrams |
 | [Remote Protocol and Desktop Implementation Design](./remote-agent-implementation.md) | Proposed package/Desktop files, function contracts, atomic admission, recovery, and lifecycle ownership |
 | [Remote Agent Testing Specification](./remote-agent-testing.md) | Local WebSocket client acceptance, scenario matrix, crash injection, weak-network measurements, and test rules |
-| [Adding an Agent Runtime](./adding-a-runtime.md) | Operational checklist for a new runtime: capability descriptor, driver package, registration points, design rules |
 | [Adapter Family](./adapter-family.md) | How `provider.endpointConfigs[ep].adapterFamily` picks the right `@ai-sdk/*` package per request |
 | [Provider State Ownership](./provider-state-ownership.md) | Where provider facts, endpoint dialects, connection overrides, and per-request controls belong |
 
@@ -53,62 +48,19 @@ renderer-side transport that connects to them.
 
 | Document | What it covers |
 |---|---|
-| [IPC Transport](./ipc-transport.md) | Commands, dispatch results, root/child projection subscriptions and topic-status mirror |
-| [Execution Overlay](./execution-overlay.md) | Shared message snapshots/patches, bounded reconnect recovery, independent child views and root DB handoff |
+| [IPC Transport](./ipc-transport.md) | Commands, dispatch results, projection subscriptions and topic status |
+| [Execution Overlay](./execution-overlay.md) | Message snapshots, incremental updates, reconnect recovery and the handoff to persisted history |
 | [Text Translation](./translation.md) | `translate.open` prompt streams, renderer-owned result handling, and Home `data-translation` persistence |
 | [Tool Approval](./tool-approval.md) | Approval registry, Main-as-writer model, persistent decisions, `useToolApproval` hook |
 
 ## Where the code lives
 
-> **Scope of the focused docs.** The reference documents in this folder map
-> the **chat / stream pipeline** (dispatch → stream manager → runtime →
-> tools → persistence → renderer transport). Channel designs cover the WeCom
-> integration and the proposed DingTalk integration with their acceptance checks;
-> the `channels/`, `skills/`, and `mcp/` subsystems are
-> mapped in the tree below but do not yet have complete subsystem references.
-
-```
-src/main/ai/
-├── AiService.ts                  ← provider operations, built-in tool init, approval decisions
-├── runtime/                      ← AI execution backends + agent-session runtime registry
-│   ├── aiSdk/                    ← Agent class, loop, observers, params/features
-│   ├── claudeCode/               ← Claude Code driver, warm query, SDK adapter
-│   ├── pi/                       ← Pi runtime connection and shared behavior host
-│   └── piDurable/                ← Durable native storage, execution and child projection wiring
-├── agentSession/                 ← agent-session topic host
-│   └── AgentSessionRuntimeService.ts
-├── agents/                       ← AgentLifecycleService, AgentJobsService, runAgentTask, prompt, heartbeat, builtin/
-├── channels/                     ← ChannelManager + IM adapters (discord/feishu/qq/slack/telegram/wechat/wecom) + security/
-├── streamManager/                ← AiStreamManager + listeners + persistence backends
-│   ├── AiStreamManager.ts        ← active-stream registry and dispatch owner
-│   ├── context/                  ← ChatContextProvider implementations + dispatch
-│   ├── lifecycle/                ← chat / prompt-only stream lifecycles
-│   ├── listeners/                ← WebContents / Persistence / SSE / channel-adapter
-│   ├── persistence/              ← MessageService / TemporaryChat backends
-│   └── pipeStreamLoop.ts         ← shared chunk-pipe primitive
-├── provider/                     ← provider config, endpoint resolution, custom providers
-│   ├── custom/                   ← provider-specific adapters, transports, and wire profiles
-│   ├── config.ts                 ← providerToAiSdkConfig (builder table)
-│   ├── endpoint.ts               ← resolveEffectiveEndpoint + adapterFamily routing
-│   ├── extensions.ts             ← ProviderExtension registrations
-│   └── listModels.ts             ← per-provider model listing
-├── mcp/                          ← McpRuntimeService / McpCatalogService, oauth/, built-in servers
-│   └── servers/                  ← in-memory MCP server implementations (browser, filesystem)
-├── skills/                       ← SkillService, SkillInstaller
-├── contextBuild/                 ← context-window policy, compression, persisted tool output
-├── localModel/                   ← local model catalog, acquisition, installation, utility-process inference
-├── tokens/                       ← token estimation and modality profiles
-├── tools/                        ← unified tool registry
-│   └── adapters/
-│       ├── aiSdk/                ← registry.ts, repair.ts; builtin/ (web_search/web_fetch/kb_*),
-│       │                            mcp/ (server → ToolEntry sync), meta/ (tool_search/inspect/invoke;
-│       │                            tool_exec defined but not injected), exposition/ (shouldDefer + applyDefer)
-│       └── claudeCode/           ← agentTools.ts (registry → Claude Code runtime)
-├── observability/                ← AI trace adapters (aiSdk / claudeCode), local projection, sinks
-├── messages/                     ← UI part → AI SDK part conversion
-├── types/                        ← AppProviderId, merged extension types, request types
-└── utils/                        ← reasoning / model parameters / options / websearch helpers
-```
+Under `src/main/ai`, `AiService.ts` owns provider operations and approval decisions.
+`streamManager/` handles chat and prompt streams from dispatch through persistence,
+and `runtime/aiSdk/` prepares AI SDK calls. `provider/` resolves endpoints and
+adapters. `tools/` exposes built-in tools and MCP tools to those calls, while
+`mcp/` owns server connections and authentication. The focused references describe
+the interfaces for each stage.
 
 ## How a chat turn flows
 
@@ -119,26 +71,21 @@ src/main/ai/
    managed window and delegates to `AiStreamManager.dispatchCommand`. Stream state stays in the manager; transport
    registration stays in IpcApi.
 3. `dispatchStreamRequest` picks the first `ChatContextProvider` whose
-   `canHandle(topicId)` matches (persistent chat / temporary / agent
-   session) and calls `prepareDispatch` — that resolves models, persists
+   `canHandle(topicId)` matches the persistent or temporary chat and calls
+   `prepareDispatch`. The provider resolves models, persists
    the user message, builds listeners, and returns a `PreparedDispatch`.
 4. `AiStreamManager.send(input)` **starts** a turn (no active stream): creates
    an `ActiveStream`, launches one `StreamExecution` per model. (A chat
    resubmit on a live topic is persisted + queued as a steer and takes the
    **inject** path — the running turn yields and `onExecutionDone` chains a
-   continuation; an agent-session follow-up also injects, upserting listeners.)
+   continuation.)
 5. Each execution's `runExecutionLoop` calls `AiService.streamText(request,
    signal)`, which builds params (`buildAgentParams`) and constructs an `Agent`
    composing hooks from `RequestFeature[]` (anthropic cache, gateway usage
    normalisation, reasoning extraction, …), then calls `agent.stream(messages,
    signal)` to open the AI SDK stream and yield `UIMessageChunk`s.
-   Agent-session runtime requests are the exception: `AiService.streamText`
-   routes them to `AgentSessionRuntimeService.openTurnStream()` so the
-   registered driver can own the concrete agent runtime.
-6. Each execution selects one content source. `chunks` uses `pipeStreamLoop` and
-   `readUIMessageStream`; Pi, Pi Durable, and Claude use `messages` and `pipeMessageStream` over native
-   projection views. Both publish the same `CherryUIMessage` model through the
-   root projection and `onMessage` listeners. See [Stream Manager](./stream-manager.md).
+6. `pipeStreamLoop` and `readUIMessageStream` publish `CherryUIMessage` through
+   the topic's projection and `onMessage` listeners. [Stream Manager](./stream-manager.md)
 7. On terminal (done / error / aborted / paused-for-approval), listeners get
    a typed terminal callback. `PersistenceListener` writes the final
    message via the appropriate `PersistenceBackend`.
