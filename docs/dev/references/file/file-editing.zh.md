@@ -5,7 +5,6 @@ sources:
   - src/renderer/services/fileObservation
   - src/renderer/services/fileEdit
   - src/renderer/hooks/useFileEditSession.ts
-  - src/renderer/hooks/useFileSize.ts
   - src/renderer/components/FileEditSessionProvider.tsx
   - src/shared/ipc/schemas/fileEdit.ts
 ---

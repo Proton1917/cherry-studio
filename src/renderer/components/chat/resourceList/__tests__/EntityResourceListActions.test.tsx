@@ -452,11 +452,6 @@ vi.mock('@renderer/utils/chat/topicsHelpers', () => ({
   sortTopicsForDisplayGroups: (topics: unknown[]) => topics
 }))
 
-vi.mock('@renderer/utils/chat/sessionListHelpers', () => ({
-  SESSION_UNKNOWN_AGENT_GROUP_ID: 'session:agent:unknown',
-  sortSessionsForDisplayGroups: (sessions: unknown[]) => sessions
-}))
-
 vi.mock('@renderer/utils/agent', () => ({
   getAgentAvatarFromConfiguration: () => 'A'
 }))

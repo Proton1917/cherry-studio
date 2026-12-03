@@ -2,9 +2,7 @@
 description: Lifecycle service that acquires third-party CLI binaries through mise, with tool registry, snapshots, and IPC
 sources:
   - src/main/services/binaryManager/BinaryManager.ts
-  - src/main/services/binaryManager/claudeNpm.ts
   - src/main/services/binaryManager/pythonRuntime.ts
-  - src/main/services/binaryManager/systemToolLocations.ts
   - src/shared/data/presets/binaryTools.ts
   - src/main/ipc/handlers/binary.ts
   - scripts/download-binaries.js

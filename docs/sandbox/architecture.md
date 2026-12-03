@@ -16,7 +16,6 @@ sources:
   - packages/sandbox/src/cli/lab.ts
   - src/main/services/SandboxService.ts
   - src/shared/ipc/schemas/sandbox.ts
-  - src/renderer/components/sandbox/SandboxDialog.tsx
 ---
 
 # Sandbox 当前架构

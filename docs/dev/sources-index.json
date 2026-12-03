@@ -167,7 +167,7 @@
     },
     {
       "path": "docs/dev/references/binary-manager/README.md",
-      "sources": ["scripts/download-binaries.js","src/main/ipc/handlers/binary.ts","src/main/services/binaryManager/BinaryManager.ts","src/main/services/binaryManager/claudeNpm.ts","src/main/services/binaryManager/pythonRuntime.ts","src/main/services/binaryManager/systemToolLocations.ts","src/shared/data/presets/binaryTools.ts"]
+      "sources": ["scripts/download-binaries.js","src/main/ipc/handlers/binary.ts","src/main/services/binaryManager/BinaryManager.ts","src/main/services/binaryManager/pythonRuntime.ts","src/shared/data/presets/binaryTools.ts"]
     },
     {
       "path": "docs/dev/references/chat/composer-rich-clipboard.md",
@@ -315,7 +315,7 @@
     },
     {
       "path": "docs/dev/references/file/file-editing.md",
-      "sources": ["src/main/services/file/FileEditService.ts","src/renderer/components/FileEditSessionProvider.tsx","src/renderer/hooks/useFileEditSession.ts","src/renderer/hooks/useFileSize.ts","src/renderer/services/fileEdit","src/renderer/services/fileObservation","src/shared/ipc/schemas/fileEdit.ts"]
+      "sources": ["src/main/services/file/FileEditService.ts","src/renderer/components/FileEditSessionProvider.tsx","src/renderer/hooks/useFileEditSession.ts","src/renderer/services/fileEdit","src/renderer/services/fileObservation","src/shared/ipc/schemas/fileEdit.ts"]
     },
     {
       "path": "docs/dev/references/file/file-entry-cleanup.md",
