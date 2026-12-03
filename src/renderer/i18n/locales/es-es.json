@@ -291,7 +291,6 @@
   "chat.input.prefill.replace": "Reemplazar",
   "chat.input.prefill.replace_content": "El texto que ha escrito se reemplazará.",
   "chat.input.prefill.replace_title": "¿Reemplazar el borrador?",
-  "chat.input.quota_notice.provider_quota": "Cuota de la cuenta insuficiente. Recarga saldo o cambia de proveedor, o suscríbete a Cherry AI para continuar",
   "chat.input.quota_notice.sign_in_required": "Inicia sesión en Cherry AI para usar este modelo",
   "chat.input.quota_notice.switch_model": "Cambiar modelo",
   "chat.input.reference_panel.load_failed": "Error al cargar la conversación referenciada",

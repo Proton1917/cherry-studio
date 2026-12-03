@@ -291,7 +291,6 @@
   "chat.input.prefill.replace": "Replace",
   "chat.input.prefill.replace_content": "The text you have typed will be replaced.",
   "chat.input.prefill.replace_title": "Replace your draft?",
-  "chat.input.quota_notice.provider_quota": "Insufficient account quota. Please top up or switch providers, or subscribe to Cherry AI to continue",
   "chat.input.quota_notice.sign_in_required": "Sign in to Cherry AI to use this model",
   "chat.input.quota_notice.switch_model": "Switch model",
   "chat.input.reference_panel.load_failed": "Failed to load the referenced conversation",

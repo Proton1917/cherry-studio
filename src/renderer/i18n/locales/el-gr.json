@@ -291,7 +291,6 @@
   "chat.input.prefill.replace": "Αντικατάσταση",
   "chat.input.prefill.replace_content": "Το κείμενο που έχετε πληκτρολογήσει θα αντικατασταθεί.",
   "chat.input.prefill.replace_title": "Αντικατάσταση του προσχεδίου;",
-  "chat.input.quota_notice.provider_quota": "Ανεπαρκές όριο λογαριασμού. Φορτίστε υπόλοιπο ή αλλάξτε πάροχο, ή εγγραφείτε στο Cherry AI για να συνεχίσετε",
   "chat.input.quota_notice.sign_in_required": "Συνδεθείτε στο Cherry AI για να χρησιμοποιήσετε αυτό το μοντέλο",
   "chat.input.quota_notice.switch_model": "Αλλαγή μοντέλου",
   "chat.input.reference_panel.load_failed": "Αποτυχία φόρτωσης της αναφοράς συνομιλίας",
