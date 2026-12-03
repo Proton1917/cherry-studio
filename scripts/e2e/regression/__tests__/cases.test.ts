@@ -64,53 +64,6 @@ describe('regression execution plan', () => {
     expect(task.default).toBe('all')
   })
 
-  it('caches only tool downloads and still installs and checks every tool on a cache hit', () => {
-    const workflow = parse(readFileSync(resolve('.github/workflows/e2e-regression-test.yml'), 'utf8'))
-    const steps = workflow.jobs.test.steps
-    const cacheIndex = steps.findIndex((step: { name: string }) => step.name === 'Cache code tool downloads')
-    const installIndex = steps.findIndex((step: { name: string }) => step.name === 'Install code tools under test')
-    const cache = steps[cacheIndex]
-    const install = steps[installIndex]
-    expect(cacheIndex).toBeGreaterThan(-1)
-    expect(cacheIndex).toBeLessThan(installIndex)
-    expect(cache.with.path).toBe(`${install.env.npm_config_cache}/_cacache`)
-    expect(install.env.npm_config_cache).toBe('${{ runner.temp }}/cherry-code-tools-npm')
-    for (const dimension of ['runner.os', 'runner.arch', 'env.NODE_VERSION']) {
-      expect(cache.with.key).toContain(`\${{ ${dimension} }}`)
-    }
-    expect(cache.with.key).toContain("hashFiles('.github/workflows/e2e-regression-test.yml')")
-    expect(install.if).toBeUndefined()
-    expect(install.run).toMatch(/^npm install --global /)
-    for (const tool of ['@anthropic-ai/claude-code', '@openai/codex', 'openclaw']) {
-      expect(install.run).toMatch(new RegExp(`${tool}@\\d+\\.\\d+\\.\\d+(?:\\s|$)`))
-    }
-    for (const command of ['claude --version', 'codex --version', 'openclaw --version']) {
-      expect(install.run.split('\n')).toContain(command)
-    }
-  })
-
-  it('prepares the Windows registry PATH before launches that exercise OpenClaw', () => {
-    const workflow = parse(readFileSync(resolve('.github/workflows/e2e-regression-test.yml'), 'utf8'))
-    const steps = workflow.jobs.test.steps as Array<{ name: string; if?: string }>
-    const install = steps.findIndex(({ name }) => name === 'Install code tools under test')
-    const verify = steps.findIndex(({ name }) => name === 'Verify OpenClaw on the Windows system PATH')
-    const launch = steps.findIndex(({ name }) => name === 'Launch controlled Cherry Studio once')
-    expect(verify).toBeGreaterThan(install)
-    expect(verify).toBeLessThan(launch)
-    for (const platform of ['windows', 'macos']) {
-      for (const task of ['all', 'code-tools', 'openclaw', 'settings,openclaw', 'chat-core', 'code-cli']) {
-        const context = {
-          matrix: { platform },
-          needs: { resolve: { outputs: { task } } },
-          contains: (value: string, part: string) => value.includes(part),
-          format: (template: string, value: string) => template.replace('{0}', value)
-        }
-        const includesOpenClaw = selectCases(parseTaskSelection(task)).some(({ id }) => id === 'CODE-03')
-        expect(runInNewContext(steps[verify].if!, context)).toBe(platform === 'windows' && includesOpenClaw)
-      }
-    }
-  })
-
   it.each([
     { event_name: 'schedule', ref_type: 'branch', ref: 'refs/heads/main', allowed: true },
     { event_name: 'workflow_dispatch', ref_type: 'branch', ref: 'refs/heads/main', allowed: true },
@@ -179,7 +132,6 @@ describe('regression execution plan', () => {
   it('selects only the requested task within its workflow phase', () => {
     expect(selectCases('translation-settings', 'translation').map(({ id }) => id)).toEqual(['MP-86'])
     expect(selectCases('knowledge-smoke', 'knowledge').map(({ id }) => id)).toEqual(['K-01'])
-    expect(selectCases('code-cli', 'codeTools').map(({ id }) => id)).toEqual(['CODE-01'])
     expect(selectCases('notes', 'modelsAndAssistants')).toEqual([])
     expect(selectCases('notes', 'basicFeatures').map(({ id }) => id)).toEqual(['N-01'])
     expect(() => getCase('missing')).toThrow('Unknown regression case')
@@ -188,7 +140,6 @@ describe('regression execution plan', () => {
   it.each([
     ['notes', ['N-01', 'MP-11', 'MP-74', 'MP-75', 'MP-76', 'MP-77', 'MP-78', 'MP-79']],
     ['knowledge', ['K-01', 'MP-59', 'MP-60', 'MP-61', 'MP-62', 'MP-63', 'MP-64', 'MP-65', 'MP-66', 'MP-67']],
-    ['code-tools', ['CODE-01', 'CODE-03']],
     ['paintings', ['MP-91']],
     ['translation', ['T-01', 'T-02', 'MP-81', 'MP-82', 'MP-83', 'MP-85', 'MP-86']]
   ] as const)('includes existing scenarios as well as case-library scenarios in %s', (task, ids) => {
@@ -201,8 +152,6 @@ describe('regression execution plan', () => {
     ['customize-shortcuts', ['MP-109']],
     ['knowledge-smoke', ['K-01']],
     ['mini-app-pinning', ['MP-103']],
-    ['marketplace-smoke', ['MARKET-01']],
-    ['scheduled-tasks', ['MP-58']],
     ['chat-error-recovery', ['MP-17']],
     ['chat-web-tools', ['MP-10', 'MP-35']],
     ['message-token-details', ['MP-39']],
@@ -231,7 +180,7 @@ describe('regression execution plan', () => {
     const step = workflow.jobs.test.steps.find(
       (step: { name: string }) => step.name === 'Prepare Everything MCP package'
     )
-    for (const task of ['all', 'mcp-skills', 'everything-mcp', 'notes', 'notes,mcp-skills']) {
+    for (const task of ['all', 'mcp-tools', 'everything-mcp', 'notes', 'notes,mcp-tools']) {
       const outputs = resolveWorkflowTasks({ task })
       expect(runInNewContext(step.if, { needs: { resolve: { outputs } } })).toBe(task !== 'notes')
     }
@@ -275,7 +224,6 @@ it.each([
   'notes',
   'notes-smoke',
   'knowledge',
-  'code-tools',
   'native-recovery',
   'custom-provider-chat,polish-prompts,browser-recovery',
   'notes-smoke,startup-smoke,notes-smoke'

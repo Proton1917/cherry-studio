@@ -158,7 +158,7 @@ jobs:
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ github.token }}
-          claude_args: '--model ${{ vars.ANTHROPIC_MODEL }} --allowed-tools "Bash(git:*),Bash(gh release list:*),Bash(node:*),Bash(cat:*),Bash(pnpm build:builtin-knowledge),Edit,Read,Write,Glob,Grep"'
+          claude_args: '--model ${{ vars.ANTHROPIC_MODEL }} --allowed-tools "Bash(git:*),Bash(gh release list:*),Bash(node:*),Bash(cat:*),Edit,Read,Write,Glob,Grep"'
           prompt: |
             Run the prepare-release skill with exact version argument: ${{ steps.release-version.outputs.version }}
 
@@ -212,8 +212,6 @@ jobs:
         run: |
           node scripts/release/validate-prepared-release.js --target-version "$REQUESTED_VERSION"
 
-      - name: Generate product manifest
-        run: pnpm build:builtin-knowledge
 
       - name: Stage prepared release files
         uses: actions/upload-artifact@v7
@@ -223,7 +221,6 @@ jobs:
             package.json
             electron-builder.yml
             resources/cherry-studio/release-history.json
-            resources/builtin-agents/cherry-assistant/product-manifest.json
           if-no-files-found: error
           retention-days: 1
 
@@ -273,7 +270,6 @@ jobs:
           const releaseFiles = [
             'electron-builder.yml',
             'package.json',
-            'resources/builtin-agents/cherry-assistant/product-manifest.json',
             'resources/cherry-studio/release-history.json'
           ]
 
@@ -286,7 +282,7 @@ jobs:
           }
           NODE
 
-          node scripts/release/validate-prepared-release.js --target-version "$REQUESTED_VERSION" --include-generated-manifest
+          node scripts/release/validate-prepared-release.js --target-version "$REQUESTED_VERSION"
 
           node <<'NODE'
           const { execFileSync } = require('node:child_process')
@@ -296,7 +292,6 @@ jobs:
           const releaseFiles = [
             'electron-builder.yml',
             'package.json',
-            'resources/builtin-agents/cherry-assistant/product-manifest.json',
             'resources/cherry-studio/release-history.json'
           ]
           const changedFiles = execFileSync(

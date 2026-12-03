@@ -30,13 +30,6 @@ export const REGRESSION_CASES = [
     capabilities: []
   },
   {
-    id: 'MARKET-01',
-    title: 'Browse marketplace resources and open MCP management',
-    tasks: ['marketplace', 'marketplace-smoke'],
-    phase: 'basicFeatures',
-    capabilities: []
-  },
-  {
     id: 'M-02',
     capabilities: [],
     phase: 'modelsAndAssistants',
@@ -175,139 +168,20 @@ export const REGRESSION_CASES = [
     capabilities: ['npx'],
     phase: 'integrations',
     title: 'Create and use Everything MCP',
-    tasks: ['mcp-skills', 'everything-mcp']
-  },
-  {
-    id: 'A-02',
-    capabilities: ['desktopAutomation'],
-    phase: 'integrations',
-    title: 'Import a Skill from a folder and verify it works',
-    tasks: ['mcp-skills', 'skill-import']
+    tasks: ['mcp-tools', 'everything-mcp']
   },
   {
     id: 'MP-139',
     title: 'Tool settings (web search, file processing)',
-    tasks: ['mcp-skills'],
+    tasks: ['mcp-tools'],
     phase: 'integrations',
     capabilities: []
-  },
-  {
-    id: 'MP-138',
-    title: 'Trigger skills in chat',
-    tasks: ['mcp-skills'],
-    phase: 'integrations',
-    capabilities: []
-  },
-  {
-    id: 'CODE-01',
-    capabilities: ['desktopAutomation'],
-    phase: 'codeTools',
-    title: 'Launch Claude Code',
-    tasks: ['code-tools', 'code-cli']
-  },
-  {
-    id: 'CODE-03',
-    capabilities: ['desktopAutomation'],
-    phase: 'codeTools',
-    title: 'Launch OpenClaw',
-    tasks: ['code-tools', 'openclaw']
   },
   {
     id: 'MP-91',
     title: 'Prompt templates and enhancement',
     tasks: ['paintings'],
     phase: 'images',
-    capabilities: []
-  },
-  {
-    id: 'A-01',
-    capabilities: ['desktopAutomation'],
-    phase: 'agentRuntimes',
-    title: 'Complete a basic file task with the default Agent',
-    tasks: ['agents', 'agent-basic-task']
-  },
-  {
-    id: 'A-03',
-    capabilities: ['desktopAutomation'],
-    phase: 'agentRuntimes',
-    title: 'Claude Agent Runtime',
-    tasks: ['agents', 'claude-agent-runtime']
-  },
-  {
-    id: 'A-04',
-    capabilities: ['desktopAutomation'],
-    phase: 'agentRuntimes',
-    title: 'Pi Runtime',
-    tasks: ['agents', 'pi-runtime']
-  },
-  {
-    id: 'MP-144',
-    title: 'Send messages to a running Agent (steer, queue)',
-    tasks: ['agents'],
-    phase: 'agentRuntimes',
-    capabilities: ['desktopAutomation']
-  },
-  {
-    id: 'MP-19',
-    title: 'Agent side preview (files, pasted text, generated files)',
-    tasks: ['agents'],
-    phase: 'agentRuntimes',
-    capabilities: ['desktopAutomation']
-  },
-  {
-    id: 'MP-51',
-    title: 'Confirm each permission request (allow, deny)',
-    tasks: ['agents'],
-    phase: 'agentRuntimes',
-    capabilities: ['desktopAutomation']
-  },
-  {
-    id: 'MP-153',
-    title: 'Global install requires tool approval (deny, allow)',
-    tasks: ['agents'],
-    phase: 'agentRuntimes',
-    capabilities: ['desktopAutomation']
-  },
-  {
-    id: 'MP-52',
-    title: 'Sync Agent file edits with the side preview',
-    tasks: ['agents'],
-    phase: 'agentRuntimes',
-    capabilities: ['desktopAutomation']
-  },
-  {
-    id: 'MP-53',
-    title: 'Rename, switch, and delete workspaces',
-    tasks: ['agents'],
-    phase: 'agentRuntimes',
-    capabilities: []
-  },
-  {
-    id: 'MP-54',
-    title: 'Search, pin, and group Agent sessions',
-    tasks: ['agents'],
-    phase: 'agentRuntimes',
-    capabilities: []
-  },
-  {
-    id: 'MP-55',
-    title: 'Side status panel (tasks, tools, context)',
-    tasks: ['agents'],
-    phase: 'agentRuntimes',
-    capabilities: ['desktopAutomation']
-  },
-  {
-    id: 'MP-152',
-    title: 'Agent step panel ends a turn without a stale running task',
-    tasks: ['agents', 'agent-basic-task'],
-    phase: 'agentRuntimes',
-    capabilities: []
-  },
-  {
-    id: 'MP-58',
-    title: 'Scheduled tasks (create, run now, pause, history)',
-    tasks: ['scheduled-tasks'],
-    phase: 'agentRuntimes',
     capabilities: []
   },
   {

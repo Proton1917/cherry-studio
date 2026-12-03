@@ -76,7 +76,7 @@ const tasks = plan.tasks.filter(
 )
 const projects =
   values.group === 'platform' && plan.platform
-    ? ['main', 'shared', 'system-speech', 'sandbox']
+    ? ['main', 'shared', 'sandbox']
     : plan.projects.filter((project) => {
         if (!values.group || values.group === 'tests') return true
         if (values.group === 'main') return ['main', 'preload'].includes(project)
@@ -104,14 +104,10 @@ for (const task of tasks) run(checkTasks[task].args)
 if (projects.length) {
   const files =
     values.group === 'platform'
-      ? execFileSync(
-          'git',
-          ['ls-files', '-z', '--', 'src/main', 'src/shared', 'native/system-speech', 'packages/sandbox/tests'],
-          {
-            cwd: root,
-            encoding: 'utf8'
-          }
-        )
+      ? execFileSync('git', ['ls-files', '-z', '--', 'src/main', 'src/shared', 'packages/sandbox/tests'], {
+          cwd: root,
+          encoding: 'utf8'
+        })
           .split('\0')
           .filter((file) => {
             if (!/\.(test|spec)\.tsx?$/.test(file) || file.startsWith('packages/sandbox/tests/acceptance/'))

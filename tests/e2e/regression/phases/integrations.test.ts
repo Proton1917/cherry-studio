@@ -1,5 +1,4 @@
 import { writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
 
 import type { McpServerSchemas } from '@shared/data/api/schemas/mcpServers'
 import { AssistantSchema } from '@shared/data/types/assistant'
@@ -10,36 +9,13 @@ import type { IpcResult } from '@shared/ipc/errors/IpcError'
 import { caseDefinition } from '../../../../scripts/e2e/regression/cases'
 import { getSensitiveConfigValues } from '../../../../scripts/e2e/regression/config'
 import { captureMaskedScreenshot } from '../../../../scripts/e2e/regression/screenshotEvidence'
-import { chooseNativeFile } from '../../../../scripts/e2e/regression/systemAutomation'
 import type { Message } from '../../../../src/shared/data/types/message'
 import { startMockChatServer } from '../../../helpers/http/mockChatServer'
 import { expect, test } from '../fixture'
-import { builtinAssistantAgent, startNewAgentTask } from '../helpers/agents'
 import { sendChatMarker } from '../helpers/chat'
-import { ensureCustomChatProvider, selectVisibleModel } from '../helpers/models'
 import { dismissOnboarding, selectSidebarApp } from '../helpers/navigation'
-import { closeSettings, openMcpServers, openSettingsSection } from '../helpers/settings'
-import { skillChatTrigger } from '../scenarios/skillChatTrigger'
+import { closeSettings, openMcpServers } from '../helpers/settings'
 import { toolSettings } from '../scenarios/toolSettings'
-
-async function openSkillsPanel(page: Parameters<typeof selectSidebarApp>[0]): Promise<void> {
-  const direct = page.locator('[data-ui~="chat.composer"]:visible').getByRole('button', { name: 'Skills', exact: true })
-  await expect(direct).toBeVisible({ timeout: 30_000 })
-  const manageSkills = page.getByText('Manage skills', { exact: true })
-  await expect
-    .poll(
-      async () => {
-        if (await manageSkills.isVisible().catch(() => false)) return true
-        await direct.click()
-        return manageSkills
-          .waitFor({ state: 'visible', timeout: 2_000 })
-          .then(() => true)
-          .catch(() => false)
-      },
-      { timeout: 10_000 }
-    )
-    .toBe(true)
-}
 
 test(...caseDefinition('MCP-01'), async ({ app, mainWindow: page }, testInfo) => {
   await openMcpServers(page)
@@ -265,74 +241,6 @@ test(...caseDefinition('MCP-01'), async ({ app, mainWindow: page }, testInfo) =>
   }
 })
 
-test(...caseDefinition('A-02'), async ({ app, mainWindow: page }) => {
-  const providerId = await ensureCustomChatProvider(app, page)
-  await openSettingsSection(page, 'Skills')
-  if (
-    !(await page
-      .getByText('cherry-regression-fixture', { exact: true })
-      .isVisible()
-      .catch(() => false))
-  ) {
-    await page.getByRole('button', { name: 'Add Skill', exact: true }).click()
-    await page.getByText('Local import', { exact: true }).click()
-    await page.getByRole('button', { name: 'Install from directory', exact: true }).click()
-    await page.waitForTimeout(1_000)
-    chooseNativeFile(app.record.platform, app.paths, join(app.paths.fixtures, 'cherry-regression-fixture'))
-    await expect(page.getByText('cherry-regression-fixture', { exact: true })).toBeVisible({ timeout: 60_000 })
-  }
-
-  page = await app.restart('authenticated')
-  await dismissOnboarding(page)
-  await openSettingsSection(page, 'Unified Gateway')
-  const startGateway = page.getByRole('button', { name: 'Start', exact: true })
-  const stopGateway = page.getByRole('button', { name: 'Stop', exact: true })
-  await expect(startGateway.or(stopGateway)).toBeVisible()
-  if (await startGateway.isVisible()) await startGateway.click()
-  await expect(stopGateway).toBeVisible({ timeout: 30_000 })
-  await closeSettings(page)
-  const assistant = await builtinAssistantAgent(page)
-  await startNewAgentTask(page, assistant.name)
-  const agentView = page.locator('[data-ui~="agent.view"]:visible')
-  await agentView
-    .getByRole('button', { name: 'Select Model', exact: true })
-    .or(agentView.locator('button:has(span[title*=" | "])'))
-    .first()
-    .click()
-  await selectVisibleModel(page, app.config.customProvider.chatModel, providerId)
-  await openSkillsPanel(page)
-  await page.getByText('Manage skills', { exact: true }).click()
-  const skillSwitch = page.getByRole('switch', { name: 'cherry-regression-fixture', exact: true })
-  if ((await skillSwitch.getAttribute('aria-checked')) !== 'true') await skillSwitch.click()
-  await page.getByRole('button', { name: 'Close', exact: true }).click()
-
-  const composer = page.locator('[data-ui~="chat.composer"]:visible [contenteditable="true"]').first()
-  await composer.fill('')
-  await openSkillsPanel(page)
-  await composer.pressSequentially('cherry-regression-fixture')
-  await page.getByTestId('quick-panel').getByText('cherry-regression-fixture', { exact: true }).click()
-  await expect(composer.locator('[data-composer-token-kind="skill"]')).toHaveCount(1)
-  await composer.press('End')
-  await composer.pressSequentially(
-    ' Using the selected local skill reference, quote the Validation label field from its fixture catalog.'
-  )
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
-  const response = agentView
-    .locator('[data-ui~="chat.message"]')
-    .filter({ has: page.locator('.message-assistant') })
-    .last()
-  const answer = response
-    .getByText('SKILL_IMPORT_PASS')
-    .and(response.locator(':not([data-ui~="part:message-reasoning"] *)'))
-    .last()
-  await expect(answer).toBeVisible({ timeout: 5 * 60_000 })
-  await expect(response.getByTestId('completed-process-trigger')).toBeVisible()
-})
-
 test(...caseDefinition('MP-139'), async ({ app, mainWindow: page }, testInfo) => {
   await toolSettings(app, page, testInfo)
-})
-
-test(...caseDefinition('MP-138'), async ({ app, mainWindow: page }, testInfo) => {
-  await skillChatTrigger(app, page, testInfo)
 })

@@ -6,7 +6,6 @@ const path = require('path')
 const { parse } = require('yaml')
 
 const { ensureLinuxNativeArtifact } = require('../linux-native/download')
-const { buildSelectionPanel } = require('../../native/selection-panel/build')
 const { buildExternalApp } = require('../../native/external-app/build.cjs')
 
 // if you want to add new prebuild binaries packages with different architectures, you can add them here
@@ -181,36 +180,11 @@ const assertPrebuiltPackages = (platform, arch) => {
 exports.assertPrebuiltPackages = assertPrebuiltPackages
 exports.keepPackages = keepPackages
 
-function prepareSystemSpeechHelper(
-  context,
-  buildNativeHelper = require('../../native/system-speech/scripts/build-native.cjs').buildNativeHelper
-) {
-  const platform = platformToArch[context.packager.platform.name]
-  const arch = Arch[context.arch]
-  if (platform === 'darwin') {
-    buildNativeHelper(arch, platform)
-  } else if (platform === 'win32') {
-    const config = context.packager.config.win
-    const destination = 'system-speech/cherry-system-speech.exe'
-    const resources = (config.extraResources ?? []).filter((resource) => resource.to !== destination)
-    if (arch === 'x64') {
-      buildNativeHelper(arch, platform)
-      resources.push({
-        from: 'native/system-speech/dist/native/win32-x64/cherry-system-speech.exe',
-        to: destination
-      })
-    }
-    config.extraResources = resources
-  }
-}
-exports.prepareSystemSpeechHelper = prepareSystemSpeechHelper
-
 const getNativeModuleFilters = (platform, arch) => {
   const keptPackages = keepPackages(platform, arch)
   return [
     ...packages.filter((name) => !keptPackages.includes(name)).map((name) => `!**/node_modules/${name}/**`),
-    `!**/node_modules/better-sqlite3/prebuilds/!(${platform}-${arch}.node)`,
-    `!**/node_modules/selection-hook/prebuilds/!(${platform}-${arch})/**`
+    `!**/node_modules/better-sqlite3/prebuilds/!(${platform}-${arch}.node)`
   ]
 }
 exports.getNativeModuleFilters = getNativeModuleFilters
@@ -220,10 +194,7 @@ exports.default = async function (context) {
   const platformName = context.packager.platform.name
   const platform = platformToArch[platformName]
 
-  prepareSystemSpeechHelper(context)
-
   await prepareNativeModulesForElectron(context)
-  buildSelectionPanel({ platform, arch })
   buildExternalApp({ platform, arch, packaging: true })
   assertPrebuiltPackages(platform, arch)
 

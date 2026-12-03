@@ -1,32 +1,5 @@
 import { execFileSync } from 'node:child_process'
 
-const acpAdapters = [
-  'amp',
-  'antigravity',
-  'cline',
-  'codebuddy',
-  'copilot',
-  'deepseek-harness',
-  'factory',
-  'glm',
-  'goose',
-  'grok',
-  'hermes',
-  'kimi',
-  'kiro',
-  'minimax',
-  'omp',
-  'openclaw',
-  'opencode',
-  'poolside',
-  'qoder',
-  'qwen',
-  'snow',
-  'trae',
-  'vibe',
-  'zcode'
-].map((name) => 'agent-runtime-' + name + '-acp')
-
 export const testProjects = [
   'main',
   'preload',
@@ -38,19 +11,10 @@ export const testProjects = [
   'provider-registry',
   'web-search',
   'scripts',
-  'agent-behavior',
   'agent-runtime',
-  'agent-runtime-pi',
-  'agent-runtime-pi-acp',
-  'agent-runtime-pi-durable',
-  'agent-runtime-acp',
-  'agent-runtime-codex',
-  'agent-runtime-cursor',
-  'agent-runtime-claude-code',
   'ai-sdk-provider',
   'remote-protocol',
   'remote-transport',
-  'system-speech',
   'sandbox'
 ]
 
@@ -58,7 +22,6 @@ export const checkTasks = {
   format: { group: 'repository', args: ['format:check'] },
   docs: { group: 'repository', args: ['docs:check'] },
   skills: { group: 'repository', args: ['skills:check'] },
-  knowledge: { group: 'repository', args: ['build:builtin-knowledge:check'] },
   migrations: { group: 'repository', args: ['db:migrations:check'] },
   theme: { group: 'repository', args: ['--filter', '@cherrystudio/ui', 'theme:check'] },
   lint: { group: 'lint', args: ['lint'] },
@@ -67,39 +30,9 @@ export const checkTasks = {
   'types-web': { group: 'types', args: ['typecheck:web'] },
   'types-aicore': { group: 'types', args: ['--filter', '@cherrystudio/ai-core', 'typecheck'] },
   'types-e2e': { group: 'types', args: ['typecheck:e2e'] },
-  'types-agent-runtime-pi': { group: 'types', args: ['--filter', '@cherrystudio/agent-runtime-pi', 'typecheck'] },
-  'types-agent-runtime-codex': { group: 'types', args: ['--filter', '@cherrystudio/agent-runtime-codex', 'typecheck'] },
-  'types-agent-runtime-cursor': {
-    group: 'types',
-    args: ['--filter', '@cherrystudio/agent-runtime-cursor', 'typecheck']
-  },
-  ...Object.fromEntries(
-    acpAdapters.map((name) => [
-      'types-' + name,
-      {
-        group: 'types',
-        args: ['--filter', '@cherrystudio/' + name, 'typecheck']
-      }
-    ])
-  ),
-  'types-agent-runtime-pi-acp': {
-    group: 'types',
-    args: ['--filter', '@cherrystudio/agent-runtime-pi-acp', 'typecheck']
-  },
-  'types-agent-runtime-pi-durable': {
-    group: 'types',
-    args: ['--filter', '@cherrystudio/agent-runtime-pi-durable', 'typecheck']
-  },
-  'types-agent-runtime-acp': { group: 'types', args: ['--filter', '@cherrystudio/agent-runtime-acp', 'typecheck'] },
   'types-agent-runtime': { group: 'types', args: ['--filter', '@cherrystudio/agent-runtime', 'typecheck'] },
-  'types-agent-runtime-claude-code': {
-    group: 'types',
-    args: ['--filter', '@cherrystudio/agent-runtime-claude-code', 'typecheck']
-  },
-  'types-agent-behavior': { group: 'types', args: ['--filter', '@cherrystudio/agent-behavior', 'typecheck'] },
   'types-remote-protocol': { group: 'types', args: ['--filter', '@cherrystudio/remote-protocol', 'typecheck'] },
   'types-remote-transport': { group: 'types', args: ['--filter', '@cherrystudio/remote-transport', 'typecheck'] },
-  'types-system-speech': { group: 'types', args: ['--filter', '@cherrystudio/system-speech', 'typecheck'] },
   'types-web-search': { group: 'types', args: ['--filter', '@cherrystudio/web-search', 'typecheck'] },
   'types-file-preview': { group: 'types', args: ['--filter', '@cherrystudio/file-preview', 'typecheck'] },
   'i18n-catalog': { group: 'i18n', args: ['i18n:check'] },
@@ -112,25 +45,7 @@ const consumers = {
   renderer: ['renderer'],
   shared: testProjects,
   aiCore: ['aiCore', 'main', 'preload', 'renderer'],
-  'agent-behavior': ['agent-behavior', 'agent-runtime-pi', 'main'],
-  'agent-runtime': [
-    'agent-runtime',
-    'agent-behavior',
-    'agent-runtime-pi',
-    'agent-runtime-pi-acp',
-    'agent-runtime-pi-durable',
-    'agent-runtime-acp',
-    'agent-runtime-claude-code',
-    'main'
-  ],
-  'agent-runtime-pi': ['agent-runtime-pi', 'main'],
-  'agent-runtime-pi-durable': ['agent-runtime-pi-durable'],
-  'agent-runtime-acp': ['agent-runtime-acp', 'agent-runtime-pi-acp', 'main'],
-  'agent-runtime-pi-acp': ['agent-runtime-pi-acp', 'main'],
-  ...Object.fromEntries(acpAdapters.map((name) => [name, ['main', 'renderer', 'shared']])),
-  'agent-runtime-codex': ['agent-runtime-codex', 'shared', 'renderer', 'main'],
-  'agent-runtime-cursor': ['agent-runtime-cursor', 'main'],
-  'agent-runtime-claude-code': ['agent-runtime-claude-code'],
+  'agent-runtime': ['agent-runtime', 'main'],
   'ai-sdk-provider': ['ai-sdk-provider', 'aiCore', 'main', 'preload', 'renderer'],
   ui: ['ui', 'file-preview', 'renderer'],
   'file-preview': ['file-preview', 'renderer'],
@@ -139,7 +54,6 @@ const consumers = {
   'extension-table-plus': ['renderer'],
   'remote-protocol': ['remote-protocol', 'remote-transport', 'shared', 'scripts', 'main', 'preload', 'renderer'],
   'remote-transport': ['remote-transport', 'main', 'preload', 'renderer'],
-  'system-speech': ['system-speech', 'main', 'preload'],
   sandbox: ['sandbox', 'main', 'preload'],
   scripts: ['scripts']
 }
@@ -184,7 +98,6 @@ function scopeFor(file) {
   if (file.startsWith('scripts/')) return 'scripts'
   const process = /^src\/(main|renderer|shared)\//.exec(file)?.[1]
   if (process) return process
-  if (file.startsWith('native/system-speech/')) return 'system-speech'
   const pkg = /^packages\/([^/]+)\//.exec(file)?.[1]
   return pkg && consumers[pkg] ? pkg : 'all'
 }
@@ -221,7 +134,6 @@ export function createPlan(files, fullReason) {
       add('types-e2e', file)
       continue
     }
-    add('knowledge', file)
     if (file.startsWith('src/renderer/') && /\.(?:tsx?|css)$/.test(file)) add('theme', file)
     const affected = scope === 'preload' ? ['main', 'preload', 'renderer'] : consumers[scope]
     if (affected.includes('main') && !/^packages\/(?:aiCore|ai-sdk-provider|web-search)\/src\/.*\.tsx?$/.test(file))
@@ -231,22 +143,10 @@ export function createPlan(files, fullReason) {
       add('types-node', file)
     if (affected.includes('renderer')) add('types-web', file)
     if (affected.includes('aiCore')) add('types-aicore', file)
-    if (affected.includes('agent-behavior')) add('types-agent-behavior', file)
-    if (affected.includes('agent-runtime-pi')) add('types-agent-runtime-pi', file)
-    if (affected.includes('agent-runtime-pi-durable')) add('types-agent-runtime-pi-durable', file)
-    if (affected.includes('agent-runtime-claude-code')) add('types-agent-runtime-claude-code', file)
-    if (scope === 'agent-runtime-codex') add('types-agent-runtime-codex', file)
-    if (scope === 'agent-runtime-cursor') add('types-agent-runtime-cursor', file)
-    for (const adapter of acpAdapters) {
-      if (scope === adapter || affected.includes('agent-runtime-acp')) add('types-' + adapter, file)
-    }
-    if (affected.includes('agent-runtime-pi-acp')) add('types-agent-runtime-pi-acp', file)
-    if (affected.includes('agent-runtime-acp')) add('types-agent-runtime-acp', file)
     if (affected.includes('agent-runtime')) add('types-agent-runtime', file)
     if (affected.includes('remote-protocol')) add('types-remote-protocol', file)
     if (affected.includes('remote-transport')) add('types-remote-transport', file)
     if (affected.includes('sandbox')) add('types-sandbox', file)
-    if (affected.includes('system-speech')) add('types-system-speech', file)
     if (affected.includes('web-search')) add('types-web-search', file)
     if (affected.includes('file-preview')) add('types-file-preview', file)
     if (scope === 'main' || scope === 'shared') add('migrations', file)

@@ -41,8 +41,8 @@ describe('combined regression tasks', () => {
   })
 
   it('prepares Everything when it is part of a combined selection', () => {
-    expect(resolveWorkflowTasks({ suite: 'regression', task: 'chat-core,mcp-skills' })).toEqual({
-      task: 'chat-core,mcp-skills',
+    expect(resolveWorkflowTasks({ suite: 'regression', task: 'chat-core,mcp-tools' })).toEqual({
+      task: 'chat-core,mcp-tools',
       regression: 'true',
       prepare_mcp: 'true',
       smoke: 'none'

@@ -272,44 +272,6 @@ jobs:
           sleep 1
           kill -0 "$(cat "$RUN_DIR/state/ci-native-permissions.pid")"
 
-      - &cache-code-tools
-        name: Cache code tool downloads
-        uses: actions/cache@v6
-        with:
-          path: ${{ runner.temp }}/cherry-code-tools-npm/_cacache
-          key: cherry-code-tools-v1-${{ runner.os }}-${{ runner.arch }}-node-${{ env.NODE_VERSION }}-${{ hashFiles('.github/workflows/e2e-regression-test.yml') }}
-
-      - &install-code-tools
-        name: Install code tools under test
-        shell: bash
-        env:
-          npm_config_cache: ${{ runner.temp }}/cherry-code-tools-npm
-        run: |
-          npm install --global @anthropic-ai/claude-code@2.1.325 @openai/codex@0.169.0 openclaw@2026.11.3
-          claude --version
-          codex --version
-          openclaw --version
-
-      - name: Verify OpenClaw on the Windows system PATH
-        if: matrix.platform == 'windows' && (needs.resolve.outputs.task == 'all' || contains(format(',{0},', needs.resolve.outputs.task), ',code-tools,') || contains(format(',{0},', needs.resolve.outputs.task), ',openclaw,'))
-        shell: pwsh
-        run: |
-          # Cherry Studio refreshes the Windows PATH from the registry before launching system CLIs.
-          $nodeDirectory = Split-Path -Parent (Get-Command node.exe -ErrorAction Stop).Source
-          $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
-          [Environment]::SetEnvironmentVariable('Path', "$nodeDirectory;$machinePath", 'Machine')
-          $env:Path = [Environment]::ExpandEnvironmentVariables((@(
-            [Environment]::GetEnvironmentVariable('Path', 'Machine')
-            [Environment]::GetEnvironmentVariable('Path', 'User')
-          ) -join ';'))
-          $actual = & node.exe -p process.versions.node
-          if ($LASTEXITCODE -ne 0 -or $actual -ne $env:NODE_VERSION) {
-            throw "OpenClaw's system PATH resolved Node.js $actual instead of $env:NODE_VERSION."
-          }
-          Write-Host "OpenClaw system PATH resolves Node.js $actual"
-          & openclaw.cmd config schema | Out-Null
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
       - name: Prepare Everything MCP package
         if: needs.resolve.outputs.prepare_mcp == 'true'
         shell: bash
@@ -475,14 +437,6 @@ jobs:
           --run-dir "$RUN_DIR"
           --phase integrations
 
-      - name: Phase - Code Tools
-        if: "!cancelled() && steps.launch.outcome == 'success'"
-        timeout-minutes: 25
-        shell: bash
-        run: >-
-          pnpm exec tsx scripts/e2e/regression/cli.ts run-phase
-          --run-dir "$RUN_DIR"
-          --phase codeTools
 
       - name: Phase - Images
         if: "!cancelled() && steps.launch.outcome == 'success'"
@@ -493,14 +447,6 @@ jobs:
           --run-dir "$RUN_DIR"
           --phase images
 
-      - name: Phase - Agent Runtimes
-        if: "!cancelled() && steps.launch.outcome == 'success'"
-        timeout-minutes: 25
-        shell: bash
-        run: >-
-          pnpm exec tsx scripts/e2e/regression/cli.ts run-phase
-          --run-dir "$RUN_DIR"
-          --phase agentRuntimes
 
       - name: Phase - Topics
         if: "!cancelled() && steps.launch.outcome == 'success'"
@@ -726,9 +672,7 @@ jobs:
 
       - *define-run-dir
 
-      - *cache-code-tools
 
-      - *install-code-tools
 
       - *suppress-browser-first-run
 
