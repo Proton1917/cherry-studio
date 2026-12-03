@@ -15,8 +15,6 @@ import type { ComputerUseTask } from '@main/services/ComputerUseService'
 import { buildAgentSessionTopicId } from '@shared/ai/agentSessionTopic'
 import type { ComputerUseApp } from '@shared/ipc/schemas/computerUse'
 
-import browserDocumentation from '../../../../resources/skills/cherry-browser/references/api.md?raw'
-import computerDocumentation from '../../../../resources/skills/cherry-computer/references/api.md?raw'
 import { AutomationOutput } from './AutomationOutput'
 import { automationBootstrap } from './bootstrap'
 import { ComputerAutomationSession } from './ComputerAutomationSession'
@@ -27,7 +25,9 @@ import type {
   AutomationKernelContract,
   AutomationOwner
 } from './contracts'
-import replDocumentation from './skills/repl.md?raw'
+import browserDocumentation from './docs/browser.md?raw'
+import computerDocumentation from './docs/computer.md?raw'
+import replDocumentation from './docs/repl.md?raw'
 
 const logger = loggerService.withContext('AutomationReplService')
 const definition = defineUtilityProcess<AutomationKernelContract>({

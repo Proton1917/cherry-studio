@@ -19,9 +19,9 @@ import {
   proxyApplied,
   tlsHandshake
 } from './checks/network'
-import { accessibilityPermission, screenCapturePermission } from './checks/permission'
+import { screenCapturePermission } from './checks/permission'
 import { cherryAccount, providerApiKey, providerModel } from './checks/provider'
-import { claudeLogin, managedTools } from './checks/runtime'
+import { managedTools } from './checks/runtime'
 import { diagnosticDataSize, diskSpace, userDataLocation } from './checks/storage'
 import type { DoctorCheckRegistry } from './types'
 
@@ -35,7 +35,6 @@ export const doctorCheckRegistry: DoctorCheckRegistry = {
   'install-native-modules': installNativeModules,
   'install-provider-registry-readable': providerRegistryReadable,
   'permission-screen-capture': screenCapturePermission,
-  'permission-accessibility': accessibilityPermission,
   'storage-userdata-location': userDataLocation,
   'storage-disk-space': diskSpace,
   'storage-diagnostic-data-size': diagnosticDataSize,
@@ -56,6 +55,5 @@ export const doctorCheckRegistry: DoctorCheckRegistry = {
   'mcp-servers-connected': mcpServersConnected,
   'mcp-launch-commands': mcpLaunchCommands,
   'runtime-managed-tools': managedTools,
-  'runtime-claude-login': claudeLogin,
   'logs-recent-findings': recentLogFindings
 }

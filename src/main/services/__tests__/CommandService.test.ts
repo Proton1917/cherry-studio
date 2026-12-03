@@ -108,14 +108,6 @@ describe('CommandService', () => {
     expect(quickAssistantServiceMock.toggleQuickAssistant).not.toHaveBeenCalled()
   })
 
-  it('executes enabled feature commands', () => {
-    MockMainPreferenceServiceUtils.setPreferenceValue('feature.selection.enabled', true)
-
-    service.execute('selection.capture_text')
-
-    expect(selectionServiceMock.processSelectTextByShortcut).toHaveBeenCalledTimes(1)
-  })
-
   it('gates screenshot.capture on the feature preference through the command context', () => {
     // The built-in handler lands with the overlay service; the gate under test is the context key.
     service.registerHandler('screenshot.capture', vi.fn())

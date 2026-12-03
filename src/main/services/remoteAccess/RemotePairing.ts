@@ -54,6 +54,8 @@ export class RemotePairing {
       !timingSafeEqual(secret, expected)
     )
       throw new RemoteRpcError('FORBIDDEN', 'Invitation is invalid or expired')
+    const capabilities = input.capabilities.filter((domain) => domain === 'configuration')
+    if (!capabilities.length) throw new RemoteRpcError('FORBIDDEN', 'Configuration sharing was not requested')
     if (this.claim) {
       const claim = this.claim
       if (
@@ -61,8 +63,7 @@ export class RemotePairing {
         claim.peerIdentity !== peerIdentity ||
         claim.deviceName !== input.deviceName ||
         claim.platform !== input.platform ||
-        claim.capabilities.length !== input.capabilities.length ||
-        claim.capabilities.some((capability) => !input.capabilities.includes(capability))
+        claim.capabilities.length !== capabilities.length
       )
         throw new RemoteRpcError('CONFLICT', 'Invitation already claimed')
       return { claimId: claim.claimId, verificationCode: claim.verificationCode, expiresAt: claim.expiresAt }
@@ -72,7 +73,7 @@ export class RemotePairing {
       peerIdentity,
       deviceName: input.deviceName,
       platform: input.platform,
-      capabilities: [...input.capabilities],
+      capabilities,
       verificationCode: String(randomInt(1_000_000)).padStart(6, '0'),
       expiresAt: new Date(invitation.expiresAt).toISOString(),
       status: 'pending'

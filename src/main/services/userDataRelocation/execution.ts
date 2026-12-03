@@ -12,7 +12,6 @@ import { bootConfigService } from '@main/data/bootConfig'
 import { isPathInside } from '@main/utils/file'
 import type { RelocationProgress } from '@shared/types/userDataRelocation'
 
-import { retargetSkillExports } from './skillExports'
 import type { FailedRelocation, PendingRelocation, RelocationState } from './types'
 import {
   assertEffectiveSeparation,
@@ -239,7 +238,6 @@ async function executeRelocation(
   const dataResetMarkerBasename = path.basename(application.getPath('feature.data_reset.marker_file'))
   let asideCreated = false
   let promoted = false
-  let restoreSkillExports: (() => Promise<void>) | undefined
 
   try {
     // The source scan can take minutes. Revalidate immediately before claiming
@@ -350,15 +348,8 @@ async function executeRelocation(
     promoted = true
     await fsp.rm(path.join(workPath, RELOCATION_OWNER_MARKER), { force: true })
     await fsp.rmdir(workPath)
-    restoreSkillExports = await retargetSkillExports(pending.from, pending.to)
     commit()
   } catch (error) {
-    try {
-      if (restoreSkillExports) await restoreSkillExports()
-      else if (promoted) await retargetSkillExports(pending.to, pending.from)
-    } catch (recoveryError) {
-      throw new AggregateError([error, recoveryError], 'Failed to roll back relocated skill exports')
-    }
     const rollbackError = await rollbackCopy({
       target: pending.to,
       workPath,
@@ -443,7 +434,6 @@ async function recoverInterruptedCopy(pending: PendingRelocation | FailedRelocat
   })
   if (hasWork) await removeOwnedRelocationTree(workPath, pending.taskId)
   if (targetOwned) {
-    await retargetSkillExports(pending.to, pending.from)
     await fsp.rm(target, { recursive: true, force: true })
   }
 

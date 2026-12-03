@@ -1,13 +1,8 @@
 import { APICallError, RetryError } from 'ai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { AgentSessionForkSourceError } from '@data/services/AgentSessionForkService'
-import { temporaryChatService } from '@data/services/TemporaryChatService'
-import { AgentSessionArchiveBusyError } from '@main/ai/agents/AgentLifecycleService'
-import { AgentSessionForkError } from '@main/ai/runtime/fork/checkpoint'
 import { AiStreamAdmissionError } from '@main/ai/streamManager'
 import { aiStreamAdmissionReasons } from '@shared/ai/transport'
-import { DataApiErrorFactory } from '@shared/data/api/errors'
 import { aiErrorCodes } from '@shared/ipc/errors/ai'
 import { IpcError } from '@shared/ipc/errors/IpcError'
 
@@ -164,145 +159,6 @@ beforeEach(() => {
 const ctx = { senderId: 'w1' }
 
 describe('aiHandlers', () => {
-  it('forwards a native fork request with only the source session and checkpoint message', async () => {
-    agentSessionRuntimeService.forkSession.mockResolvedValue('child')
-    await expect(
-      aiHandlers['ai.agent.session.fork'](
-        {
-          sourceSessionId: 'source',
-          messageId: 'selected'
-        },
-        ctx
-      )
-    ).resolves.toEqual({ sessionId: 'child' })
-    expect(agentSessionRuntimeService.forkSession).toHaveBeenCalledWith('source', 'selected')
-  })
-
-  it.each([
-    [new AgentSessionForkError('history_changed'), 'history_changed'],
-    [new AgentSessionForkError('cancelled'), 'cancelled'],
-    [new AgentSessionForkSourceError('source_missing'), 'source_missing'],
-    [new AgentSessionForkSourceError('source_changed'), 'source_changed'],
-    [new AgentSessionForkError('unrecognized SDK failure'), 'operation_failed'],
-    [new Error('history_missing'), 'operation_failed']
-  ])('serializes fork failures by domain type, not their message: %s', async (error, reason) => {
-    agentSessionRuntimeService.forkSession.mockRejectedValue(error)
-    const result = aiHandlers['ai.agent.session.fork'](
-      {
-        sourceSessionId: 'source',
-        messageId: 'selected'
-      },
-      ctx
-    )
-    await expect(result).rejects.toBeInstanceOf(IpcError)
-    await expect(result).rejects.toMatchObject({
-      code: aiErrorCodes.AI_AGENT_SESSION_FORK_FAILED,
-      data: { reason }
-    })
-  })
-
-  it('delegates mixed-effect Session deletion to the delivery owner', async () => {
-    agentLifecycleService.archiveSessions.mockResolvedValue({
-      deletedIds: ['session-1'],
-      deferredWorkspacePaths: ['/data/feature.agents.system_workspaces/session-1']
-    })
-
-    await expect(aiHandlers['ai.agent.session.delete']({ sessionIds: ['session-1'] }, ctx)).resolves.toEqual({
-      deletedIds: ['session-1']
-    })
-    expect(agentLifecycleService.archiveSessions).toHaveBeenCalledWith(['session-1'])
-  })
-
-  it('projects internal cleanup details out of permanent Session deletion', async () => {
-    agentLifecycleService.deleteActiveSessionsPermanently.mockResolvedValue({
-      deletedIds: ['session-1'],
-      deferredWorkspacePaths: ['/data/feature.agents.system_workspaces/session-1']
-    })
-
-    await expect(
-      aiHandlers['ai.agent.session.delete_permanently']({ sessionIds: ['session-1'] }, ctx)
-    ).resolves.toEqual({ deletedIds: ['session-1'] })
-    expect(agentLifecycleService.deleteActiveSessionsPermanently).toHaveBeenCalledWith(['session-1'])
-  })
-
-  it('delegates Session restoration to the delivery owner', async () => {
-    const restored = { id: 'session-1' }
-    agentLifecycleService.restoreSession.mockResolvedValue(restored)
-
-    await expect(aiHandlers['ai.agent.session.restore']({ sessionId: 'session-1' }, ctx)).resolves.toBe(restored)
-    expect(agentLifecycleService.restoreSession).toHaveBeenCalledWith('session-1')
-  })
-
-  it('preserves a branchable error when Session restoration loses the lifecycle race', async () => {
-    agentLifecycleService.restoreSession.mockRejectedValue(DataApiErrorFactory.notFound('Session', 'session-1'))
-
-    await expect(aiHandlers['ai.agent.session.restore']({ sessionId: 'session-1' }, ctx)).rejects.toMatchObject({
-      code: aiErrorCodes.AI_AGENT_SESSION_NOT_FOUND
-    })
-  })
-
-  it('projects strict output fields on Agent deletion routes', async () => {
-    agentLifecycleService.archiveAgent.mockResolvedValue({
-      deleted: true,
-      deletedSessionIds: ['session-1'],
-      deferredWorkspacePaths: ['/data/feature.agents.system_workspaces/session-1']
-    })
-
-    await expect(aiHandlers['ai.agent.delete']({ agentId: 'agent-1', deleteSessions: true }, ctx)).resolves.toEqual({
-      deleted: true,
-      deletedSessionIds: ['session-1']
-    })
-    expect(agentLifecycleService.archiveAgent).toHaveBeenCalledWith('agent-1', { archiveSessions: true })
-
-    agentLifecycleService.deleteActiveAgentPermanently.mockResolvedValue({
-      deleted: true,
-      deletedSessionIds: ['session-1'],
-      deferredWorkspacePaths: ['/data/feature.agents.system_workspaces/session-1']
-    })
-    await expect(
-      aiHandlers['ai.agent.delete_permanently']({ agentId: 'agent-1', deleteSessions: true }, ctx)
-    ).resolves.toEqual({
-      deleted: true,
-      deletedSessionIds: ['session-1']
-    })
-    expect(agentLifecycleService.deleteActiveAgentPermanently).toHaveBeenCalledWith('agent-1', true)
-  })
-
-  it('delegates mixed-effect Agent Session deletion to the delivery owner', async () => {
-    agentLifecycleService.archiveAgentSessions.mockResolvedValue({ deletedIds: ['session-1'] })
-
-    await expect(aiHandlers['ai.agent.sessions.delete']({ agentId: 'agent-1' }, ctx)).resolves.toEqual({
-      deletedIds: ['session-1']
-    })
-    expect(agentLifecycleService.archiveAgentSessions).toHaveBeenCalledWith('agent-1')
-  })
-
-  it('delegates mixed-effect workspace deletion to the delivery owner', async () => {
-    agentLifecycleService.deleteWorkspace.mockResolvedValue({ deletedIds: ['session-1'] })
-
-    await expect(aiHandlers['ai.agent.workspace.delete']({ workspaceId: 'workspace-1' }, ctx)).resolves.toEqual({
-      deletedIds: ['session-1']
-    })
-    expect(agentLifecycleService.deleteWorkspace).toHaveBeenCalledWith('workspace-1')
-  })
-
-  it('reports a missing workspace as a branchable Assistant-session error', async () => {
-    createBuiltinAssistantSession.mockImplementation(() => {
-      throw DataApiErrorFactory.notFound('Workspace', 'gone')
-    })
-
-    await expect(
-      aiHandlers['ai.agent.assistant_session.create']({ workspace: { type: 'user', workspaceId: 'gone' } }, ctx)
-    ).rejects.toMatchObject({ code: aiErrorCodes.AI_AGENT_WORKSPACE_NOT_FOUND })
-  })
-
-  it('delegates Skill-session creation with the selected Skill and returns its id', async () => {
-    const result = await aiHandlers['ai.agent.skill_session.create']({ skillId: 'skill-1' }, ctx)
-
-    expect(createBuiltinSkillSession).toHaveBeenCalledExactlyOnceWith('skill-1')
-    expect(result).toEqual({ sessionId: 'skill-session' })
-  })
-
   it('generate_text forwards the request and returns the AiService result', async () => {
     const request = { uniqueModelId: 'openai::gpt-4o', system: 'sys', prompt: 'hi' } as const
     const out = { text: 'hello', usage: { inputTokens: 1, outputTokens: 2 } }
@@ -475,67 +331,13 @@ describe('aiHandlers', () => {
 })
 
 describe('aiHandlers — streaming', () => {
-  it('reports an unsupported edit checkpoint as an edit failure while preserving other fork failures', async () => {
-    const input = {
-      sessionId: 'session-1',
-      target: { messageId: 'user-1', version: 'version-1' },
-      userMessageParts: [{ type: 'text', text: 'Replacement' }]
-    } as never
-
-    aiStreamManager.dispatchCommand.mockRejectedValueOnce(new AgentSessionForkError('unsupported_checkpoint'))
-    await expect(aiHandlers['ai.agent.session.edit_resend'](input, ctx)).rejects.toMatchObject({
-      code: aiErrorCodes.AI_AGENT_SESSION_EDIT_FAILED,
-      data: { reason: 'checkpoint_unsupported' }
-    })
-
-    aiStreamManager.dispatchCommand.mockRejectedValueOnce(new AgentSessionForkError('workspace_changed'))
-    await expect(aiHandlers['ai.agent.session.edit_resend'](input, ctx)).rejects.toMatchObject({
-      code: aiErrorCodes.AI_AGENT_SESSION_FORK_FAILED,
-      data: { reason: 'workspace_changed' }
-    })
+  it.each(['ai.stream.open'] as const)('%s rejects input from an unmanaged sender window', async (route) => {
+    windowManager.getWindow.mockReturnValue(undefined)
+    await expect(
+      aiHandlers[route]({ topicId: 't', sessionId: 'session-1' } as never, { senderId: null })
+    ).rejects.toThrow('requires a managed window')
+    expect(aiStreamManager.dispatchCommand).not.toHaveBeenCalled()
   })
-
-  it.each([
-    {
-      route: 'ai.stream.open',
-      input: { trigger: 'submit-message', topicId: 't', userMessageParts: [] },
-      command: { trigger: 'submit-message', topicId: 't', userMessageParts: [] }
-    },
-    {
-      route: 'ai.agent.session.edit_resend',
-      input: {
-        sessionId: 'session-1',
-        target: { messageId: 'user-1', version: 'version-1' },
-        userMessageParts: [{ type: 'text', text: 'Replacement' }]
-      },
-      command: {
-        trigger: 'edit-agent-message',
-        topicId: 'agent-session:session-1',
-        editTarget: { messageId: 'user-1', version: 'version-1' },
-        userMessageParts: [{ type: 'text', text: 'Replacement' }]
-      }
-    }
-  ] as const)('$route binds interaction requests to the managed sender window', async ({ route, input, command }) => {
-    aiStreamManager.dispatchCommand.mockResolvedValue({ mode: 'started' })
-
-    const result = await aiHandlers[route](input as never, { senderId: 'w1' })
-
-    expect(aiStreamManager.dispatchCommand.mock.calls.map(([request]) => request)).toEqual([
-      { ...command, interactionWindowId: 'w1' }
-    ])
-    expect(result).toEqual({ mode: 'started' })
-  })
-
-  it.each(['ai.stream.open', 'ai.agent.session.edit_resend'] as const)(
-    '%s rejects input from an unmanaged sender window',
-    async (route) => {
-      windowManager.getWindow.mockReturnValue(undefined)
-      await expect(
-        aiHandlers[route]({ topicId: 't', sessionId: 'session-1' } as never, { senderId: null })
-      ).rejects.toThrow('requires a managed window')
-      expect(aiStreamManager.dispatchCommand).not.toHaveBeenCalled()
-    }
-  )
 
   it('stream_open exposes a branchable admission reason without leaking a hardcoded message', async () => {
     aiStreamManager.dispatchCommand.mockRejectedValue(
@@ -620,23 +422,6 @@ describe('aiHandlers — streaming', () => {
       'assistant-1'
     )
     expect(agentSessionMessageService.getSessionMessage).not.toHaveBeenCalled()
-    expect(result).toEqual({ status: 'ready', purpose: 'full', output })
-  })
-
-  it('get_tool_result falls back to the stored agent-session message', async () => {
-    const output = { content: 'large stored output' }
-    aiStreamManager.getDeferredToolOutput.mockReturnValue({ found: false })
-    agentSessionMessageService.getSessionToolOutput.mockImplementation((sessionId, messageId, toolCallId) =>
-      sessionId === 'session-1' && messageId === 'assistant-1' && toolCallId === 'call-1'
-        ? { found: true, output }
-        : { found: false }
-    )
-
-    const result = await aiHandlers['ai.tool.get_result'](
-      { topicId: 'agent-session:session-1', messageId: 'assistant-1', toolCallId: 'call-1', purpose: 'full' },
-      { senderId: null }
-    )
-
     expect(result).toEqual({ status: 'ready', purpose: 'full', output })
   })
 
@@ -825,44 +610,7 @@ describe('aiHandlers — streaming', () => {
   })
 })
 
-describe('aiHandlers — agent sessions & tasks', () => {
-  it('delegates Agent creation to the owning operation', async () => {
-    const request = {
-      type: 'claude-code' as const,
-      name: 'Test',
-      model: 'anthropic::claude-sonnet' as const
-    }
-    const agent = { id: 'agent-1', ...request }
-    createAgent.mockResolvedValue(agent)
-
-    await expect(aiHandlers['ai.agent.create'](request, ctx)).resolves.toBe(agent)
-    expect(createAgent).toHaveBeenCalledWith(request, ctx)
-  })
-
-  // Relative paths reported by a session's tools are resolved against that session's workspace,
-  // and only main knows it — the renderer sends the path text verbatim.
-  it('open_path resolves the raw path against the session workspace', async () => {
-    agentSessionService.getById.mockReturnValue({ workspace: { path: '/home/alice/project' } })
-
-    await aiHandlers['ai.agent.session.open_path']({ sessionId: 's1', path: 'assets/logo.png' }, ctx)
-
-    expect(openRequestPath).toHaveBeenCalledExactlyOnceWith('assets/logo.png', '/home/alice/project', {
-      channel: 'ai.agent.session.open_path'
-    })
-  })
-
-  // A workspace row that is not an absolute path must not steer resolution; the caller's own
-  // absolute path still opens, and a relative one fails rather than resolving against the cwd.
-  it('open_path drops a workspace path that is not absolute', async () => {
-    agentSessionService.getById.mockReturnValue({ workspace: { path: 'project' } })
-
-    await aiHandlers['ai.agent.session.open_path']({ sessionId: 's1', path: '/opt/out.png' }, ctx)
-
-    expect(openRequestPath).toHaveBeenCalledExactlyOnceWith('/opt/out.png', undefined, {
-      channel: 'ai.agent.session.open_path'
-    })
-  })
-
+describe('aiHandlers — tool approval', () => {
   it('respond_tool_approval delegates to AiService with the resolved sender WebContents', async () => {
     aiService.respondToolApproval.mockResolvedValue({ ok: true })
     const payload = { approvalId: 'a1', approved: true }
@@ -881,141 +629,5 @@ describe('aiHandlers — agent sessions & tasks', () => {
 
     expect(aiService.respondToolApproval).toHaveBeenCalledWith(payload, undefined)
     expect(windowManager.getWindow).not.toHaveBeenCalled()
-  })
-})
-
-describe('aiHandlers — Agent Session archive commands', () => {
-  it.each([
-    ['ai.agent.session.delete', { sessionIds: ['session-a'] }, 'archiveSessions'],
-    ['ai.agent.sessions.delete', { agentId: 'agent-1' }, 'archiveAgentSessions'],
-    ['ai.agent.delete', { agentId: 'agent-1', deleteSessions: true }, 'archiveAgent']
-  ] as const)('maps busy errors from %s to a branchable IPC error', async (route, input, serviceMethod) => {
-    agentLifecycleService[serviceMethod].mockRejectedValueOnce(new AgentSessionArchiveBusyError(['session-a']))
-
-    const error = await (aiHandlers[route] as (input: never, context: typeof ctx) => Promise<unknown>)(
-      input as never,
-      ctx
-    ).catch((caught) => caught)
-
-    expect(error).toBeInstanceOf(IpcError)
-    expect(error).toMatchObject({
-      code: aiErrorCodes.AI_AGENT_SESSION_ARCHIVE_BUSY,
-      data: { sessionIds: ['session-a'] }
-    })
-  })
-})
-
-describe('aiHandlers — agent task commands', () => {
-  const taskEntity = { id: 'task-1', agentId: 'agent-1', name: 'daily', enabled: true } as never
-  const form = {
-    name: 'daily',
-    prompt: 'do it',
-    trigger: { kind: 'interval', ms: 60_000 },
-    workspace: { type: 'system' }
-  } as never
-
-  it('create delegates once to AgentJobsService and returns the committed entity', async () => {
-    agentJobsService.createTask.mockReturnValue(taskEntity)
-
-    const result = await aiHandlers['ai.agent.task.create']({ agentId: 'agent-1', ...(form as object) } as never, ctx)
-
-    expect(agentJobsService.createTask).toHaveBeenCalledTimes(1)
-    expect(agentJobsService.createTask).toHaveBeenCalledWith('agent-1', form)
-    expect(result).toBe(taskEntity)
-  })
-
-  // The four-segment trigger-invalid chain: JobManager's coded Error must be
-  // translated to the AI-domain IpcError, or IpcError.from would flatten it to
-  // INTERNAL and the renderer form could not branch.
-  it('create translates JOB_SCHEDULE_TRIGGER_INVALID into AI_AGENT_TASK_TRIGGER_INVALID', async () => {
-    const domainError = Object.assign(new Error('JOB_SCHEDULE_TRIGGER_INVALID: Invalid trigger: bad expr'), {
-      code: 'JOB_SCHEDULE_TRIGGER_INVALID'
-    })
-    agentJobsService.createTask.mockImplementation(() => {
-      throw domainError
-    })
-
-    const error = await aiHandlers['ai.agent.task.create'](
-      { agentId: 'agent-1', ...(form as object) } as never,
-      ctx
-    ).catch((e) => e)
-
-    expect(error).toBeInstanceOf(IpcError)
-    expect(error.code).toBe(aiErrorCodes.AI_AGENT_TASK_TRIGGER_INVALID)
-  })
-
-  it('update delegates and maps a null result to AI_AGENT_TASK_NOT_FOUND', async () => {
-    agentJobsService.updateTask.mockReturnValueOnce(taskEntity)
-    const patch = { name: 'renamed' }
-
-    const result = await aiHandlers['ai.agent.task.update']({ agentId: 'agent-1', taskId: 'task-1', patch }, ctx)
-    expect(agentJobsService.updateTask).toHaveBeenCalledWith('agent-1', 'task-1', patch)
-    expect(result).toBe(taskEntity)
-
-    agentJobsService.updateTask.mockReturnValueOnce(null)
-    const error = await aiHandlers['ai.agent.task.update']({ agentId: 'agent-1', taskId: 'gone', patch }, ctx).catch(
-      (e) => e
-    )
-    expect(error).toBeInstanceOf(IpcError)
-    expect(error.code).toBe(aiErrorCodes.AI_AGENT_TASK_NOT_FOUND)
-  })
-
-  it('update translates JOB_SCHEDULE_TRIGGER_INVALID into AI_AGENT_TASK_TRIGGER_INVALID', async () => {
-    agentJobsService.updateTask.mockImplementation(() => {
-      throw Object.assign(new Error('bad tz'), { code: 'JOB_SCHEDULE_TRIGGER_INVALID' })
-    })
-
-    const error = await aiHandlers['ai.agent.task.update'](
-      { agentId: 'agent-1', taskId: 'task-1', patch: {} },
-      ctx
-    ).catch((e) => e)
-
-    expect(error).toBeInstanceOf(IpcError)
-    expect(error.code).toBe(aiErrorCodes.AI_AGENT_TASK_TRIGGER_INVALID)
-  })
-
-  it('pause / resume delegate and map null to AI_AGENT_TASK_NOT_FOUND', async () => {
-    agentJobsService.pauseTask.mockResolvedValueOnce(taskEntity)
-    expect(await aiHandlers['ai.agent.task.pause']({ agentId: 'agent-1', taskId: 'task-1' }, ctx)).toBe(taskEntity)
-    expect(agentJobsService.pauseTask).toHaveBeenCalledWith('agent-1', 'task-1')
-
-    agentJobsService.resumeTask.mockReturnValueOnce(null)
-    const error = await aiHandlers['ai.agent.task.resume']({ agentId: 'agent-1', taskId: 'gone' }, ctx).catch((e) => e)
-    expect(error).toBeInstanceOf(IpcError)
-    expect(error.code).toBe(aiErrorCodes.AI_AGENT_TASK_NOT_FOUND)
-  })
-
-  it('delete resolves void on success and maps false to AI_AGENT_TASK_NOT_FOUND', async () => {
-    agentJobsService.deleteTask.mockResolvedValueOnce(true)
-    expect(await aiHandlers['ai.agent.task.delete']({ agentId: 'agent-1', taskId: 'task-1' }, ctx)).toBeUndefined()
-    expect(agentJobsService.deleteTask).toHaveBeenCalledWith('agent-1', 'task-1')
-
-    agentJobsService.deleteTask.mockResolvedValueOnce(false)
-    const error = await aiHandlers['ai.agent.task.delete']({ agentId: 'agent-1', taskId: 'gone' }, ctx).catch((e) => e)
-    expect(error).toBeInstanceOf(IpcError)
-    expect(error.code).toBe(aiErrorCodes.AI_AGENT_TASK_NOT_FOUND)
-  })
-
-  it('run delegates with the owning agent id and maps false to AI_AGENT_TASK_NOT_FOUND', async () => {
-    agentJobsService.runTask.mockResolvedValueOnce(true)
-    await aiHandlers['ai.agent.task.run']({ agentId: 'agent-1', taskId: 'task-1' }, ctx)
-    expect(agentJobsService.runTask).toHaveBeenCalledWith('agent-1', 'task-1')
-
-    agentJobsService.runTask.mockResolvedValueOnce(false)
-    const error = await aiHandlers['ai.agent.task.run']({ agentId: 'agent-1', taskId: 'gone' }, ctx).catch((e) => e)
-    expect(error).toBeInstanceOf(IpcError)
-    expect(error.code).toBe(aiErrorCodes.AI_AGENT_TASK_NOT_FOUND)
-  })
-})
-
-describe('aiHandlers — temporary topics', () => {
-  it('releases a leased temporary topic on delete', async () => {
-    const topic = await aiHandlers['ai.temporary_topic.create']({ name: 'Quick question' }, ctx)
-    expect(temporaryChatService.hasTopic(topic.id)).toBe(true)
-
-    await aiHandlers['ai.temporary_topic.delete']({ id: topic.id }, ctx)
-
-    expect(temporaryChatService.hasTopic(topic.id)).toBe(false)
-    await expect(aiHandlers['ai.temporary_topic.persist']({ id: topic.id }, ctx)).rejects.toThrow(/not found/i)
   })
 })

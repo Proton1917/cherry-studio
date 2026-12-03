@@ -7,9 +7,7 @@ import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { agentTable } from '@data/db/schemas/agent'
-import { agentChannelTable } from '@data/db/schemas/agentChannel'
 import { agentSessionTable } from '@data/db/schemas/agentSession'
-import { agentSessionMessageTable } from '@data/db/schemas/agentSessionMessage'
 import { agentWorkspaceTable } from '@data/db/schemas/agentWorkspace'
 import { assistantTable } from '@data/db/schemas/assistant'
 import { fileEntryTable } from '@data/db/schemas/file'
@@ -17,8 +15,6 @@ import { chatMessageFileRefTable, paintingFileRefTable } from '@data/db/schemas/
 import { messageTable } from '@data/db/schemas/message'
 import { paintingTable } from '@data/db/schemas/painting'
 import { topicTable } from '@data/db/schemas/topic'
-import { agentService } from '@data/services/AgentService'
-import { agentSessionService } from '@data/services/AgentSessionService'
 import { jobService } from '@data/services/JobService'
 import type { JobContext } from '@main/core/job/types'
 import { DEFAULT_ASSISTANT_SETTINGS } from '@shared/data/types/assistant'
@@ -106,18 +102,6 @@ describe('trashPurgeJobHandler', () => {
   beforeEach(() => {
     agentJobsServiceMock.reconcileAgentSchedules.mockClear()
     agentJobsServiceMock.reconcileAgentSchedules.mockImplementation(async () => 0)
-    agentSessionDeliveryServiceMock.purgeExpiredAgents.mockImplementation(async (cutoffMs: number, limit: number) => {
-      const impact = dbh.db.transaction((tx) => agentService.purgeExpiredTx(tx, cutoffMs, limit))
-      agentService.notifyPurged(impact)
-      return { purgedIds: impact.purgedIds, hasMore: impact.purgedIds.length === limit }
-    })
-    agentSessionDeliveryServiceMock.purgeExpiredSessions.mockClear()
-    agentSessionDeliveryServiceMock.purgeExpiredSessions.mockImplementation(async (cutoffMs: number, limit: number) => {
-      const ids = agentSessionService.listExpiredTrashIds(cutoffMs, limit)
-      const purgedIds = dbh.db.transaction((tx) => agentSessionService.purgeExpiredByIdsTx(tx, ids, cutoffMs))
-      agentSessionService.notifyPurged(purgedIds)
-      return { purgedIds, hasMore: ids.length === limit, deferredWorkspacePaths: [] }
-    })
     fileManagerMock.runSweep.mockClear()
     fileManagerMock.runSweep.mockImplementation(async () => ({
       outcome: 'completed',
@@ -281,15 +265,6 @@ describe('trashPurgeJobHandler', () => {
     await seedWorld()
 
     let expiredTopicRowsAtSweepTime = -1
-    let expiredAgentRowsAtScheduleSweepTime = -1
-    agentJobsServiceMock.reconcileAgentSchedules.mockImplementation(async () => {
-      expiredAgentRowsAtScheduleSweepTime = dbh.db
-        .select({ id: agentTable.id })
-        .from(agentTable)
-        .where(eq(agentTable.id, 'agent-expired'))
-        .all().length
-      return 0
-    })
     fileManagerMock.runSweep.mockImplementation(async () => {
       // Captures ordering: by the time the file sweep runs, the DB purge of
       // every domain must already be committed.
@@ -313,8 +288,6 @@ describe('trashPurgeJobHandler', () => {
       retainedReferencedFileCount: 0,
       purged: {
         topic: 1,
-        session: 1,
-        agent: 1,
         assistant: 1,
         painting: 1,
         fileEntry: 1
@@ -336,14 +309,9 @@ describe('trashPurgeJobHandler', () => {
       'cmfr-active-msg'
     ])
 
-    // sessions: expired gone with its messages cascaded, recent retained
-    expect(allIds(dbh.db.select({ id: agentSessionTable.id }).from(agentSessionTable).all())).toEqual([
-      'session-recent'
-    ])
-    expect(dbh.db.select().from(agentSessionMessageTable).all()).toEqual([])
-
-    // agents / assistants
-    expect(allIds(dbh.db.select({ id: agentTable.id }).from(agentTable).all())).toEqual(['agent-live'])
+    expect(allIds(dbh.db.select({ id: agentSessionTable.id }).from(agentSessionTable).all())).toContain(
+      'session-expired'
+    )
     expect(allIds(dbh.db.select({ id: assistantTable.id }).from(assistantTable).all())).toEqual(['assistant-recent'])
 
     // paintings: expired gone with its ref cascaded, recent keeps its ref
@@ -359,8 +327,6 @@ describe('trashPurgeJobHandler', () => {
     expect(fileIds).toContain('019606a0-0000-7000-8000-00000000cc03')
 
     // disk sweep ran after all DB purge transactions committed
-    expect(agentJobsServiceMock.reconcileAgentSchedules).toHaveBeenCalledTimes(1)
-    expect(expiredAgentRowsAtScheduleSweepTime).toBe(0)
     expect(fileManagerMock.runSweep).toHaveBeenCalledTimes(1)
     expect(expiredTopicRowsAtSweepTime).toBe(0)
     expect(ctx.reportProgress).toHaveBeenLastCalledWith(100)
@@ -369,26 +335,16 @@ describe('trashPurgeJobHandler', () => {
       { endpoint: '/topics/:topicId/tree' },
       { endpoint: '/messages/:id' }
     ])
-    expect(notifyDataApiDataChangeMock).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        { endpoint: '/agent-sessions/:sessionId/messages', kind: 'membership' },
-        { endpoint: '/agent-sessions/:sessionId/messages/:messageId' },
-        { endpoint: '/ai-usage-records/local', kind: 'membership' },
-        { endpoint: '/agent-sessions/:sessionId/cost', routeParams: { sessionId: 'session-expired' } }
-      ])
-    )
   })
 
-  it('purges domains in RFC §6 order: topic → session → agent → assistant → painting → file entry', async () => {
+  it('purges domains in RFC §6 order: topic → assistant → painting → file entry', async () => {
     const { topicService } = await import('@data/services/TopicService')
-    const { agentService } = await import('@data/services/AgentService')
     const { assistantDataService } = await import('@data/services/AssistantService')
     const { paintingService } = await import('@data/services/PaintingService')
     const { fileEntryService } = await import('@data/services/FileEntryService')
 
     const serviceSpies = [
       vi.spyOn(topicService, 'purgeExpiredTx'),
-      vi.spyOn(agentService, 'purgeExpiredTx'),
       vi.spyOn(assistantDataService, 'purgeExpiredTx'),
       vi.spyOn(paintingService, 'purgeExpiredTx'),
       vi.spyOn(fileEntryService, 'purgeExpiredTx')
@@ -398,7 +354,6 @@ describe('trashPurgeJobHandler', () => {
 
       const firstCallOrder = [
         serviceSpies[0].mock.invocationCallOrder[0],
-        agentSessionDeliveryServiceMock.purgeExpiredSessions.mock.invocationCallOrder[0],
         ...serviceSpies.slice(1).map((spy) => spy.mock.invocationCallOrder[0])
       ]
       expect(firstCallOrder.every((order) => order !== undefined)).toBe(true)
@@ -468,83 +423,6 @@ describe('trashPurgeJobHandler', () => {
     }
   })
 
-  it('publishes session and channel projections detached by an Agent retention batch', async () => {
-    await dbh.db.insert(agentTable).values({
-      id: 'agent-impact-expired',
-      type: 'claude-code',
-      name: 'expired',
-      instructions: 'i',
-      orderKey: 'a0',
-      deletedAt: OLD
-    })
-    await dbh.db.insert(agentWorkspaceTable).values({
-      id: 'workspace-agent-impact',
-      name: 'Workspace',
-      path: '/tmp/trash-purge-test/workspace-agent-impact',
-      orderKey: 'a0'
-    })
-    await dbh.db.insert(agentSessionTable).values({
-      id: 'session-agent-impact',
-      agentId: 'agent-impact-expired',
-      name: 'Session',
-      workspaceId: 'workspace-agent-impact',
-      orderKey: 'a0'
-    })
-    await dbh.db.insert(agentChannelTable).values({
-      id: 'channel-agent-impact',
-      type: 'telegram',
-      name: 'Channel',
-      agentId: 'agent-impact-expired',
-      workspace: { type: 'system' },
-      config: {}
-    })
-    notifyDataApiDataChangeMock.mockClear()
-
-    await trashPurgeJobHandler.execute(makeCtx({}))
-
-    expect(
-      dbh.db
-        .select({ agentId: agentSessionTable.agentId })
-        .from(agentSessionTable)
-        .where(eq(agentSessionTable.id, 'session-agent-impact'))
-        .get()
-    ).toEqual({ agentId: null })
-    expect(
-      dbh.db
-        .select({ agentId: agentChannelTable.agentId })
-        .from(agentChannelTable)
-        .where(eq(agentChannelTable.id, 'channel-agent-impact'))
-        .get()
-    ).toEqual({ agentId: null })
-    expect(notifyDataApiDataChangeMock).toHaveBeenCalledWith([
-      { endpoint: '/agent-sessions', kind: 'projection', entityIds: ['session-agent-impact'] },
-      {
-        endpoint: '/agent-sessions',
-        kind: 'order',
-        dimension: 'lastActivityAt',
-        entityIds: ['session-agent-impact']
-      },
-      { endpoint: '/agent-sessions/:sessionId', entityIds: ['session-agent-impact'] },
-      { endpoint: '/agent-sessions/latest' }
-    ])
-    expect(notifyDataApiDataChangeMock).toHaveBeenCalledWith([
-      { endpoint: '/agent-channels', kind: 'projection', entityIds: ['channel-agent-impact'] },
-      { endpoint: '/agent-channels/:channelId', entityIds: ['channel-agent-impact'] }
-    ])
-  })
-
-  it('continues Session pagination when a full candidate page purges fewer rows', async () => {
-    const firstPage = Array.from({ length: 499 }, (_, index) => `session-first-${index}`)
-    agentSessionDeliveryServiceMock.purgeExpiredSessions
-      .mockResolvedValueOnce({ purgedIds: firstPage, hasMore: true, deferredWorkspacePaths: [] })
-      .mockResolvedValueOnce({ purgedIds: ['session-tail'], hasMore: false, deferredWorkspacePaths: [] })
-
-    const result = await trashPurgeJobHandler.execute(makeCtx({}))
-
-    expect(agentSessionDeliveryServiceMock.purgeExpiredSessions).toHaveBeenCalledTimes(2)
-    expect(result).toMatchObject({ purged: expect.objectContaining({ session: 500 }) })
-  })
-
   it('swallows post-commit disk-sweep failures (RFC §6: logged, never thrown)', async () => {
     await seedWorld()
     // Both post-commit reclamation sweeps blow up; the handler must still
@@ -560,7 +438,6 @@ describe('trashPurgeJobHandler', () => {
     expect(allIds(dbh.db.select({ id: topicTable.id }).from(topicTable).all())).not.toContain('topic-expired')
     // Both sweeps were attempted, and progress still reached 100%.
     expect(fileManagerMock.runSweep).toHaveBeenCalledTimes(1)
-    expect(sweepAgentOrphansMock).toHaveBeenCalledTimes(1)
     expect(ctx.reportProgress).toHaveBeenLastCalledWith(100)
   })
 
@@ -575,8 +452,6 @@ describe('trashPurgeJobHandler', () => {
     // Retention 0 disables the row purge only — permanent deletes still strand runtime
     // state, and it would otherwise never be reclaimed.
     expect(fileManagerMock.runSweep).toHaveBeenCalledTimes(1)
-    expect(sweepAgentOrphansMock).toHaveBeenCalledTimes(1)
-    expect(agentJobsServiceMock.reconcileAgentSchedules).toHaveBeenCalledTimes(1)
   })
 
   it('emptyAll purges previously trashed rows regardless of retention, sparing active rows', async () => {
@@ -658,21 +533,6 @@ describe('trashPurgeJobHandler', () => {
       retainedReferencedFileCount: 1
     })
     expect(allIds(dbh.db.select({ id: fileEntryTable.id }).from(fileEntryTable).all()).sort()).toEqual([held, later])
-  })
-
-  it('reports reclaimed: false when session purge defers workspace cleanup', async () => {
-    agentSessionDeliveryServiceMock.purgeExpiredSessions.mockResolvedValueOnce({
-      purgedIds: ['session-1'],
-      hasMore: false,
-      deferredWorkspacePaths: ['/mock/workspaces/session-1']
-    })
-
-    const result = await trashPurgeJobHandler.execute(makeCtx({}))
-
-    expect(result).toMatchObject({
-      purged: expect.objectContaining({ session: 1 }),
-      reclaimed: false
-    })
   })
 
   it('does not report reclamation complete when entry cleanup still has pending work', async () => {

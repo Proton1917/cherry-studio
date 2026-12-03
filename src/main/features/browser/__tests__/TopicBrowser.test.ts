@@ -73,7 +73,7 @@ describe('topic browser ownership and cancellation', () => {
   }
 
   function topicControl(ownerId = assistantId, sessionId = topicId) {
-    return service.createControl({ kind: 'topic', sessionId, ownerId })
+    return service.createControl({ sessionId, ownerId })
   }
 
   function listTabs(control: ReturnType<typeof topicControl>, signal = new AbortController().signal) {
@@ -85,14 +85,14 @@ describe('topic browser ownership and cancellation', () => {
     async (status) => {
       vi.useRealTimers()
       const { fixture, tabId } = attachTopicGuest()
-      const oldControl = service.createControl({ kind: 'topic', sessionId: topicId, ownerId: assistantId })
+      const oldControl = service.createControl({ sessionId: topicId, ownerId: assistantId })
       const newOwner = '44444444-4444-4444-8444-444444444444'
       dbh.db
         .insert(assistantTable)
         .values({ id: newOwner, name: 'New owner', emoji: '', orderKey: 'a1', settings: DEFAULT_ASSISTANT_SETTINGS })
         .run()
       dbh.db.update(topicTable).set({ assistantId: newOwner }).where(eq(topicTable.id, topicId)).run()
-      const control = service.createControl({ kind: 'topic', sessionId: topicId, ownerId: newOwner })
+      const control = service.createControl({ sessionId: topicId, ownerId: newOwner })
       let input = ''
       const send = fixture.mock.debugger.sendCommand.getMockImplementation()!
       fixture.mock.debugger.sendCommand.mockImplementation(async (method, params) => {
@@ -125,7 +125,7 @@ describe('topic browser ownership and cancellation', () => {
     async (failure) => {
       vi.useRealTimers()
       const { fixture, tabId } = attachTopicGuest()
-      const control = service.createControl({ kind: 'topic', sessionId: topicId, ownerId: assistantId })
+      const control = service.createControl({ sessionId: topicId, ownerId: assistantId })
       const abort = new AbortController()
       let inputs = 0
       const send = fixture.mock.debugger.sendCommand.getMockImplementation()!
@@ -166,7 +166,7 @@ describe('topic browser ownership and cancellation', () => {
   it('returns a usable tab handle when the first observation opens a dialog', async () => {
     vi.useRealTimers()
     const { fixture, tabId } = attachTopicGuest()
-    const control = service.createControl({ kind: 'topic', sessionId: topicId, ownerId: assistantId })
+    const control = service.createControl({ sessionId: topicId, ownerId: assistantId })
     let opened = false
     let accepted: boolean | undefined
     fixture.mock.debugger.sendCommand.mockImplementation(async (method, params) => {
@@ -215,7 +215,7 @@ describe('topic browser ownership and cancellation', () => {
 
   it('completes artifact-to-web navigation while invalidating the old handle', async () => {
     const old = attachTopicGuest(WebviewSecurityProfile.AgentHtmlArtifact)
-    const control = service.createControl({ kind: 'topic', sessionId: topicId, ownerId: assistantId })
+    const control = service.createControl({ sessionId: topicId, ownerId: assistantId })
     let replacement: ReturnType<typeof attachTopicGuest> | undefined
     let navigatedUrl = 'about:blank'
     vi.mocked(application.get('IpcApiService').broadcast).mockImplementation((event) => {
@@ -297,7 +297,7 @@ describe('topic browser ownership and cancellation', () => {
 
   it('preserves caller cancellation while waiting for a replacement guest', async () => {
     const old = attachTopicGuest(WebviewSecurityProfile.AgentHtmlArtifact)
-    const control = service.createControl({ kind: 'topic', sessionId: topicId, ownerId: assistantId })
+    const control = service.createControl({ sessionId: topicId, ownerId: assistantId })
     const abort = new AbortController()
     const cancelled = new Error('cancelled by user')
     vi.mocked(application.get('IpcApiService').broadcast).mockImplementation((event) => {

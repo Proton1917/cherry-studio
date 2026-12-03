@@ -2,7 +2,6 @@ import { bearer } from '@elysia/bearer'
 import { Elysia } from 'elysia'
 
 import { application } from '@application'
-import { normalizeAntigravityModelPath } from '@cherrystudio/agent-runtime-antigravity-acp/terminal'
 import { isReservedGeminiGatewayModelId, stripGeminiGatewayModelSuffix } from '@shared/utils/apiGateway'
 
 import { googleEnvelope } from '../errors'
@@ -15,6 +14,15 @@ import { GeminiGenerateContentBodySchema } from './schemas'
 
 /** Generation methods the gateway serves under `/v1beta/models/{model}:{method}`. */
 const GENERATE_METHODS = new Set(['generateContent', 'streamGenerateContent'])
+
+function normalizeGatewayModelPath(model: string): string {
+  const separator = '/models/'
+  const index = model.indexOf(separator)
+  if (index <= 0) return model
+  const providerId = model.slice(0, index)
+  const apiModelId = model.slice(index + separator.length)
+  return apiModelId && !providerId.includes(':') ? `${providerId}:${apiModelId}` : model
+}
 
 /**
  * Split the wildcard path segment `providerId:apiModelId:method` into its model
@@ -79,7 +87,7 @@ export const createGeminiRoutes = (surface: GatewaySurface) =>
           return status(400, invalidArgument('Invalid model path. Expected "models/{model}:{method}".'))
         }
         const { method } = parsed
-        const model = normalizeAntigravityModelPath(parsed.model)
+        const model = normalizeGatewayModelPath(parsed.model)
 
         // The sentinel suffix is reserved: `parseModelMethod` strips one trailing `@cherry`, so a
         // model that STILL ends in it addresses a real id ending in the reserved suffix — which is

@@ -101,7 +101,7 @@ describe('remote access receive idle', () => {
       name: 'Phone',
       platform: 'ios',
       peerIdentity: 'phone',
-      capabilities: ['agent']
+      capabilities: ['configuration']
     }).device.id
     sequence = 0
   })
@@ -169,21 +169,10 @@ describe('remote access receive idle', () => {
     for (const peer of peers) expect(peer.socket.close).not.toHaveBeenCalled()
   })
 
-  it.each(['rpc', 'upload', 'refused'])('%s decoded traffic postpones reaping', async (kind) => {
+  it.each(['rpc', 'refused'])('%s decoded traffic postpones reaping', async (kind) => {
     const { socket, channel } = await connect()
     await advance(59000)
     if (kind === 'rpc') expect(await request(channel, 'connection.refresh', {})).toMatchObject({ result: { deviceId } })
-    if (kind === 'upload') {
-      channel.push({
-        kind: 'upload',
-        requestId: 'r',
-        uploadId: 'u',
-        writerEpoch: '1',
-        offset: '0',
-        bytes: new Uint8Array([1])
-      })
-      await flush()
-    }
     if (kind === 'refused') {
       for (let i = 0; i < 256; i++) await request(channel, 'connection.ping', { nonce: 'n' })
       await advance(900)
@@ -248,7 +237,7 @@ describe('remote access receive idle', () => {
     vi.spyOn(service, 'getConnectionEndpoints').mockImplementation(() => new Promise((resolve) => (finish = resolve)))
     channel.push([
       { jsonrpc: '2.0', id: 'auth', method: 'connection.authenticate', params: { deviceId } },
-      { jsonrpc: '2.0', id: 'endpoints', method: 'connection.endpoints', params: { domain: 'agent' } }
+      { jsonrpc: '2.0', id: 'endpoints', method: 'connection.endpoints', params: { domain: 'configuration' } }
     ])
     await flush()
     expect(finish).toBeTypeOf('function')
@@ -279,10 +268,10 @@ describe('remote access receive idle', () => {
       invitationSecret: invitation.invitationSecret,
       deviceName: 'Phone',
       platform: 'ios',
-      capabilities: ['agent']
+      capabilities: ['configuration']
     })
     const claimId = claim.result.claimId
-    service.decidePairing(claimId, ['agent'])
+    service.decidePairing(claimId, ['configuration'])
     await advance(70000)
     expect(await request(channel, 'pairing.get', { claimId })).toMatchObject({ result: { status: 'approved' } })
     await advance(59000)

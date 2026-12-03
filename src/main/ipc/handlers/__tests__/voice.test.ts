@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { IpcRouter } from '@main/ipc/IpcRouter'
-import { APPLE_ASR_MODEL_ID, TranscriptionLanguageSource } from '@shared/ai/localVoice'
+import { QWEN3_ASR_MODEL_ID, TranscriptionLanguageSource } from '@shared/ai/localVoice'
 import type { InternalFileEntry } from '@shared/data/types/file'
 import { IpcError, IpcErrorCode } from '@shared/ipc/errors/IpcError'
 import { voiceRequestSchemas } from '@shared/ipc/schemas/voice'
@@ -158,12 +158,12 @@ describe('Voice handlers through real IpcRouter', () => {
     boundary.listTranscriptionLocales.mockResolvedValue({ supported: ['en-US', 'zh-CN'], installed: ['en-US'] })
 
     await expect(
-      router.dispatch('ai.transcription.locales.list', { modelId: APPLE_ASR_MODEL_ID }, { senderId: 'owner' })
+      router.dispatch('ai.transcription.locales.list', { modelId: QWEN3_ASR_MODEL_ID }, { senderId: 'owner' })
     ).resolves.toEqual({
       supported: ['en-US', 'zh-CN'],
       installed: ['en-US']
     })
-    expect(boundary.listTranscriptionLocales).toHaveBeenCalledWith(owner, APPLE_ASR_MODEL_ID)
+    expect(boundary.listTranscriptionLocales).toHaveBeenCalledWith(owner, QWEN3_ASR_MODEL_ID)
   })
 
   it.each(['local-voice::apple-system-asr', 'local-voice::windows-system-asr'])(

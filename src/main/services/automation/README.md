@@ -7,12 +7,12 @@ A persistent standard-JavaScript interface for conversation-owned Browser and Co
 - `AutomationReplService` is a WhenReady lifecycle service depending on `UtilityProcessManager`, `BrowserSessionService` and `ComputerUseService`. Runtime adapters call it; it does not subscribe to or depend on Agent runtime state.
 - Each `(kind, conversation, owner)` has one independent utility process and QuickJS WASM context. The service serializes cells, permits one active run, caps sessions at 16, and disposes inactive sessions after 30 minutes.
 - `beginRun(owner, runId, access, signal)` binds trusted identity and a live access callback. Its `AutomationRun` exposes `execute`, `reset`, and idempotent `finish`. The model cannot supply identity or permissions.
-- Browser controllers and Computer Use tasks belong to a run. A logical Agent continuation (`row-roll`) keeps that run. Terminal/idle events finish it, abort admission, drain child calls and release leases; JS bindings remain for the next turn.
-- Agent connection disposal closes the REPL. Ordinary chat uses cancellable `acquireRun()` admission: sibling model responses wait until the active response releases its run, preserving exclusive control and the original capability ceiling. Completion/abort/error hooks cancel pending admission and release acquired runs. App shutdown stops runtimes before the REPL and stops the REPL before its dependencies.
+- Browser controllers and Computer Use tasks belong to the active conversation run.
+- Chat uses cancellable `acquireRun()` admission. Concurrent model responses wait for the active response to release its run. Completion, interruption and shutdown release its resources.
 
 ## Guest API
 
-The REPL calls Browser and Computer domain services directly; it does not call atomic MCP tools or parse their display text. MCP remains only an optional outer `js`/`reset` transport for Agent runtimes. Existing external browser MCP consumers retain their adapter.
+The REPL calls the Browser and Computer Use services directly.
 
 ```js
 var tab = await browser.getTab()
@@ -53,27 +53,9 @@ Build the SDK with `npm run sdk:build` in its workspace and build the matching n
 
 The macOS Dev bundle has a separate permission identity from the release bundle. Grant it Accessibility and Screen Recording before desktop acceptance; a successful native handshake or build does not prove those permissions.
 
-## Skill delivery and API revisions
+## Tool documentation
 
-Bundled `cherry-browser` and `cherry-computer` skills describe task routing and
-recovery. Their `references/api.md` files are also imported by the REPL, so installed
-references and first-binding output share one source. Common execution rules live
-in `skills/repl.md`. `documentation()` re-emits both common and surface instructions;
-reset or a cleared kernel causes them to be delivered again on use. Claude and Pi
-filter these app-owned skills using the same capability policy as tool mounting.
-User-owned and workspace skills are not rewritten or filtered by these names.
-
-The existing builtin installer compares content hashes as well as app versions and
-refreshes the installed copy and mirror. Changed API bootstrap code clears old JS
-bindings before execution; the host releases previous leases and clears its document
-cache. Installing a new main-process build requires restarting Cherry.
-
-`structuredContent.execution` and the assistant-only `EXECUTION` block preserve up
-to 64 recent action receipts/errors with an explicit omitted count. Failures include
-operation, known target, code and effect; an observation failure does not erase a
-preceding completed action. Kernel failure clears bindings and releases run control.
-Desktop cleanup-unconfirmed remains blocked and reports `CLEANUP_UNCONFIRMED`, not
-`USER_STOPPED`; neither reset nor rebinding grants control.
+The REPL embeds its execution rules and Browser and Computer Use API references from `docs/repl.md`, `docs/browser.md` and `docs/computer.md`. Binding a surface delivers its reference. Calling `documentation()` displays the current rules and reference again.
 
 ## Acceptance and remaining scope
 

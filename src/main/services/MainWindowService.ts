@@ -857,7 +857,7 @@ export class MainWindowService extends BaseService {
     const sourceWindowId = windowManager.getWindowIdByWebContents(sourceWebContents)
     if (!sourceWindowId) return null
     const sourceWindowType = windowManager.getWindowType(sourceWindowId)
-    if (sourceWindowType !== WindowType.SubWindow && sourceWindowType !== WindowType.SelectionAgent) return null
+    if (sourceWindowType !== WindowType.SubWindow) return null
     const sourceWindow = windowManager.getWindow(sourceWindowId)
     return sourceWindow && !sourceWindow.isDestroyed() ? sourceWindow : null
   }

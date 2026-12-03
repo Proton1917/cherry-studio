@@ -28,25 +28,14 @@ interface PurgeBatch {
   readonly hasMore: boolean
   /** Run immediately after the batch's write transaction commits. */
   readonly notifyPurged: () => void
-  /** Post-commit disk cleanup for this batch remains pending in background/sweep work. */
-  readonly hasDeferredCleanup?: boolean
 }
 
-function completedPurgeBatch(
-  purgedIds: readonly string[],
-  hasMore: boolean,
-  notifyPurged: () => void,
-  hasDeferredCleanup = false
-): PurgeBatch {
-  return { purgedIds, hasMore, notifyPurged, hasDeferredCleanup }
+function completedPurgeBatch(purgedIds: readonly string[], hasMore: boolean, notifyPurged: () => void): PurgeBatch {
+  return { purgedIds, hasMore, notifyPurged }
 }
 
 /**
- * RFC §6 purge order — containers before independent rows: topic (messages
- * cascade via purge path) → session (session messages FK-cascade) → agent →
- * assistant → painting → file entry. Messages are never moved to the Recycle Bin on their own,
- * so they have no domain here. Each domain owns its purge operation; disk reclamation
- * happens in the post-commit sweeps.
+ * 先清理话题等实体记录，再回收文件。
  */
 const PURGE_DOMAINS: ReadonlyArray<{
   name: string
@@ -59,20 +48,6 @@ const PURGE_DOMAINS: ReadonlyArray<{
         .get('DbService')
         .withWriteTx((tx) => topicService.purgeExpiredTx(tx, cutoffMs, limit))
       return completedPurgeBatch(purgedIds, purgedIds.length === limit, () => topicService.notifyPurged(purgedIds))
-    }
-  },
-  {
-    name: 'session',
-    purgeExpired: async (cutoffMs, limit) => {
-      const batch = await application.get('AgentLifecycleService').purgeExpiredSessions(cutoffMs, limit)
-      return completedPurgeBatch(batch.purgedIds, batch.hasMore, () => {}, batch.deferredWorkspacePaths.length > 0)
-    }
-  },
-  {
-    name: 'agent',
-    purgeExpired: async (cutoffMs, limit) => {
-      const batch = await application.get('AgentLifecycleService').purgeExpiredAgents(cutoffMs, limit)
-      return completedPurgeBatch(batch.purgedIds, batch.hasMore, () => {})
     }
   },
   {
@@ -138,23 +113,17 @@ export const trashPurgeJobHandler: JobHandlerFor<'trash.purge'> = {
     const manualCutoffMs = job ? Date.parse(job.createdAt) : undefined
     if (emptyAll && !Number.isFinite(manualCutoffMs)) throw new Error('Empty Archive job has no persisted cutoff')
     const cutoffMs = manualCutoffMs ?? Date.now() - retentionDays * DAY_MS
-    const totalSteps = PURGE_DOMAINS.length + 3 // + task schedule, file, and agent-dir sweeps
+    const totalSteps = PURGE_DOMAINS.length + 1
     const purged: Record<string, number> = {}
 
-    let hasDeferredCleanup = false
     for (const [index, domain] of retentionDisabled ? [] : PURGE_DOMAINS.entries()) {
       ctx.signal.throwIfAborted()
       const purgedIds: string[] = []
       let batch: PurgeBatch
-      // DB-only domains keep each synchronous transaction short; Session additionally
-      // drains its runtime before entering the transaction.
       do {
-        // One batch is the cancellation boundary; a Session runtime drain is allowed
-        // to finish before the next check.
         ctx.signal.throwIfAborted()
         batch = await domain.purgeExpired(cutoffMs, PURGE_BATCH_SIZE)
         purgedIds.push(...batch.purgedIds)
-        if (batch.hasDeferredCleanup) hasDeferredCleanup = true
         // A later batch may fail after this transaction has already committed.
         if (batch.purgedIds.length > 0) batch.notifyPurged()
       } while (batch.hasMore)
@@ -166,15 +135,11 @@ export const trashPurgeJobHandler: JobHandlerFor<'trash.purge'> = {
     // Schedule reconciliation strictly AFTER all transactions committed. It runs even
     // when retention is disabled so an interrupted event cleanup heals on the next pass.
     ctx.signal.throwIfAborted()
-    await application.get('AgentLifecycleService').reconcile()
-    ctx.reportProgress(Math.round(((PURGE_DOMAINS.length + 1) / totalSteps) * 100))
 
     // Filesystem reclamation strictly AFTER all transactions committed.
     // Failures are logged, never thrown — the DB rows are already gone and any
     // disk residue is picked up by the next purge run's sweeps.
     ctx.signal.throwIfAborted()
-    // The sweeps walk the whole agents/files tree, so a cancel arriving here would
-    // otherwise go unobserved until they finish.
     let reclaimed = true
     try {
       const report = await application.get('FileManager').runSweep()
@@ -192,22 +157,6 @@ export const trashPurgeJobHandler: JobHandlerFor<'trash.purge'> = {
       reclaimed = false
       logger.warn('File orphan sweep failed — residue retried next purge run', { error })
     }
-    ctx.reportProgress(Math.round(((PURGE_DOMAINS.length + 2) / totalSteps) * 100))
-
-    ctx.signal.throwIfAborted()
-    try {
-      const { failedDrivers } = await application.get('AgentLifecycleService').sweepOrphans(ctx.signal)
-      if (failedDrivers.length > 0) {
-        reclaimed = false
-        logger.warn('Agent orphan sweep left runtime residue', { failedDrivers })
-      }
-    } catch (error) {
-      // A cancel is not residue — let it surface so the job settles as cancelled.
-      if (ctx.signal.aborted) throw error
-      reclaimed = false
-      logger.warn('Agent orphan sweep failed — residue retried next purge run', { error })
-    }
-    if (hasDeferredCleanup) reclaimed = false
     ctx.reportProgress(100)
 
     logger.info('Trash purge complete', {

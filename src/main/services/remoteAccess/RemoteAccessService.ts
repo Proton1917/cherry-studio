@@ -10,12 +10,9 @@ import {
   type RemoteSocket,
   RemoteSocketStream
 } from '@cherrystudio/remote-transport'
-import { agentSessionService } from '@data/services/AgentSessionService'
-import { remoteCommandService } from '@data/services/RemoteCommandService'
 import { loggerService } from '@logger'
 import { BaseService, DependsOn, type Disposable, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
 
-import { RemoteAgentHub } from './agentJournal'
 import { loadDesktopIdentity } from './deviceIdentity'
 import { RemoteAdvertisement } from './RemoteAdvertisement'
 import { RemoteConnection } from './RemoteConnection'
@@ -45,13 +42,7 @@ const transportLog: ChannelOptions['logger'] = {
 
 @Injectable('RemoteAccessService')
 @ServicePhase(Phase.WhenReady)
-@DependsOn([
-  'AiStreamManager',
-  'AgentSessionRuntimeService',
-  'FileManager',
-  'FileIntakeService',
-  'AttachmentPresenceService'
-])
+@DependsOn(['DbService', 'PreferenceService', 'CacheService', 'IpcApiService'])
 export class RemoteAccessService extends BaseService {
   private identity?: Promise<Uint8Array>
   private readonly advertisement = new RemoteAdvertisement((status) => {
@@ -61,7 +52,6 @@ export class RemoteAccessService extends BaseService {
   private endpointRevision = 0
   private readonly pairing = new RemotePairing()
   private readonly tokens = new RemoteTokens()
-  private readonly hub = new RemoteAgentHub()
   private readonly connections = new Map<RemoteSocket, ConnectionEntry>()
   private advertisementRefresh?: Disposable
   private sweepTimer?: Disposable
@@ -71,16 +61,13 @@ export class RemoteAccessService extends BaseService {
       this.advertisement.update(this.endpoint.identity, this.endpoint.port, this.endpoint.ipv6)
   }
 
-  protected async onInit(): Promise<void> {
-    remoteCommandService.interruptPending()
-    this.registerDisposable(agentSessionService.onSessionUpdated(({ sessionId }) => this.hub.publishSession(sessionId)))
+  protected onInit(): void {
     powerMonitor.on('resume', this.refreshAdvertisement)
     this.registerDisposable(() => powerMonitor.removeListener('resume', this.refreshAdvertisement))
     this.registerDisposable(() => {
       this.updateDirectEndpoint(undefined)
       this.pairing.clear()
       this.tokens.clear()
-      this.hub.dispose()
       for (const [socket, entry] of this.connections) {
         if (this.release(socket, entry)) socket.close(1001, 'Service stopping')
       }
@@ -204,7 +191,6 @@ export class RemoteAccessService extends BaseService {
 
   private sweep(): void {
     this.tokens.sweep()
-    this.hub.sweep()
     for (const [socket, entry] of this.connections) {
       try {
         entry.remote?.sweep()
@@ -224,10 +210,8 @@ export class RemoteAccessService extends BaseService {
     this.stopSweepWhenIdle()
   }
 
-  // Outlives ingress until journals drain and presented selections clear, so device revocation still reaches them.
   private stopSweepWhenIdle(): void {
-    if (this.endpoint || this.connections.size > 0 || !this.hub.isIdle()) return
-    if (application.get('AttachmentPresenceService').owners().length > 0) return
+    if (this.endpoint || this.connections.size > 0) return
     this.sweepTimer?.dispose()
     this.sweepTimer = undefined
   }
@@ -256,30 +240,23 @@ export class RemoteAccessService extends BaseService {
       this.pairing,
       this.tokens,
       () => application.get('IpcApiService').broadcast('api_gateway.remote.pairing_changed', undefined),
-      this.hub,
       () => this.getConnectionEndpoints()
     )
     entry.remote = remote
     let windowStart = Date.now()
     let count = 0
-    let uploadCount = 0
     while (!entry.abort.signal.aborted) {
       const input = await channel.read(entry.abort.signal)
       if (entry.abort.signal.aborted) return
       if (isUploadChunk(input)) {
-        void remote.receiveUpload(input).catch(() => {
-          if (this.release(socket, entry)) socket.close(1011, 'Remote upload failed')
-        })
-        continue
+        if (this.release(socket, entry)) socket.close(1003, 'Upload frames are unsupported')
+        return
       }
       if (Date.now() - windowStart >= 1000) {
         windowStart = Date.now()
         count = 0
-        uploadCount = 0
       }
-      const upload =
-        input !== null && typeof input === 'object' && 'method' in input && input.method === 'agent.content.read'
-      if (upload ? ++uploadCount > 512 : ++count > 256) {
+      if (++count > 256) {
         // Awaiting keeps a flood of refusals from queueing ahead of the socket; excess must not end the session.
         const refusal = remote.rpc.refuse(input, {
           reason: 'RATE_LIMITED',

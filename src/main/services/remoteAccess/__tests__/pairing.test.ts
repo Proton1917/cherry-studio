@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest'
 import { type SecureChannel } from '@cherrystudio/remote-transport'
 import { apiGatewayPairedDeviceService } from '@data/services/ApiGatewayPairedDeviceService'
 
-import { RemoteAgentHub } from '../agentJournal'
 import { RemoteConnection } from '../RemoteConnection'
 import { RemotePairing } from '../RemotePairing'
 import { RemoteTokens } from '../RemoteTokens'
@@ -35,7 +34,7 @@ describe('pairing-time capability authorization', () => {
       name: 'Phone',
       platform: 'ios',
       peerIdentity: 'phone',
-      capabilities: ['agent']
+      capabilities: ['configuration']
     })
     const snapshot = {
       desktopIdentity: 'desktop',
@@ -46,7 +45,6 @@ describe('pairing-time capability authorization', () => {
       new RemotePairing(),
       new RemoteTokens(),
       () => {},
-      new RemoteAgentHub(),
       async () => snapshot
     )
     const hello = await request(connection, 'connection.hello', { protocolVersions: [1] })
@@ -55,18 +53,20 @@ describe('pairing-time capability authorization', () => {
       error: { data: { reason: 'UNAUTHENTICATED' } }
     })
     await request(connection, 'connection.authenticate', { deviceId: device.id })
-    expect(await request(connection, 'connection.endpoints', { domain: 'configuration' })).toMatchObject({
+    expect(await request(connection, 'connection.endpoints', { domain: 'agent' })).toMatchObject({
       error: { data: { reason: 'FORBIDDEN' } }
     })
-    expect(await request(connection, 'connection.endpoints', { domain: 'agent' })).toMatchObject({ result: snapshot })
-    apiGatewayPairedDeviceService.revokeRemoteCapability(device.id, 'agent')
+    expect(await request(connection, 'connection.endpoints', { domain: 'configuration' })).toMatchObject({
+      result: snapshot
+    })
+    apiGatewayPairedDeviceService.revokeRemoteCapability(device.id, 'configuration')
     expect(await request(connection, 'connection.endpoints', { domain: 'agent' })).toMatchObject({
       error: { data: { reason: 'GRANT_REVOKED' } }
     })
     connection.dispose()
   })
 
-  it('makes the approved capability usable immediately and refuses credential export for Agent-only pairing', async () => {
+  it('pairs a client requesting both domains for configuration sharing', async () => {
     const pairing = new RemotePairing()
     const invitation = pairing.create()
     const connection = new RemoteConnection(
@@ -74,7 +74,6 @@ describe('pairing-time capability authorization', () => {
       pairing,
       new RemoteTokens(),
       () => {},
-      new RemoteAgentHub(),
       async () => ({ desktopIdentity: 'desktop', endpoints: [] })
     )
     await request(connection, 'connection.hello', { protocolVersions: [1] })
@@ -83,22 +82,19 @@ describe('pairing-time capability authorization', () => {
       invitationSecret: invitation.invitationSecret,
       deviceName: 'Phone',
       platform: 'ios',
-      capabilities: ['agent']
+      capabilities: ['configuration', 'agent']
     })
     expect(claim).toMatchObject({
       result: { claimId: expect.any(String), verificationCode: expect.stringMatching(/^\d{6}$/) }
     })
     const pending = pairing.pending()[0]
     expect(pairing.get(pending.claimId, 'other-phone')).toEqual({ status: 'expired' })
-    expect(() => pairing.decide(pending.claimId, ['configuration'])).toThrow('Capability was not requested')
-    pairing.decide(pending.claimId, ['agent'])
+    expect(pending.capabilities).toEqual(['configuration'])
+    pairing.decide(pending.claimId, ['configuration'])
     expect(await request(connection, 'pairing.get', { claimId: pending.claimId })).toMatchObject({
-      result: { status: 'approved', authorization: { grants: [{ domain: 'agent' }] } }
+      result: { status: 'approved', authorization: { grants: [{ domain: 'configuration' }] } }
     })
-    expect(connection.requireCapability('agent')).toEqual({ deviceId: expect.any(String), grantId: expect.any(String) })
-    expect(await request(connection, 'configuration.export.prepare', {})).toMatchObject({
-      error: { code: 1000, data: { reason: 'FORBIDDEN' } }
-    })
+    expect(() => connection.requireCapability('agent')).toThrow('Capability was not approved')
   })
 
   it('requires the approved key on reconnect, then rejects queued output after revocation', async () => {
@@ -115,7 +111,6 @@ describe('pairing-time capability authorization', () => {
       pairing,
       tokens,
       () => {},
-      new RemoteAgentHub(),
       async () => ({ desktopIdentity: 'desktop', endpoints: [] })
     )
     await request(connection, 'connection.hello', { protocolVersions: [1] })
@@ -127,7 +122,6 @@ describe('pairing-time capability authorization', () => {
       pairing,
       tokens,
       () => {},
-      new RemoteAgentHub(),
       async () => ({ desktopIdentity: 'desktop', endpoints: [] })
     )
     await request(other, 'connection.hello', { protocolVersions: [1] })
@@ -152,12 +146,15 @@ describe('pairing-time capability authorization', () => {
     const claim = pairing.claimInvitation('phone', { ...input, capabilities: [...input.capabilities] })
     expect(pairing.claimInvitation('phone', { ...input, capabilities: [...input.capabilities] })).toEqual(claim)
     expect(pairing.pending()).toHaveLength(1)
-    for (const changed of [{ deviceName: 'Changed' }, { platform: 'android' }, { capabilities: ['agent'] as const }]) {
+    expect(() => pairing.claimInvitation('phone', { ...input, capabilities: ['agent'] })).toThrow(
+      'Configuration sharing was not requested'
+    )
+    for (const changed of [{ deviceName: 'Changed' }, { platform: 'android' }]) {
       expect(() =>
         pairing.claimInvitation('phone', {
           ...input,
           ...changed,
-          capabilities: [...(changed.capabilities ?? input.capabilities)]
+          capabilities: [...input.capabilities]
         })
       ).toThrow('already claimed')
     }

@@ -101,14 +101,6 @@ export class CommandService extends BaseService {
       handleZoomFactor(getCommandTargetWindows(window), 0, true)
     })
 
-    this.registerHandler('selection.toggle', () => {
-      application.get('SelectionService').toggleEnabled()
-    })
-
-    this.registerHandler('selection.capture_text', () => {
-      application.get('SelectionService').processSelectTextByShortcut()
-    })
-
     // Returns the promise so execute() can log a rejection instead of dropping it.
     this.registerHandler('screenshot.capture', () => application.get('ScreenshotChatService').startCapture())
   }
@@ -117,7 +109,6 @@ export class CommandService extends BaseService {
     const preferenceService = application.get('PreferenceService')
     return {
       'feature.quick_assistant.enabled': Boolean(preferenceService.get('feature.quick_assistant.enabled')),
-      'feature.selection.enabled': Boolean(preferenceService.get('feature.selection.enabled')),
       'feature.screenshot.enabled': Boolean(preferenceService.get('feature.screenshot.enabled')),
       platform: process.platform
     }
