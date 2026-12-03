@@ -38,7 +38,7 @@ describe('Playwright run state', () => {
     expect(Object.keys(run.phases)).toEqual(['basicFeatures', 'notes'])
     expect(run.cases['N-01'].status).toBe('pending')
     expect(run.cases['MP-76'].status).toBe('pending')
-    expect(run.cases['APP-01'].status).toBe('not_applicable')
+    expect(run.cases['S-01'].status).toBe('not_applicable')
   })
 
   it('preserves recorded verdicts after a task name is removed from the current manifest', () => {

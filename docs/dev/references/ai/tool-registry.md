@@ -2,7 +2,6 @@
 description: Unified aiSdk ToolEntry registry — built-in web/kb tools, MCP sync, meta-tools, and deferred exposition
 sources:
   - src/main/ai/tools/adapters/aiSdk
-  - src/main/ai/tools/adapters/claudeCode/agentTools.ts
 ---
 
 # Tool Registry
@@ -176,10 +175,6 @@ deliberately leaves it out: its `worker_threads` + `new Function` sandbox
 runs model-authored code with full Node privileges, a privilege-escalation
 surface vs the renderer's prior restrictions. It is meant to be re-enabled
 behind an explicit Preference key once there is a concrete need.
-
-This statement is specific to the AI SDK registry. The Pi agent runtime has a
-native Pi 1.0 `codemode`, `tool_search`, and MCP extensions over its session tools;
-see [Pi code mode](./agent-session-runtime.md#pi-code-mode).
 
 ## `applies` and tool-call repair
 

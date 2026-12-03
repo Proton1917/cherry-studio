@@ -16,7 +16,6 @@
     * [Downgrading from V2 to V1](cherry-studio/installation/v2-to-v1-downgrade.md)
 * **Everyday Tasks**
   * [Feature Overview](cherrystudio/preview/README.md)
-  * [Launchpad](cherrystudio/preview/launchpad.md)
   * [Chat and Assistants](cherrystudio/preview/chat.md)
     * [Advanced Chat](advanced-basic/chat/README.md)
     * [Multi-Model Comparison](advanced-basic/chat/model-compare-branches.md)
@@ -40,8 +39,6 @@
   * [Notes](cherrystudio/preview/notes.md)
     * [Notes, Knowledge Base, and Agent](advanced-basic/knowledge-content/notes-knowledge-agent.md)
   * [Files](cherrystudio/preview/files.md)
-  * [Mini Apps](cherry-studio/preview/app/README.md)
-    * [Generative Mini Apps](cherry-studio/preview/app/generative-mini-apps.md)
   * [Efficient Workbench](advanced-basic/workbench/README.md)
     * [Multi-Window and Tabs](advanced-basic/workbench/multi-window-tabs.md)
     * [Input Toolbar and Efficiency Tools](advanced-basic/workbench/composer-efficiency.md)

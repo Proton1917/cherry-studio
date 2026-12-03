@@ -16,7 +16,7 @@ instead of silently passing it.
 | `translation-smoke` | `CherryStudio Neptune 27182 TRANSLATION_MARKER`, `PDF_TRANSLATION_MARKER_314159` | input markers echoed so the output assertion sees them |
 | `translation-settings` | MP-86 starts a case-owned aiMock instance in `tests/e2e/regression/fixtures/translationSettingsServer.ts` | Separate language-detection and streaming translation responses, with explicit token usage |
 | `quick-assistant` | `Reply with exactly QUICK_ASSISTANT_PASS and nothing else.` | `QUICK_ASSISTANT_PASS` |
-| `startup-smoke`, `mini-app-smoke`, `notes-smoke` | no provider prompt | — |
+| `startup-smoke`, `notes-smoke` | no provider prompt | — |
 
 The `translation-settings` pilot retains real model selection, clipboard, history,
 usage persistence and application restart. Its responses and token counts are mock

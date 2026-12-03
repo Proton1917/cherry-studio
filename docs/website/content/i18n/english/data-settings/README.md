@@ -63,7 +63,7 @@ Path: **Settings → Data → Clear Cache**. The dialog calculates the size of e
 | Category | What gets cleared | Effect |
 | ----------- | ---------------------- | --------------------- |
 | **App cache** | Cache and temporary files created while the app runs | Chat history and settings are not deleted |
-| **Website and Mini App data** | Cookies and site storage | Websites or Mini Apps may require you to log in again |
+| **Website data** | Cookies and site storage | You may need to sign in again after clearing this data. |
 | **Leftover files and knowledge bases** | Unused files, knowledge base leftovers and temporary files from backup restores | Only clears leftovers the system identifies |
 | **V1 legacy data** | Old V1 conversations and settings kept on this computer | Permanently deleted, cannot be recovered |
 

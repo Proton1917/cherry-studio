@@ -303,9 +303,6 @@ importers:
       '@firecrawl/anydoc':
         specifier: 0.2.5
         version: 0.2.5
-      '@google/genai':
-        specifier: 3.6.1
-        version: 3.6.1(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.1)(supports-color@8.1.1)(zod@4.6.6))(supports-color@8.1.1)
       '@huggingface/transformers':
         specifier: 4.2.0
         version: 4.2.0(@types/node@24.10.4)
@@ -348,9 +345,6 @@ importers:
       font-list:
         specifier: 2.0.0
         version: 2.0.0
-      graceful-fs:
-        specifier: 4.2.11
-        version: 4.2.11
       jsdom:
         specifier: 26.1.0
         version: 26.1.0(supports-color@8.1.1)
@@ -372,9 +366,6 @@ importers:
       range-parser:
         specifier: 1.2.1
         version: 1.2.1
-      read-cmd-shim:
-        specifier: ^6.0.0
-        version: 6.0.0
       registry-js:
         specifier: 1.16.1
         version: 1.16.1
@@ -607,6 +598,9 @@ importers:
       '@fontsource/ubuntu':
         specifier: 5.2.8
         version: 5.2.8
+      '@google/genai':
+        specifier: 3.6.1
+        version: 3.6.1(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.1)(supports-color@8.1.1)(zod@4.6.6))(supports-color@8.1.1)
       '@hookform/resolvers':
         specifier: ^5.0.1
         version: 5.2.2(react-hook-form@7.75.0(react@19.3.1))
@@ -907,9 +901,6 @@ importers:
       '@viz-js/viz':
         specifier: ^3.14.0
         version: 3.24.0
-      '@vscode/tree-sitter-wasm':
-        specifier: 0.3.1
-        version: 0.3.1
       '@xyflow/react':
         specifier: ^12.4.4
         version: 12.10.0(@types/react@19.2.7)(immer@11.1.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -8959,9 +8950,6 @@ packages:
   '@viz-js/viz@3.31.0':
     resolution: {integrity: sha512-r7zlQdRvcwvIpjHGgs+KNWHeE/P5/Dq7k8ZAKaMCbZqomxCBJV78gVuQYaHzFVca+kB0mX0fMW9UFevCOBG50A==}
 
-  '@vscode/tree-sitter-wasm@0.3.1':
-    resolution: {integrity: sha512-RJFoomET6FajjG511fmQxeBQfU6M24a0aFZPqpid+ttIxanWf1VGytBG0UmsGjt07qmIPJS8U31D+aecuCucsQ==}
-
   '@vue/compiler-core@3.5.26':
     resolution: {integrity: sha512-vXyI5GMfuoBCnv5ucIT7jhHKl55Y477yxP6fc4eUswjP8FG3FFVFd41eNDArR+Uk3QKn2Z85NavjaxLxOC19/w==}
 
@@ -13880,10 +13868,6 @@ packages:
   read-binary-file-arch@1.0.6:
     resolution: {integrity: sha512-BNg9EN3DD3GsDXX7Aa8O4p92sryjkmzYYgmgTAc6CA4uGLEDzFfxOxugu21akOxpcXHiEgsYkC6nPsQvLLLmEg==}
     hasBin: true
-
-  read-cmd-shim@6.0.0:
-    resolution: {integrity: sha512-1zM5HuOfagXCBWMN83fuFI/x+T/UhZ7k+KIzhrHXcQoeX5+7gmaDYjELQHmmzIodumBHeByBJT4QYS7ufAgs7A==}
-    engines: {node: ^20.17.0 || >=22.9.0}
 
   readable-stream@2.3.8:
     resolution: {integrity: sha512-8p0AUk4XODgIewSi0l8Epjs+EVnWiK7NoDIEGU0HhE7+ZyY8D1IMY7odu5lRrFXGg71L15KG8QrPmum45RTtdA==}
@@ -22909,8 +22893,6 @@ snapshots:
 
   '@viz-js/viz@3.31.0': {}
 
-  '@vscode/tree-sitter-wasm@0.3.1': {}
-
   '@vue/compiler-core@3.5.26':
     dependencies:
       '@babel/parser': 7.29.7
@@ -28639,8 +28621,6 @@ snapshots:
       debug: 4.4.3(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
-
-  read-cmd-shim@6.0.0: {}
 
   readable-stream@2.3.8:
     dependencies:

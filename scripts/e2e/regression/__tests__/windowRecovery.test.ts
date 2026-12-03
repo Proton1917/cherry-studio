@@ -102,7 +102,7 @@ function slowWindowRun(platform: Platform = 'windows'): SlowWindow {
   vi.spyOn(chromium, 'connectOverCDP').mockImplementation(connectOverCdpMock)
 
   return {
-    app: new RegressionApp(directory, 'MP-151'),
+    app: new RegressionApp(directory, 'MP-112'),
     record,
     setRootVisible: (visible: boolean) => {
       rootVisible = visible

@@ -123,7 +123,7 @@ LIMIT 100;
 ```
 
 The current registry includes chat messages, agent-session messages, paintings, jobs, translation
-history, provider logos, mini-app logos, assistant avatars, and agent avatars. Do not copy that list into query code; extend
+history, provider logos, assistant avatars, agent avatars and references in older databases. Extend
 `persistentFileRefTablesBySourceType` and its exhaustive consumers instead.
 
 ### 5.2 Grace Window

@@ -69,13 +69,6 @@
       "description": "Let the Claude Code runtime append its own attribution to git commits and PR bodies (Co-Authored-By trailer, Generated-with footer). Disable to omit that attribution (v2 new feature, no v1 source)"
     },
     {
-      "targetKey": "agent.skills.external_export.enabled",
-      "type": "boolean",
-      "defaultValue": false,
-      "status": "classified",
-      "description": "Export skills to external agents (v2 new feature, no v1 source)"
-    },
-    {
       "targetKey": "app.browser.agent_control.enabled",
       "type": "boolean",
       "defaultValue": true,
@@ -130,13 +123,6 @@
       "defaultValue": false,
       "status": "classified",
       "description": "Show a system notification when a background update check finds a new version (v2 new feature, no v1 source)"
-    },
-    {
-      "targetKey": "app.notification.mini_app.enabled",
-      "type": "boolean",
-      "defaultValue": true,
-      "status": "classified",
-      "description": "Show system notifications from installed mini apps that hold the notification grant (v2 new feature, no v1 source)"
     },
     {
       "targetKey": "app.onboarding.provider_setup.status",
@@ -307,27 +293,6 @@
       "description": "Web search compression method (from complex migration; default cutoff caps raw source content per finding #7 — new installs only, migrated profiles keep their explicit value)"
     },
     {
-      "targetKey": "feature.code_cli.agent_order",
-      "type": "string[]",
-      "defaultValue": [],
-      "status": "classified",
-      "description": "Agent directory order shared by Code Mate and settings; installation and enabled groups take precedence"
-    },
-    {
-      "targetKey": "feature.code_cli.configs",
-      "type": "PreferenceTypes.CodeCliConfigs",
-      "defaultValue": "VALUE: {}",
-      "status": "classified",
-      "description": "Fresh v2 key (no migration): per-tool CLI configs with per-provider modelId, config blob, and sortIndex. v1 codeTools is throwaway."
-    },
-    {
-      "targetKey": "feature.code_cli.workspace",
-      "type": "PreferenceTypes.CodeCliWorkspace",
-      "defaultValue": "VALUE: {}",
-      "status": "classified",
-      "description": "Last working directory and removable recent directories shared by all Agent terminal launchers"
-    },
-    {
       "targetKey": "chat.input.toolbar.pinned_tools",
       "type": "string[]",
       "defaultValue": [
@@ -426,13 +391,6 @@
       "defaultValue": [],
       "status": "classified",
       "description": "Launchpad built-in app tile order, independent from the sidebar favorites order (new v2 preference, no v1 source). Empty defaults to the canonical app order; unknown/missing apps are normalized at read time"
-    },
-    {
-      "targetKey": "ui.marketplace.skill_sources",
-      "type": "PreferenceTypes.SkillSubscriptionSource[]",
-      "defaultValue": [],
-      "status": "classified",
-      "description": "User-subscribed skill catalogs; fetched contents are cached separately"
     },
     {
       "targetKey": "ui.custom_css",
@@ -1249,13 +1207,6 @@
       "defaultValue": null,
       "status": "classified",
       "description": "Global default Agent reply language independent of UI (app.language). Human-readable label via AgentLanguageSchema (e.g. \"English\"); null means no language constraint is injected; per-Agent configuration.language overrides with undefined=inherit, null=explicit no constraint"
-    },
-    {
-      "targetKey": "feature.mini_app.check_updates_on_open",
-      "type": "boolean",
-      "defaultValue": true,
-      "status": "classified",
-      "description": "Check installed mini apps for updates when they are opened (v2 new feature, no v1 source)"
     },
     {
       "targetKey": "data.backup.webdav.allow_self_signed_tls",

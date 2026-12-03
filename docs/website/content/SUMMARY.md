@@ -16,7 +16,6 @@
     * [V2 降级到 V1](cherry-studio/installation/v2-to-v1-downgrade.md)
 * **日常使用**
   * [功能总览](cherrystudio/preview/README.md)
-  * [启动台](cherrystudio/preview/launchpad.md)
   * [对话与助手](cherrystudio/preview/chat.md)
     * [对话进阶](advanced-basic/chat/README.md)
     * [多模型对比与消息分支](advanced-basic/chat/model-compare-branches.md)
@@ -40,8 +39,6 @@
   * [笔记](cherrystudio/preview/notes.md)
     * [笔记、知识库与智能体](advanced-basic/knowledge-content/notes-knowledge-agent.md)
   * [文件](cherrystudio/preview/files.md)
-  * [小程序](cherry-studio/preview/app/README.md)
-    * [生成式小程序](cherry-studio/preview/app/generative-mini-apps.md)
   * [高效工作台](advanced-basic/workbench/README.md)
     * [多窗口与标签页](advanced-basic/workbench/multi-window-tabs.md)
     * [输入工具栏与效率工具](advanced-basic/workbench/composer-efficiency.md)

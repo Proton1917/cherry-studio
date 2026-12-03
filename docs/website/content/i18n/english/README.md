@@ -91,7 +91,6 @@ Cherry Studio's highly customizable design, powerful extensibility, and user-fri
 #### **2. Integration of Diverse Features**
 
 *   **AI Painting**: Provides a dedicated drawing panel where users can generate high-quality images through natural language descriptions.
-*   **AI Mini-programs**: Integrates various free web-based AI tools, allowing direct use without switching browsers.
 *   **Translation Function**: Supports dedicated translation panels, conversation translation, prompt translation, and other translation scenarios.
 *   **File Management**: Files from conversations, paintings, and knowledge bases are uniformly categorized and managed to avoid tedious searching.
 *   **Global Search**: Supports quickly locating historical records and knowledge base content, improving work efficiency.

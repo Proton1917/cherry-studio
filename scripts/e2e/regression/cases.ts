@@ -9,25 +9,11 @@ export const REGRESSION_CASES = [
     tasks: ['startup-smoke']
   },
   {
-    id: 'APP-01',
-    capabilities: [],
-    phase: 'basicFeatures',
-    title: 'Open a Mini App',
-    tasks: ['mini-app', 'mini-app-smoke']
-  },
-  {
     id: 'N-01',
     capabilities: [],
     phase: 'basicFeatures',
     title: 'Create and save a note',
     tasks: ['notes', 'notes-smoke']
-  },
-  {
-    id: 'MP-103',
-    title: 'Pin Mini Apps to the sidebar or launchpad',
-    tasks: ['mini-app', 'mini-app-pinning'],
-    phase: 'basicFeatures',
-    capabilities: []
   },
   {
     id: 'M-02',
@@ -465,20 +451,6 @@ export const REGRESSION_CASES = [
     capabilities: ['lanInterface']
   },
   {
-    id: 'MP-151',
-    title: 'Channels: Feishu bot and group mentions-only toggle',
-    tasks: ['settings'],
-    phase: 'settings',
-    capabilities: []
-  },
-  {
-    id: 'MP-114',
-    title: 'About page, update checks, and diagnostic export',
-    tasks: ['settings'],
-    phase: 'settings',
-    capabilities: ['desktopAutomation']
-  },
-  {
     id: 'MP-147',
     title: 'Expand long user messages by default',
     tasks: ['settings'],
@@ -594,15 +566,8 @@ export const REGRESSION_CASES = [
     capabilities: []
   },
   {
-    id: 'MP-130',
-    title: 'Pin and open launchpad items',
-    tasks: ['system-integration'],
-    phase: 'system',
-    capabilities: []
-  },
-  {
     id: 'MP-131',
-    title: 'Multiple tabs and windows',
+    title: 'Detach Settings and return to the main window',
     tasks: ['system-integration'],
     phase: 'system',
     capabilities: []

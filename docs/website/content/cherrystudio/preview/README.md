@@ -4,23 +4,18 @@ icon: box-check
 
 # 功能介绍
 
-Cherry Studio 是一款桌面级 AI 客户端，集成了 **对话助手、智能体、绘画、翻译、知识库、笔记、文件管理、编码搭档** 等核心能力，并通过 [统一网关](../../advanced-basic/developer-tools/api-gateway.md)、[频道](../../advanced-basic/automation/channels.md)、[定时任务](../../advanced-basic/automation/scheduled-heartbeat.md) 把 AI 能力延伸到自动化与跨平台场景。
+个人桌面版围绕对话组织助手、模型和工具。常用入口如下。
 
-下表是本节涉及的主要功能与对应入口：
-
-| 功能 | 简述 | 入口 |
-| --------------------------------------- | ------------------------------------- | ------------ |
-| [对话](chat.md) | 创建 [对话助手](chat.md#助手库)，与不同模型对话，并调用知识库 | 【启动台】→【对话】 |
-| [工作](../../advanced-basic/agent.md) | 工作即智能体，可自主执行任务 —— 读文件、跑命令、多步推理 | 【启动台】→【工作】 |
-| [绘画](drawing.md) | 接入文生图模型 | 【启动台】→【绘画】 |
-| [翻译](translation.md) | 双栏快速翻译 | 【启动台】→【翻译】 |
-| [小程序](../../cherry-studio/preview/app/) | 运行常用网站，或安装可调用 Cherry AI 的本地小程序 | 【启动台】→【小程序】 |
-| [知识库](knowledge-base.md) | 文档/网址/笔记向量化检索 | 【启动台】→【知识库】 |
-| [文件](files.md) | 集中查看对话、绘画、知识库等附件 | 【启动台】→【文件】 |
-| [编码搭档](../../advanced-basic/developer-tools/code-cli.md) | 安装、配置并启动 AI 编程 CLI 工具 | 【启动台】→【编码搭档】 |
-| [笔记](notes.md) | 内置 Markdown 笔记本，随手记录、整理，可导出到知识库 | 【启动台】→【笔记】 |
-| [快捷助手](quick-assistant.md) | 全局快捷键唤起的迷你提问窗口 | 全局快捷键 |
-| [划词助手](selection-assistant.md) | 在任意应用划词后通过浮动工具栏调用 AI | 划词后浮动工具栏 |
+| 功能 | 用途 | 入口 |
+| --- | --- | --- |
+| [对话](chat.md) | 使用聊天助手、切换模型、查找和归档话题 | 侧栏的对话 |
+| [绘画](drawing.md) | 生成图片并查看历史作品 | 侧栏的绘画 |
+| [翻译](translation.md) | 翻译文本、查看历史译文 | 侧栏的翻译 |
+| [知识库](knowledge-base.md) | 检索文档、网址和笔记 | 侧栏的知识库 |
+| [文件](files.md) | 查看附件和预览文件 | 对话附件、文件预览 |
+| [笔记](notes.md) | 保存回复或译文并继续编辑 | 消息菜单、翻译结果 |
+| [统一网关](../../advanced-basic/developer-tools/api-gateway.md) | 管理本机 API 接口 | 设置中的统一网关 |
+| [快捷助手](quick-assistant.md) | 通过快捷键打开提问窗口 | 全局快捷键 |
 
 更高阶能力请参考 [进阶教程](../../advanced-basic/capability-map.md) 一节。
 

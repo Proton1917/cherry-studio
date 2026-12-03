@@ -461,7 +461,7 @@
           "originalKey": "enabled",
           "type": "string",
           "defaultValue": "allMiniApps",
-          "status": "pending",
+          "status": "deleted",
           "category": null,
           "targetKey": null
         },
@@ -469,7 +469,7 @@
           "originalKey": "disabled",
           "type": "array",
           "defaultValue": [],
-          "status": "pending",
+          "status": "deleted",
           "category": null,
           "targetKey": null
         }
@@ -1844,9 +1844,9 @@
           "originalKey": "maxKeepAliveMinapps",
           "type": "number",
           "defaultValue": 3,
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "feature.mini_app.max_keep_alive"
+          "status": "deleted",
+          "category": null,
+          "targetKey": null
         },
         {
           "originalKey": "showOpenedMinappsInSidebar",
@@ -1860,17 +1860,17 @@
           "originalKey": "minappsOpenLinkExternal",
           "type": "boolean",
           "defaultValue": false,
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "feature.mini_app.open_link_external"
+          "status": "deleted",
+          "category": null,
+          "targetKey": null
         },
         {
           "originalKey": "minAppRegion",
-          "type": "PreferenceTypes.MiniAppRegionFilter",
+          "type": "string",
           "defaultValue": "auto",
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "feature.mini_app.region"
+          "status": "deleted",
+          "category": null,
+          "targetKey": null
         },
         {
           "originalKey": "enableDataCollection",

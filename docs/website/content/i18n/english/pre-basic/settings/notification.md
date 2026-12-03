@@ -15,7 +15,6 @@ Open `Settings → Notifications`, where you will find these independent toggles
 | **Backup Message** | When automatic or manual backups are completed | **Enable**. Confirms that data has been safely archived |
 | **KnowledgeBase Message** | Notifies when knowledge base-related tasks (such as index building) are completed | **Enable**. Building a knowledge base is usually time-consuming, and a notification upon completion is convenient |
 | **App Update** | When a new version of Cherry Studio is available | **Enable** |
-| **Mini App Notifications (all apps)** | Allows mini apps to send system notifications | Enable if you rely on mini app alerts |
 
 {% hint style="info" %}
 These notifications use the operating system's notification center. If you do not receive any alerts, check whether your system allows Cherry Studio to send notifications (macOS "Notifications", Windows "Notifications and Actions").

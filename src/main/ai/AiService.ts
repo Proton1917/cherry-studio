@@ -659,9 +659,7 @@ export class AiService extends BaseService {
       credentialReceipt,
       // Agent turns win FIRST, `null` included — `usageContext` means "already decided", so a
       // `??` here would attribute a deliberately-anonymous agent turn to some assistant.
-      source: request.usageContext
-        ? request.usageContext.source
-        : (request.source ?? sourceSnapshotForAssistant(assistant)),
+      source: request.usageContext ? request.usageContext.source : sourceSnapshotForAssistant(assistant),
       messageRef: request.usageContext
         ? request.usageContext.assistantMessageId
           ? { kind: 'agent-session', id: request.usageContext.assistantMessageId }

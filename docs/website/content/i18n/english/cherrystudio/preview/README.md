@@ -4,23 +4,18 @@ icon: box-check
 
 # Features Overview
 
-Cherry Studio is a desktop AI client that brings together core capabilities such as **chat assistants, agents, painting, translation, knowledge bases, notes, file management and a coding companion**. Through the [Unified Gateway](../../advanced-basic/developer-tools/api-gateway.md), [Channels](../../advanced-basic/automation/channels.md) and [Scheduled Tasks](../../advanced-basic/automation/scheduled-heartbeat.md), it also extends AI into automation and cross-platform scenarios.
+The personal desktop client brings chat assistants, models and tools together in the conversation window.
 
-The table below lists the main features covered in this section and where to find them:
-
-| Feature | Summary | Entry |
-| --------------------------------------- | ------------------------------------- | ------------ |
-| [Chat](chat.md) | Create chat assistants, talk to different models, and use knowledge bases | **Launchpad → Chat** |
-| [Work](../../advanced-basic/agent.md) | Work is the agent: it carries out tasks on its own — reading files, running commands, multi-step reasoning | **Launchpad → Work** |
-| [Paintings](drawing.md) | Use text-to-image models | **Launchpad → Paintings** |
-| [Translation](translation.md) | Fast side-by-side translation | **Launchpad → Translation** |
-| [Mini Apps](../../cherry-studio/preview/app/README.md) | Run frequently used websites, or install local mini apps that can call Cherry AI | **Launchpad → MiniApp** |
-| [Knowledge Base](knowledge-base.md) | Vector search over documents, URLs and notes | **Launchpad → Knowledge Base** |
-| [Files](files.md) | View attachments from chats, paintings, knowledge bases and more in one place | **Launchpad → Files** |
-| [Code Mate](../../advanced-basic/developer-tools/code-cli.md) | Install, configure and launch AI coding CLI tools | **Launchpad → Code Mate** |
-| [Notes](notes.md) | Built-in Markdown notebook for jotting and organizing; can be exported to a knowledge base | **Launchpad → Notes** |
-| [Quick Assistant](kuai-jie-zhu-shou.md) | A mini question window opened with a global hotkey | Global hotkey |
-| [Selection Assistant](selection-assistant.md) | Call AI from a floating toolbar after selecting text in any app | Floating toolbar after selecting text |
+| Feature | Use | Entry |
+| --- | --- | --- |
+| [Chat](chat.md) | Use assistants, switch models and archive topics | Chat in the sidebar |
+| [Paintings](drawing.md) | Generate images and browse past work | Paintings in the sidebar |
+| [Translation](translation.md) | Translate text and open previous translations | Translation in the sidebar |
+| [Knowledge Base](knowledge-base.md) | Search documents, URLs and notes | Knowledge Base in the sidebar |
+| [Files](files.md) | View attachments and preview files | Chat attachments and file previews |
+| [Notes](notes.md) | Save and edit replies and translations | Message menu and translation results |
+| [Unified Gateway](../../advanced-basic/developer-tools/api-gateway.md) | Manage the local API endpoint | Unified Gateway in Settings |
+| [Quick Assistant](kuai-jie-zhu-shou.md) | Open a question window with a keyboard shortcut | Global shortcut |
 
 For more advanced capabilities, see the [Advanced Tutorials](../../advanced-basic/capability-map.md) section.
 

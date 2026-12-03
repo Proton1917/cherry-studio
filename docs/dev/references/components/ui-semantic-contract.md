@@ -150,7 +150,6 @@ The maintained feature surfaces currently include:
 - `translate.view`, `translate.input`, `translate.output`, `translate.custom-languages`, and `translate.custom-language`;
 - `paintings.view`;
 - `code.view`, `code.navigation`, and `code.content` for Agent Services;
-- `mini-apps.view`.
 
 The legacy `code.provider-card` selector applied to the provider cards on the former CLI page. Agent Services shows model lists in their place.
 
