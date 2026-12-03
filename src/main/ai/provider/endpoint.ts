@@ -141,7 +141,6 @@ export function resolveProviderOptionsKey(
       return 'bedrock'
     case SystemProviderIds.ollama:
       return 'ollama'
-    case 'github-copilot-openai-compatible':
     case 'openai-compatible':
       return context?.actualProviderId ?? providerId
     case 'cherryin':

@@ -11,12 +11,10 @@ import {
 } from '@shared/ai/localVoice'
 import type { InputFor, OutputFor } from '@shared/ipc/types'
 
-import { appleSpeechDefinition, appleTranscriptionDefinition } from './localAdapters/apple'
 import { funAsrTranscriptionDefinition } from './localAdapters/funasr'
 import { kokoroSpeechDefinition } from './localAdapters/kokoroTts'
 import { qwen3AsrTranscriptionDefinition } from './localAdapters/qwen3Asr'
 import { qwen3SpeechDefinition } from './localAdapters/qwen3Tts'
-import { windowsSpeechDefinition, windowsTranscriptionDefinition } from './localAdapters/windows'
 import type { LocalVoiceStatus, SpeechModelDefinition, TranscriptionModelDefinition } from './voiceModelTypes'
 import {
   getVoiceEnvironment,
@@ -30,17 +28,10 @@ export { voiceAudioProcess } from './localAdapters/voiceAudioProcess'
 export type { LocalVoiceStatus } from './voiceModelTypes'
 
 const transcriptionDefinitions: readonly TranscriptionModelDefinition[] = [
-  appleTranscriptionDefinition,
-  windowsTranscriptionDefinition,
   funAsrTranscriptionDefinition,
   qwen3AsrTranscriptionDefinition
 ]
-const speechDefinitions: readonly SpeechModelDefinition[] = [
-  appleSpeechDefinition,
-  windowsSpeechDefinition,
-  qwen3SpeechDefinition,
-  kokoroSpeechDefinition
-]
+const speechDefinitions: readonly SpeechModelDefinition[] = [qwen3SpeechDefinition, kokoroSpeechDefinition]
 const definitions = [...transcriptionDefinitions, ...speechDefinitions]
 
 function describeDefinition(

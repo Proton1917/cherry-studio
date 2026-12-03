@@ -1,5 +1,3 @@
-import { agentService } from '@data/services/AgentService'
-import { agentSessionService } from '@data/services/AgentSessionService'
 import { assistantDataService } from '@data/services/AssistantService'
 import { knowledgeBaseService } from '@data/services/KnowledgeBaseService'
 import { topicService } from '@data/services/TopicService'
@@ -55,7 +53,7 @@ export class EntitySearchService {
   }
 
   private searchType(
-    type: EntitySearchType,
+    type: (typeof entitySearchTypes)[number],
     q: string,
     limit: number,
     updatedAtFromMs: number | undefined
@@ -70,16 +68,12 @@ export class EntitySearchService {
     }
   }
 
-  private searchTypeUnchecked(type: EntitySearchType, input: EntitySearchInput): EntitySearchGroup {
+  private searchTypeUnchecked(type: (typeof entitySearchTypes)[number], input: EntitySearchInput): EntitySearchGroup {
     switch (type) {
       case 'assistant':
         return { type, items: assistantDataService.search(input) }
-      case 'agent':
-        return { type, items: agentService.search(input) }
       case 'topic':
         return { type, items: topicService.search(input) }
-      case 'session':
-        return { type, items: agentSessionService.search(input) }
       case 'knowledge-base':
         return { type, items: knowledgeBaseService.search(input) }
       default: {

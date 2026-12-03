@@ -16,7 +16,7 @@ describe('ApiGatewayPairedDeviceService', () => {
         name: peerIdentity,
         platform: 'ios',
         peerIdentity,
-        capabilities: ['agent']
+        capabilities: ['configuration']
       })
     )
     const keys = devices.flatMap(({ device, authorization }) =>
@@ -52,10 +52,10 @@ describe('ApiGatewayPairedDeviceService', () => {
       name: 'Phone',
       platform: 'ios',
       peerIdentity: 'key-one',
-      capabilities: ['agent']
+      capabilities: ['configuration']
     })
-    expect(authorization.grants).toEqual([{ domain: 'agent', grantId: expect.any(String) }])
-    expect(device.remoteAccess?.capabilities).toEqual(['agent'])
+    expect(authorization.grants).toEqual([{ domain: 'configuration', grantId: expect.any(String) }])
+    expect(device.remoteAccess?.capabilities).toEqual(['configuration'])
     expect(apiGatewayPairedDeviceService.getRemoteAuthorization(device.id, 'key-one')).toEqual(authorization)
     expect(apiGatewayPairedDeviceService.getRemoteAuthorization(device.id, 'key-two')).toBeUndefined()
   })

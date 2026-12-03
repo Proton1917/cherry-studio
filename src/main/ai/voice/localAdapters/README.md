@@ -7,12 +7,11 @@ and the model catalog derives `voiceCapabilities` from those same tables.
 visible through `closed` and `cancel()`; the owning session retains that failed handle.
 
 `scratch` owns temporary directories and requires the adapter to supply error mapping.
-`systemSpeech` owns the system helper client and its error conversion;
 `recordingDecoder` owns the shared recording decode request and timeout.
 Cancellation checks use `checkAbort` from the voice error module.
 
 `voiceAudioProcess` declares the `voice.audio` utility process. VoiceSessionService
-registers it. Apple, FunASR, Qwen3-ASR, and Windows ASR pass canonical WAV bytes through
+registers it. FunASR and Qwen3-ASR pass canonical WAV bytes through
 `inspectCanonicalWav` and request `decode` only for WebM. Every decode uses a
 combined owner/caller/timeout AbortSignal. The process
 uses terminate cancellation, so the caller cannot release its operation lease before
@@ -48,8 +47,4 @@ view offsets, and sends them to the existing ASR inference service. It creates n
 files. It also adapts mono 16 kHz PCM streams to full-text revisions through the same ASR queue. MLX platform support is shared with Qwen3-TTS in
 `voicePlatform`; native loading and model caches remain in the utility process.
 
-Apple TTS declares both complete audio and PCM streaming. Its streaming execution
-owns the system helper handle through `systemSpeech`; the package owns native
-callback framing, backpressure and process cleanup. It reuses VoiceSessionService
-and VoiceStream playback credits without another utility process or temporary WAV.
-The source AudioContext converts the declared native sample rate for the device.
+Kokoro produces complete audio. Qwen3 TTS also supports streaming PCM output.

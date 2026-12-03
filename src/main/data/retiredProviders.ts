@@ -1,5 +1,9 @@
 const RETIRED_PROVIDER_IDS = new Set([
   'cephalon',
+  'claude-code',
+  'copilot',
+  'grok-cli',
+  'openai-codex',
   'cherryai',
   'cherryai-subscription',
   'cherryin',

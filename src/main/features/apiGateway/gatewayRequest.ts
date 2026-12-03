@@ -2,16 +2,8 @@ import { application } from '@application'
 import { loggerService } from '@logger'
 import { CHERRY_FAST_MODE_HEADER, CHERRY_REASONING_EFFORT_HEADER, CHERRY_SERVICE_TIER_HEADER } from '@main/ai/constants'
 import { resolveEffectiveEndpoint } from '@main/ai/provider/endpoint'
-import type { RecoverableModelTransportFailure } from '@main/ai/runtime/aiSdk'
-import type { InProcessUsageContext } from '@main/ai/types'
-import {
-  ENDPOINT_TYPE,
-  type EndpointType,
-  type ServiceTierSelection,
-  ServiceTierSelectionSchema
-} from '@shared/data/types/model'
+import { ServiceTierSelectionSchema } from '@shared/data/types/model'
 import type { Provider } from '@shared/data/types/provider'
-import type { RetryPartData } from '@shared/data/types/uiParts'
 import { type ReasoningEffortOption, ReasoningEffortOptionSchema } from '@shared/types/aiSdk'
 
 import type { InputFormat, InputParamsMap, OutputFormat } from './adapters'
@@ -22,19 +14,6 @@ const logger = loggerService.withContext('GatewayRequest')
 /** Union of all supported input params. */
 type InputParams = InputParamsMap[InputFormat]
 
-/** Trusted object-call state; HTTP routes never populate this field. */
-export interface AgentGatewayContext {
-  agentSessionId: string
-  replayRouteId?: string
-  omitGeminiSignaturesFor?: ReadonlySet<number>
-  reasoningEffort: ReasoningEffortOption
-  serviceTier?: ServiceTierSelection
-  fastMode: boolean
-  onRetryEvent?: (event: RetryPartData) => void
-  onModelTransportFailure?: (failure: RecoverableModelTransportFailure) => void
-  resolveUsage(responseId: string): InProcessUsageContext | undefined
-}
-
 /**
  * Configuration for a gateway message request (streaming or non-streaming).
  * Routes pass `{ params, inputFormat, outputFormat, signal }`.
@@ -44,7 +23,6 @@ export interface MessageConfig {
   /** Route-owned default when the caller did not supply internal reasoning options. */
   defaultReasoningEffort?: ReasoningEffortOption
   modelId?: string
-  /** Internal Agent-session hint carried by the Claude Code SDK gateway route. */
   fastMode?: boolean
   /**
    * The loosely-validated gateway request body. Routes validate only the fields
@@ -71,7 +49,6 @@ export interface MessageConfig {
   signal?: AbortSignal
   /** Raw request headers used only to validate Cherry-internal usage correlation. */
   requestHeaders?: Headers
-  agentContext?: AgentGatewayContext
   onError?: (error: unknown) => void
   onComplete?: () => void
 }
@@ -99,35 +76,21 @@ export function readGatewayRequest(config: MessageConfig) {
   if (!modelString || typeof modelString !== 'string') {
     throw asClientError(new Error('Request is missing a "model" field'))
   }
-  const isInternalRequest =
-    config.agentContext !== undefined ||
-    (config.requestHeaders ? application.get('ApiGatewayService').isInternalRequest(config.requestHeaders) : false)
-  const reasoningHeader = config.agentContext
-    ? config.agentContext.reasoningEffort
-    : isInternalRequest
-      ? config.requestHeaders?.get(CHERRY_REASONING_EFFORT_HEADER)
-      : null
-  const tierHeader = config.agentContext
-    ? config.agentContext.serviceTier
-    : isInternalRequest
-      ? config.requestHeaders?.get(CHERRY_SERVICE_TIER_HEADER)
-      : null
+  const isInternalRequest = config.requestHeaders
+    ? application.get('ApiGatewayService').isInternalRequest(config.requestHeaders)
+    : false
+  const reasoningHeader = isInternalRequest ? config.requestHeaders?.get(CHERRY_REASONING_EFFORT_HEADER) : null
+  const tierHeader = isInternalRequest ? config.requestHeaders?.get(CHERRY_SERVICE_TIER_HEADER) : null
   const reasoning = ReasoningEffortOptionSchema.safeParse(reasoningHeader ?? config.defaultReasoningEffort)
   const tier = ServiceTierSelectionSchema.safeParse(tierHeader ?? undefined)
   if ((reasoningHeader && !reasoning.success) || (tierHeader && !tier.success))
-    throw asClientError(new Error('Invalid internal Agent request options'))
+    throw asClientError(new Error('Invalid internal request options'))
   const turnOptions = {
     ...(reasoning.success ? { reasoningEffort: reasoning.data } : {}),
     ...(tier.success ? { serviceTier: tier.data } : {}),
     fastMode:
-      config.agentContext?.fastMode ??
-      (config.fastMode === true ||
-        (isInternalRequest && config.requestHeaders?.get(CHERRY_FAST_MODE_HEADER) === 'true'))
+      config.fastMode === true || (isInternalRequest && config.requestHeaders?.get(CHERRY_FAST_MODE_HEADER) === 'true')
   }
-  const agentSessionId =
-    config.agentContext?.agentSessionId ??
-    (config.requestHeaders ? application.get('ApiGatewayService').getAgentSessionId(config.requestHeaders) : undefined)
-  const isInternalAnthropicAgentRequest = inputFormat === 'anthropic' && isInternalRequest
   const isStreaming = config.streaming ?? ('stream' in params && (params as { stream?: boolean }).stream === true)
   return {
     inputFormat,
@@ -135,26 +98,18 @@ export function readGatewayRequest(config: MessageConfig) {
     params,
     modelString,
     isInternalRequest,
-    isInternalAnthropicAgentRequest,
     isStreaming,
-    agentSessionId,
     turnOptions,
     reasoning,
     asClientError
   }
 }
 
-export async function resolveGatewayRequest(
-  config: MessageConfig,
-  incoming: ReturnType<typeof readGatewayRequest>,
-  continuation?: { source: { modelAddress: string; endpointType?: EndpointType }; routeId: string }
-) {
-  const { inputFormat, outputFormat, isInternalRequest, isInternalAnthropicAgentRequest, isStreaming, agentSessionId } =
-    incoming
-  const modelAddress = continuation?.source.modelAddress ?? incoming.modelString
+export async function resolveGatewayRequest(config: MessageConfig, incoming: ReturnType<typeof readGatewayRequest>) {
+  const { inputFormat, outputFormat, isInternalRequest, isStreaming, modelString: modelAddress } = incoming
   const resolvedAddress = await resolveGatewayModelAddress(modelAddress, isInternalRequest)
   const { providerId, apiModelId: modelId, uniqueModelId, provider: resolvedProvider } = resolvedAddress
-  const logContext = { providerId, modelId, ...(agentSessionId ? { agentSessionId } : {}) }
+  const logContext = { providerId, modelId }
 
   logger.info(`Starting ${isStreaming ? 'streaming' : 'non-streaming'} message`, {
     ...logContext,
@@ -163,17 +118,12 @@ export async function resolveGatewayRequest(
   })
 
   const provider: Provider = config.provider ?? resolvedProvider
-  const endpoint = resolveEffectiveEndpoint(
-    provider,
-    resolvedAddress.model,
-    continuation?.source.endpointType ??
-      (isInternalAnthropicAgentRequest ? ENDPOINT_TYPE.ANTHROPIC_MESSAGES : undefined)
-  )
+  const endpoint = resolveEffectiveEndpoint(provider, resolvedAddress.model)
   const model =
     endpoint.endpointType && endpoint.endpointType !== resolvedAddress.model.endpointTypes?.[0]
       ? { ...resolvedAddress.model, endpointTypes: [endpoint.endpointType] }
       : resolvedAddress.model
-  const resolvedModel = { provider, model, replayRouteId: continuation?.routeId ?? config.agentContext?.replayRouteId }
+  const resolvedModel = { provider, model }
   return {
     ...incoming,
     provider,

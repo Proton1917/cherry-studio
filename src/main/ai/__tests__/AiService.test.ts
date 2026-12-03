@@ -8,7 +8,6 @@ import { trace } from '@opentelemetry/api'
 import { BasicTracerProvider, InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace-base'
 import { defaultServiceInstances } from '@test-mocks/main/application'
 import { MockMainPreferenceServiceUtils } from '@test-mocks/main/PreferenceService'
-import { mockMainLoggerService } from '@test-mocks/MainLoggerService'
 import { generateImage, generateText, modelMessageSchema, NoImageGeneratedError, streamText } from 'ai'
 import { net } from 'electron'
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
@@ -72,9 +71,6 @@ const mockResolveImageTransport = vi.fn()
 const mockListProviderRegistryModels = vi.fn()
 const mockIsRegistryProvider = vi.fn()
 const mockListModelsFromProvider = vi.fn()
-const mockInstallBuiltinSkills = vi.fn()
-const mockReconcileSkills = vi.fn()
-const mockSyncExternalExports = vi.fn()
 const mockRegisterBuiltinTools = vi.fn()
 const mockInstallProviderUserAgentInterceptor = vi.fn(() => vi.fn())
 const mockRecordRequest = vi.fn()
@@ -97,17 +93,6 @@ vi.mock('@data/services/AssistantService', () => ({
 vi.mock('@data/services/JobService', () => ({
   jobService: {
     addFileRefsTx: (...args: unknown[]) => mockAddFileRefsTx(...args)
-  }
-}))
-
-vi.mock('@main/utils/builtinSkills', () => ({
-  installBuiltinSkills: (...args: unknown[]) => mockInstallBuiltinSkills(...args)
-}))
-
-vi.mock('../skills/SkillService', () => ({
-  skillService: {
-    reconcileSkills: (...args: unknown[]) => mockReconcileSkills(...args),
-    syncExternalExports: (...args: unknown[]) => mockSyncExternalExports(...args)
   }
 }))
 
@@ -597,44 +582,6 @@ describe('AiService', () => {
     } finally {
       generate.mockRestore()
     }
-  })
-
-  it('forwards the runtime message source without converting it into chunks', async () => {
-    const service = createService()
-    const source = {
-      kind: 'messages' as const,
-      onPart: () => ({ dispose() {} }),
-      onMessageReconciled: () => ({ dispose() {} }),
-      readParts: () => [{ partId: 'answer', payload: { type: 'text', text: 'Native answer' } }],
-      stream: new ReadableStream({ start: (controller) => controller.close() })
-    }
-    mockApplicationGet.mockReturnValue({ openTurnStream: () => source })
-    const result = await service.streamText({
-      conversation: { id: 'session-1', topicId: 'agent-session:session-1' },
-      trigger: 'submit-message',
-      runtime: { kind: 'agent-session', sessionId: 'session-1', turnId: 'turn-1' },
-      requestOptions: { signal: new AbortController().signal }
-    })
-    if (result.kind !== 'messages') throw new Error('Expected Agent content')
-    expect(result.readParts()).toEqual(source.readParts())
-    const reader = result.stream.getReader()
-    expect((await reader.read()).done).toBe(true)
-  })
-
-  it('rejects agent-session streams that do not carry a runtime request', async () => {
-    const service = createService()
-    const buildAgentParamsFor = vi.spyOn(service as any, 'buildAgentParamsFor')
-
-    await expect(
-      service.streamText({
-        conversation: { id: 'session-1', topicId: 'agent-session:session-1' },
-        trigger: 'submit-message',
-        requestOptions: { signal: new AbortController().signal }
-      })
-    ).rejects.toThrow('requires an agent-session runtime request')
-
-    expect(buildAgentParamsFor).not.toHaveBeenCalled()
-    expect(mockApplicationGet).not.toHaveBeenCalled()
   })
 
   it('detects only native attachment shapes that the primary model preserves', () => {
@@ -1740,49 +1687,6 @@ describe('AiService', () => {
         })
       )
     })
-  })
-})
-
-describe('AiService.onInit', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    mockApplicationGet.mockImplementation((name: string) =>
-      name === 'JobManager'
-        ? { registerHandler: vi.fn() }
-        : name === 'PreferenceService'
-          ? defaultServiceInstances.PreferenceService
-          : undefined
-    )
-    mockSyncExternalExports.mockResolvedValue(undefined)
-    mockReconcileSkills.mockResolvedValue(undefined)
-  })
-
-  it('subscribes to export preference changes and catches sync failures', async () => {
-    MockMainPreferenceServiceUtils.resetMocks()
-    mockInstallBuiltinSkills.mockResolvedValue(undefined)
-    mockSyncExternalExports.mockRejectedValueOnce(new Error('sync failed'))
-    const service = createService()
-    await service._doInit()
-    expect(defaultServiceInstances.PreferenceService.subscribeChange).toHaveBeenCalledWith(
-      'agent.skills.external_export.enabled',
-      expect.any(Function)
-    )
-    MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', false)
-    await vi.waitFor(() => expect(mockSyncExternalExports).toHaveBeenCalledOnce())
-    await vi.waitFor(() =>
-      expect(mockMainLoggerService.warn).toHaveBeenCalledWith(
-        'Failed to sync external skill exports after preference change',
-        { error: expect.any(Error) }
-      )
-    )
-  })
-
-  it('logs and continues to reconcile when installBuiltinSkills rejects', async () => {
-    mockInstallBuiltinSkills.mockRejectedValue(new Error('disk full'))
-    const service = createService()
-
-    await expect(service._doInit()).resolves.toBeUndefined()
-    await vi.waitFor(() => expect(mockReconcileSkills).toHaveBeenCalled())
   })
 })
 

@@ -3,13 +3,11 @@ import type { UIMessageChunk } from 'ai'
 
 import type { ExecutionFailure } from '@cherrystudio/remote-protocol/failure'
 import type { AcceptedToolResults } from '@main/ai/messages/AcceptedToolResults'
-import type { AgentControlChunk } from '@main/ai/runtime/types'
-import type { Event } from '@main/core/lifecycle'
 import type { CompactionAnchorData } from '@shared/ai/compaction'
 import type { ExecutionId } from '@shared/ai/executionIdentity'
 import type { LivePartPatch, TimelinePlacement } from '@shared/ai/messageProjection'
 import type { StreamChunkPayload, TopicStreamStatus } from '@shared/ai/transport'
-import type { CherryMessagePart, CherryUIMessage, MessageRuntimeTiming } from '@shared/data/types/message'
+import type { CherryUIMessage, MessageRuntimeTiming } from '@shared/data/types/message'
 import type { SerializedError } from '@shared/types/error'
 
 import type { StreamLifecycle } from './lifecycle/StreamLifecycle'
@@ -94,14 +92,6 @@ export interface StreamErrorResult extends TerminalOutcome {
 
 // ── StreamListener ──────────────────────────────────────────────────
 
-export type ExecutionPart = {
-  readonly partId: string
-  readonly pos: number | null
-  readonly payload: CherryMessagePart
-}
-
-export type MessageStreamEvent = { type: 'error'; error: unknown } | { type: 'control'; chunk: AgentControlChunk }
-
 export type AgentPartChange =
   | Exclude<LivePartPatch<TimelinePlacement>, { type: 'part-put' | 'part-add' | 'part-tool-terminal' }>
   | (Extract<LivePartPatch<TimelinePlacement>, { type: 'part-add' }> & { readonly archiveMessageId: string })
@@ -110,16 +100,7 @@ export type AgentPartChange =
       readonly archiveMessageId: string
     })
 
-export interface AgentMessageStreamSource {
-  kind: 'messages'
-  stream: ReadableStream<MessageStreamEvent>
-  onPart: Event<AgentPartChange>
-  onMessageReconciled: Event<readonly ExecutionPart[]>
-  readParts(): readonly ExecutionPart[]
-}
-
-/** One content producer per execution: either SDK chunks or an Agent owner. */
-export type AiStreamSource = { kind: 'chunks'; stream: ReadableStream<UIMessageChunk> } | AgentMessageStreamSource
+export type AiStreamSource = { kind: 'chunks'; stream: ReadableStream<UIMessageChunk> }
 
 export interface StreamListener {
   /** A durable caller (scheduled job) publishes its own final result. */
@@ -157,7 +138,6 @@ export interface StreamListener {
  * running independently against the same listeners and siblingsGroupId.
  */
 export interface StreamExecution {
-  readMessage?: () => CherryUIMessage
   /** Stable user-task identity across retries and tool-approval continuations. */
   taskIds?: readonly string[]
   /** Agent input identity survives a queued turn receiving a new execution attempt. */

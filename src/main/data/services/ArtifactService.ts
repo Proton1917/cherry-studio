@@ -1,25 +1,14 @@
-import path from 'node:path'
-
-import { and, count, desc, eq, inArray, isNotNull, isNull, like, or, type SQL, sql } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, isNotNull, isNull, type SQL, sql } from 'drizzle-orm'
 
 import { application } from '@application'
 import { notifyDataApiDataChange } from '@data/dataApiDataChange'
-import { agentSessionTable } from '@data/db/schemas/agentSession'
-import { agentSessionMessagePartTable, agentSessionMessageTable } from '@data/db/schemas/agentSessionMessage'
-import { agentWorkspaceTable } from '@data/db/schemas/agentWorkspace'
 import { appStateTable } from '@data/db/schemas/appState'
 import { artifactTable } from '@data/db/schemas/artifact'
 import { fileEntryTable } from '@data/db/schemas/file'
 import { messageTable } from '@data/db/schemas/message'
 import { topicTable } from '@data/db/schemas/topic'
 import type { DbOrTx } from '@data/db/types'
-import { isOutsidePath } from '@main/utils/file'
-import {
-  GENERATE_IMAGE_TOOL_NAME,
-  generateImageOutputItemSchema,
-  REPORT_ARTIFACTS_TOOL_NAME,
-  reportArtifactsInputSchema
-} from '@shared/ai/builtinTools'
+import { GENERATE_IMAGE_TOOL_NAME, generateImageOutputItemSchema } from '@shared/ai/builtinTools'
 import {
   ARTIFACT_LIST_LIMIT,
   type ArtifactKind,
@@ -31,21 +20,6 @@ import { fileTypeMap } from '@shared/utils/file'
 
 import { timestampToISO } from './utils/rowMappers'
 
-export interface ReportedAgentArtifact {
-  /** Path relative to the session workspace. */
-  path: string
-  title: string
-  /** Bytes, or null when the path is not a readable file. */
-  size: number | null
-}
-
-export type ArtifactOwner = { agentId: string } | { assistantId: string }
-
-interface PastAgentReport extends ReportedAgentArtifact {
-  sessionId: string
-  reportedAt: number
-}
-
 interface PastAssistantImage {
   fileEntryId: string
   topicId: string
@@ -53,17 +27,6 @@ interface PastAssistantImage {
 }
 
 const BACKFILL_KEY = 'artifact:past-outputs:v2'
-const RELOCATED_PATH_PREFIX = 'artifact:past-outputs:relocated:'
-
-function asPathList(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((path): path is string => typeof path === 'string') : []
-}
-
-function workspaceRelativePath(workspacePath: string, filePath: string): string | undefined {
-  const relativePath = path.relative(workspacePath, path.resolve(workspacePath, filePath))
-  return relativePath && !isOutsidePath(relativePath) ? relativePath.split(path.sep).join('/') : undefined
-}
-
 const PAGE_EXTENSIONS = ['html', 'htm', 'md', 'markdown', 'mdx']
 const MEDIA_TYPES = new Set<string>([FILE_TYPE.IMAGE, FILE_TYPE.AUDIO, FILE_TYPE.VIDEO])
 const MEDIA_EXTENSIONS = [
@@ -106,30 +69,6 @@ function successfulToolCalls(data: unknown, isTool: (name: string) => boolean): 
 export class ArtifactService {
   private get db() {
     return application.get('DbService').getDb()
-  }
-
-  /** Index what an Agent session reported; a path the session already reported is refreshed, not duplicated. */
-  recordAgentArtifacts(agentId: string, sessionId: string, artifacts: readonly ReportedAgentArtifact[]): void {
-    if (!artifacts.length) return
-    const reportedAt = Date.now()
-    const changed = application.get('DbService').withWriteTx((tx) => {
-      const session = this.getArtifactSession(tx, sessionId)
-      if (!session) throw new Error('Artifact session does not exist')
-      if (session.agentId !== agentId) return false
-      for (const artifact of artifacts) {
-        this.upsertAgentArtifactTx(
-          tx,
-          { agentId, sessionId, workspacePath: session.workspacePath },
-          artifact,
-          reportedAt
-        )
-      }
-      return true
-    })
-    if (changed)
-      notifyDataApiDataChange([
-        { endpoint: '/agents/:agentId/artifacts', kind: 'membership', routeParams: { agentId } }
-      ])
   }
 
   /**
@@ -183,167 +122,18 @@ export class ArtifactService {
     )
   }
 
-  commitPastOutputs(reports: readonly PastAgentReport[], images: readonly PastAssistantImage[]): void {
+  commitPastOutputs(images: readonly PastAssistantImage[]): void {
     const changed = application.get('DbService').withWriteTx((tx) => {
       if (this.hasBackfilledPastOutputsTx(tx)) return false
-      for (const report of reports) {
-        const session = this.getArtifactSession(tx, report.sessionId)
-        if (!session?.agentId) continue
-        this.upsertAgentArtifactTx(
-          tx,
-          { agentId: session.agentId, sessionId: report.sessionId, workspacePath: session.workspacePath },
-          report,
-          report.reportedAt
-        )
-      }
       this.insertPastAssistantImagesTx(tx, images)
-      tx.delete(appStateTable)
-        .where(like(appStateTable.key, `${RELOCATED_PATH_PREFIX}%`))
-        .run()
       tx.insert(appStateTable)
         .values({ key: BACKFILL_KEY, value: { completedAt: Date.now() } })
         .run()
       return true
     })
     if (changed) {
-      notifyDataApiDataChange([
-        { endpoint: '/agents/:agentId/artifacts', kind: 'membership' },
-        { endpoint: '/assistants/:id/artifacts', kind: 'membership' }
-      ])
+      notifyDataApiDataChange([{ endpoint: '/assistants/:id/artifacts', kind: 'membership' }])
     }
-  }
-
-  private getArtifactSession(tx: DbOrTx, sessionId: string) {
-    return tx
-      .select({ agentId: agentSessionTable.agentId, workspacePath: agentWorkspaceTable.path })
-      .from(agentSessionTable)
-      .innerJoin(agentWorkspaceTable, eq(agentWorkspaceTable.id, agentSessionTable.workspaceId))
-      .where(eq(agentSessionTable.id, sessionId))
-      .get()
-  }
-
-  private upsertAgentArtifactTx(
-    tx: DbOrTx,
-    owner: { agentId: string; sessionId: string; workspacePath: string },
-    artifact: ReportedAgentArtifact,
-    reportedAt: number
-  ): void {
-    const relativePath = workspaceRelativePath(owner.workspacePath, artifact.path)
-    if (!relativePath) return
-    const { agentId, sessionId, workspacePath } = owner
-    const values = {
-      agentId,
-      title: artifact.title,
-      size: artifact.size,
-      reportedAt
-    }
-    this.rebaseLegacyArtifactTx(tx, sessionId, path.resolve(workspacePath, relativePath), relativePath)
-    tx.insert(artifactTable)
-      .values({ sessionId, path: relativePath, ...values })
-      .onConflictDoUpdate({
-        target: [artifactTable.sessionId, artifactTable.path],
-        set: values,
-        setWhere: sql`excluded.reported_at >= ${artifactTable.reportedAt}`
-      })
-      .run()
-  }
-
-  /** Convert legacy absolute rows before changing their workspace's base directory. */
-  rebaseWorkspaceArtifactsTx(tx: DbOrTx, workspaceId: string, oldPath: string): void {
-    const rows = tx
-      .select({ sessionId: agentSessionTable.id, path: artifactTable.path })
-      .from(artifactTable)
-      .innerJoin(agentSessionTable, eq(agentSessionTable.id, artifactTable.sessionId))
-      .where(eq(agentSessionTable.workspaceId, workspaceId))
-      .all()
-    for (const row of rows) {
-      if (!row.path || !path.isAbsolute(row.path)) continue
-      const relativePath = workspaceRelativePath(oldPath, row.path)
-      if (relativePath) this.rebaseLegacyArtifactTx(tx, row.sessionId, row.path, relativePath)
-    }
-    if (this.hasBackfilledPastOutputsTx(tx)) return
-    const key = RELOCATED_PATH_PREFIX + workspaceId
-    const prior = tx.select({ value: appStateTable.value }).from(appStateTable).where(eq(appStateTable.key, key)).get()
-    const value = [...new Set([...asPathList(prior?.value), oldPath])]
-    if (prior) tx.update(appStateTable).set({ value }).where(eq(appStateTable.key, key)).run()
-    else tx.insert(appStateTable).values({ key, value }).run()
-  }
-
-  private rebaseLegacyArtifactTx(tx: DbOrTx, sessionId: string, absolutePath: string, relativePath: string): void {
-    const rows = tx
-      .select()
-      .from(artifactTable)
-      .where(and(eq(artifactTable.sessionId, sessionId), inArray(artifactTable.path, [absolutePath, relativePath])))
-      .all()
-    const legacy = rows.find((row) => row.path === absolutePath)
-    if (!legacy) return
-    const relative = rows.find((row) => row.path === relativePath)
-    if (relative && relative.reportedAt >= legacy.reportedAt) {
-      tx.delete(artifactTable).where(eq(artifactTable.id, legacy.id)).run()
-      return
-    }
-    if (relative) tx.delete(artifactTable).where(eq(artifactTable.id, relative.id)).run()
-    tx.update(artifactTable).set({ path: relativePath }).where(eq(artifactTable.id, legacy.id)).run()
-  }
-
-  /** Include trashed sources. The list applies visibility so restored sessions retain their outputs. */
-  readPastAgentReports(): PastAgentReport[] {
-    const relocated = new Map(
-      this.db
-        .select({ key: appStateTable.key, value: appStateTable.value })
-        .from(appStateTable)
-        .where(like(appStateTable.key, `${RELOCATED_PATH_PREFIX}%`))
-        .all()
-        .map(({ key, value }) => [key.slice(RELOCATED_PATH_PREFIX.length), asPathList(value)])
-    )
-    const part = agentSessionMessagePartTable
-    const toolName = sql`CASE WHEN ${part.type} = 'dynamic-tool' THEN ${part.payload} ->> '$.toolName'
-      WHEN ${part.type} GLOB 'tool-*' THEN substr(${part.type}, 6) END`
-    const calls = this.db
-      .select({
-        sessionId: agentSessionTable.id,
-        workspaceId: agentWorkspaceTable.id,
-        workspacePath: agentWorkspaceTable.path,
-        input: sql`${part.payload} -> '$.input'`.mapWith((value: string): unknown => JSON.parse(value)),
-        createdAt: agentSessionMessageTable.createdAt
-      })
-      .from(part)
-      .innerJoin(agentSessionMessageTable, eq(agentSessionMessageTable.id, part.messageId))
-      .innerJoin(agentSessionTable, eq(agentSessionTable.id, agentSessionMessageTable.sessionId))
-      .innerJoin(agentWorkspaceTable, eq(agentWorkspaceTable.id, agentSessionTable.workspaceId))
-      .where(
-        and(
-          isNotNull(agentSessionTable.agentId),
-          or(eq(toolName, REPORT_ARTIFACTS_TOOL_NAME), sql`${toolName} GLOB ${`*__${REPORT_ARTIFACTS_TOOL_NAME}`}`),
-          sql`${part.payload} ->> '$.state' = 'output-available'`
-        )
-      )
-      .all()
-
-    const reports = new Map<string, PastAgentReport>()
-    for (const call of calls) {
-      const input = reportArtifactsInputSchema.safeParse(call.input)
-      if (!input.success) continue
-      for (const artifact of input.data.artifacts) {
-        const relativePath =
-          workspaceRelativePath(call.workspacePath, artifact.path) ??
-          relocated
-            .get(call.workspaceId)
-            ?.map((root) => workspaceRelativePath(root, artifact.path))
-            .find(Boolean)
-        if (!relativePath) continue
-        const key = `${call.sessionId}\n${relativePath}`
-        if ((reports.get(key)?.reportedAt ?? -1) > call.createdAt) continue
-        reports.set(key, {
-          sessionId: call.sessionId,
-          path: relativePath,
-          title: artifact.description ?? path.posix.basename(relativePath),
-          size: null,
-          reportedAt: call.createdAt
-        })
-      }
-    }
-    return [...reports.values()]
   }
 
   /** Images from successful tool calls, including those in restorable topics. */
@@ -409,31 +199,14 @@ export class ArtifactService {
   }
 
   /** Outputs from the owner's live sessions or topics, newest first, with the totals of every kind. */
-  list(owner: ArtifactOwner, query: ListArtifactsQuery = {}): ArtifactList {
-    const source =
-      'agentId' in owner
-        ? {
-            owned: and(eq(artifactTable.agentId, owner.agentId), eq(agentSessionTable.agentId, owner.agentId)),
-            table: agentSessionTable,
-            join: eq(agentSessionTable.id, artifactTable.sessionId),
-            live: isNull(agentSessionTable.deletedAt),
-            id: agentSessionTable.id,
-            name: agentSessionTable.name,
-            workspacePath: sql<
-              string | null
-            >`(SELECT ${agentWorkspaceTable.path} FROM ${agentWorkspaceTable} WHERE ${agentWorkspaceTable.id} = ${agentSessionTable.workspaceId})`
-          }
-        : {
-            owned: eq(topicTable.assistantId, owner.assistantId),
-            table: topicTable,
-            join: eq(topicTable.id, artifactTable.topicId),
-            // Drop outputs whose managed file is gone; the row has no FK so it cannot pin the file.
-            live: and(isNull(topicTable.deletedAt), isNotNull(fileEntryTable.id), isNull(fileEntryTable.deletedAt)),
-            id: topicTable.id,
-            name: topicTable.name,
-            workspacePath: sql<null>`NULL`
-          }
-    const where = (...extra: (SQL | undefined)[]) => and(source.owned, source.live, ...extra)
+  list(assistantId: string, query: ListArtifactsQuery = {}): ArtifactList {
+    const where = (...extra: (SQL | undefined)[]) =>
+      and(
+        eq(topicTable.assistantId, assistantId),
+        isNull(topicTable.deletedAt),
+        isNull(fileEntryTable.deletedAt),
+        ...extra
+      )
     const fileJoin = and(eq(fileEntryTable.id, artifactTable.fileEntryId), eq(fileEntryTable.origin, 'internal'))
     const kind = getArtifactKind(
       sql`coalesce(${artifactTable.path}, ${fileEntryTable.name} || '.' || nullif(${fileEntryTable.ext}, ''), ${fileEntryTable.name})`
@@ -443,13 +216,12 @@ export class ArtifactService {
       .select({
         artifact: artifactTable,
         kind,
-        sourceId: source.id,
-        sourceName: source.name,
-        workspacePath: source.workspacePath
+        sourceId: topicTable.id,
+        sourceName: topicTable.name
       })
       .from(artifactTable)
-      .innerJoin(source.table, source.join)
-      .leftJoin(fileEntryTable, fileJoin)
+      .innerJoin(topicTable, eq(topicTable.id, artifactTable.topicId))
+      .innerJoin(fileEntryTable, fileJoin)
       .where(where(query.kind ? eq(kind, query.kind) : undefined))
       .orderBy(desc(artifactTable.reportedAt), desc(sql`${artifactTable}.rowid`))
       .limit(ARTIFACT_LIST_LIMIT)
@@ -457,8 +229,8 @@ export class ArtifactService {
     const totals = this.db
       .select({ kind, count: count() })
       .from(artifactTable)
-      .innerJoin(source.table, source.join)
-      .leftJoin(fileEntryTable, fileJoin)
+      .innerJoin(topicTable, eq(topicTable.id, artifactTable.topicId))
+      .innerJoin(fileEntryTable, fileJoin)
       .where(where())
       .groupBy(kind)
       .all()
@@ -469,14 +241,10 @@ export class ArtifactService {
       counts.all += total.count
     }
     return {
-      items: rows.map(({ artifact, kind, sourceId, sourceName, workspacePath }) => ({
+      items: rows.map(({ artifact, kind, sourceId, sourceName }) => ({
         id: artifact.id,
         sourceId,
         sourceName,
-        path:
-          artifact.path && workspacePath && workspaceRelativePath(workspacePath, artifact.path)
-            ? path.resolve(workspacePath, artifact.path)
-            : undefined,
         fileEntryId: artifact.fileEntryId ?? undefined,
         title: artifact.title,
         kind,

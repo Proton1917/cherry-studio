@@ -19,13 +19,10 @@ describe('WINDOW_TYPE_REGISTRY behavior invariants', () => {
     }
   })
 
-  it('SelectionToolbar and QuickAssistant declare the flag (regression: enabling selection assistant hid the app)', () => {
-    for (const type of [WindowType.SelectionToolbar, WindowType.QuickAssistant]) {
-      expect(
-        WINDOW_TYPE_REGISTRY[type]?.behavior?.visibleOnAllWorkspaces?.skipTransformProcessType,
-        `WindowType '${type}'`
-      ).toBe(true)
-    }
+  it('keeps Quick Assistant from deactivating the app in fullscreen', () => {
+    expect(
+      WINDOW_TYPE_REGISTRY[WindowType.QuickAssistant]?.behavior?.visibleOnAllWorkspaces?.skipTransformProcessType
+    ).toBe(true)
   })
 
   it('keeps screenshot overlays on their capture Space while allowing fullscreen coverage', () => {

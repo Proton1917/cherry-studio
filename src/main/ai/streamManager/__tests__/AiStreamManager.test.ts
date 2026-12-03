@@ -2,17 +2,12 @@ import { EventEmitter } from 'node:events'
 
 import { mockMainLoggerService } from '@test-mocks/MainLoggerService'
 import { APICallError, readUIMessageStream, type UIMessageChunk } from 'ai'
-import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AiService } from '@main/ai/AiService'
 import { BaseService } from '@main/core/lifecycle/BaseService'
-import { Emitter } from '@main/core/lifecycle/event'
 import { diagnose } from '@main/services/diagnostics/scan/engine'
-import {
-  applyMessageProjectionUpdate,
-  type MessageProjectionUpdate,
-  type MessageProjectionView
-} from '@shared/ai/messageProjection'
+import { applyMessageProjectionUpdate, type MessageProjectionView } from '@shared/ai/messageProjection'
 import { aiStreamAdmissionReasons, type StreamChunkPayload } from '@shared/ai/transport'
 import { DataApiErrorFactory } from '@shared/data/api/errors'
 import type { UniqueModelId } from '@shared/data/types/model'
@@ -23,13 +18,7 @@ import type { AiStreamRequest } from '../../types/requests'
 import { AiStreamAdmissionError } from '../admission'
 import type * as DispatchModule from '../context/dispatch'
 import type { PersistAssistantInput } from '../persistence/PersistenceBackend'
-import type {
-  AgentPartChange,
-  AgentMessageStreamSource,
-  AiStreamSource,
-  ExecutionPart,
-  MessageStreamEvent
-} from '../types'
+import type { AiStreamSource } from '../types'
 import type {
   AiStreamManagerConfig,
   CherryUIMessage,
@@ -125,34 +114,6 @@ function pendingStream(signal?: AbortSignal): ReadableStream<UIMessageChunk> {
 }
 
 /** A stream whose feed is driven from the test body (enqueue / close). */
-function controlledMessageSource() {
-  const content = new Emitter<AgentPartChange>()
-  const reconciled = new Emitter<readonly ExecutionPart[]>()
-  let entries: readonly ExecutionPart[] = []
-  let controller!: ReadableStreamDefaultController<MessageStreamEvent>
-  const source: AgentMessageStreamSource = {
-    kind: 'messages',
-    onPart: content.event,
-    onMessageReconciled: reconciled.event,
-    readParts: () => entries,
-    stream: new ReadableStream({ start: (value) => (controller = value) })
-  }
-  return {
-    source,
-    enqueue(
-      event: AgentPartChange | { type: 'message'; entries: readonly ExecutionPart[] } | MessageStreamEvent,
-      accepted?: readonly ExecutionPart[]
-    ) {
-      if (event.type === 'message') entries = event.entries
-      else if (accepted) entries = accepted
-      if (event.type === 'control' || event.type === 'error') controller.enqueue(event)
-      else if (event.type === 'message') reconciled.fire(event.entries)
-      else content.fire(event)
-    },
-    close: () => controller.close()
-  }
-}
-
 function controlledStream(): {
   stream: ReadableStream<UIMessageChunk>
   enqueue: (chunk: UIMessageChunk) => void
@@ -402,46 +363,6 @@ describe('AiStreamManager', () => {
     sender.emit('destroyed')
   })
 
-  it('keeps the Agent body and reports the same save failure to the current and reattaching window', async () => {
-    const topicId = 'agent-session:failed-archive'
-    const source = controlledMessageSource()
-    mockStreamText.mockResolvedValueOnce(source.source)
-    const sender = Object.assign(new EventEmitter(), { isDestroyed: () => false }) as unknown as Electron.WebContents
-    let view: MessageProjectionView | null = null
-    view = await mgr.attachProjection(sender, topicId, 'watch', (update) => {
-      if (view && update.type !== 'parts') view = applyMessageProjectionUpdate(view, update)!
-    })
-    const persistence = new PersistenceListener({
-      topicId,
-      modelId: 'p::m',
-      backend: {
-        kind: 'agents-db',
-        persistAssistant: async () => {
-          throw new Error('archive unavailable')
-        }
-      },
-      onPersistFailed: (error) => mgr.broadcastTopicError(topicId, 'p::m', error)
-    })
-    startSingle(mgr, { topicId, modelId: 'p::m', request: req(topicId), listeners: [persistence] })
-    source.enqueue({
-      type: 'message',
-      entries: [{ partId: 'visible', pos: 1, payload: { type: 'text', text: 'Accepted body' } }]
-    })
-    await vi.waitFor(() => expect(view?.messages[0]?.parts[0]).toMatchObject({ text: 'Accepted body' }))
-    source.close()
-    await vi.waitFor(() => expect(view).toMatchObject({ executions: [{ status: 'unresolved' }] }))
-    const reattached = await mgr.attachProjection(sender, topicId, 'second-window', () => {})
-    assert.isNotNull(reattached)
-    expect(view?.messages[0]?.parts).toMatchObject([
-      { type: 'text', text: 'Accepted body' },
-      { type: 'data-error', data: { message: 'archive unavailable' } }
-    ])
-    expect(reattached.messages[0]?.parts).toEqual(view?.messages[0]?.parts)
-    expect(reattached.messages[0]?.partIds).toEqual(view?.messages[0]?.partIds)
-    expect(reattached.messages[0]?.partIds?.[0]).toBe('visible')
-    sender.emit('destroyed')
-  })
-
   it.each([false, true])('preserves approval=%s when the runtime later reports a tool error', async (approved) => {
     const feed = controlledStream()
     mockStreamText.mockResolvedValueOnce(feed.stream)
@@ -477,81 +398,6 @@ describe('AiStreamManager', () => {
   })
 
   // A replacement must reach subscribers and terminal persistence without reintroducing withdrawn text.
-  it('publishes authoritative replacements and drains the final update before completion', async () => {
-    const controller = controlledMessageSource()
-    mockStreamText.mockResolvedValueOnce(controller.source)
-    const sender = Object.assign(new EventEmitter(), { isDestroyed: () => false }) as unknown as Electron.WebContents
-    let view: MessageProjectionView | null = null
-    view = await mgr.attachProjection(sender, 'native-topic', 'native-subscription', (update) => {
-      if (view && update.type !== 'parts') view = applyMessageProjectionUpdate(view, update)!
-    })
-    const listener = new FakeListener('native-result')
-    startSingle(mgr, { topicId: 'native-topic', modelId: 'p::m', request: req('native-topic'), listeners: [listener] })
-    controller.enqueue({ type: 'control', chunk: { type: 'start' } })
-    controller.enqueue({
-      type: 'message',
-      entries: [{ partId: 'withdrawn', pos: 1, payload: { type: 'text', text: 'Withdrawn body' } }]
-    })
-    await vi.waitFor(() => expect(view?.messages[0]?.parts[0]).toMatchObject({ text: 'Withdrawn body' }))
-    const replay: CherryUIMessage[] = []
-    const late = Object.assign(new FakeListener('late-reader'), {
-      content: { snapshot: (message: CherryUIMessage) => replay.push(message), part: () => {} }
-    })
-    expect(mgr.addListener('native-topic', late)).toBe(true)
-    expect(replay.at(-1)?.parts).toEqual([{ type: 'text', text: 'Withdrawn body' }])
-    const replacement: CherryUIMessage['parts'] = [{ type: 'text', text: 'Replacement', state: 'done' }]
-    controller.enqueue({ type: 'message', entries: [{ partId: 'replacement', pos: 1, payload: replacement[0] }] })
-    controller.close()
-    await vi.waitFor(() => expect(listener.doneResults).toHaveLength(1))
-    expect(listener.doneResults[0].finalMessage?.parts).toEqual(replacement)
-    expect(replay.at(-1)?.parts).toEqual(replacement)
-    expect(view?.messages[0].parts).toEqual(replacement)
-    mgr.detachProjection(sender, 'native-subscription')
-    sender.emit('destroyed')
-  })
-
-  it('delivers a part suffix and gives late readers the same accumulated content', async () => {
-    const topicId = 'part-append-topic'
-    const controller = controlledMessageSource()
-    mockStreamText.mockResolvedValueOnce(controller.source)
-    const sender = Object.assign(new EventEmitter(), { isDestroyed: () => false }) as unknown as Electron.WebContents
-    const frames: MessageProjectionUpdate[] = []
-    await mgr.attachProjection(sender, topicId, 'part-subscription', (update) => frames.push(update))
-    const received: AgentPartChange[] = []
-    const listener = Object.assign(new FakeListener('part-terminal'), {
-      content: { snapshot: () => {}, part: (change: AgentPartChange) => received.push(change) }
-    })
-    startSingle(mgr, { topicId, modelId: 'p::m', request: req(topicId), listeners: [listener] })
-    controller.enqueue({
-      type: 'message',
-      entries: [{ partId: 'stable-part', pos: 1, payload: { type: 'text', text: 'First', state: 'streaming' } }]
-    })
-    await vi.waitFor(() => expect(frames.at(-1)?.patches[0]?.type).toBe('message'))
-    const read = vi.spyOn(controller.source, 'readParts')
-    controller.enqueue({ type: 'part-append', partId: 'stable-part', text: ' suffix' }, [
-      { partId: 'stable-part', pos: 1, payload: { type: 'text', text: 'First suffix', state: 'streaming' } }
-    ])
-    await vi.waitFor(() =>
-      expect(frames.at(-1)?.patches).toEqual([{ type: 'part-append', partId: 'stable-part', text: ' suffix' }])
-    )
-    expect(received).toEqual([{ type: 'part-append', partId: 'stable-part', text: ' suffix' }])
-    expect(read).not.toHaveBeenCalled()
-    const replay: CherryUIMessage[] = []
-    expect(
-      mgr.addListener(
-        topicId,
-        Object.assign(new FakeListener('late-reader'), {
-          content: { snapshot: (value: CherryUIMessage) => replay.push(value), part: () => {} }
-        })
-      )
-    ).toBe(true)
-    expect(replay.at(-1)?.parts[0]).toMatchObject({ text: 'First suffix' })
-    controller.close()
-    await vi.waitFor(() =>
-      expect(listener.doneResults[0]?.finalMessage?.parts[0]).toMatchObject({ text: 'First suffix' })
-    )
-    sender.emit('destroyed')
-  })
 
   // Host approval decisions bypass the SDK stream; later snapshots must not resurrect the old card.
   it('projects a resolved approval immediately and keeps it resolved on later SDK snapshots', async () => {
@@ -588,74 +434,6 @@ describe('AiStreamManager', () => {
     feed.close()
     await vi.advanceTimersByTimeAsync(0)
     mgr.detachProjection(sender, 'subscription')
-    sender.emit('destroyed')
-  })
-
-  it('clears a pending approval when an Agent denies the tool through a part update', async () => {
-    const topicId = 'native-denial'
-    const feed = controlledMessageSource()
-    mockStreamText.mockResolvedValueOnce(feed.source)
-    startSingle(mgr, { topicId, modelId: 'p::m', request: req(topicId), listeners: [] })
-    feed.enqueue({
-      type: 'control',
-      chunk: { type: 'tool-approval-request', toolCallId: 'call', approvalId: 'approval' }
-    })
-    const anchors = () =>
-      (sharedCacheStore.get(`topic.stream.statuses.${topicId}`) as { awaitingApprovalAnchors?: unknown[] } | undefined)
-        ?.awaitingApprovalAnchors
-    await vi.waitFor(() => expect(anchors()).toHaveLength(1))
-    feed.enqueue({
-      type: 'part-put',
-      partId: 'tool',
-      archiveMessageId: 'reply',
-      part: {
-        type: 'dynamic-tool',
-        toolName: 'Read',
-        toolCallId: 'call',
-        input: {},
-        state: 'output-denied',
-        approval: { id: 'approval', approved: false }
-      }
-    })
-    expect(anchors()).toEqual([])
-    feed.close()
-  })
-
-  it('publishes an Agent approval decision while its native tool is still waiting', async () => {
-    const topicId = 'native-approval'
-    const feed = controlledMessageSource()
-    mockStreamText.mockResolvedValueOnce(feed.source)
-    const sender = Object.assign(new EventEmitter(), { isDestroyed: () => false }) as unknown as Electron.WebContents
-    let view: MessageProjectionView | null = null
-    view = await mgr.attachProjection(sender, topicId, 'native-approval-subscription', (update) => {
-      if (view && update.type !== 'parts') view = applyMessageProjectionUpdate(view, update)!
-    })
-    startSingle(mgr, { topicId, modelId: 'p::m', request: req(topicId), listeners: [] })
-    feed.enqueue({
-      type: 'control',
-      chunk: { type: 'tool-approval-request', toolCallId: 'call', approvalId: 'approval' }
-    })
-    feed.enqueue({
-      type: 'message',
-      entries: [
-        {
-          partId: 'tool',
-          pos: 1,
-          payload: {
-            type: 'dynamic-tool',
-            toolName: 'Read',
-            toolCallId: 'call',
-            input: {},
-            state: 'approval-requested',
-            approval: { id: 'approval' }
-          }
-        }
-      ]
-    })
-    await vi.waitFor(() => expect(view?.messages[0]?.parts[0]).toMatchObject({ state: 'approval-requested' }))
-    expect(mgr.resolveToolApproval(topicId, 'call', 'approval', true)).toBe(true)
-    expect(view?.messages[0]?.parts[0]).toMatchObject({ state: 'approval-responded', approval: { approved: true } })
-    feed.close()
     sender.emit('destroyed')
   })
 
@@ -2589,93 +2367,6 @@ describe('AiStreamManager', () => {
   })
 
   describe('deferred tool output lookup', () => {
-    it.each([false, true])('hands off prepared output only after a successful save (failure: %s)', async (fail) => {
-      const controller = controlledMessageSource()
-      mockStreamText.mockResolvedValueOnce(controller.source)
-      const topicId = 'prepared-tools'
-      const gate = Promise.withResolvers<void>()
-      const prepared: CherryUIMessage = {
-        id: 'answer',
-        role: 'assistant',
-        parts: [
-          {
-            type: 'dynamic-tool',
-            toolName: 'Bash',
-            toolCallId: 'call',
-            state: 'output-available',
-            input: {},
-            output: 'Latest answer'.repeat(4096)
-          }
-        ]
-      }
-      const listener = new FakeListener('prepared-observer')
-      const persistence = new PersistenceListener({
-        topicId,
-        prepareMessage: () => prepared,
-        backend: {
-          kind: 'sqlite',
-          persistAssistant: async () => {
-            await gate.promise
-            if (fail) throw new Error('Write failed')
-            return { messageId: 'answer' }
-          }
-        },
-        onPersistFailed: (error) => mgr.broadcastTopicError(topicId, 'p::m', error)
-      })
-      startSingle(mgr, { topicId, modelId: 'p::m', request: req(topicId), listeners: [persistence, listener] })
-      controller.enqueue({
-        type: 'message',
-        entries: [{ partId: 'body', pos: 1, payload: { type: 'text', text: 'Before preparation' } }]
-      })
-      controller.close()
-      await vi.waitFor(() => expect(mgr.inspect(topicId)?.executions[0].finalMessage).toMatchObject(prepared))
-      expect(mgr.getDeferredToolOutput(topicId, 'call')).toMatchObject({
-        found: true,
-        output: 'Latest answer'.repeat(4096)
-      })
-      gate.resolve()
-      await vi.waitFor(() => expect(fail ? listener.errorResults : listener.doneResults).toHaveLength(1))
-      expect(mgr.inspect(topicId)?.executions[0].finalMessage).toMatchObject(prepared)
-      expect(mgr.getDeferredToolOutput(topicId, 'call')).toMatchObject(
-        fail ? { found: true, output: 'Latest answer'.repeat(4096) } : { found: false }
-      )
-    })
-
-    it('reads large native outputs from the current message and respects replacement and removal', async () => {
-      const controller = controlledMessageSource()
-      mockStreamText.mockResolvedValueOnce(controller.source)
-      const topicId = 'native-tools'
-      const listener = new FakeListener('native-tools')
-      startSingle(mgr, { topicId, modelId: 'p::m', request: req(topicId), listeners: [listener] })
-      const output = {
-        content: [
-          { type: 'text', text: 'x'.repeat(64 * 1024) },
-          { type: 'image', data: 'base64', mimeType: 'image/png' }
-        ]
-      }
-      const tool = {
-        type: 'dynamic-tool' as const,
-        toolCallId: 'call',
-        toolName: 'Bash',
-        state: 'output-available' as const,
-        input: {},
-        output
-      }
-      controller.enqueue({ type: 'message', entries: [{ partId: 'tool-part', pos: 1, payload: tool }] })
-      await vi.waitFor(() => expect(mgr.getDeferredToolOutput(topicId, 'call')).toMatchObject({ found: true, output }))
-      controller.enqueue({
-        type: 'message',
-        entries: [{ partId: 'tool-part', pos: 1, payload: { ...tool, output: 'replacement' } }]
-      })
-      await vi.waitFor(() =>
-        expect(mgr.getDeferredToolOutput(topicId, 'call')).toMatchObject({ found: true, output: 'replacement' })
-      )
-      controller.enqueue({ type: 'message', entries: [] })
-      await vi.waitFor(() => expect(mgr.getDeferredToolOutput(topicId, 'call')).toMatchObject({ found: false }))
-      controller.close()
-      await vi.waitFor(() => expect(listener.doneResults).toHaveLength(1))
-    })
-
     it('retains the latest accepted value for both inline and deferred results', () => {
       const topicId = 'agent-session:session-1'
       startSingle(mgr, {

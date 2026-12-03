@@ -13,11 +13,6 @@
  */
 import type { ApiImplementation } from '@shared/data/api/types'
 
-import { agentChannelHandlers } from './agentChannels'
-import { agentHandlers } from './agents'
-import { agentSessionMessageHandlers } from './agentSessionMessages'
-import { agentSessionHandlers } from './agentSessions'
-import { agentWorkspaceHandlers } from './agentWorkspaces'
 import { aiUsageRecordHandlers } from './aiUsageRecords'
 import { apiGatewayPairedDeviceHandlers } from './apiGatewayPairedDevices'
 import { archiveHandlers } from './archives'
@@ -40,7 +35,6 @@ import { pinHandlers } from './pins'
 import { promptHandlers } from './prompts'
 import { providerHandlers } from './providers'
 import { searchHandlers } from './search'
-import { skillHandlers } from './skills'
 import { tagHandlers } from './tags'
 import { topicHandlers } from './topics'
 import { translateHandlers } from './translate'
@@ -54,11 +48,9 @@ import { translateHandlers } from './translate'
  */
 export const apiHandlers: ApiImplementation = {
   ...apiGatewayPairedDeviceHandlers,
-  ...agentHandlers,
   ...artifactHandlers,
   ...archiveHandlers,
   ...assistantHandlers,
-  ...agentChannelHandlers,
   ...browserVisitHandlers,
   ...diagnosticReportHandlers,
   ...topicHandlers,
@@ -67,9 +59,6 @@ export const apiHandlers: ApiImplementation = {
   ...modelHandlers,
   ...paintingHandlers,
   ...providerHandlers,
-  ...agentSessionHandlers,
-  ...agentSessionMessageHandlers,
-  ...skillHandlers,
   ...knowledgeHandlers,
   ...translateHandlers,
   ...mcpServerHandlers,
@@ -80,7 +69,6 @@ export const apiHandlers: ApiImplementation = {
   ...groupHandlers,
   ...pinHandlers,
   ...promptHandlers,
-  ...agentWorkspaceHandlers,
   ...jobHandlers,
   ...searchHandlers,
   ...aiUsageRecordHandlers

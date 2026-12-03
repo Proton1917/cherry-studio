@@ -38,7 +38,7 @@ vi.mock('@main/core/paths/pathRegistry', async () => {
         'feature.agents.system_workspaces': resolvePath('/mock/userData/Data/Agents/system'),
         'cherry.bin': resolvePath('/mock/home/.cherrystudio/bin'),
         // Cherry-owned files (auto-ensure dirname only)
-        'feature.copilot.token_file': resolvePath('/mock/home/.cherrystudio/config/.copilot_token'),
+        'feature.mcp.memory_file': resolvePath('/mock/home/.cherrystudio/config/memory.json'),
         'app.database.file': resolvePath('/mock/userData/Data/cherrystudio.sqlite'),
         // NO_ENSURE — exact key entries (build artifacts)
         'app.exe_file': resolvePath('/mock/install/CherryStudio'),
@@ -135,7 +135,7 @@ describe('Application.getPath', () => {
     })
 
     it('mkdirs path.dirname(base) for a key whose name ends with "_file"', () => {
-      app.getPath('feature.copilot.token_file')
+      app.getPath('feature.mcp.memory_file')
       // The token file key points to a file; auto-ensure should target
       // its parent directory so the caller can immediately write the file.
       expect(fs.mkdirSync).toHaveBeenCalledTimes(1)

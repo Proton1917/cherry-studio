@@ -60,7 +60,7 @@ function seedArchive() {
 }
 
 describe('archive list', () => {
-  it('pages across all six domains without including active content or background sessions', () => {
+  it('pages across chat, painting and file archives without including active content or background sessions', () => {
     seedArchive()
     dbh.db
       .insert(agentSessionTable)
@@ -75,27 +75,27 @@ describe('archive list', () => {
       .run()
     const first = listArchives({ limit: 2 })
     const second = listArchives({ limit: 2, cursor: first.nextCursor })
-    const third = listArchives({ limit: 2, cursor: second.nextCursor })
-    expect([...first.items, ...second.items, ...third.items].map(({ id, name }) => [id, name])).toEqual([
+    expect([...first.items, ...second.items].map(({ id, name }) => [id, name])).toEqual([
       ['topics:same', 'Topic'],
-      ['sessions:same', 'Session'],
-      ['agents:same', 'Agent'],
       ['paintings:same', 'Painting'],
       ['assistants:same', 'Assistant'],
       ['files:same', 'File.txt']
     ])
-    expect(third.nextCursor).toBeUndefined()
+    expect(second.nextCursor).toBeUndefined()
   })
 
   it('does not skip same-time entries when the cursor row is restored between pages', () => {
     seedArchive()
-    dbh.db.update(topicTable).set({ deletedAt: 400 }).where(eq(topicTable.id, 'same')).run()
-    dbh.db.update(agentSessionTable).set({ deletedAt: 400 }).run()
+    dbh.db.update(topicTable).set({ deletedAt: 300 }).where(eq(topicTable.id, 'same')).run()
     const first = listArchives({ limit: 1 })
-    expect(first.items[0].id).toBe('agents:same')
-    dbh.db.update(agentTable).set({ deletedAt: null }).run()
+    expect(first.items[0].deletedAt).toBe(300)
+    const firstTable = first.items[0].domain === 'topics' ? topicTable : paintingTable
+    dbh.db.update(firstTable).set({ deletedAt: null }).where(eq(firstTable.id, 'same')).run()
     const second = listArchives({ limit: 2, cursor: first.nextCursor })
-    expect(second.items.map(({ id }) => id)).toEqual(['sessions:same', 'topics:same'])
+    expect(second.items.map(({ id }) => id)).toEqual([
+      first.items[0].domain === 'topics' ? 'paintings:same' : 'topics:same',
+      'assistants:same'
+    ])
   })
 
   it('rejects invalid page limits before querying', async () => {
@@ -103,16 +103,13 @@ describe('archive list', () => {
     await expect(archiveHandlers['/archives'].GET({ query: { limit: 201 } })).rejects.toThrow()
   })
 
-  it('attributes archived sessions and topics to their owner and filters by domain', () => {
+  it('attributes archived topics to their owner and filters by domain', () => {
     seedArchive()
     dbh.db.update(topicTable).set({ assistantId: 'same' }).where(eq(topicTable.id, 'same')).run()
-    dbh.db.update(agentSessionTable).set({ agentId: 'same' }).where(eq(agentSessionTable.id, 'same')).run()
 
     const byId = new Map(listArchives({ limit: 10 }).items.map((entry) => [entry.id, entry]))
-    expect(byId.get('sessions:same')).toMatchObject({ parentName: 'Agent' })
     expect(byId.get('topics:same')).toMatchObject({ parentName: 'Assistant' })
-    expect(byId.get('agents:same')).toMatchObject({ parentName: null })
 
-    expect(listArchives({ domain: 'sessions', limit: 10 }).items.map(({ domain }) => domain)).toEqual(['sessions'])
+    expect(listArchives({ domain: 'topics', limit: 10 }).items.map(({ domain }) => domain)).toEqual(['topics'])
   })
 })

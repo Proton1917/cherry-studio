@@ -10,10 +10,6 @@ export enum WindowType {
   Print = 'print',
   QuickAssistant = 'quickAssistant',
   SubWindow = 'subWindow',
-  SelectionToolbar = 'selectionToolbar',
-  SelectionAction = 'selectionAction',
-  SelectionAgent = 'selectionAgent',
-  SelectionCapsule = 'selectionCapsule',
   McpBrowser = 'mcpBrowser',
   Screenshot = 'screenshot'
 }

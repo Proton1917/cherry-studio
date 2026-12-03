@@ -18,26 +18,13 @@ const logger = loggerService.withContext('ProxyStreamService')
 
 type StartupState = 'pending' | 'committed' | 'abandoned' | 'failed'
 
-export async function processMessage(config: MessageConfig, release?: () => void): Promise<Response> {
-  try {
-    return await startMessage(config, release)
-  } catch (error) {
-    release?.()
-    throw error
-  }
-}
-
-async function startMessage(config: MessageConfig, release?: () => void): Promise<Response> {
+export async function processMessage(config: MessageConfig): Promise<Response> {
   const request = await prepareGatewayMessage(config)
   const { messages, convertedMessages, adapterOptions, internal, outputFormat, logContext, isStreaming } = request
   const { onError, onComplete, signal } = config
   const adapter: IStreamAdapter = StreamAdapterFactory.createAdapter(outputFormat, adapterOptions)
   const formatter: ISseFormatter = StreamAdapterFactory.getFormatter(outputFormat)
-  const usageContext = config.requestHeaders
-    ? application.get('ApiGatewayService').resolveAgentSessionUsage(config.requestHeaders, adapter.getMessageId())
-    : undefined
-
-  const promptOptions = gatewayPromptOptions(request, usageContext)
+  const promptOptions = gatewayPromptOptions(request)
   const streamId = `gateway-${uuidv4()}`
   if (messages !== convertedMessages) {
     logger.info('Appended assistant-tail continuation for internal agent request', { ...logContext, streamId })
@@ -85,7 +72,6 @@ async function startMessage(config: MessageConfig, release?: () => void): Promis
           if (closed) return
           closed = true
           signal?.removeEventListener('abort', onAbort)
-          release?.()
           try {
             controller.close()
           } catch {
@@ -307,6 +293,5 @@ async function startMessage(config: MessageConfig, release?: () => void): Promis
     throw error
   } finally {
     signal?.removeEventListener('abort', onAbort)
-    release?.()
   }
 }

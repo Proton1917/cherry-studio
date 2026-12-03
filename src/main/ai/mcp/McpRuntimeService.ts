@@ -41,7 +41,6 @@ import { UniqueModelIdSchema } from '@shared/data/types/model'
 import type { InputFor, WindowId } from '@shared/ipc/types'
 import type { McpPrompt, McpResource, McpServerLogEntry } from '@shared/types/mcp'
 import type { McpAppReference } from '@shared/types/mcpApp'
-import type { McpSkillEntry } from '@shared/types/mcpSkills'
 import type { BuiltinMcpServerName } from '@shared/utils/mcp'
 import { isSensitiveKey, REDACTED, redactSecretText } from '@shared/utils/redaction'
 import { safeSerialize } from '@shared/utils/serialize'
@@ -971,46 +970,6 @@ export class McpRuntimeService extends BaseService {
     )
   }
 
-  private async withSkillConnection<T>(
-    serverId: string,
-    signal: AbortSignal | undefined,
-    run: (connection: McpConnection, signal: AbortSignal) => Promise<T>
-  ): Promise<T> {
-    const server = this.getServerById(serverId)
-    if (!server.isActive) throw new Error('MCP server is disabled')
-    const key = this.getServerKey(server)
-    const connection = await this.getOrCreateConnection(server, null, signal)
-    const requestSignal = signal ?? new AbortController().signal
-    requestSignal.throwIfAborted()
-    const result = await run(connection, requestSignal)
-    requestSignal.throwIfAborted()
-    const current = this.getServerById(serverId)
-    if (!current.isActive || this.getServerKey(current) !== key || this.connections.get(key) !== connection)
-      throw new Error('MCP skill request was invalidated')
-    return result
-  }
-
-  public async listSkills(serverId: string, signal?: AbortSignal): Promise<McpSkillEntry[]> {
-    const server = this.getServerById(serverId)
-    return this.withSkillConnection(serverId, signal, async (connection, requestSignal) =>
-      (await connection.listSkills({ signal: requestSignal, timeoutMs: resolveMcpRequestOptions(server).timeout })).map(
-        (skill) => ({ ...skill, serverId, serverName: server.name })
-      )
-    )
-  }
-
-  public async getSkill(serverId: string, uri: string, signal?: AbortSignal): Promise<McpSkillEntry> {
-    const server = this.getServerById(serverId)
-    return this.withSkillConnection(serverId, signal, async (connection, requestSignal) => ({
-      ...(await connection.getSkill(uri, {
-        signal: requestSignal,
-        timeoutMs: resolveMcpRequestOptions(server).timeout
-      })),
-      serverId,
-      serverName: server.name
-    }))
-  }
-
   public async listResourceTemplates(serverId: string, cacheMode: CacheMode = 'use') {
     const server = this.getServerById(serverId)
     const templates = await this.runRequest(server, 'mcp.resources.templates', async () =>
@@ -1135,11 +1094,7 @@ export class McpRuntimeService extends BaseService {
     context?: McpInteractionContext
   ): McpInteractionContext | undefined {
     if (!context) return undefined
-    if (context.sessionId) {
-      const host = application.get('AgentSessionRuntimeService').getMcpInteractionHost(context.sessionId)
-      if (!host) return undefined
-      context = { ...context, ...host }
-    }
+    if (context.sessionId) return undefined
     if (!context.windowId || !context.topicId || context.requestElicitation) return context
     const host = context
     const authorize = (kind: 'elicitation' | 'sampling' | 'roots', payload: unknown, signal: AbortSignal) =>

@@ -1,10 +1,7 @@
 export { AiStreamAdmissionError } from './admission'
 export { AiStreamManager } from './AiStreamManager'
-export { startAgentSessionRun } from './api/startAgentSessionRun'
-export { agentChatContextProvider } from './context/AgentChatContextProvider'
 export type { MainDispatchRequest } from './context/dispatch'
 export { persistentChatContextProvider } from './context/PersistentChatContextProvider'
-export { ChannelAdapterListener } from './listeners/ChannelAdapterListener'
 export { PersistenceListener } from './listeners/PersistenceListener'
 export { SseListener } from './listeners/SseListener'
 export { StreamReplyText } from './listeners/StreamReplyText'
@@ -21,9 +18,6 @@ export type {
   ActiveStream,
   AiStreamSource,
   AgentPartChange,
-  AgentMessageStreamSource,
-  ExecutionPart,
-  MessageStreamEvent,
   AiStreamAttachRequest,
   AiStreamAttachResponse,
   AiStreamDetachRequest,

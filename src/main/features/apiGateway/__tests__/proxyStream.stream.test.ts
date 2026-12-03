@@ -3,7 +3,6 @@ import { createOpenAI } from '@ai-sdk/openai'
 import type { LanguageModelV3FunctionTool } from '@ai-sdk/provider'
 import type { MessageCreateParams } from '@anthropic-ai/sdk/resources/messages'
 import { APICallError, asSchema, type ToolSet, type UIMessageChunk } from 'ai'
-import { Semaphore } from 'async-mutex'
 import { status } from 'elysia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -120,7 +119,6 @@ import { OpenAiResponsesMessageConverter } from '../adapters/converters/OpenAiRe
 import { StreamAdapterFactory as RealStreamAdapterFactory } from '../adapters/factory/StreamAdapterFactory'
 import { gatewayErrorHandler } from '../errors'
 import { processMessage } from '../proxyStream'
-import { AGENT_CONTINUATION_TEXT } from '../utils/agentContinuation'
 
 function convertMockAnthropicMessages(params: MessageCreateParams): CherryUIMessage[] {
   const messages: CherryUIMessage[] = []
@@ -192,16 +190,13 @@ async function readAll(stream: ReadableStream<Uint8Array> | null): Promise<strin
   return out
 }
 
-async function startStreaming(signal?: AbortSignal, release?: () => void) {
-  const response = processMessage(
-    {
-      params: { model: 'openai:gpt-4', stream: true, messages: [] },
-      inputFormat: 'openai',
-      outputFormat: 'openai',
-      signal
-    },
-    release
-  )
+async function startStreaming(signal?: AbortSignal) {
+  const response = processMessage({
+    params: { model: 'openai:gpt-4', stream: true, messages: [] },
+    inputFormat: 'openai',
+    outputFormat: 'openai',
+    signal
+  })
   await vi.waitFor(() => expect(captured.listener).toBeDefined())
   return { response, listener: captured.listener! }
 }
@@ -330,412 +325,7 @@ describe('processMessage (Anthropic client tools)', () => {
   )
 })
 
-describe('processMessage (internal Agent continuation normalization)', () => {
-  it('repairs internal Anthropic tool history before every conversion step for an OpenAI Responses target', async () => {
-    useGatewayModel('gpt-5', ENDPOINT_TYPE.OPENAI_RESPONSES, 'openai')
-    mockIsInternalAgentRequest.mockReturnValue(true)
-    const call = {
-      type: 'tool_use' as const,
-      id: 'c1',
-      name: 'read_file',
-      input: { path: '/tmp/secret-input' }
-    }
-    const output = {
-      type: 'tool_result' as const,
-      tool_use_id: 'c1',
-      content: 'SECRET_RESULT'
-    }
-    const params = createAnthropicParams(
-      'gpt-5',
-      [
-        // oxlint-disable-next-line no-restricted-globals -- Isolate synthetic fixture data from later test mutations.
-        { role: 'assistant', content: [call, structuredClone(call)] },
-        // oxlint-disable-next-line no-restricted-globals -- Isolate synthetic fixture data from later test mutations.
-        { role: 'user', content: [output, structuredClone(output)] }
-      ],
-      true,
-      'openai'
-    )
-    // oxlint-disable-next-line no-restricted-globals -- Isolate synthetic fixture data from later test mutations.
-    const snapshot = structuredClone(params)
-
-    await processAndCaptureStreamMessages(params)
-
-    const effectiveParams = mockToUIMessages.mock.calls[0][0]
-    expect(effectiveParams).not.toBe(params)
-    expect(effectiveParams.messages[0].content).toEqual([call])
-    expect(effectiveParams.messages[1].content).toEqual([output])
-    expect(mockToAiSdkTools).toHaveBeenCalledWith(effectiveParams, ENDPOINT_TYPE.OPENAI_RESPONSES)
-    expect(mockExtractStreamOptions).toHaveBeenCalledWith(effectiveParams)
-    expect(mockExtractProviderOptions.mock.calls[0][2]).toBe(effectiveParams)
-    expect(params).toEqual(snapshot)
-    expect(mockLoggerWarn).toHaveBeenCalledWith('Repaired duplicate tool history in internal Agent request', {
-      providerId: 'openai',
-      modelId: 'gpt-5',
-      duplicateToolUseCount: 1,
-      duplicateToolResultCount: 1
-    })
-    expect(JSON.stringify(mockLoggerWarn.mock.calls)).not.toContain('/tmp/secret-input')
-    expect(JSON.stringify(mockLoggerWarn.mock.calls)).not.toContain('SECRET_RESULT')
-  })
-
-  it('leaves duplicate external Anthropic history unchanged', async () => {
-    useGatewayModel('claude-opus-5')
-    mockIsInternalAgentRequest.mockReturnValue(false)
-    const call = { type: 'tool_use' as const, id: 'c1', name: 'read_file', input: {} }
-    const params = createAnthropicParams('claude-opus-5', [
-      // oxlint-disable-next-line no-restricted-globals -- Isolate synthetic fixture data from later test mutations.
-      { role: 'assistant', content: [call, structuredClone(call)] }
-    ])
-
-    await processAndCaptureStreamMessages(params)
-
-    expect(mockToUIMessages).toHaveBeenCalledWith(params)
-    expect(mockToAiSdkTools).toHaveBeenCalledWith(params, ENDPOINT_TYPE.ANTHROPIC_MESSAGES)
-    expect(mockExtractStreamOptions).toHaveBeenCalledWith(params)
-    expect(mockExtractProviderOptions.mock.calls[0][2]).toBe(params)
-    expect(mockLoggerWarn).not.toHaveBeenCalled()
-  })
-
-  it('leaves duplicate internal history unchanged for a non-Anthropic input format', async () => {
-    useGatewayModel('gpt-5', ENDPOINT_TYPE.OPENAI_RESPONSES, 'openai')
-    mockIsInternalAgentRequest.mockReturnValue(true)
-    const call = { type: 'tool_use' as const, id: 'c1', name: 'read_file', input: {} }
-    const params = createAnthropicParams(
-      'gpt-5',
-      // oxlint-disable-next-line no-restricted-globals -- Isolate synthetic fixture data from later test mutations.
-      [{ role: 'assistant', content: [call, structuredClone(call)] }],
-      true,
-      'openai'
-    )
-
-    await processAndCaptureStreamMessages(params, 'openai')
-
-    expect(mockToUIMessages).toHaveBeenCalledWith(params)
-    expect(mockLoggerWarn).not.toHaveBeenCalled()
-  })
-
-  it('rejects conflicting internal history before conversion or stream startup', async () => {
-    useGatewayModel('claude-opus-5')
-    mockIsInternalAgentRequest.mockReturnValue(true)
-    const controller = new AbortController()
-    controller.abort()
-    const params = createAnthropicParams('claude-opus-5', [
-      {
-        role: 'assistant',
-        content: [
-          { type: 'tool_use', id: 'c1', name: 'read_file', input: { path: '/tmp/secret-input' } },
-          { type: 'tool_use', id: 'c1', name: 'write_file', input: { content: 'SECRET_WRITE' } }
-        ]
-      }
-    ])
-
-    await expect(
-      processMessage({
-        params,
-        inputFormat: 'anthropic',
-        outputFormat: 'anthropic',
-        signal: controller.signal,
-        requestHeaders: new Headers({ 'x-api-key': 'internal-agent-key' })
-      })
-    ).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/tool_use ids must be unique/i) })
-    expect(mockToUIMessages).not.toHaveBeenCalled()
-    expect(mockToAiSdkTools).not.toHaveBeenCalled()
-    expect(mockExtractStreamOptions).not.toHaveBeenCalled()
-    expect(mockExtractProviderOptions).not.toHaveBeenCalled()
-    expect(mockStreamPrompt).not.toHaveBeenCalled()
-    expect(JSON.stringify(mockLoggerWarn.mock.calls)).not.toContain('/tmp/secret-input')
-    expect(JSON.stringify(mockLoggerWarn.mock.calls)).not.toContain('SECRET_WRITE')
-  })
-
-  it('appends a continuation for an internal Agent request without mutating config params', async () => {
-    useGatewayModel('claude-opus-5')
-    mockIsInternalAgentRequest.mockReturnValue(true)
-    const params = createAnthropicParams('claude-opus-5', [
-      { role: 'user', content: 'Build the requested feature' },
-      { role: 'assistant', content: 'Deferred tools, agents, and skills context' }
-    ])
-    // oxlint-disable-next-line no-restricted-globals -- Isolate synthetic fixture data from later test mutations.
-    const snapshot = structuredClone(params)
-
-    const messages = await processAndCaptureStreamMessages(params)
-
-    expect(mockToUIMessages).toHaveBeenCalledWith(params)
-    expect(messages).toEqual([
-      { id: 'converted-0', role: 'user', parts: [{ type: 'text', text: 'Build the requested feature' }] },
-      {
-        id: 'converted-1',
-        role: 'assistant',
-        parts: [{ type: 'text', text: 'Deferred tools, agents, and skills context' }]
-      },
-      {
-        id: 'no-prefill-continuation',
-        role: 'user',
-        parts: [{ type: 'text', text: AGENT_CONTINUATION_TEXT }]
-      }
-    ])
-    expect(params).toEqual(snapshot)
-  })
-
-  it('appends after a settled local tool followed by text without mutating config params', async () => {
-    useGatewayModel('claude-opus-5')
-    mockIsInternalAgentRequest.mockReturnValue(true)
-    const converter = new AnthropicMessageConverter()
-    mockToUIMessages.mockImplementationOnce((params) => converter.toUIMessages(params))
-    const params = createAnthropicParams('claude-opus-5', [
-      { role: 'user', content: 'Continue task' },
-      {
-        role: 'assistant',
-        content: [
-          { type: 'tool_use', id: 'call_1', name: 'Bash', input: {} },
-          { type: 'text', text: 'Working' }
-        ]
-      },
-      {
-        role: 'user',
-        content: [{ type: 'tool_result', tool_use_id: 'call_1', content: 'Tool failed', is_error: true }]
-      }
-    ])
-    // oxlint-disable-next-line no-restricted-globals -- Isolate synthetic fixture data from later test mutations.
-    const snapshot = structuredClone(params)
-
-    const messages = await processAndCaptureStreamMessages(params)
-
-    expect(messages).toMatchObject([
-      { role: 'user', parts: [{ type: 'text', text: 'Continue task' }] },
-      {
-        role: 'assistant',
-        parts: [
-          {
-            type: 'dynamic-tool',
-            toolName: 'Bash',
-            toolCallId: 'call_1',
-            state: 'output-error',
-            input: {},
-            errorText: 'Tool failed'
-          },
-          { type: 'text', text: 'Working' }
-        ]
-      },
-      { id: 'no-prefill-continuation', role: 'user', parts: [{ type: 'text', text: AGENT_CONTINUATION_TEXT }] }
-    ])
-    expect(params).toEqual(snapshot)
-  })
-
-  it('appends after conversion when a trailing empty user message is dropped', async () => {
-    useGatewayModel('claude-opus-5')
-    mockIsInternalAgentRequest.mockReturnValue(true)
-    const params = createAnthropicParams('claude-opus-5', [
-      { role: 'user', content: 'Run the background agent task' },
-      { role: 'assistant', content: 'Deferred tools, agents, and skills context' },
-      { role: 'user', content: '' }
-    ])
-    // oxlint-disable-next-line no-restricted-globals -- Isolate synthetic fixture data from later test mutations.
-    const snapshot = structuredClone(params)
-
-    const messages = await processAndCaptureStreamMessages(params)
-
-    expect(mockToUIMessages.mock.calls[0][0]).toBe(params)
-    expect(messages).toEqual([
-      { id: 'converted-0', role: 'user', parts: [{ type: 'text', text: 'Run the background agent task' }] },
-      {
-        id: 'converted-1',
-        role: 'assistant',
-        parts: [{ type: 'text', text: 'Deferred tools, agents, and skills context' }]
-      },
-      {
-        id: 'no-prefill-continuation',
-        role: 'user',
-        parts: [{ type: 'text', text: AGENT_CONTINUATION_TEXT }]
-      }
-    ])
-    expect(params).toEqual(snapshot)
-  })
-
-  it('appends a continuation for an internal request without an active usage context', async () => {
-    useGatewayModel('claude-opus-5')
-    mockIsInternalAgentRequest.mockReturnValue(true)
-    mockResolveAgentSessionUsage.mockReturnValue(undefined)
-    const params = createAnthropicParams('claude-opus-5', [
-      { role: 'user', content: 'Run the background agent task' },
-      { role: 'assistant', content: 'Deferred tools, agents, and skills context' }
-    ])
-
-    const messages = await processAndCaptureStreamMessages(params)
-
-    expect(messages.at(-1)).toEqual({
-      id: 'no-prefill-continuation',
-      role: 'user',
-      parts: [{ type: 'text', text: AGENT_CONTINUATION_TEXT }]
-    })
-  })
-
-  it('leaves an external gateway request unchanged', async () => {
-    useGatewayModel('claude-opus-5')
-    mockIsInternalAgentRequest.mockReturnValue(false)
-    const params = createAnthropicParams('claude-opus-5', [
-      { role: 'user', content: 'External request' },
-      { role: 'assistant', content: 'Intentional prefill' }
-    ])
-
-    const messages = await processAndCaptureStreamMessages(params)
-
-    expect(messages).toHaveLength(2)
-    expect(messages.at(-1)).toMatchObject({ role: 'assistant' })
-  })
-
-  it('appends a continuation for an internal request targeting an older Claude model', async () => {
-    useGatewayModel('claude-opus-4-5')
-    mockIsInternalAgentRequest.mockReturnValue(true)
-    const params = createAnthropicParams('claude-opus-4-5', [
-      { role: 'user', content: 'Original request' },
-      { role: 'assistant', content: 'Supported prefill' }
-    ])
-
-    const messages = await processAndCaptureStreamMessages(params)
-
-    expect(messages).toHaveLength(3)
-    expect(messages.at(-1)).toEqual({
-      id: 'no-prefill-continuation',
-      role: 'user',
-      parts: [{ type: 'text', text: AGENT_CONTINUATION_TEXT }]
-    })
-  })
-
-  it('does not duplicate a continuation when the request already ends with a user message', async () => {
-    useGatewayModel('claude-opus-5')
-    mockIsInternalAgentRequest.mockReturnValue(true)
-    const params = createAnthropicParams('claude-opus-5', [{ role: 'user', content: 'Original request' }])
-
-    const messages = await processAndCaptureStreamMessages(params)
-
-    expect(messages).toHaveLength(1)
-    expect(messages.at(-1)).toMatchObject({ role: 'user' })
-  })
-
-  it('leaves a trailing assistant tool_use block unchanged', async () => {
-    useGatewayModel('claude-opus-5')
-    mockIsInternalAgentRequest.mockReturnValue(true)
-    const params = createAnthropicParams('claude-opus-5', [
-      { role: 'user', content: 'Original request' },
-      {
-        role: 'assistant',
-        content: [{ type: 'tool_use', id: 'tool-1', name: 'read_file', input: { path: '/tmp/file' } }]
-      }
-    ])
-
-    const messages = await processAndCaptureStreamMessages(params)
-
-    expect(messages).toHaveLength(2)
-    expect(messages.at(-1)).toMatchObject({
-      role: 'assistant',
-      parts: [expect.objectContaining({ type: 'dynamic-tool' })]
-    })
-  })
-
-  it('appends a continuation for an internal request targeting an OpenAI-compatible endpoint', async () => {
-    useGatewayModel('claude-opus-5', ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS)
-    mockIsInternalAgentRequest.mockReturnValue(true)
-    const params = createAnthropicParams('claude-opus-5', [
-      { role: 'user', content: 'Original request' },
-      { role: 'assistant', content: 'Intentional prefill' }
-    ])
-
-    const messages = await processAndCaptureStreamMessages(params)
-
-    expect(messages).toHaveLength(3)
-    expect(messages.at(-1)).toEqual({
-      id: 'no-prefill-continuation',
-      role: 'user',
-      parts: [{ type: 'text', text: AGENT_CONTINUATION_TEXT }]
-    })
-  })
-
-  it('appends a continuation for Doubao GLM-5.2 through OpenAI Responses', async () => {
-    useGatewayModel('glm-5-2-260617', ENDPOINT_TYPE.OPENAI_RESPONSES, 'doubao')
-    mockIsInternalAgentRequest.mockReturnValue(true)
-    const params = createAnthropicParams(
-      'glm-5-2-260617',
-      [
-        { role: 'user', content: 'Original request' },
-        { role: 'assistant', content: 'Deferred Agent context' }
-      ],
-      true,
-      'doubao'
-    )
-
-    const messages = await processAndCaptureStreamMessages(params)
-
-    expect(messages).toHaveLength(3)
-    expect(messages.at(-1)).toEqual({
-      id: 'no-prefill-continuation',
-      role: 'user',
-      parts: [{ type: 'text', text: AGENT_CONTINUATION_TEXT }]
-    })
-  })
-
-  it('leaves a non-Anthropic input format unchanged', async () => {
-    useGatewayModel('claude-opus-5')
-    mockIsInternalAgentRequest.mockReturnValue(true)
-    const params = createAnthropicParams('claude-opus-5', [
-      { role: 'user', content: 'Original request' },
-      { role: 'assistant', content: 'Intentional prefill' }
-    ])
-
-    const messages = await processAndCaptureStreamMessages(params, 'openai')
-
-    expect(messages).toHaveLength(2)
-    expect(messages.at(-1)).toMatchObject({ role: 'assistant' })
-  })
-
-  it.each([true, false])('normalizes before the streaming branch when stream is %s', async (streaming) => {
-    useGatewayModel('claude-opus-5')
-    mockIsInternalAgentRequest.mockReturnValue(true)
-    const params = createAnthropicParams(
-      'claude-opus-5',
-      [
-        { role: 'user', content: 'Original request' },
-        { role: 'assistant', content: 'Deferred tools context' }
-      ],
-      streaming
-    )
-
-    const messages = await processAndCaptureStreamMessages(params)
-
-    expect(messages).toHaveLength(3)
-    expect(messages.at(-1)).toEqual({
-      id: 'no-prefill-continuation',
-      role: 'user',
-      parts: [{ type: 'text', text: AGENT_CONTINUATION_TEXT }]
-    })
-  })
-})
-
 describe('processMessage (streaming)', () => {
-  it('passes validated internal agent-session correlation to provider-call usage capture', async () => {
-    const usageContext = {
-      agentSessionId: 'session-1',
-      source: { type: 'agent', id: 'agent-1', name: 'Original Agent', icon: '🧠' }
-    }
-    mockIsInternalAgentRequest.mockReturnValue(true)
-    mockResolveAgentSessionUsage.mockReturnValue(usageContext)
-    const requestHeaders = new Headers({ 'x-api-key': 'internal-agent-key', 'x-cherry-agent-session-id': 'session-1' })
-    const response = processMessage({
-      params: { model: 'openai:gpt-4', stream: true, messages: [] },
-      inputFormat: 'openai',
-      outputFormat: 'openai',
-      requestHeaders
-    })
-    await vi.waitFor(() => expect(captured.listener).toBeDefined())
-
-    expect(mockResolveAgentSessionUsage).toHaveBeenCalledWith(requestHeaders, 'gateway-response')
-    expect(mockStreamPrompt).toHaveBeenCalledWith(expect.objectContaining({ tokenUsageSource: 'agent', usageContext }))
-
-    commit(captured.listener!)
-    await captured.listener!.onDone({} as any)
-    await response
-  })
-
   it.each([true, false])(
     'serves only the admitted model, without Cherry retries or fallbacks (stream=%s)',
     async (stream) => {
@@ -753,25 +343,6 @@ describe('processMessage (streaming)', () => {
       await response
     }
   )
-
-  it('marks internal Agent usage when no active turn correlation is available', async () => {
-    mockIsInternalAgentRequest.mockReturnValue(true)
-    const response = processMessage({
-      params: { model: 'openai:gpt-4', stream: true, messages: [] },
-      inputFormat: 'openai',
-      outputFormat: 'openai',
-      requestHeaders: new Headers({ 'x-api-key': 'internal-agent-key', 'x-cherry-agent-session-id': 'session-1' })
-    })
-    await vi.waitFor(() => expect(captured.listener).toBeDefined())
-
-    const streamPromptInput = mockStreamPrompt.mock.calls[0][0]
-    expect(streamPromptInput).toEqual(expect.objectContaining({ tokenUsageSource: 'agent' }))
-    expect(streamPromptInput).not.toHaveProperty('usageContext')
-
-    commit(captured.listener!)
-    await captured.listener!.onDone({} as any)
-    await response
-  })
 
   it('buffers protocol scaffolding until a semantic chunk, then flushes frames + done marker', async () => {
     const { response, listener } = await startStreaming()
@@ -846,25 +417,6 @@ describe('processMessage (streaming)', () => {
     await expect(readAll(res.body)).resolves.toBe('')
   })
 
-  it.each(['completion', 'disconnect'] as const)(
-    'holds request capacity until %s after SSE commitment',
-    async (end) => {
-      const budget = new Semaphore(1)
-      const [, release] = await budget.acquire()
-      const controller = new AbortController()
-      const { response, listener } = await startStreaming(controller.signal, release)
-      commit(listener)
-      const pendingResponse = await response
-      expect(budget.getValue()).toBe(0)
-
-      if (end === 'completion') await listener.onDone({} as any)
-      else controller.abort()
-
-      await readAll(pendingResponse.body)
-      expect(budget.getValue()).toBe(1)
-    }
-  )
-
   it('marks streaming requests as caller-owned', async () => {
     const { response, listener } = await startStreaming()
     commit(listener)
@@ -886,21 +438,6 @@ describe('processMessage (streaming)', () => {
     const res = await resPromise
     expect(res.headers.get('Content-Type')).toBe('application/json')
     await expect(res.json()).resolves.toEqual({ done: true })
-  })
-
-  it('marks non-streaming internal Agent usage as agent usage', async () => {
-    mockIsInternalAgentRequest.mockReturnValue(true)
-    const resPromise = processMessage({
-      params: { model: 'openai:gpt-4', messages: [] },
-      inputFormat: 'openai',
-      outputFormat: 'openai',
-      requestHeaders: new Headers({ 'x-api-key': 'internal-agent-key', 'x-cherry-agent-session-id': 'session-1' })
-    })
-
-    await vi.waitFor(() => expect(captured.listener).toBeDefined())
-    expect(mockStreamPrompt).toHaveBeenCalledWith(expect.objectContaining({ tokenUsageSource: 'agent' }))
-    await captured.listener!.onDone({} as any)
-    await resPromise
   })
 })
 

@@ -1,7 +1,6 @@
-import { agentService } from '@data/services/AgentService'
 import { artifactService } from '@data/services/ArtifactService'
 import { assistantDataService } from '@data/services/AssistantService'
-import { DataApiErrorFactory, toDataApiError } from '@shared/data/api/errors'
+import { toDataApiError } from '@shared/data/api/errors'
 import {
   type ArtifactSchemas,
   type ListArtifactsQuery,
@@ -16,18 +15,11 @@ function parseQuery(query: unknown): ListArtifactsQuery {
 }
 
 export const artifactHandlers: HandlersFor<ArtifactSchemas> = {
-  '/agents/:agentId/artifacts': {
-    GET: async ({ params, query }) => {
-      const parsed = parseQuery(query)
-      if (!agentService.getAgent(params.agentId)) throw DataApiErrorFactory.notFound('Agent', params.agentId)
-      return artifactService.list({ agentId: params.agentId }, parsed)
-    }
-  },
   '/assistants/:id/artifacts': {
     GET: async ({ params, query }) => {
       const parsed = parseQuery(query)
       assistantDataService.getById(params.id)
-      return artifactService.list({ assistantId: params.id }, parsed)
+      return artifactService.list(params.id, parsed)
     }
   }
 }

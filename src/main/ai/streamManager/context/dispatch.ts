@@ -13,7 +13,6 @@ import type { ServiceTierSelection } from '@shared/data/types/model'
 import type { WindowId } from '@shared/ipc/types'
 import type { ReasoningEffortOption } from '@shared/types/aiSdk'
 
-import { isAgentSessionWorkspaceError } from '../../runtime/agentSessionWorkspace'
 import type { AiStreamManager } from '../AiStreamManager'
 import type { StreamListener } from '../types'
 import type { ChatContextProvider } from './ChatContextProvider'
@@ -110,20 +109,7 @@ export async function dispatchStreamRequest(
       topicId: req.topicId
     })
   }
-  const prepared = await provider.prepareDispatch(subscriber, req, { hasLiveStream }).catch((error: unknown) => {
-    if (isAgentSessionWorkspaceError(error)) {
-      return {
-        blocked: {
-          reason: 'agent-session-workspace' as const,
-          message: error.message
-        }
-      }
-    }
-    throw error
-  })
-  if ('blocked' in prepared) {
-    return { mode: 'blocked', ...prepared.blocked }
-  }
+  const prepared = await provider.prepareDispatch(subscriber, req, { hasLiveStream })
   for (const model of prepared.models) {
     model.request.interactionWindowId = req.interactionWindowId
   }

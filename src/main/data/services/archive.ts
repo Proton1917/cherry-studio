@@ -1,8 +1,6 @@
 import { eq, inArray, sql } from 'drizzle-orm'
 
 import { application } from '@application'
-import { agentTable } from '@data/db/schemas/agent'
-import { agentSessionTable } from '@data/db/schemas/agentSession'
 import { assistantTable } from '@data/db/schemas/assistant'
 import { fileEntryTable } from '@data/db/schemas/file'
 import { paintingTable } from '@data/db/schemas/painting'
@@ -30,12 +28,6 @@ export function listArchives(query: {
       SELECT 'assistants:' || id, id, 'assistants', name, deleted_at
       FROM ${assistantTable} WHERE deleted_at IS NOT NULL
       UNION ALL
-      SELECT 'agents:' || id, id, 'agents', name, deleted_at
-      FROM ${agentTable} WHERE deleted_at IS NOT NULL
-      UNION ALL
-      SELECT 'sessions:' || id, id, 'sessions', name, deleted_at
-      FROM ${agentSessionTable} WHERE deleted_at IS NOT NULL AND type = 'conversation'
-      UNION ALL
       SELECT 'paintings:' || id, id, 'paintings', prompt, deleted_at
       FROM ${paintingTable} WHERE deleted_at IS NOT NULL
       UNION ALL
@@ -55,24 +47,10 @@ export function listArchives(query: {
   }
 }
 
-/** Resolve owning assistant/agent names for a page of entries; a purged owner yields null. */
 function fetchParentNames(rows: ArchiveRow[]): Map<string, string | null> {
   const db = application.get('DbService').getDb()
   const parentNames = new Map<string, string | null>()
-  const sessionIds = rows.filter((row) => row.domain === 'sessions').map((row) => row.entityId)
   const topicIds = rows.filter((row) => row.domain === 'topics').map((row) => row.entityId)
-
-  if (sessionIds.length > 0) {
-    const sessionRows = db
-      .select({ id: agentSessionTable.id, parentName: agentTable.name })
-      .from(agentSessionTable)
-      .leftJoin(agentTable, eq(agentTable.id, agentSessionTable.agentId))
-      .where(inArray(agentSessionTable.id, sessionIds))
-      .all()
-    for (const row of sessionRows) {
-      parentNames.set(`sessions:${row.id}`, row.parentName)
-    }
-  }
 
   if (topicIds.length > 0) {
     const topicRows = db

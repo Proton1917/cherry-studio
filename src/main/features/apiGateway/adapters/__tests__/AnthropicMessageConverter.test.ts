@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest'
 import { ENDPOINT_TYPE, type Model } from '@shared/data/types/model'
 import type { Provider } from '@shared/data/types/provider'
 
-import { appendInternalAgentContinuation } from '../../utils/agentContinuation'
 import { AnthropicMessageConverter } from '../converters/AnthropicMessageConverter'
 
 const converter = new AnthropicMessageConverter()
@@ -129,24 +128,6 @@ describe('AnthropicMessageConverter.toUIMessages', () => {
       parts: [{ type: 'text', text: 'The following MCP servers are still connecting: context' }]
     })
     expect(msgs[3]).toMatchObject({ parts: [{ type: 'text', text: 'New agent types are now available.' }] })
-  })
-
-  it('gives the agent continuation nothing to answer after a mid-session harness update', () => {
-    // The reported repeat-reply loop: an `api_system` message arriving at the tail became a
-    // text-only assistant turn, which the continuation then answered with a synthetic user
-    // turn, making the model redo the original request once per harness update.
-    const msgs = converter.toUIMessages(
-      params({
-        messages: [
-          { role: 'user', content: 'summarize the doc' },
-          { role: 'assistant', content: [{ type: 'tool_use', id: 'c1', name: 'Bash', input: {} }] },
-          { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'c1', content: 'ok' }] },
-          { role: 'system', content: 'The following MCP servers are still connecting: context' }
-        ] as MessageCreateParams['messages']
-      })
-    )
-
-    expect(appendInternalAgentContinuation(msgs)).toBe(msgs)
   })
 
   it('converts text + base64 image blocks into text and file parts', () => {

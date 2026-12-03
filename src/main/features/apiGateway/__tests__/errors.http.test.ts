@@ -17,7 +17,6 @@ import { SseListener } from '@main/ai/streamManager/listeners/SseListener'
 import { pipeStreamLoop } from '@main/ai/streamManager/pipeStreamLoop'
 import { serializeError } from '@main/ai/utils/serializeError'
 import { isDev } from '@main/core/platform'
-import { OAuthAuthenticationRequiredError } from '@main/services/oauth/errors'
 import { withIdleTimeout } from '@main/utils/withIdleTimeout'
 import { DataApiError } from '@shared/data/api/errors'
 import type { SerializedError } from '@shared/types/error'
@@ -77,12 +76,6 @@ const cases: Case[] = []
 function add(id: string, value: unknown, status = 500, message = genericMessage, boundary = false) {
   cases.push({ id, origin: 'constructed boundary', input: () => value, status, message, boundary })
 }
-add(
-  'oauth-sign-in-required',
-  serializeError(new OAuthAuthenticationRequiredError('openai-codex')),
-  401,
-  'Authentication required for provider "openai-codex". Sign in again in provider settings.'
-)
 for (const [id, message] of [
   ['fetch-timeout', timeoutMessage],
   ['fetch-abort', abortMessage],
@@ -739,66 +732,6 @@ it('preserves development-only messages separately from production non-disclosur
   } finally {
     vi.stubEnv('NODE_ENV', previous)
     vi.resetModules()
-  }
-})
-
-it.each([
-  ['openai', '/v1/chat/completions'],
-  ['openai-responses', '/v1/responses'],
-  ['anthropic', '/v1/messages'],
-  ['gemini', '/v1beta/models/fixture:generateContent']
-] as const)('preserves context overflow evidence for %s across HTTP and SSE', async (format, path) => {
-  const { fauxAssistantMessage, isContextOverflow } = await import('@earendil-works/pi-ai')
-  const cases = [
-    { message: 'The request cannot be processed.', code: 'context_length_exceeded', overflow: true },
-    {
-      message: `${'x'.repeat(600)} maximum context length is 100 tokens`,
-      code: 'invalid_request_error',
-      overflow: true
-    },
-    { message: 'Invalid context window parameter', code: 'invalid_request_error', overflow: false }
-  ]
-  for (const sample of cases) {
-    const providerError = new APICallError({
-      message: sample.message,
-      url: 'http://fixture.invalid',
-      requestBodyValues: {},
-      statusCode: 400,
-      responseBody: JSON.stringify({ error: { message: sample.message, code: sample.code } })
-    })
-    const test: Case = {
-      id: 'overflow',
-      origin: 'provider',
-      input: () => serializeError(providerError),
-      status: 400,
-      message: sample.message
-    }
-    for (const mode of ['before-commit', 'after-commit'] as const) {
-      active = { test, format, mode }
-      releaseError = undefined
-      const response = await fetch(`${baseUrl}${path}?stream=true`, { signal: AbortSignal.timeout(5000) })
-      let body: string
-      if (mode === 'after-commit') {
-        const reader = response.body!.getReader()
-        const first = await reader.read()
-        releaseError!()
-        body = new TextDecoder().decode(first.value)
-        for (;;) {
-          const part = await reader.read()
-          if (part.done) break
-          body += new TextDecoder().decode(part.value)
-        }
-        expect(response.status).toBe(200)
-      } else {
-        expect(response.status).toBe(400)
-        body = await response.text()
-      }
-      const message = fauxAssistantMessage('', { stopReason: 'error', errorMessage: body })
-      expect(isContextOverflow(message), `${format} ${mode} ${sample.message.slice(0, 40)}`).toBe(sample.overflow)
-      if (sample.overflow && (format === 'openai' || format === 'openai-responses'))
-        expect(body).toContain('"code":"context_length_exceeded"')
-      expect(body).not.toContain('fixture.invalid')
-    }
   }
 })
 

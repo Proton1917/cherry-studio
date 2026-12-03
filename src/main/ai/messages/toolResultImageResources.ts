@@ -58,7 +58,6 @@ export function projectToolResultImageResources(output: unknown, ref: DeferredTo
 export async function readToolResultImage(ref: DeferredToolResultRef, imageIndex: number) {
   const { topicId, toolCallId } = ref
   const resolved = resolveToolResultRead(ref)
-  if (!resolved) return undefined
   const { live, messageId } = resolved
   const result = live.found ? live : await findPersistedToolOutput(topicId, messageId, toolCallId)
   if (!result.found) return undefined

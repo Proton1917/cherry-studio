@@ -9,9 +9,9 @@ import { knowledgeBaseTable } from '@data/db/schemas/knowledge'
 import { topicTable } from '@data/db/schemas/topic'
 import { userModelTable } from '@data/db/schemas/userModel'
 import { userProviderTable } from '@data/db/schemas/userProvider'
-import { agentService } from '@data/services/AgentService'
 import { assistantDataService } from '@data/services/AssistantService'
 import { EntitySearchService } from '@data/services/EntitySearchService'
+import { topicService } from '@data/services/TopicService'
 import { generateOrderKeySequence } from '@data/services/utils/orderKey'
 import { ENTITY_SEARCH_MAX_LIMIT_PER_TYPE, EntitySearchQuerySchema } from '@shared/data/api/schemas/search'
 import { DEFAULT_ASSISTANT_SETTINGS } from '@shared/data/types/assistant'
@@ -126,15 +126,6 @@ describe('EntitySearchService', () => {
         ],
         [
           expect.objectContaining({
-            type: 'agent',
-            id: '22222222-2222-4222-8222-222222222222',
-            title: 'Needle Agent',
-            emoji: '🧠',
-            target: { agentId: '22222222-2222-4222-8222-222222222222' }
-          })
-        ],
-        [
-          expect.objectContaining({
             type: 'topic',
             id: '33333333-3333-4333-8333-333333333333',
             title: 'Needle Topic',
@@ -142,18 +133,6 @@ describe('EntitySearchService', () => {
             target: {
               topicId: '33333333-3333-4333-8333-333333333333',
               assistantId: '11111111-1111-4111-8111-111111111111'
-            }
-          })
-        ],
-        [
-          expect.objectContaining({
-            type: 'session',
-            id: '44444444-4444-4444-8444-444444444444',
-            title: 'Needle Session',
-            subtitle: 'Needle Agent',
-            target: {
-              sessionId: '44444444-4444-4444-8444-444444444444',
-              agentId: '22222222-2222-4222-8222-222222222222'
             }
           })
         ],
@@ -173,19 +152,14 @@ describe('EntitySearchService', () => {
 
   it('honors type filters and limitPerType', async () => {
     await seedEntitySearchRows()
-    await dbh.db.insert(agentSessionTable).values({
-      id: '66666666-6666-4666-8666-666666666666',
-      agentId: '22222222-2222-4222-8222-222222222222',
-      name: 'Needle Follow-up',
-      description: '',
-      workspaceId: 'workspace-search',
-      orderKey: 'a1'
-    })
+    await dbh.db
+      .insert(topicTable)
+      .values({ id: '66666666-6666-4666-8666-666666666666', name: 'Needle Follow-up', orderKey: 'a1' })
 
-    const result = service.search(EntitySearchQuerySchema.parse({ q: 'Needle', types: ['session'], limitPerType: 1 }))
+    const result = service.search(EntitySearchQuerySchema.parse({ q: 'Needle', types: ['topic'], limitPerType: 1 }))
 
     expect(result.groups).toHaveLength(1)
-    expect(result.groups[0].type).toBe('session')
+    expect(result.groups[0].type).toBe('topic')
     expect(result.groups[0].items).toHaveLength(1)
   })
 
@@ -193,11 +167,11 @@ describe('EntitySearchService', () => {
     vi.spyOn(assistantDataService, 'search').mockImplementationOnce(() => {
       throw new Error('database is busy')
     })
-    const agentSearch = vi.spyOn(agentService, 'search').mockReturnValueOnce([])
+    const topicSearch = vi.spyOn(topicService, 'search').mockReturnValueOnce([])
 
     let err: unknown
     try {
-      service.search(EntitySearchQuerySchema.parse({ q: 'Needle', types: ['assistant', 'agent'], limitPerType: 5 }))
+      service.search(EntitySearchQuerySchema.parse({ q: 'Needle', types: ['assistant', 'topic'], limitPerType: 5 }))
     } catch (e) {
       err = e
     }
@@ -209,7 +183,7 @@ describe('EntitySearchService', () => {
     // Sync federated search fails fast: the first failing type (assistant) short-circuits
     // the `types.map`, so later types are not attempted — the query still fails as a whole
     // with type context, without wasting DB work on the remaining types.
-    expect(agentSearch).not.toHaveBeenCalled()
+    expect(topicSearch).not.toHaveBeenCalled()
   })
 
   it('clamps direct service limitPerType above the maximum', async () => {

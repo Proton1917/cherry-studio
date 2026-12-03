@@ -281,7 +281,7 @@ describe('ProviderService read-time registry merge (#17096)', () => {
     }
   )
 
-  it.each(['github', 'yi', 'hunyuan', 'tencent-cloud-ti'])(
+  it.each(['github', 'yi', 'hunyuan', 'tencent-cloud-ti', 'claude-code', 'openai-codex', 'grok-cli', 'copilot'])(
     'makes retired %s providers and copies unavailable without deleting data',
     async (retiredId) => {
       await dbh.db.insert(userProviderTable).values([

@@ -11,11 +11,7 @@ import { formatPrivateKey, hasProviderConfig, type StringKeys } from '@cherrystu
 import type { CherryInProviderSettings } from '@cherrystudio/ai-sdk-provider'
 import { providerService, type ResolvedProviderApiKey } from '@main/data/services/ProviderService'
 import { t } from '@main/i18n'
-import { copilotService } from '@main/services/CopilotService'
-import { mergeHeaders } from '@main/utils/http'
 import { CHERRYAI_PROVIDER_ID, isManagedCherryCloudModel } from '@shared/data/presets/cherryai'
-import { OPENAI_CODEX_PROVIDER_ID } from '@shared/data/presets/codex'
-import { GROK_CLI_PROVIDER_ID } from '@shared/data/presets/grokCli'
 import { LOCAL_EMBEDDING_PROVIDER_ID } from '@shared/data/presets/localEmbedding'
 import type { EndpointType, Model } from '@shared/data/types/model'
 import { ENDPOINT_TYPE } from '@shared/data/types/model'
@@ -52,14 +48,11 @@ import {
 import { normalizeArkResponsesResponse, stripArkUnsupportedIncludes } from './ark'
 import { generateSignature } from './cherryai'
 import { buildCherryCloudProviderConfig, ModelUnavailableError } from './cherryCloud'
-import { buildCodexRequestHeaders, coerceCodexRequestBody } from './codex'
-import { COPILOT_DEFAULT_HEADERS } from './constants'
 import type { ServingAuthMethod, ServingCredentialReceipt } from './credential'
 import { normalizeComfyuiBaseUrl } from './custom/comfyui/comfyuiHttp'
 import { appendDashScopeWebExtractor } from './custom/dashscope/dashscopeWebExtractor'
 import { dmxapiUsesCustomTransport } from './custom/dmxapi/dmxapiImageRouting'
 import { resolveAiSdkProviderId, type ResolvedEndpoint, resolveEffectiveEndpoint } from './endpoint'
-import { buildGrokCliRequestHeaders, rewriteGrokCliResponsesBody } from './grokCli'
 import { transformLmStudioRequestBody } from './lmstudio'
 import { isVertexMaasModelId, normalizeVertexCredentials } from './vertex'
 import { transformZhipuRequestBody } from './zhipuWebSearch'
@@ -124,7 +117,7 @@ function formatBaseURL(baseURL: string, provider: Provider, endpointType?: Endpo
   if (isGeminiProvider(provider)) return formatApiHost(baseURL, appendApiVersion, 'v1beta')
 
   // Providers that don't append API version
-  const noVersionProviders = ['copilot', CHERRYAI_PROVIDER_ID, 'perplexity', 'newapi', 'new-api', 'azure-openai']
+  const noVersionProviders = [CHERRYAI_PROVIDER_ID, 'perplexity', 'newapi', 'new-api', 'azure-openai']
   if (noVersionProviders.includes(provider.id) || noVersionProviders.includes(provider.presetProviderId ?? '')) {
     return formatApiHost(baseURL, false)
   }
@@ -247,13 +240,10 @@ export async function resolveProviderAiSdkConfig(
   }
 
   const builders: ConfigBuilderEntry[] = [
-    { match: (p) => p.id === SystemProviderIds.copilot, build: withProviderAuth('oauth', buildCopilotConfig) },
     {
       match: (p) => matchesPreset(p, SystemProviderIds.opencode),
       build: withSelectedApiKey(buildOpenCodeGoConfig)
     },
-    { match: (p) => p.id === OPENAI_CODEX_PROVIDER_ID, build: withProviderAuth('oauth', buildCodexConfig) },
-    { match: (p) => p.id === GROK_CLI_PROVIDER_ID, build: withProviderAuth('oauth', buildGrokCliConfig) },
     {
       match: (p) => isManagedCherryCloudModel(p.id),
       build: withoutCredential((ctx) => buildCherryCloudProviderConfig(ctx.endpointType, ctx.endpoint, ctx.model.id))
@@ -457,23 +447,6 @@ export async function resolveProviderAiSdkConfig(
 
 // ── Config Builders ──
 
-async function buildCopilotConfig(ctx: BuilderContext): Promise<ProviderConfig<'github-copilot-openai-compatible'>> {
-  const storedHeaders = {} // TODO: read from PreferenceService if copilot headers are persisted
-  const headers = mergeHeaders(COPILOT_DEFAULT_HEADERS, storedHeaders)
-  const token = ctx.routeOnly ? '' : (await copilotService.getToken(null as any, headers)).token
-
-  return {
-    providerId: 'github-copilot-openai-compatible',
-    endpoint: ctx.endpoint,
-    providerSettings: {
-      ...ctx.baseConfig,
-      apiKey: token,
-      headers: mergeHeaders(headers, getExtraHeaders(ctx.actualProvider)),
-      name: ctx.actualProvider.id
-    }
-  }
-}
-
 /**
  * OpenCode Go/Zen requires `x-opencode-session` on every request. The builder only
  * declares that; the chat pipeline fills it from the request's conversation.
@@ -484,122 +457,6 @@ function buildOpenCodeGoConfig(ctx: BuilderContext): ProviderConfig {
   const headers = (config.providerSettings as { headers?: Record<string, string | undefined> }).headers
   const hasExplicitSession = Object.keys(headers ?? {}).some((name) => name.toLowerCase() === 'x-opencode-session')
   return hasExplicitSession ? config : { ...config, conversationHeader: 'x-opencode-session' }
-}
-
-/**
- * OpenAI Codex routes through the standard OpenAI Responses adapter, but against
- * the ChatGPT backend codex endpoint (`…/backend-api/codex/responses`, no `/v1`
- * segment) with OAuth bearer auth instead of an API key. The per-request `fetch`
- * is the single place that (1) injects a freshly-refreshed OAuth token + account
- * header, and (2) coerces the body to what the codex backend demands —
- * `store: false` plus encrypted-reasoning round-tripping — neither of which the
- * generic Responses adapter sets on its own.
- */
-function buildCodexConfig(ctx: BuilderContext): ProviderConfig<'openai'> {
-  // Use the raw configured baseURL (the adapter appends `/responses`); the
-  // formatted one in baseConfig has `/v1` tacked on, which the codex path rejects.
-  const rawBaseUrl =
-    getBaseUrl(ctx.actualProvider, ENDPOINT_TYPE.OPENAI_RESPONSES) || 'https://chatgpt.com/backend-api/codex'
-  const baseURL = rawBaseUrl.replace(/\/+$/, '')
-
-  return {
-    providerId: 'openai',
-    endpoint: ctx.endpoint,
-    providerSettings: {
-      ...ctx.baseConfig,
-      baseURL,
-      // The SDK rejects an empty key; the real bearer token is injected per
-      // request in the custom fetch below, overriding this placeholder.
-      apiKey: 'codex-oauth',
-      headers: { ...getProviderAppHeaders(ctx.actualProvider), ...getExtraHeaders(ctx.actualProvider) },
-      fetch: buildCodexFetch()
-    }
-  }
-}
-
-function buildCodexFetch() {
-  // Token fetch + not-signed-in guard + 401 force-refresh retry live in
-  // OAuthRuntimeService.authenticatedFetch; this wrapper only shapes the codex
-  // request (headers + body coercion), re-applied with the fresh token on retry.
-  return (input: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
-    application.get('OAuthRuntimeService').authenticatedFetch(
-      OPENAI_CODEX_PROVIDER_ID,
-      (creds) => ({
-        input,
-        init: {
-          ...init,
-          headers: buildCodexRequestHeaders(init?.headers, {
-            accessToken: creds.accessToken,
-            accountId: creds.accountId ?? null
-          }),
-          body: coerceCodexRequestBody(init?.body)
-        }
-      }),
-      customFetch,
-      { notSignedInMessage: 'Not signed in to OpenAI Codex. Open the provider settings and sign in again.' }
-    )
-}
-
-/**
- * Grok CLI routes through the OpenAI Responses adapter against xAI's Grok CLI
- * proxy (`cli-chat-proxy.grok.com/v1/responses`) with OAuth bearer auth. The
- * per-request `fetch` injects a freshly-refreshed token + the Grok-CLI proxy
- * headers, and rewrites the body into the shape the proxy accepts (hoisting
- * system turns into `instructions`, normalizing reasoning) — none of which
- * the generic Responses adapter does on its own.
- */
-function buildGrokCliConfig(ctx: BuilderContext): ProviderConfig<'openai'> {
-  // Use the raw configured baseURL (already `…/v1`; the adapter appends
-  // `/responses`); the formatted one in baseConfig would double the `/v1`.
-  const rawBaseUrl =
-    getBaseUrl(ctx.actualProvider, ENDPOINT_TYPE.OPENAI_RESPONSES) || 'https://cli-chat-proxy.grok.com/v1'
-  const baseURL = rawBaseUrl.replace(/\/+$/, '')
-
-  return {
-    providerId: 'openai',
-    endpoint: ctx.endpoint,
-    providerSettings: {
-      ...ctx.baseConfig,
-      baseURL,
-      // The SDK rejects an empty key; the real bearer token is injected per
-      // request in the custom fetch below, overriding this placeholder.
-      apiKey: 'grok-cli-oauth',
-      headers: { ...getProviderAppHeaders(ctx.actualProvider), ...getExtraHeaders(ctx.actualProvider) },
-      fetch: buildGrokCliFetch()
-    }
-  }
-}
-
-function buildGrokCliFetch() {
-  // See buildCodexFetch: shared token/refresh/401-retry lives in
-  // OAuthRuntimeService.authenticatedFetch; this only shapes the Grok request.
-  return (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    let modelId = ''
-    let body = init?.body
-    if (typeof body === 'string') {
-      try {
-        const json = JSON.parse(body)
-        modelId = typeof json.model === 'string' ? json.model : ''
-        body = JSON.stringify(rewriteGrokCliResponsesBody(json))
-      } catch {
-        // Non-JSON body (shouldn't happen for responses) — leave untouched.
-      }
-    }
-
-    return application.get('OAuthRuntimeService').authenticatedFetch(
-      GROK_CLI_PROVIDER_ID,
-      (creds) => ({
-        input,
-        init: {
-          ...init,
-          headers: buildGrokCliRequestHeaders(init?.headers, { accessToken: creds.accessToken, modelId }),
-          body
-        }
-      }),
-      customFetch,
-      { notSignedInMessage: 'Not signed in to Grok CLI. Open the provider settings and sign in again.' }
-    )
-  }
 }
 
 async function buildCherryAIConfig(ctx: BuilderContext): Promise<ProviderConfig<'openai-compatible'>> {

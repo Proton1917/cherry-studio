@@ -2,14 +2,10 @@ import { shell, systemPreferences } from 'electron'
 
 import {
   VoiceModelSupport,
-  APPLE_ASR_MODEL_ID,
-  APPLE_TTS_MODEL_ID,
   FUNASR_MODEL_ID,
   FUNASR_SUPPORTED_PLATFORM_KEYS,
   KOKORO_TTS_MODEL_ID,
   SHERPA_VOICE_SUPPORTED_PLATFORM_KEYS,
-  WINDOWS_TTS_MODEL_ID,
-  WINDOWS_ASR_MODEL_ID,
   type LocalSpeechModelId,
   type LocalTranscriptionModelId
 } from '@shared/ai/localVoice'
@@ -57,11 +53,6 @@ export function resolveDefaultAsrModel(
   explicitModelId?: LocalTranscriptionModelId
 ): LocalTranscriptionModelId | undefined {
   if (explicitModelId !== undefined) return explicitModelId
-  if (platform.platform === 'darwin') {
-    if (platform.majorVersion !== undefined && Number.isInteger(platform.majorVersion) && platform.majorVersion >= 13)
-      return APPLE_ASR_MODEL_ID
-  }
-  if (platform.platform === 'win32' && platform.arch === 'x64') return WINDOWS_ASR_MODEL_ID
   const platformKey = `${platform.platform}-${platform.arch}`
   return FUNASR_SUPPORTED_PLATFORM_KEYS.some((supported) => supported === platformKey) ? FUNASR_MODEL_ID : undefined
 }
@@ -72,27 +63,9 @@ export function resolveDefaultSpeechModel(platform: {
   majorVersion?: number
   minorVersion?: number
 }): LocalSpeechModelId | undefined {
-  if (platform.platform === 'win32' && platform.arch === 'x64') return WINDOWS_TTS_MODEL_ID
-  if (
-    platform.platform === 'darwin' &&
-    platform.majorVersion !== undefined &&
-    Number.isInteger(platform.majorVersion) &&
-    platform.majorVersion >= 13
-  )
-    return APPLE_TTS_MODEL_ID
   if (SHERPA_VOICE_SUPPORTED_PLATFORM_KEYS.some((key) => key === `${platform.platform}-${platform.arch}`))
     return KOKORO_TTS_MODEL_ID
   return undefined
-}
-
-export async function openSystemVoiceSettings(): Promise<void> {
-  const urls: Partial<Record<NodeJS.Platform, string>> = {
-    darwin: 'x-apple.systempreferences:com.apple.preference.universalaccess',
-    win32: 'ms-settings:speech'
-  }
-  const url = urls[process.platform]
-  if (!url) throw new VoiceRuntimeError('unsupported')
-  await shell.openExternal(url)
 }
 
 export function mlxVoiceSupport(environment: VoiceEnvironment) {

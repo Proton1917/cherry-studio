@@ -16,8 +16,6 @@ import type { CherryUIMessage } from '@shared/data/types/message'
 import type { EndpointType, Model } from '@shared/data/types/model'
 import type { Provider } from '@shared/data/types/provider'
 
-import type { ClaudeCodeReplayBlock } from '../claudeCodeReplay'
-
 /**
  * Token usage carried on `message-metadata` UIMessageChunks emitted by main's
  * `AiService.streamText`: the nested `stats` snapshot (Cherry `MessageStats`,
@@ -131,7 +129,6 @@ export interface StreamAdapterOptions {
   toClientToolName?: (toolName: string) => string
   /** Restore a client tool call's name and optional namespace (OpenAI Responses MCP namespace tools). */
   resolveClientToolCall?: (toolName: string) => { name: string; namespace?: string }
-  captureReplay?: (blocks: readonly ClaudeCodeReplayBlock[]) => void
 }
 
 /**

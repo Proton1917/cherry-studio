@@ -52,7 +52,7 @@ describe('generate_image in an Assistant topic', () => {
     const output = await generateIn('topic-1')
 
     expect(output).toEqual([{ id: IMAGE_ID, name: 'cover.png' }])
-    expect(artifactService.list({ assistantId: 'writer' }).items).toEqual([
+    expect(artifactService.list('writer').items).toEqual([
       expect.objectContaining({
         fileEntryId: IMAGE_ID,
         title: 'cover.png',
@@ -67,6 +67,6 @@ describe('generate_image in an Assistant topic', () => {
     seed()
 
     await expect(generateIn('temporary-topic')).resolves.toEqual([{ id: IMAGE_ID, name: 'cover.png' }])
-    expect(artifactService.list({ assistantId: 'writer' }).counts.all).toBe(0)
+    expect(artifactService.list('writer').counts.all).toBe(0)
   })
 })

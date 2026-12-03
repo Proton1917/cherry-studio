@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 
 import { context as otelContext, type Span, SpanStatusCode, trace } from '@opentelemetry/api'
 import { isToolUIPart, type UIMessageChunk } from 'ai'
-import { omit } from 'es-toolkit'
 
 import { application } from '@application'
 import { cloneObservationValue } from '@cherrystudio/agent-runtime'
@@ -25,14 +24,11 @@ import {
   Phase,
   ServicePhase
 } from '@main/core/lifecycle'
-import { agentSessionMessageService } from '@main/data/services/AgentSessionMessageService'
 import type { SourceSnapshot } from '@main/data/services/AiUsageRecordService'
 import { messageService } from '@main/data/services/MessageService'
 import { topicNamingService } from '@main/services/TopicNamingService'
 import { isAbortError } from '@main/utils/error'
-import { projectAgentNonTextPart } from '@main/utils/messageOutputProjection'
 import { StreamIdleTimeoutError, withIdleTimeout } from '@main/utils/withIdleTimeout'
-import { extractAgentContextId, extractAgentSessionId, isAgentSessionTopic } from '@shared/ai/agentSessionTopic'
 import { toExecutionFailure } from '@shared/ai/executionFailure'
 import type { ExecutionId } from '@shared/ai/executionIdentity'
 import type { MessageProjectionUpdate, MessageProjectionView } from '@shared/ai/messageProjection'
@@ -44,7 +40,7 @@ import type {
   AiStreamDetachRequest,
   AiStreamOpenResponse
 } from '@shared/ai/transport'
-import { aiStreamAdmissionReasons, isDeferredToolOutput, toolResultValue } from '@shared/ai/transport'
+import { aiStreamAdmissionReasons } from '@shared/ai/transport'
 import { isDataApiNotFoundError } from '@shared/data/api/errors'
 import type { CherryMessagePart } from '@shared/data/types/message'
 import type { MessageRuntimeSpan, MessageRuntimeTiming } from '@shared/data/types/message'
@@ -71,7 +67,6 @@ import type { StreamLifecycle } from './lifecycle/StreamLifecycle'
 import { TerminalPersistenceError } from './listeners/PersistenceListener'
 import { isRendererListener, WebContentsListener } from './listeners/WebContentsListener'
 import { MessageRuntimeTimingCollector } from './MessageRuntimeTimingCollector'
-import { materializeAgentMessage, pipeMessageStream } from './pipeMessageStream'
 import { pipeStreamLoop } from './pipeStreamLoop'
 import { projectStreamChunkPayloadForRenderer, projectStreamMessageForRenderer } from './rendererPayload'
 import { TopicMessageProjection } from './TopicMessageProjection'
@@ -1370,7 +1365,7 @@ export class AiStreamManager extends BaseService {
         listener.onChunk(chunk.chunk, chunk.executionId, chunk.anchorMessageId, chunk.attemptId, chunk.sequence)
       }
       if (listener.content && exec.sourceKind) {
-        const message = exec.readMessage?.() ?? exec.finalMessage
+        const message = exec.finalMessage
         if (message) listener.content.snapshot(message, exec.sourceKind)
       }
     }
@@ -1406,9 +1401,7 @@ export class AiStreamManager extends BaseService {
       } else {
         this.onChunk(topicId, exec.modelId, { type: 'tool-output-denied', toolCallId }, exec)
       }
-      if (exec.sourceKind === 'messages') {
-        this.projections.get(topicId)?.refreshAgentMessage(exec.modelId, exec.attemptId)
-      } else if (exec.finalMessage) {
+      if (exec.finalMessage) {
         exec.finalMessage = withResolvedApprovals(exec.finalMessage, exec)
         this.projections.get(topicId)?.accumulate(exec.modelId, exec.attemptId, exec.finalMessage)
       }
@@ -1458,11 +1451,6 @@ export class AiStreamManager extends BaseService {
   abort(topicId: string, reason: string): void {
     const stream = this.activeStreams.get(topicId)
     if (!stream || !isLiveStatus(stream.status)) {
-      if (isAgentSessionTopic(topicId)) {
-        application
-          .get('AgentSessionRuntimeService')
-          .abortPendingTurn(extractAgentSessionId(topicId), reason, extractAgentContextId(topicId))
-      }
       return
     }
     logger.info('Aborting stream', { topicId, reason })
@@ -1484,35 +1472,9 @@ export class AiStreamManager extends BaseService {
       beforeAbort?.()
       const stream = this.activeStreams.get(topicId)
       const loopPromises = stream ? [...stream.executions.values()].map((execution) => execution.loopPromise) : []
-      const drainedLoops = new Set(loopPromises)
 
       this.abort(topicId, reason)
       await Promise.allSettled(loopPromises)
-
-      if (isAgentSessionTopic(topicId)) {
-        const runtimeClosing = application
-          .get('AgentSessionRuntimeService')
-          .stopSession(extractAgentSessionId(topicId), reason, extractAgentContextId(topicId))
-        const drainReplacementLoops = async (): Promise<void> => {
-          for (;;) {
-            const replacement = this.activeStreams.get(topicId)
-            const replacementLoops = replacement
-              ? [...replacement.executions.values()]
-                  .map((execution) => execution.loopPromise)
-                  .filter((loopPromise) => !drainedLoops.has(loopPromise))
-              : []
-            if (replacementLoops.length === 0) return
-
-            replacementLoops.forEach((loopPromise) => drainedLoops.add(loopPromise))
-            this.abort(topicId, reason)
-            await Promise.allSettled(replacementLoops)
-          }
-        }
-
-        await drainReplacementLoops()
-        await runtimeClosing
-        await drainReplacementLoops()
-      }
     })
   }
 
@@ -1686,17 +1648,7 @@ export class AiStreamManager extends BaseService {
     // steer stays queued for the continuation the user's Approve dispatches. Broadcast this exec's
     // done with isTopicDone=false when chaining (the bubble finalises, the topic stays busy), skip the
     // terminal lifecycle, and start the continuation with the carried renderer listeners.
-    // Agent sessions chain their own follow-ups (terminal listener -> markTurnTerminal -> startNextTurn):
-    // when the runtime will continue this topic, keep the stream alive so the next turn reaches the
-    // carried renderer listeners, but let the runtime drive the continuation.
-    const chatChaining = stream.status === 'done' && this.hasPendingSteer(topicId)
-    const agentChaining =
-      topicDone &&
-      !chatChaining &&
-      stream.status === 'done' &&
-      isAgentSessionTopic(topicId) &&
-      application.get('AgentSessionRuntimeService').willContinueTopic(topicId)
-    const chaining = chatChaining || agentChaining
+    const chaining = stream.status === 'done' && this.hasPendingSteer(topicId)
 
     if (topicDone && stream.status === 'done' && stream.isPersistentConversation) {
       const tasks = this.completedBatchTasks.get(topicId) ?? new Set<string>()
@@ -1717,8 +1669,8 @@ export class AiStreamManager extends BaseService {
       // the current stream generation only; a stale callback must not touch it.
       if (this.activeStreams.get(topicId) !== stream) return
 
-      if (chatChaining) this.scheduleNextChatTurn(topicId)
-      else if (topicDone && !chaining) {
+      if (chaining) this.scheduleNextChatTurn(topicId)
+      else if (topicDone) {
         // A sibling errored/aborted (this exec finished clean but the topic didn't): drop the queue,
         // matching onExecutionError/onExecutionPaused. A clean 'done' or an approval-park keeps it.
         if (stream.status === 'error' || stream.status === 'aborted') this.dropPendingSteers(topicId, stream.status)
@@ -2098,7 +2050,7 @@ export class AiStreamManager extends BaseService {
         bufferedChunkCount: exec.buffer.length,
         droppedChunks: exec.droppedChunks,
         siblingsGroupId: exec.siblingsGroupId,
-        finalMessage: exec.readMessage?.() ?? exec.finalMessage,
+        finalMessage: exec.finalMessage,
         timings: { ...exec.timings }
       })
     }
@@ -2133,7 +2085,7 @@ export class AiStreamManager extends BaseService {
       const finalMessages: Partial<Record<ExecutionId, CherryUIMessage>> = {}
       let firstFinalMessage: CherryUIMessage | undefined
       for (const exec of stream.executions.values()) {
-        const message = exec.readMessage?.() ?? exec.finalMessage
+        const message = exec.finalMessage
         if (!message) continue
         const finalMessage = projectStreamMessageForRenderer(req.topicId, message)
         finalMessages[exec.modelId] = finalMessage
@@ -2197,8 +2149,7 @@ export class AiStreamManager extends BaseService {
   getDeferredToolOutput(
     topicId: string,
     toolCallId: string,
-    messageId?: string,
-    partId?: string
+    messageId?: string
   ): { found: true; output: unknown } | { found: false } {
     const stream = this.activeStreams.get(topicId)
     if (!stream) return { found: false }
@@ -2207,24 +2158,6 @@ export class AiStreamManager extends BaseService {
       if (exec.persistence?.status === 'saved') continue
       if (messageId && messageId !== exec.anchorMessageId && messageId !== exec.finalMessage?.id) continue
       const acceptedId = messageId ?? exec.anchorMessageId ?? exec.finalMessage?.id
-      if (exec.sourceKind === 'messages') {
-        const message = exec.readMessage?.() ?? exec.finalMessage
-        const part = partId
-          ? message?.parts[message.partIds?.indexOf(partId) ?? -1]
-          : message?.parts.find((part) => isToolUIPart(part) && part.toolCallId === toolCallId)
-        if (
-          !part ||
-          !isToolUIPart(part) ||
-          part.toolCallId !== toolCallId ||
-          (part.state !== 'output-available' && part.state !== 'output-error')
-        )
-          continue
-        const output = toolResultValue(part)
-        if (isDeferredToolOutput(output)) continue
-        if (part.state === 'output-error') return { found: true, output }
-        const accepted = acceptedId && exec.acceptedToolResults?.get(acceptedId, toolCallId)
-        return accepted && accepted.found ? accepted : { found: true, output }
-      }
       const accepted = acceptedId && exec.acceptedToolResults?.get(acceptedId, toolCallId)
       if (accepted && accepted.found) return accepted
       if (exec.deferredOutputs?.has(toolCallId)) {
@@ -2321,7 +2254,7 @@ export class AiStreamManager extends BaseService {
     }
     const publishMessage = (message: CherryUIMessage) => {
       const current = withResolvedApprovals(withCompactionAnchors(message, exec), exec)
-      if (exec.sourceKind !== 'messages') exec.finalMessage = current
+      exec.finalMessage = current
       this.projections.get(topicId)?.accumulate(modelId, exec.attemptId, current)
       const active = this.activeStreams.get(topicId)
       if (!active || active.executions.get(modelId) !== exec) return
@@ -2383,68 +2316,16 @@ export class AiStreamManager extends BaseService {
     // upstream AI SDK request is already wired to. Caller override via
     // `requestOptions.timeout`; otherwise `CHAT_STREAM_IDLE_TIMEOUT_MS`.
     const timeoutMs = request.requestOptions?.timeout ?? CHAT_STREAM_IDLE_TIMEOUT_MS
-    let result: Awaited<ReturnType<typeof pipeStreamLoop>>
-    if (source.kind === 'messages') {
-      const { stream, idle } = withIdleTimeout(source.stream, exec.abortController, timeoutMs)
-      const initial = omit(ensureTerminalFinalMessage(exec), ['parts', 'partIds'])
-      let header = initial
-      exec.readMessage = () =>
-        withResolvedApprovals(withCompactionAnchors(materializeAgentMessage(header, source.readParts()), exec), exec)
-      this.projections
-        .get(topicId)
-        ?.readAgentFrom(modelId, exec.attemptId, () => exec.readMessage?.() ?? exec.finalMessage)
-      const resetIdle = () =>
-        idle.reset(exec.pendingApprovalToolCallIds?.size ? this.config.approvalIdleTimeoutMs : timeoutMs)
-      result = await pipeMessageStream(
-        { ...source, stream },
-        signal,
-        initial,
-        (message) => {
-          publishMessage(message)
-          resetIdle()
-        },
-        (chunk, metadata) => {
-          this.onChunk(topicId, modelId, chunk, exec)
-          if (metadata) {
-            header = { ...header, metadata }
-            this.projections.get(topicId)?.refreshAgentMessage(modelId, exec.attemptId)
-          }
-          resetIdle()
-        },
-        (change) => {
-          resetIdle()
-          const active = this.activeStreams.get(topicId)
-          const projection = this.projections.get(topicId)
-          if (change.type === 'part-put' && change.terminalPatch) {
-            projection?.relayAgentPart(modelId, exec.attemptId, change.terminalPatch)
-          } else if (change.type === 'part-put' || change.type === 'part-add') {
-            const { patch, ref } = projectAgentNonTextPart(topicId, change)
-            projection?.relayAgentPart(modelId, exec.attemptId, patch)
-            if (ref) projection?.invalidateToolResults([ref])
-            const hadPending = !!exec.pendingApprovalToolCallIds?.size
-            const { part } = change
-            if (hasToolOutcome(part)) finishToolApproval(part.toolCallId)
-            if (active && hadPending && !exec.pendingApprovalToolCallIds?.size)
-              active.lifecycle.onApprovalPendingChanged(active)
-          } else projection?.relayAgentPart(modelId, exec.attemptId, change)
-          if (active?.executions.get(modelId) === exec) notifyContent(active, (sink) => sink.part(change))
-        }
-      )
-      if (result.finalMessage)
-        exec.finalMessage = withResolvedApprovals(withCompactionAnchors(result.finalMessage, exec), exec)
-      exec.readMessage = undefined
-    } else {
-      const { stream: idleStream, idle } = withIdleTimeout(source.stream, exec.abortController, timeoutMs)
-      const lastIncoming = request.messages?.at(-1)
-      result = await pipeStreamLoop(withReasoningTimingMetadata(idleStream), signal, {
-        onChunk: (chunk) => {
-          this.onChunk(topicId, modelId, chunk, exec)
-          if (exec.pendingApprovalToolCallIds?.size) idle.reset(this.config.approvalIdleTimeoutMs)
-        },
-        accumulatorSeed: lastIncoming?.role === 'assistant' ? (lastIncoming as CherryUIMessage) : undefined,
-        onAccumulatedSnapshot: publishMessage
-      })
-    }
+    const { stream: idleStream, idle } = withIdleTimeout(source.stream, exec.abortController, timeoutMs)
+    const lastIncoming = request.messages?.at(-1)
+    const result = await pipeStreamLoop(withReasoningTimingMetadata(idleStream), signal, {
+      onChunk: (chunk) => {
+        this.onChunk(topicId, modelId, chunk, exec)
+        if (exec.pendingApprovalToolCallIds?.size) idle.reset(this.config.approvalIdleTimeoutMs)
+      },
+      accumulatorSeed: lastIncoming?.role === 'assistant' ? (lastIncoming as CherryUIMessage) : undefined,
+      onAccumulatedSnapshot: publishMessage
+    })
 
     exec.timings.completedAt = result.broadcastCompletedAt
 
@@ -2679,23 +2560,6 @@ export class AiStreamManager extends BaseService {
     if (exec.persistence?.status === 'saved') {
       exec.acceptedToolResults?.clear()
       exec.deferredOutputs?.clear()
-      if (exec.sourceKind === 'messages' && isAgentSessionTopic(stream.topicId) && exec.finalMessage) {
-        const header = omit(exec.finalMessage, ['parts', 'partIds'])
-        const sessionId = extractAgentSessionId(stream.topicId)
-        const messageId = exec.persistence.message.messageId
-        exec.finalMessage = undefined
-        exec.readMessage = () => {
-          try {
-            return materializeAgentMessage(
-              header,
-              agentSessionMessageService.getStoredMessageParts(sessionId, messageId)
-            )
-          } catch (error) {
-            if (!isDataApiNotFoundError(error)) throw error
-            return materializeAgentMessage(header, [])
-          }
-        }
-      }
     }
     for (const id of dead) stream.listeners.delete(id)
   }

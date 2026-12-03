@@ -11,7 +11,6 @@ import { isEqual } from 'es-toolkit/compat'
 
 import { application } from '@application'
 import { mcpServerTable } from '@data/db/schemas/mcpServer'
-import { agentService } from '@data/services/AgentService'
 import { loggerService } from '@logger'
 import { Emitter } from '@main/core/lifecycle'
 import { defaultAppHeaders, mergeHeaders } from '@main/utils/http'
@@ -277,26 +276,7 @@ export class McpServerService {
   delete(id: string): void {
     this.getById(id)
 
-    let affectedAgentIds: string[] = []
-    application.get('DbService').withWriteTx((tx) => {
-      affectedAgentIds = agentService.removeMcpFromAllAgentsTx(tx, id)
-      tx.delete(mcpServerTable).where(eq(mcpServerTable.id, id)).run()
-    })
-
-    // The delete has already committed. `emitAgentUpdatedForIds` runs a
-    // best-effort post-commit refresh (fresh reads) whose failure must NOT
-    // reject delete() — the server row is already gone. Log the un-refreshed
-    // agents so warm sessions can be reconciled, then swallow.
-    try {
-      agentService.emitAgentUpdatedForIds(affectedAgentIds, 'mcps')
-    } catch (error) {
-      logger.error('MCP server deleted but agent refresh failed; affected agents may retain stale tool policy', {
-        mcpServerId: id,
-        affectedAgentIds,
-        error
-      })
-    }
-
+    this.db.delete(mcpServerTable).where(eq(mcpServerTable.id, id)).run()
     this._onChanged.fire(id)
     logger.info('Deleted MCP server', { id })
   }

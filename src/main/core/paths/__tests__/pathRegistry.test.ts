@@ -146,28 +146,6 @@ describe('buildPathRegistry', () => {
     expect(voiceTemp('/profiles/first/./CherryStudio')).toBe(first)
   })
 
-  it.each([
-    ['win32', 'x64', false, '/mock/app/native/system-speech/dist/native/win32-x64/cherry-system-speech.exe'],
-    ['win32', 'x64', true, '/mock/resources/system-speech/cherry-system-speech.exe'],
-    ['darwin', 'arm64', false, '/mock/app/native/system-speech/dist/native/darwin-arm64/cherry-system-speech'],
-    ['darwin', 'x64', true, '/mock/Cherry Studio.app/Contents/Helpers/cherry-system-speech'],
-    ['darwin', 'arm64', true, '/mock/Cherry Studio.app/Contents/Helpers/cherry-system-speech']
-  ] as const)('resolves the %s/%s packaged=%s system speech helper', (platform, arch, packaged, expected) => {
-    vi.stubGlobal(
-      'process',
-      Object.defineProperties(Object.create(process), {
-        platform: { value: platform },
-        arch: { value: arch },
-        resourcesPath: {
-          value: platform === 'darwin' ? '/mock/Cherry Studio.app/Contents/Resources' : '/mock/resources'
-        }
-      })
-    )
-    packagedState.value = packaged
-    expect(buildPathRegistry()['feature.voice.helper_file']).toBe(path.normalize(expected))
-    expect(shouldAutoEnsure('feature.voice.helper_file')).toBe(false)
-  })
-
   it('keeps the database and restore journal together under userData Data', () => {
     const registry = buildPathRegistry()
     const dataRoot = path.join('/mock/userData', 'Data')
@@ -184,22 +162,6 @@ describe('buildPathRegistry', () => {
     const claudeRoot = path.join('/mock/userData', 'Data', 'Agents', '.claude')
 
     expect(registry['feature.agents.claude.root']).toBe(claudeRoot)
-    expect(registry['feature.agents.claude.skills']).toBe(path.join(claudeRoot, 'skills'))
-  })
-
-  it('keeps external skill exports under the user home without creating the shared directory', () => {
-    const registry = buildPathRegistry()
-    expect(registry['external.agents.skills']).toBe(path.join(registry['sys.home'], '.agents', 'skills'))
-    expect(shouldAutoEnsure('external.agents.skills')).toBe(false)
-  })
-
-  it('keeps conditional Code Mate skill templates in read-only app resources', () => {
-    const registry = buildPathRegistry()
-
-    expect(registry['feature.code_cli.skills.builtin']).toBe(
-      path.join(registry['app.root.resources'], 'code-cli-skills')
-    )
-    expect(shouldAutoEnsure('feature.code_cli.skills.builtin')).toBe(false)
   })
 
   it('keeps utility-process entry bundles read-only under the app root', () => {
@@ -307,14 +269,6 @@ describe('buildPathRegistry', () => {
     expect(registry['sys.documents']).toBe(path.join(os.homedir(), 'Documents'))
     expect(registry['sys.downloads']).toBe('/mock/downloads')
     expect(registry['sys.desktop']).toBe('/mock/desktop')
-  })
-
-  it('registers the Cherry Assistant product manifest inside bundled resources', () => {
-    const registry = buildPathRegistry()
-
-    expect(registry['feature.agents.assistant.manifest.file']).toBe(
-      path.join('/mock/app', 'resources', 'builtin-agents', 'cherry-assistant', 'product-manifest.json')
-    )
   })
 
   it('keeps Dia and Comet profiles separate from Chrome without creating external directories', () => {
@@ -481,14 +435,6 @@ describe('pathRegistry.shouldAutoEnsure', () => {
     it('returns true for the Agent data root', () => {
       expect(shouldAutoEnsure('feature.agents.data')).toBe(true)
     })
-
-    it('returns true for feature.agents.skills (now that its value is fixed)', () => {
-      // Value was corrected from CHERRY_HOME/skills (the old orphan value)
-      // to appUserDataData/Skills. The shouldAutoEnsure rule itself is
-      // unchanged — it's not in NO_ENSURE — but exercising it here makes
-      // the rename visible in the test suite.
-      expect(shouldAutoEnsure('feature.agents.skills')).toBe(true)
-    })
   })
 
   describe('cherry-owned files — should auto-ensure (Application.getPath ensures the dirname)', () => {
@@ -504,10 +450,6 @@ describe('pathRegistry.shouldAutoEnsure', () => {
 
     it('returns true for app.database.file', () => {
       expect(shouldAutoEnsure('app.database.file')).toBe(true)
-    })
-
-    it('returns true for the new feature.copilot.token_file key', () => {
-      expect(shouldAutoEnsure('feature.copilot.token_file')).toBe(true)
     })
 
     it('returns true for the new feature.mcp.memory_file key', () => {
@@ -588,10 +530,6 @@ describe('pathRegistry.shouldAutoEnsure', () => {
 
     it('returns false for app.database.migrations (packaged read-only path)', () => {
       expect(shouldAutoEnsure('app.database.migrations')).toBe(false)
-    })
-
-    it('returns false for the bundled Cherry Assistant product manifest', () => {
-      expect(shouldAutoEnsure('feature.agents.assistant.manifest.file')).toBe(false)
     })
 
     it('does not auto-create the persist:webview session directory', () => {

@@ -1,21 +1,15 @@
-import '@data/services/AgentSessionMessageService'
 import '@data/services/MessageService'
 import { insertAgentSessionMessages, seedSessionRoot, setupTestDatabase, withRoot } from '@test-helpers/db'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
-import { application } from '@application'
 import { agentTable } from '@data/db/schemas/agent'
 import { agentSessionTable } from '@data/db/schemas/agentSession'
-import { agentSessionMessageTable } from '@data/db/schemas/agentSessionMessage'
 import { agentWorkspaceTable } from '@data/db/schemas/agentWorkspace'
 import { assistantTable } from '@data/db/schemas/assistant'
 import { messageTable } from '@data/db/schemas/message'
 import { pinTable } from '@data/db/schemas/pin'
 import { topicTable } from '@data/db/schemas/topic'
-import { agentService } from '@data/services/AgentService'
-import { attachAgentSessionMessagePartsTx } from '@data/services/agentSessionMessageTree'
-import { agentSessionService } from '@data/services/AgentSessionService'
 import { assistantDataService } from '@data/services/AssistantService'
 import { topicService } from '@data/services/TopicService'
 import { ErrorCode } from '@shared/data/api/errors'
@@ -162,15 +156,6 @@ describe('pinned active permanent deletion', () => {
       .sort()
   }
 
-  function sessionIds(): string[] {
-    return dbh.db
-      .select({ id: agentSessionTable.id })
-      .from(agentSessionTable)
-      .all()
-      .map((row) => row.id)
-      .sort()
-  }
-
   function messageText(topicId: string): string | undefined {
     const row = dbh.db
       .select()
@@ -292,136 +277,5 @@ describe('pinned active permanent deletion', () => {
     expect(topicIds()).toEqual(['unrelated-topic'])
     expect(dbh.db.select().from(assistantTable).all()).toEqual([])
     expect(dbh.db.select().from(pinTable).all()).toEqual([])
-  })
-
-  it('rejects a session pinned after selection and leaves the session, message, and pin', () => {
-    seedConversations()
-    expect(agentSessionService.getById('active-session').id).toBe('active-session')
-    pin('session', 'active-session')
-
-    expect(() =>
-      agentSessionService.deleteByIdsWithImpact(['active-session'], { permanent: true, targetState: 'active' })
-    ).toThrow(
-      expect.objectContaining({
-        code: ErrorCode.INVALID_OPERATION,
-        details: { operation: 'delete pinned session', reason: 'active-session' }
-      })
-    )
-
-    expect(sessionIds()).toEqual(['active-session', 'archived-session', 'other-session', 'unrelated-session'])
-    expect(
-      attachAgentSessionMessagePartsTx(
-        dbh.db,
-        dbh.db.select().from(agentSessionMessageTable).where(eq(agentSessionMessageTable.id, ACTIVE_MESSAGE)).all()
-      )[0]?.data
-    ).toMatchObject({ parts: [{ type: 'text', text: 'active session body' }] })
-    expect(dbh.db.select({ entityId: pinTable.entityId }).from(pinTable).all()).toEqual([
-      { entityId: 'active-session' }
-    ])
-    expect(dbh.db.select().from(agentWorkspaceTable).all()).toHaveLength(1)
-  })
-
-  it('rejects a mixed active session batch without deleting the unpinned session', () => {
-    seedConversations()
-    pin('session', 'active-session')
-
-    expect(() =>
-      agentSessionService.deleteByIdsWithImpact(['other-session', 'active-session'], {
-        permanent: true,
-        targetState: 'active'
-      })
-    ).toThrow(
-      expect.objectContaining({
-        code: ErrorCode.INVALID_OPERATION,
-        details: { operation: 'delete pinned session', reason: 'active-session' }
-      })
-    )
-
-    expect(sessionIds()).toHaveLength(4)
-    expect(
-      dbh.db.select().from(agentSessionMessageTable).where(eq(agentSessionMessageTable.id, OTHER_MESSAGE)).get()?.id
-    ).toBe(OTHER_MESSAGE)
-  })
-
-  it('permanently deletes an unpinned active session and ignores a pin on a non-active id', () => {
-    seedConversations()
-    pin('session', 'archived-session')
-    pin('session', 'missing-session')
-    pin('topic', 'active-session')
-
-    expect(
-      agentSessionService.deleteByIdsWithImpact(['active-session', 'missing-session', 'archived-session'], {
-        permanent: true,
-        targetState: 'active'
-      }).deletedIds
-    ).toEqual(['active-session'])
-
-    expect(sessionIds()).toEqual(['archived-session', 'other-session', 'unrelated-session'])
-    expect(
-      dbh.db
-        .select()
-        .from(agentSessionMessageTable)
-        .where(eq(agentSessionMessageTable.sessionId, 'active-session'))
-        .all()
-    ).toEqual([])
-    expect(
-      attachAgentSessionMessagePartsTx(
-        dbh.db,
-        dbh.db.select().from(agentSessionMessageTable).where(eq(agentSessionMessageTable.id, ARCHIVED_MESSAGE)).all()
-      )[0]?.data
-    ).toMatchObject({ parts: [{ type: 'text', text: 'archived session body' }] })
-    expect(
-      dbh.db
-        .select({ entityId: pinTable.entityId })
-        .from(pinTable)
-        .all()
-        .map((row) => row.entityId)
-        .sort()
-    ).toEqual(['active-session', 'archived-session', 'missing-session'])
-  })
-
-  it('purges a pinned session that is already in the recycle bin', () => {
-    seedConversations()
-    pin('session', 'archived-session')
-    pin('session', 'active-session')
-
-    expect(
-      agentSessionService.deleteByIdsWithImpact(['archived-session', 'active-session'], { permanent: true }).deletedIds
-    ).toEqual(['archived-session'])
-
-    expect(agentSessionService.getById('active-session').deletedAt).toBeUndefined()
-    expect(
-      dbh.db
-        .select()
-        .from(agentSessionMessageTable)
-        .where(eq(agentSessionMessageTable.sessionId, 'archived-session'))
-        .all()
-    ).toEqual([])
-    expect(dbh.db.select({ entityId: pinTable.entityId }).from(pinTable).all()).toEqual([
-      { entityId: 'active-session' }
-    ])
-  })
-
-  it('deletes pinned active and archived sessions when agent deletion explicitly deletes children', () => {
-    seedConversations()
-    pin('session', 'active-session')
-    pin('session', 'archived-session')
-    pin('session', 'other-session')
-
-    const impact = application.get('DbService').withWriteTx((tx) =>
-      agentService.deleteAgentStateTx(tx, 'agent', {
-        deleteSessions: true,
-        permanent: true,
-        targetState: 'active'
-      })
-    )
-
-    expect(impact.deleted).toBe(true)
-    expect(impact.deletedSessionIds?.sort()).toEqual(['active-session', 'archived-session', 'other-session'])
-    expect(sessionIds()).toEqual(['unrelated-session'])
-    expect(dbh.db.select().from(agentTable).all()).toEqual([])
-    expect(dbh.db.select().from(agentSessionMessageTable).all()).toEqual([])
-    expect(dbh.db.select().from(pinTable).all()).toEqual([])
-    expect(dbh.db.select().from(agentWorkspaceTable).all()).toHaveLength(1)
   })
 })

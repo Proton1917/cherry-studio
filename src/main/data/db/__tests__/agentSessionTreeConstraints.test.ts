@@ -1,4 +1,4 @@
-import { setupTestDatabase } from '@test-helpers/db'
+import { seedSessionRoot, setupTestDatabase } from '@test-helpers/db'
 import { resolveMigrationsPath } from '@test-helpers/db/internal/migrationsPath'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
@@ -6,8 +6,30 @@ import { describe, expect, it } from 'vitest'
 import { applyMigrations } from '@data/db/applyMigrations'
 import { agentSessionTable as sessions } from '@data/db/schemas/agentSession'
 import { agentSessionMessageTable as messages } from '@data/db/schemas/agentSessionMessage'
-import { agentSessionMessageService as service } from '@data/services/AgentSessionMessageService'
-import { readAgentSessionPath } from '@data/services/agentSessionMessageTree'
+
+function readAgentSessionPath(dbh: ReturnType<typeof setupTestDatabase>, sessionId: string, head?: string) {
+  const rows = dbh.sqlite
+    .prepare(`
+    WITH RECURSIVE branch(id, depth) AS (
+      SELECT coalesce(?, active_node_id), 0 FROM agent_session WHERE id = ?
+      UNION ALL
+      SELECT m.parent_id, b.depth + 1 FROM branch b JOIN agent_session_message m ON m.id = b.id
+      WHERE m.parent_id IS NOT NULL
+    )
+    SELECT m.id, m.parent_id AS parentId, m.pos, m.created_at AS createdAt, m.updated_at AS updatedAt,
+      (SELECT json_group_array(json(p.payload) ORDER BY p.seq) FROM agent_session_message_part p WHERE p.message_id = m.id) AS parts
+    FROM branch b JOIN agent_session_message m ON m.id = b.id WHERE m.role <> 'root' ORDER BY b.depth DESC
+  `)
+    .all(head ?? null, sessionId) as Array<{
+    id: string
+    parentId: string
+    pos: number
+    createdAt: number
+    updatedAt: number
+    parts: string
+  }>
+  return rows.map(({ parts, ...row }) => ({ ...row, data: { parts: JSON.parse(parts) } }))
+}
 
 function seedSessions(dbh: ReturnType<typeof setupTestDatabase>) {
   dbh.sqlite.exec(`
@@ -24,28 +46,26 @@ describe('Session tree storage constraints', () => {
 
   it('rejects dangling and cross-session parents, root mismatches and direct parent deletion', () => {
     seedSessions(dbh)
-    const root = service.captureHead('flat')
-    const other = service.captureHead('branched')
+    const root = seedSessionRoot(dbh.db, 'flat')
+    const other = seedSessionRoot(dbh.db, 'branched')
     const insert = (role: string, parentId: string | null) =>
       dbh.db.insert(messages).values({ sessionId: 'flat', role, parentId, status: 'success', data: {} }).run()
     expect(() => insert('user', null)).toThrow()
     expect(() => insert('user', 'missing')).toThrow()
     expect(() => insert('user', other)).toThrow()
     expect(() => insert('root', root)).toThrow()
-    const first = service.saveMessage({ sessionId: 'flat', message: { role: 'user', data: {} } })
-    const second = service.saveMessage({ sessionId: 'flat', message: { role: 'assistant', data: {} } })
-    expect(() => dbh.db.update(messages).set({ parentId: other }).where(eq(messages.id, first.id)).run()).toThrow()
-    expect(() => dbh.db.delete(messages).where(eq(messages.id, first.id)).run()).toThrow()
-    service.deleteSessionMessage('flat', first.id)
-    expect(readAgentSessionPath(dbh.db, 'flat').map((row) => row.id)).toEqual([second.id])
-    expect(dbh.db.select().from(messages).where(eq(messages.id, second.id)).get()?.parentId).toBe(root)
+    insert('user', root)
+    const parent = dbh.db.select().from(messages).where(eq(messages.role, 'user')).get()!
+    insert('assistant', parent.id)
+    expect(() => dbh.db.update(messages).set({ parentId: other }).where(eq(messages.id, parent.id)).run()).toThrow()
+    expect(() => dbh.db.delete(messages).where(eq(messages.id, parent.id)).run()).toThrow()
     expect(dbh.sqlite.pragma('foreign_key_check')).toEqual([])
   })
 
   it('deletes a session with a deep chain without recursive self-cascade or touching other sessions', () => {
     seedSessions(dbh)
-    let parentId = service.captureHead('flat')
-    const otherRoot = service.captureHead('branched')
+    let parentId = seedSessionRoot(dbh.db, 'flat')
+    const otherRoot = seedSessionRoot(dbh.db, 'branched')
     dbh.db.transaction((tx) => {
       for (let i = 0; i < 2000; i++) {
         const id = `message-${i}`
@@ -77,7 +97,7 @@ describe('Session tree populated upgrade', () => {
         )
     })()
     applyMigrations(dbh.db, resolveMigrationsPath())
-    const path = readAgentSessionPath(dbh.db, 'flat')
+    const path = readAgentSessionPath(dbh, 'flat')
     expect(path).toHaveLength(10001)
     for (let i = 0; i < path.length; i++)
       expect(path[i]).toMatchObject({
@@ -126,7 +146,7 @@ describe('Session tree populated branch upgrade', () => {
       .prepare<[], Record<string, unknown>>("SELECT * FROM agent_session WHERE id = 'branched'")
       .get()
     applyMigrations(dbh.db, resolveMigrationsPath())
-    expect(readAgentSessionPath(dbh.db, 'flat').map((row) => row.id)).toEqual(['a', 'b'])
+    expect(readAgentSessionPath(dbh, 'flat').map((row) => row.id)).toEqual(['a', 'b'])
     for (const row of before) {
       expect(dbh.sqlite.prepare('SELECT * FROM agent_session_message WHERE id = ?').get(row.id)).toMatchObject(
         row.session_id === 'flat' ? { ...row, data: '{}', parent_id: expect.any(String) } : { ...row, data: '{}' }
@@ -151,7 +171,7 @@ describe('Session tree populated branch upgrade', () => {
     expect(dbh.sqlite.pragma('foreign_key_check')).toEqual([])
     expect(dbh.sqlite.pragma('integrity_check', { simple: true })).toBe('ok')
     applyMigrations(dbh.db, resolveMigrationsPath())
-    expect(readAgentSessionPath(dbh.db, 'flat').map((row) => row.id)).toEqual(['a', 'b'])
+    expect(readAgentSessionPath(dbh, 'flat').map((row) => row.id)).toEqual(['a', 'b'])
     dbh.sqlite.exec(
       "INSERT INTO agent_session_message_fts(agent_session_message_fts, rank) VALUES ('integrity-check', 1)"
     )
@@ -173,7 +193,7 @@ describe('Session tree upgrade from v2.2.2 after a root was selected', () => {
 
     applyMigrations(dbh.db, resolveMigrationsPath())
 
-    expect(readAgentSessionPath(dbh.db, 'flat')).toMatchObject([
+    expect(readAgentSessionPath(dbh, 'flat')).toMatchObject([
       { id: 'first', parentId: 'flat-root', data: { parts: [{ type: 'text', text: 'original input' }] } },
       { id: 'reply', parentId: 'first', data: { parts: [{ type: 'text', text: 'original reply' }] } }
     ])
@@ -199,9 +219,9 @@ describe('Session tree upgrade from v2.2.2 with mixed history', () => {
     applyMigrations(dbh.db, resolveMigrationsPath())
     applyMigrations(dbh.db, resolveMigrationsPath())
 
-    expect(readAgentSessionPath(dbh.db, 'branched')).toMatchObject([{ id: 'selected', parentId: 'root' }])
-    expect(readAgentSessionPath(dbh.db, 'branched', 'sibling')).toMatchObject([{ id: 'sibling', parentId: 'root' }])
-    expect(readAgentSessionPath(dbh.db, 'branched', 'child')).toMatchObject([
+    expect(readAgentSessionPath(dbh, 'branched')).toMatchObject([{ id: 'selected', parentId: 'root' }])
+    expect(readAgentSessionPath(dbh, 'branched', 'sibling')).toMatchObject([{ id: 'sibling', parentId: 'root' }])
+    expect(readAgentSessionPath(dbh, 'branched', 'child')).toMatchObject([
       { id: 'detached', parentId: 'root' },
       { id: 'child', parentId: 'detached' }
     ])
@@ -228,16 +248,13 @@ describe('Session tree upgrade after continuing a legacy conversation', () => {
 
     applyMigrations(dbh.db, resolveMigrationsPath())
 
-    const first = service.listSessionMessages('flat', { limit: 2 })
-    expect(first.items.map((row) => row.id)).toEqual(['new-answer', 'new-question'])
-    expect(first.nextCursor).toBeTruthy()
-    const second = service.listSessionMessages('flat', { limit: 2, cursor: first.nextCursor })
-    expect(second.items.map((row) => [row.id, row.data.parts])).toEqual([
-      ['old-answer', [{ type: 'text', text: 'first answer' }]],
-      ['old-question', [{ type: 'text', text: 'first question' }]]
+    expect(readAgentSessionPath(dbh, 'flat').map((row) => row.id)).toEqual([
+      'old-question',
+      'old-answer',
+      'new-question',
+      'new-answer'
     ])
-    expect(second.nextCursor).toBeUndefined()
-    expect(readAgentSessionPath(dbh.db, 'flat', 'alternate').map((row) => row.id)).toEqual([
+    expect(readAgentSessionPath(dbh, 'flat', 'alternate').map((row) => row.id)).toEqual([
       'old-question',
       'old-answer',
       'alternate'
@@ -277,21 +294,21 @@ describe('Session tree upgrade with invalid parents', () => {
 
     applyMigrations(dbh.db, resolveMigrationsPath())
 
-    expect(readAgentSessionPath(dbh.db, 'flat')).toMatchObject([
+    expect(readAgentSessionPath(dbh, 'flat')).toMatchObject([
       { id: 'missing-parent', parentId: 'local-root' },
       { id: 'missing-parent-reply', parentId: 'missing-parent' }
     ])
-    expect(readAgentSessionPath(dbh.db, 'flat', 'cross-session-reply')).toMatchObject([
+    expect(readAgentSessionPath(dbh, 'flat', 'cross-session-reply')).toMatchObject([
       { id: 'cross-session', parentId: 'local-root' },
       { id: 'cross-session-reply', parentId: 'cross-session' }
     ])
-    expect(readAgentSessionPath(dbh.db, 'branched')).toMatchObject([{ id: 'other-branch', parentId: 'other-root' }])
+    expect(readAgentSessionPath(dbh, 'branched')).toMatchObject([{ id: 'other-branch', parentId: 'other-root' }])
     const rootlessRoot = dbh.sqlite
       .prepare("SELECT id FROM agent_session_message WHERE session_id = 'rootless' AND role = 'root'")
       .pluck()
       .get()
     expect(rootlessRoot).toEqual(expect.any(String))
-    expect(readAgentSessionPath(dbh.db, 'rootless')).toMatchObject([{ id: 'orphan', parentId: rootlessRoot }])
+    expect(readAgentSessionPath(dbh, 'rootless')).toMatchObject([{ id: 'orphan', parentId: rootlessRoot }])
     expect(dbh.sqlite.pragma('foreign_key_check')).toEqual([])
     dbh.sqlite.exec(
       "INSERT INTO agent_session_message_fts(agent_session_message_fts, rank) VALUES ('integrity-check', 1)"
@@ -322,9 +339,9 @@ describe('Session head upgrade from v2.2.3', () => {
     applyMigrations(dbh.db, resolveMigrationsPath())
 
     for (const id of ['flat', 'branched', 'missing-head']) {
-      expect(readAgentSessionPath(dbh.db, id).map((row) => row.id)).toEqual([`${id}-first`, `${id}-tip`])
+      expect(readAgentSessionPath(dbh, id).map((row) => row.id)).toEqual([`${id}-first`, `${id}-tip`])
     }
-    expect(readAgentSessionPath(dbh.db, 'valid-head').map((row) => row.id)).toEqual(['valid-head-first'])
+    expect(readAgentSessionPath(dbh, 'valid-head').map((row) => row.id)).toEqual(['valid-head-first'])
     expect(dbh.sqlite.pragma('foreign_key_check')).toEqual([])
   })
 })
@@ -343,7 +360,7 @@ describe('Session tree upgrade before tree fields existed', () => {
       UPDATE agent_session_message SET searchable_text = 'old archive' WHERE id = 'old';
     `)
     applyMigrations(dbh.db, resolveMigrationsPath())
-    expect(readAgentSessionPath(dbh.db, 'flat').map((row) => row.id)).toEqual(['old'])
+    expect(readAgentSessionPath(dbh, 'flat').map((row) => row.id)).toEqual(['old'])
     expect(dbh.db.select().from(messages).where(eq(messages.role, 'root')).all()).toHaveLength(2)
     expect(dbh.sqlite.pragma('foreign_key_check')).toEqual([])
     expect(

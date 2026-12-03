@@ -49,7 +49,7 @@ import {
   type PlaybackState
 } from './playbackState'
 import { VoiceInputStream } from './VoiceInputStream'
-import { getMicrophoneStatus, openMicrophoneSettings, openSystemVoiceSettings } from './voicePlatform'
+import { getMicrophoneStatus, openMicrophoneSettings } from './voicePlatform'
 import { VoiceRuntimeError } from './VoiceRuntimeError'
 import { VoiceStream } from './VoiceStream'
 import { VoiceTextInput } from './VoiceTextInput'
@@ -732,12 +732,6 @@ export class VoiceSessionService extends BaseService {
     return getMicrophoneStatus()
   }
 
-  async openSystemVoiceSettings(owner: VoiceOwner): Promise<void> {
-    this.requireAdmission()
-    this.requireOwner(owner)
-    await openSystemVoiceSettings()
-  }
-
   async openMicrophoneSettings(owner: VoiceOwner): Promise<void> {
     this.requireAdmission()
     this.requireOwner(owner)
@@ -1418,13 +1412,7 @@ export class VoiceSessionService extends BaseService {
     this.powerEpoch += 1
     const event = { type: 'interruption' as const, revision: ++this.revision }
     const ipc = application.get('IpcApiService')
-    for (const type of [
-      WindowType.Main,
-      WindowType.SubWindow,
-      WindowType.QuickAssistant,
-      WindowType.SelectionAction,
-      WindowType.SelectionAgent
-    ]) {
+    for (const type of [WindowType.Main, WindowType.SubWindow, WindowType.QuickAssistant]) {
       ipc.broadcastToType(type, 'ai.voice.session_event', event)
     }
     const session = this.lease

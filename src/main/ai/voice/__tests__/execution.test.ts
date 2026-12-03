@@ -2,7 +2,7 @@ import type { SpeechModelV3, TranscriptionModelV3 } from '@ai-sdk/provider'
 import { mockMainLoggerService } from '@test-mocks/MainLoggerService'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { APPLE_ASR_MODEL_ID, APPLE_TTS_MODEL_ID, WINDOWS_ASR_MODEL_ID } from '@shared/ai/localVoice'
+import { FUNASR_MODEL_ID, KOKORO_TTS_MODEL_ID, QWEN3_ASR_MODEL_ID } from '@shared/ai/localVoice'
 
 const models = vi.hoisted(() => ({
   speech: undefined as SpeechModelV3 | undefined,
@@ -69,7 +69,7 @@ describe('complete voice execution through real aiCore', () => {
   it('rejects input/output combinations that the selected operation does not implement', () => {
     expect(() =>
       startSpeech({
-        modelId: APPLE_TTS_MODEL_ID,
+        modelId: KOKORO_TTS_MODEL_ID,
         input: { kind: SpeechInputKind.Text, text: 'Hello' },
         output: 'pcm_stream',
         options: { voice: 'exact' }
@@ -77,7 +77,7 @@ describe('complete voice execution through real aiCore', () => {
     ).toThrow('unsupported')
     expect(() =>
       startTranscription({
-        modelId: APPLE_ASR_MODEL_ID,
+        modelId: FUNASR_MODEL_ID,
         input: { kind: 'pcm_stream', audio: wav },
         output: TranscriptionOutputKind.Final,
         options: {}
@@ -85,10 +85,10 @@ describe('complete voice execution through real aiCore', () => {
     ).toThrow('unsupported')
   })
   it.each([
-    [APPLE_ASR_MODEL_ID, ''],
-    [APPLE_ASR_MODEL_ID, ' \n\t '],
-    [WINDOWS_ASR_MODEL_ID, ''],
-    [WINDOWS_ASR_MODEL_ID, ' \n\t ']
+    [FUNASR_MODEL_ID, ''],
+    [FUNASR_MODEL_ID, ' \n\t '],
+    [QWEN3_ASR_MODEL_ID, ''],
+    [QWEN3_ASR_MODEL_ID, ' \n\t ']
   ] as const)('reports no speech for %s with an empty or blank transcript (%j)', async (modelId, text) => {
     models.transcription = {
       specificationVersion: 'v3',
@@ -122,13 +122,13 @@ describe('complete voice execution through real aiCore', () => {
     models.transcription = {
       specificationVersion: 'v3',
       provider: 'test-local',
-      modelId: APPLE_ASR_MODEL_ID,
+      modelId: FUNASR_MODEL_ID,
       doGenerate: async () => {
         throw failure
       }
     }
 
-    await expect(transcribe(APPLE_ASR_MODEL_ID, wav, {}, new AbortController().signal)).rejects.toBe(failure)
+    await expect(transcribe(FUNASR_MODEL_ID, wav, {}, new AbortController().signal)).rejects.toBe(failure)
   })
 
   it('preserves cancellation when the recognizer returns no transcript', async () => {
@@ -137,7 +137,7 @@ describe('complete voice execution through real aiCore', () => {
     models.transcription = {
       specificationVersion: 'v3',
       provider: 'test-local',
-      modelId: APPLE_ASR_MODEL_ID,
+      modelId: FUNASR_MODEL_ID,
       doGenerate: async () => {
         controller.abort(reason)
         return {
@@ -146,31 +146,31 @@ describe('complete voice execution through real aiCore', () => {
           language: undefined,
           durationInSeconds: undefined,
           warnings: [],
-          response: { timestamp: new Date(0), modelId: APPLE_ASR_MODEL_ID }
+          response: { timestamp: new Date(0), modelId: FUNASR_MODEL_ID }
         }
       }
     }
 
-    await expect(transcribe(APPLE_ASR_MODEL_ID, wav, {}, controller.signal)).rejects.toBe(reason)
+    await expect(transcribe(FUNASR_MODEL_ID, wav, {}, controller.signal)).rejects.toBe(reason)
   })
 
   it('returns speech output without logging private input', async () => {
     models.speech = {
       specificationVersion: 'v3',
       provider: 'test-local',
-      modelId: APPLE_TTS_MODEL_ID,
+      modelId: KOKORO_TTS_MODEL_ID,
       doGenerate: async ({ text, voice }) => {
         expect(text).toBe('PRIVATE-TTS-TEXT')
         expect(voice).toBe('exact-voice')
         return {
           audio: wav,
           warnings: [],
-          response: { timestamp: new Date(0), modelId: APPLE_TTS_MODEL_ID, body: { sensitive: 'PRIVATE-TTS-TEXT' } }
+          response: { timestamp: new Date(0), modelId: KOKORO_TTS_MODEL_ID, body: { sensitive: 'PRIVATE-TTS-TEXT' } }
         }
       }
     }
     const result = await generateSpeech(
-      APPLE_TTS_MODEL_ID,
+      KOKORO_TTS_MODEL_ID,
       'PRIVATE-TTS-TEXT',
       { voice: 'exact-voice' },
       new AbortController().signal
@@ -187,7 +187,7 @@ describe('complete voice execution through real aiCore', () => {
     expect(logs).not.toContain('PRIVATE-TTS-TEXT')
   })
 
-  it.each([APPLE_ASR_MODEL_ID, WINDOWS_ASR_MODEL_ID])(
+  it.each([FUNASR_MODEL_ID, QWEN3_ASR_MODEL_ID])(
     'returns %s transcription with no text or paths in logs',
     async (modelId) => {
       models.transcription = {
@@ -228,7 +228,7 @@ describe('complete voice execution through real aiCore', () => {
     models.transcription = {
       specificationVersion: 'v3',
       provider: 'test-local',
-      modelId: APPLE_ASR_MODEL_ID,
+      modelId: FUNASR_MODEL_ID,
       doGenerate: async ({ audio, mediaType }) => {
         expect(audio).toBeInstanceOf(Uint8Array)
         if (!(audio instanceof Uint8Array)) throw new TypeError('expected canonical WAV bytes')
@@ -239,12 +239,12 @@ describe('complete voice execution through real aiCore', () => {
           language: undefined,
           durationInSeconds: undefined,
           warnings: [],
-          response: { timestamp: new Date(0), modelId: APPLE_ASR_MODEL_ID }
+          response: { timestamp: new Date(0), modelId: FUNASR_MODEL_ID }
         }
       }
     }
 
-    const result = await transcribe(APPLE_ASR_MODEL_ID, wav, {}, new AbortController().signal)
+    const result = await transcribe(FUNASR_MODEL_ID, wav, {}, new AbortController().signal)
 
     expect(delivered).toEqual({ audio: wav, mediaType: 'audio/wav' })
     expect(result).toEqual({ text: 'canonical transcript', segments: [] })

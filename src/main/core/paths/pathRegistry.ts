@@ -60,7 +60,6 @@ export function buildPathRegistry() {
   const appExtraResources = process.resourcesPath
   // `resources/` inside asar (bundled assets) — distinct from appExtraResources
   const appRootResources = path.join(app.getAppPath(), 'resources')
-  const voiceHelperFilename = process.platform === 'win32' ? 'cherry-system-speech.exe' : 'cherry-system-speech'
 
   return Object.freeze({
     // -- A. cherry.* — CHERRY_HOME infrastructure --
@@ -114,13 +113,6 @@ export function buildPathRegistry() {
       'external-app.node'
     ),
 
-    'feature.selection.native_panel_file': path.join(
-      appRootResources,
-      'binaries',
-      `darwin-${process.arch}`,
-      'selection-panel.node'
-    ),
-
     'feature.remote_access.identity_file': path.join(appUserDataRuntime, 'remote-identity.enc'),
     // Plaintext fallback (0600) used only when no OS key store is available
     'feature.remote_access.plain_identity_file': path.join(appUserDataRuntime, 'remote-identity.key'),
@@ -156,8 +148,6 @@ export function buildPathRegistry() {
 
     // Local embedding model cache (transformers.js HF cache root, downloaded on first use)
     'feature.embedding.models': path.join(appUserDataRuntime, 'models', 'qwen3-embedding'),
-
-    'feature.claude_code.binary': path.join(appUserDataToolchain, 'claude-agent-sdk'),
 
     // onnxruntime-node native binary (napi addon + shared lib), downloaded on first
     // use of local embedding or local OCR — see ai/localModel's shared artifacts.
@@ -244,7 +234,6 @@ export function buildPathRegistry() {
     'feature.mcp.auto_install_settings_file': path.join(CHERRY_HOME, 'config', 'mcp-auto-install-settings.json'),
 
     // Copilot token
-    'feature.copilot.token_file': path.join(CHERRY_HOME, 'config', '.copilot_token'),
 
     // Cherry Cloud account credentials (device identity is retained when the session is cleared)
     'feature.cherry_account.credentials_file': path.join(appUserData, 'Credentials', 'cherry-account.json'),
@@ -260,12 +249,7 @@ export function buildPathRegistry() {
 
     // Agents
     'feature.agents.command_parser_assets': path.join(app.getAppPath(), 'out', 'main', 'assets', 'command-parsers'),
-    'feature.code_cli.skills.builtin': path.join(appRootResources, 'code-cli-skills'), // conditional Code Mate skill templates (read-only)
-    'feature.agents.skills.builtin': path.join(appRootResources, 'skills'), // bundled skill templates (read-only)
-    'feature.agents.skills': path.join(appUserDataData, 'Skills'), // installed skills storage
-    'feature.agents.skills.install.temp': path.join(appTemp, 'skill-install'),
     'feature.agents.claude.root': path.join(appUserDataData, 'Agents', '.claude'), // v1 userData/.claude is copied here during v2 migration
-    'feature.agents.claude.skills': path.join(appUserDataData, 'Agents', '.claude', 'skills'), // symlinks → feature.agents.skills
     // Claude Code's own session transcripts under Cherry's config dir. A registry key
     // (not a joined path) so the orphan sweep can never be pointed at the user's ~/.claude.
     'feature.agents.claude.projects': path.join(appUserDataData, 'Agents', '.claude', 'projects'),
@@ -280,13 +264,6 @@ export function buildPathRegistry() {
     'feature.agents.data': path.join(appUserDataData, 'Agents'), // per-agent identity + memory data
     'feature.agents.forks': path.join(appUserDataData, 'Agents', '.forks'), // owned fork snapshots; retained for Pi lineage
     'feature.agents.system_workspaces': path.join(appUserDataData, 'Agents', 'system'), // app-owned session workspaces
-    'feature.agents.builtin': path.join(appRootResources, 'builtin-agents'), // bundled agent templates (read-only)
-    'feature.agents.assistant.manifest.file': path.join(
-      appRootResources,
-      'builtin-agents',
-      'cherry-assistant',
-      'product-manifest.json'
-    ),
 
     // Files / Notes / Knowledgebase
     'feature.files.data': path.join(appUserDataData, 'Files'),
@@ -359,19 +336,6 @@ export function buildPathRegistry() {
       'voice',
       createHash('sha256').update(path.resolve(appUserData)).digest('hex')
     ),
-    'feature.voice.helper_file': app.isPackaged
-      ? process.platform === 'darwin'
-        ? path.join(appExtraResources, '..', 'Helpers', voiceHelperFilename)
-        : path.join(appExtraResources, 'system-speech', voiceHelperFilename)
-      : path.join(
-          app.getAppPath(),
-          'native',
-          'system-speech',
-          'dist',
-          'native',
-          `${process.platform}-${process.arch}`,
-          voiceHelperFilename
-        ),
     // FileManager's `withTempCopy` escape hatch parent dir; each call mkdtemps a
     // unique sub-directory under here.
     'feature.files.tempcopy.temp': path.join(appTemp, 'files-tempcopy'),
@@ -431,7 +395,6 @@ export function buildPathRegistry() {
       : isMac
         ? path.join(sysHome, 'Library', 'Application Support', 'trae_cli')
         : path.join(sysHome, '.config', 'trae_cli'),
-    'external.agents.skills': path.join(sysHome, '.agents', 'skills'),
     'external.opencode.data': path.join(process.env.XDG_DATA_HOME || path.join(sysHome, '.local', 'share'), 'opencode'),
     'external.workbuddy.home': process.env.WORKBUDDY_CONFIG_DIR || path.join(sysHome, '.workbuddy'),
     'external.codex.home': process.env.CODEX_HOME || path.join(sysHome, '.codex'),
@@ -533,12 +496,10 @@ const NO_ENSURE = [
   'app.install',
   'app.exe_file',
   'app.extra_resources',
-  'feature.voice.helper_file',
   'feature.external_app.native_file',
   'app.root.resources',
   'app.root.resources.scripts',
   'app.root.resources.binaries',
-  'feature.selection.native_panel_file',
   'app.utility_process',
   'app.session.webview',
   'feature.backup.restore.session',
@@ -549,10 +510,6 @@ const NO_ENSURE = [
   'feature.pdfjs.standard_fonts',
   'feature.webview.preload_file',
   'feature.mcp.app_preload_file',
-  'feature.code_cli.skills.builtin',
-  'feature.agents.builtin',
-  'feature.agents.assistant.manifest.file',
-  'feature.agents.skills.builtin',
   'feature.mini_app.builtin',
   'feature.sandbox.native.builtin',
   'feature.binary.data.cache',
@@ -563,6 +520,7 @@ const NO_ENSURE = [
   // the concrete session directory later, keeping database writes filesystem-free.
   'feature.agents.system_workspaces',
   // Claude Code owns materialization of its transcript store.
+  'feature.agents.claude.root',
   'feature.agents.claude.projects'
 ] as const satisfies readonly NoEnsureEntry[]
 

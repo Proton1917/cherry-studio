@@ -38,7 +38,6 @@ function rowToApiGatewayPairedDevice(row: ApiGatewayPairedDeviceRow): ApiGateway
 function authorizationFor(row: ApiGatewayPairedDeviceRow): RemoteAuthorization {
   const grants: RemoteAuthorization['grants'] = []
   if (row.configurationGrantId) grants.push({ domain: 'configuration', grantId: row.configurationGrantId })
-  if (row.agentGrantId) grants.push({ domain: 'agent', grantId: row.agentGrantId })
   return { grants }
 }
 
@@ -64,6 +63,8 @@ export class ApiGatewayPairedDeviceService {
     if (!parsed.success) throw toDataApiError(parsed.error, 'approve paired device')
     const metadata = parsed.data
     const capabilities = remoteCapabilitiesSchema.parse(input.capabilities)
+    if (!capabilities.includes('configuration'))
+      throw DataApiErrorFactory.invalidOperation('Only configuration sharing is available')
     if (!input.peerIdentity || input.peerIdentity.length > 256)
       throw DataApiErrorFactory.invalidOperation('Invalid device identity')
     const row = application.get('DbService').withWriteTx((tx) => {
@@ -75,8 +76,8 @@ export class ApiGatewayPairedDeviceService {
       const values = {
         ...metadata,
         peerIdentity: input.peerIdentity,
-        configurationGrantId: capabilities.includes('configuration') ? randomUUID() : null,
-        agentGrantId: capabilities.includes('agent') ? randomUUID() : null
+        configurationGrantId: randomUUID(),
+        agentGrantId: null
       }
       return existing
         ? tx

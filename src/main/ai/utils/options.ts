@@ -62,7 +62,6 @@ function shouldNormalizeOpenAICompatibleReasoning(
 ): boolean {
   return (
     providerId === 'openai-compatible' ||
-    providerId === 'github-copilot-openai-compatible' ||
     providerId === 'google-vertex-maas' ||
     (endpointType === ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS &&
       (providerId === 'aihubmix' || providerId === SystemProviderIds.dmxapi))
@@ -238,15 +237,13 @@ export function mergeCustomProviderParameters(
   const actualAiSdkProviderIds = Object.keys(providerOptions)
   const primaryAiSdkProviderId = actualAiSdkProviderIds[0]
   const normalizedProviderParams =
-    adapterFamily === 'openai-compatible' || adapterFamily === 'github-copilot-openai-compatible'
-      ? normalizeOpenAICompatibleParams(providerParams)
-      : providerParams
+    adapterFamily === 'openai-compatible' ? normalizeOpenAICompatibleParams(providerParams) : providerParams
 
   let result = providerOptions
   for (const key of Object.keys(normalizedProviderParams)) {
     const isProviderNamespace = isCustomProviderNamespace(key, providerOptions, rawProviderId)
     const value =
-      (adapterFamily === 'openai-compatible' || adapterFamily === 'github-copilot-openai-compatible') &&
+      adapterFamily === 'openai-compatible' &&
       isProviderNamespace &&
       normalizedProviderParams[key] !== null &&
       typeof normalizedProviderParams[key] === 'object' &&

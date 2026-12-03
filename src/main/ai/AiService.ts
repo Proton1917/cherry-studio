@@ -38,7 +38,6 @@ import { messageService } from '@main/data/services/MessageService'
 import { modelService } from '@main/data/services/ModelService'
 import { providerService } from '@main/data/services/ProviderService'
 import { t } from '@main/i18n'
-import { installBuiltinSkills } from '@main/utils/builtinSkills'
 import { downloadImageAsBase64, downloadPublicImageAsBase64 } from '@main/utils/downloadAsBase64'
 import { isAgentSessionTopic } from '@shared/ai/agentSessionTopic'
 import type { CompactionSink } from '@shared/ai/compaction'
@@ -95,7 +94,6 @@ import {
   recoverableModelTransportFailure,
   resolveModelRetryPolicy
 } from './runtime/aiSdk'
-import { skillService } from './skills/SkillService'
 import type { AiStreamSource } from './streamManager'
 import { type MessageRuntimeTimingSink } from './streamManager'
 import { resolveModelTokenDialect } from './tokens/dialect'
@@ -473,27 +471,6 @@ export class AiService extends BaseService {
     // would otherwise overwrite (see installProviderUserAgentInterceptor).
     this.registerDisposable(installProviderUserAgentInterceptor())
     application.get('JobManager').registerHandler('image-generation.generate', imageGenerationJobHandler)
-    this.registerDisposable(
-      application.get('PreferenceService').subscribeChange('agent.skills.external_export.enabled', () => {
-        void skillService.syncExternalExports().catch((error) => {
-          logger.warn('Failed to sync external skill exports after preference change', { error })
-        })
-      })
-    )
-    // Install built-in skills, then heal the CLAUDE_CONFIG_DIR/skills mirror once at
-    // startup — chained (not two independent fire-and-forgets) so the mirror reconcile
-    // always runs after builtin skills have synced to agent_global_skill this boot,
-    // regardless of whether the install succeeded. Fire-and-forget as a pair so
-    // neither blocks init.
-    void installBuiltinSkills()
-      .catch((error) => {
-        logger.error('Failed to install built-in skills', error as Error)
-      })
-      .then(() =>
-        skillService.reconcileSkills().catch((error) => {
-          logger.error('Failed to reconcile skills', error)
-        })
-      )
     logger.info('AiService initialized')
   }
 
@@ -507,22 +484,7 @@ export class AiService extends BaseService {
     payload: AiToolApprovalRespondRequest,
     senderWc: Electron.WebContents | undefined
   ): Promise<AiToolApprovalRespondResponse> {
-    // Claude-Agent path: the runtime settles any persisted interaction card, then unblocks
-    // the exact `canUseTool` invocation that issued this approval id.
-    const result = application.get('AgentSessionRuntimeService').respondToolApproval(
-      payload.approvalId,
-      {
-        approved: payload.approved,
-        reason: payload.reason,
-        updatedInput: payload.updatedInput
-      },
-      payload.anchorId,
-      payload.topicId
-    )
-    if (result.ok) return result
-
-    // Agent-session anchors belong to the runtime path, never the chat message table.
-    if (payload.topicId && isAgentSessionTopic(payload.topicId)) return result
+    if (payload.topicId && isAgentSessionTopic(payload.topicId)) return { ok: false, reason: 'rejected' }
 
     // MCP path: write decisions to DB, then dispatch continue-conversation when nothing is pending.
     if (!payload.topicId || !payload.anchorId) {
@@ -647,17 +609,8 @@ export class AiService extends BaseService {
       throw new Error('streamText requires requestOptions.signal — no AbortController was attached by the caller')
     }
 
-    if (request.runtime?.kind === 'agent-session') {
-      return application.get('AgentSessionRuntimeService').openTurnStream({
-        sessionId: request.runtime.sessionId,
-        turnId: request.runtime.turnId,
-        interactionWindowId: request.interactionWindowId,
-        signal
-      })
-    }
-
     if (isAgentSessionTopic(request.conversation.topicId)) {
-      throw new Error(`Agent session stream ${request.conversation.topicId} requires an agent-session runtime request`)
+      throw new Error('Independent agent sessions are unavailable')
     }
 
     const onFailure = request.requestOptions?.onModelTransportFailure

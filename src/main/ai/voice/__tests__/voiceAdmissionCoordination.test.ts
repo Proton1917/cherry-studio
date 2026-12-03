@@ -13,12 +13,12 @@ import { BaseService } from '@main/core/lifecycle'
 import { WindowType } from '@main/core/window/types'
 import { voiceHandlers } from '@main/ipc/handlers/voice'
 import { MediaProtocolService } from '@main/services/mediaProtocol'
-import { APPLE_ASR_MODEL_ID, APPLE_TTS_MODEL_ID } from '@shared/ai/localVoice'
+import { FUNASR_MODEL_ID, KOKORO_TTS_MODEL_ID } from '@shared/ai/localVoice'
 import { voiceRequestSchemas, type VoiceSessionEvent } from '@shared/ipc/schemas/voice'
 import type { InputFor, OutputFor } from '@shared/ipc/types'
 
 import type * as LocalAdapters from '../localAdapters'
-import type * as AppleAdapter from '../localAdapters/apple'
+import type * as KokoroAdapter from '../localAdapters/kokoroTts'
 import { VoiceRuntimeError } from '../VoiceRuntimeError'
 import { VoiceSessionService, type VoiceOwner } from '../VoiceSessionService'
 
@@ -35,14 +35,14 @@ vi.hoisted(() => {
   Object.assign(globalThis, { window: new EventTarget() })
 })
 
-vi.mock('../localAdapters/apple', async (importOriginal) => {
-  const actual = await importOriginal<typeof AppleAdapter>()
+vi.mock('../localAdapters/kokoroTts', async (importOriginal) => {
+  const actual = await importOriginal<typeof KokoroAdapter>()
   const { speechFixture } = await import('./voiceExecutionFixtures')
   return {
     ...actual,
-    appleSpeechDefinition: {
-      ...actual.appleSpeechDefinition,
-      speechOperations: [speechFixture(actual.appleSpeechDefinition.id, native.speech)]
+    kokoroSpeechDefinition: {
+      ...actual.kokoroSpeechDefinition,
+      speechOperations: [speechFixture(actual.kokoroSpeechDefinition.id, native.speech)]
     }
   }
 })
@@ -64,7 +64,7 @@ vi.mock('../localAdapters', async (importOriginal) => {
 vi.mock('@renderer/data/PreferenceService', async () => {
   const { createMockPreferenceService } = await import('@test-mocks/renderer/PreferenceService')
   return {
-    preferenceService: createMockPreferenceService({ 'feature.voice.recognition.model_id': APPLE_ASR_MODEL_ID })
+    preferenceService: createMockPreferenceService({ 'feature.voice.recognition.model_id': FUNASR_MODEL_ID })
   }
 })
 vi.mock('@renderer/i18n/resolver', () => ({
@@ -157,7 +157,7 @@ function fakeRecorder(resetOnStop = true) {
 
 function readySpeech(input: { modelId?: string; voice?: string; language?: string; speed?: number } = {}) {
   return {
-    modelId: input.modelId ?? APPLE_TTS_MODEL_ID,
+    modelId: input.modelId ?? KOKORO_TTS_MODEL_ID,
     voice: input.voice ?? 'exact',
     language: input.language ?? 'en-US',
     speed: input.speed ?? 1,
@@ -209,7 +209,7 @@ describe('voice admission coordination through the renderer coordinators', () =>
     })
     native.resolveSpeech.mockReset().mockImplementation(async (input) => readySpeech(input))
     native.resolveTranscription.mockReset().mockImplementation(async (input) => ({
-      modelId: input?.modelId ?? APPLE_ASR_MODEL_ID,
+      modelId: input?.modelId ?? FUNASR_MODEL_ID,
       language: input?.language,
       status: { status: 'ready' }
     }))
@@ -302,13 +302,13 @@ describe('voice admission coordination through the renderer coordinators', () =>
       ownerWindow: new EventTarget() as Window,
       createId: randomUUID,
       readSpeechPreferences: async () => ({
-        modelId: APPLE_TTS_MODEL_ID,
+        modelId: KOKORO_TTS_MODEL_ID,
         voice: 'exact',
         language: 'en-US',
         speed: speechSpeed
       }),
       readTranscriptionPreferences: async () => ({
-        modelId: APPLE_ASR_MODEL_ID,
+        modelId: FUNASR_MODEL_ID,
         language: 'en-US'
       })
     })
@@ -583,7 +583,7 @@ describe('voice admission coordination through the renderer coordinators', () =>
       const install = {
         sessionId: randomUUID(),
         requestId: randomUUID(),
-        modelId: APPLE_ASR_MODEL_ID,
+        modelId: FUNASR_MODEL_ID,
         language: 'en-US'
       }
       try {
@@ -750,7 +750,7 @@ describe('voice admission coordination through the renderer coordinators', () =>
     const second = createPlayback()
     const { started } = await startPending(first.playback, 'message-1')
     native.resolveSpeech.mockResolvedValueOnce({
-      modelId: APPLE_TTS_MODEL_ID,
+      modelId: KOKORO_TTS_MODEL_ID,
       speed: 1,
       status: { status: 'not_installed', reason: 'voice_unavailable' }
     })
