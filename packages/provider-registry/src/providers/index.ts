@@ -10,10 +10,8 @@ import p_baidu_cloud from './baidu-cloud'
 import p_burncloud from './burncloud'
 import p_cerebras from './cerebras'
 import p_cherryin from './cherryin'
-import p_claude_code from './claude-code'
 import p_comfyui from './comfyui'
 import p_commandcode from './commandcode'
-import p_copilot from './copilot'
 import p_dashscope from './dashscope'
 import p_deepseek from './deepseek'
 import p_dmxapi from './dmxapi'
@@ -23,7 +21,6 @@ import p_gateway from './gateway'
 import p_gemini from './gemini'
 import p_gpustack from './gpustack'
 import p_grok from './grok'
-import p_grok_cli from './grok-cli'
 import p_groq from './groq'
 import p_huggingface from './huggingface'
 import p_jina from './jina'
@@ -44,7 +41,6 @@ import p_ocoolai from './ocoolai'
 import p_ollama from './ollama'
 import p_omlx from './omlx'
 import p_openai from './openai'
-import p_openai_codex from './openai-codex'
 import p_opencode from './opencode'
 import p_openrouter from './openrouter'
 import p_ovms from './ovms'
@@ -96,9 +92,6 @@ export const PROVIDERS: Provider[] = [
   p_lmstudio,
   p_litellm,
   p_anthropic,
-  p_claude_code,
-  p_openai_codex,
-  p_grok_cli,
   p_omlx,
   p_rapid_mlx,
   p_openai,
@@ -106,7 +99,6 @@ export const PROVIDERS: Provider[] = [
   p_azure_openai,
   p_gemini,
   p_vertexai,
-  p_copilot,
   p_moonshot,
   p_moonshot_global,
   p_baichuan,

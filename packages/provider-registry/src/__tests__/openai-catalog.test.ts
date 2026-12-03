@@ -24,64 +24,48 @@ describe('OpenAI catalog', () => {
   })
 
   it.each([
-    ['astra', 8, 0.4, 10, 40, 272000, 144000],
-    ['sol', 2, 0.1, 2.5, 10, 500000, 372000]
-  ])(
-    'resolves GPT-6.2 %s with API and Codex contracts',
-    (variant, input, cacheRead, cacheWrite, output, contextWindow, maxInputTokens) => {
-      const apiModelId = `gpt-6.2-${variant}`
-      expect(loader.findModel(apiModelId)).toMatchObject({
-        name: `GPT-6.2 ${variant === 'astra' ? 'Astra' : 'Sol'}`,
-        ownedBy: 'openai',
-        contextWindow: 1050000,
-        maxInputTokens: 922000,
-        maxOutputTokens: 128000,
-        inputModalities: ['text', 'image'],
-        outputModalities: ['text'],
-        endpointTypes: ['openai-responses'],
-        capabilities: expect.arrayContaining([
-          'reasoning',
-          'function-call',
-          'image-recognition',
-          'structured-output',
-          'file-search'
-        ]),
-        pricing: {
-          input: { perMillionTokens: input },
-          cacheRead: { perMillionTokens: cacheRead },
-          cacheWrite: { perMillionTokens: cacheWrite },
-          output: { perMillionTokens: output },
-          inputTokenTiers: [
-            {
-              minInputTokens: 272001,
-              input: { perMillionTokens: input * 2 },
-              cacheRead: { perMillionTokens: cacheRead * 2 },
-              cacheWrite: { perMillionTokens: cacheWrite * 2 },
-              output: { perMillionTokens: output * 1.5 }
-            }
-          ]
-        },
-        parameterSupport: { temperature: { supported: false }, topP: { supported: false } },
-        reasoning: {
-          controls: [{ kind: 'effort', values: ['low', 'medium', 'high', 'xhigh', 'max'], default: 'medium' }]
-        }
-      })
-      expect(isServerToolModelEligible(apiModelId, 'openai', 'web-search')).toBe(true)
-      expect(loader.findOverride('openai-codex', apiModelId)).toMatchObject({
-        apiModelId,
-        endpointTypes: ['openai-responses'],
-        limits: { contextWindow, maxInputTokens },
-        supportsFastMode: true,
-        reasoningContracts: {
-          'openai-responses': {
-            support: {
-              controls: [{ kind: 'effort', values: ['low', 'medium', 'high', 'xhigh', 'max'], default: 'low' }]
-            }
+    ['astra', 8, 0.4, 10, 40],
+    ['sol', 2, 0.1, 2.5, 10]
+  ])('resolves GPT-6.2 %s with its API limits and prices', (variant, input, cacheRead, cacheWrite, output) => {
+    const apiModelId = `gpt-6.2-${variant}`
+    expect(loader.findModel(apiModelId)).toMatchObject({
+      name: `GPT-6.2 ${variant === 'astra' ? 'Astra' : 'Sol'}`,
+      ownedBy: 'openai',
+      contextWindow: 1050000,
+      maxInputTokens: 922000,
+      maxOutputTokens: 128000,
+      inputModalities: ['text', 'image'],
+      outputModalities: ['text'],
+      endpointTypes: ['openai-responses'],
+      capabilities: expect.arrayContaining([
+        'reasoning',
+        'function-call',
+        'image-recognition',
+        'structured-output',
+        'file-search'
+      ]),
+      pricing: {
+        input: { perMillionTokens: input },
+        cacheRead: { perMillionTokens: cacheRead },
+        cacheWrite: { perMillionTokens: cacheWrite },
+        output: { perMillionTokens: output },
+        inputTokenTiers: [
+          {
+            minInputTokens: 272001,
+            input: { perMillionTokens: input * 2 },
+            cacheRead: { perMillionTokens: cacheRead * 2 },
+            cacheWrite: { perMillionTokens: cacheWrite * 2 },
+            output: { perMillionTokens: output * 1.5 }
           }
-        }
-      })
-    }
-  )
+        ]
+      },
+      parameterSupport: { temperature: { supported: false }, topP: { supported: false } },
+      reasoning: {
+        controls: [{ kind: 'effort', values: ['low', 'medium', 'high', 'xhigh', 'max'], default: 'medium' }]
+      }
+    })
+    expect(isServerToolModelEligible(apiModelId, 'openai', 'web-search')).toBe(true)
+  })
 
   it.each([
     'gpt-6.2-astra',
@@ -140,23 +124,6 @@ describe('OpenAI catalog', () => {
       ])
     }
   )
-
-  it('offers GPT-6.1 Terra on Codex with its own limits and supported wire efforts', () => {
-    expect(loader.findOverride('openai-codex', 'gpt-6.1-terra')).toMatchObject({
-      apiModelId: 'gpt-6.1-terra',
-      endpointTypes: ['openai-responses'],
-      limits: { contextWindow: 500000, maxInputTokens: 372000 },
-      supportsFastMode: true,
-      reasoningContracts: {
-        'openai-responses': {
-          support: {
-            controls: [{ kind: 'effort', values: ['low', 'medium', 'high', 'xhigh', 'max'], default: 'low' }],
-            defaultEffort: 'low'
-          }
-        }
-      }
-    })
-  })
 
   it.each(['flare', 'sunburst'])('resolves GPT Image 2.6 %s for generation and editing', (variant) => {
     const apiModelId = `gpt-image-2.6-${variant}`
@@ -315,23 +282,6 @@ describe('OpenAI catalog', () => {
     expect(inferReasoningControls(id)).toEqual([{ kind: 'effort', values: ['low', 'medium', 'high', 'xhigh', 'max'] }])
   })
 
-  it('offers GPT-6.1 Sol on Codex with the backend wire ID, limits, and default', () => {
-    expect(loader.findOverride('openai-codex', 'gpt-6-1-sol')).toMatchObject({
-      apiModelId: 'gpt-6.1-sol',
-      endpointTypes: ['openai-responses'],
-      limits: { contextWindow: 272000, maxInputTokens: 144000 },
-      supportsFastMode: true,
-      reasoningContracts: {
-        'openai-responses': {
-          support: {
-            controls: [{ kind: 'effort', values: ['low', 'medium', 'high', 'xhigh', 'max'], default: 'low' }],
-            defaultEffort: 'low'
-          }
-        }
-      }
-    })
-  })
-
   it.each([
     ['gpt-6-sol', 'GPT-6 Sol', 2, 0.2, 2.5, 10],
     ['gpt-6-luna', 'GPT-6 Luna', 0.1, 0.01, 0.125, 0.5]
@@ -380,26 +330,6 @@ describe('OpenAI catalog', () => {
         output: { currency: 'USD', perMillionTokens: output }
       }
     ])
-  })
-
-  it.each([
-    ['gpt-6-sol', ['low', 'medium', 'high', 'xhigh', 'max', 'ultra']],
-    ['gpt-6-luna', ['low', 'medium', 'high', 'xhigh', 'max']]
-  ] as const)('offers %s on Codex with subscription-specific limits and reasoning', (id, values) => {
-    expect(loader.findOverride('openai-codex', id)).toMatchObject({
-      apiModelId: id,
-      endpointTypes: ['openai-responses'],
-      limits: { contextWindow: 272000, maxInputTokens: 144000 },
-      supportsFastMode: true,
-      reasoningContracts: {
-        'openai-responses': {
-          support: {
-            controls: [{ kind: 'effort', values, default: 'medium' }],
-            defaultEffort: 'medium'
-          }
-        }
-      }
-    })
   })
 
   it('catalogs GPT-6 Astra with its documented capabilities, limits, and reasoning controls', () => {
@@ -460,44 +390,8 @@ describe('OpenAI catalog', () => {
     expect(loader.findOverride('openai', 'gpt-6-astra')).toBeNull()
   })
 
-  it('offers GPT-6 Astra through ChatGPT Codex with its subscription limits and controls', () => {
-    expect(loader.findOverride('openai-codex', 'gpt-6-astra')).toMatchObject({
-      apiModelId: 'gpt-6-astra',
-      endpointTypes: ['openai-responses'],
-      limits: { contextWindow: 272000, maxInputTokens: 144000 },
-      modelId: 'gpt-6-astra',
-      providerId: 'openai-codex',
-      reasoningContracts: {
-        'openai-responses': {
-          support: {
-            controls: [
-              {
-                default: 'low',
-                kind: 'effort',
-                values: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra']
-              }
-            ],
-            defaultEffort: 'low'
-          }
-        }
-      },
-      supportsFastMode: true
-    })
-  })
-
   // The base catalog infers the platform-API ladder for gpt-5.6 (`none`…`xhigh`), which the Codex
   // backend neither accepts (`none`) nor is limited to (`max`/`ultra`); each SKU carries its own.
-  it.each([
-    ['gpt-5-6-sol', ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'], 'low'],
-    ['gpt-5-6-terra', ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'], 'medium'],
-    ['gpt-5-6-luna', ['low', 'medium', 'high', 'xhigh', 'max'], 'medium'],
-    ['gpt-5-5', ['low', 'medium', 'high', 'xhigh'], 'medium']
-  ])('serves %s on Codex with the backend ladder, not the platform one', (modelId, values, defaultEffort) => {
-    const contract = loader.findOverride('openai-codex', modelId)?.reasoningContracts?.['openai-responses']
-
-    expect(contract?.support?.controls).toEqual([{ default: defaultEffort, kind: 'effort', values }])
-    expect(contract?.support?.defaultEffort).toBe(defaultEffort)
-  })
 
   it('enables OpenAI web search for GPT-6 Astra', () => {
     expect(isServerToolModelEligible('gpt-6-astra', 'openai', 'web-search')).toBe(true)

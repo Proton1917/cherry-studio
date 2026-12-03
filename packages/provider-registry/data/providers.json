@@ -1051,163 +1051,6 @@
       ]
     },
     {
-      "authMethods": ["external-cli"],
-      "availableInEditions": ["global"],
-      "defaultChatEndpoint": "anthropic-messages",
-      "description": "Claude Code - AI model provider",
-      "endpointConfigs": {
-        "anthropic-messages": {
-          "adapterFamily": "anthropic",
-          "baseUrl": "https://api.anthropic.com"
-        }
-      },
-      "fastMode": {
-        "transport": "claude-code"
-      },
-      "id": "claude-code",
-      "metadata": {
-        "website": {
-          "docs": "https://docs.claude.com/en/docs/claude-code/overview",
-          "official": "https://www.anthropic.com/claude-code"
-        }
-      },
-      "modelListSource": "registry",
-      "name": "Claude Code",
-      "serverTools": [
-        {
-          "id": "url-context",
-          "modelScope": "model-dependent"
-        }
-      ]
-    },
-    {
-      "authMethods": ["oauth"],
-      "availableInEditions": ["global"],
-      "defaultChatEndpoint": "openai-responses",
-      "description": "OpenAI Codex - AI model provider",
-      "endpointConfigs": {
-        "openai-responses": {
-          "adapterFamily": "openai",
-          "baseUrl": "https://chatgpt.com/backend-api/codex",
-          "reasoningFormat": {
-            "type": "openai-responses",
-            "wire": {
-              "auto": {
-                "effortMap": {
-                  "auto": "medium"
-                },
-                "operations": [
-                  {
-                    "target": "reasoningEffort",
-                    "value": {
-                      "source": "effort"
-                    }
-                  },
-                  {
-                    "target": "reasoningSummary",
-                    "value": {
-                      "source": "literal",
-                      "value": "auto"
-                    }
-                  },
-                  {
-                    "target": "reasoningSummary",
-                    "value": {
-                      "source": "assistant-summary"
-                    }
-                  }
-                ]
-              },
-              "default": {
-                "operations": [
-                  {
-                    "target": "reasoningSummary",
-                    "value": {
-                      "source": "literal",
-                      "value": "auto"
-                    }
-                  },
-                  {
-                    "target": "reasoningSummary",
-                    "value": {
-                      "source": "assistant-summary"
-                    }
-                  }
-                ]
-              },
-              "effort": {
-                "operations": [
-                  {
-                    "target": "reasoningEffort",
-                    "value": {
-                      "source": "effort"
-                    }
-                  },
-                  {
-                    "target": "reasoningSummary",
-                    "value": {
-                      "source": "literal",
-                      "value": "auto"
-                    }
-                  },
-                  {
-                    "target": "reasoningSummary",
-                    "value": {
-                      "source": "assistant-summary"
-                    }
-                  }
-                ]
-              },
-              "off": {
-                "operations": [
-                  {
-                    "target": "reasoningEffort",
-                    "value": {
-                      "source": "literal",
-                      "value": "none"
-                    }
-                  }
-                ]
-              }
-            }
-          }
-        }
-      },
-      "fastMode": {
-        "transport": "openai-priority"
-      },
-      "id": "openai-codex",
-      "metadata": {
-        "website": {
-          "docs": "https://platform.openai.com/docs/codex",
-          "official": "https://openai.com/codex"
-        }
-      },
-      "modelListSource": "registry",
-      "name": "OpenAI Codex"
-    },
-    {
-      "authMethods": ["oauth"],
-      "availableInEditions": ["global"],
-      "defaultChatEndpoint": "openai-responses",
-      "description": "Grok CLI - AI model provider",
-      "endpointConfigs": {
-        "openai-responses": {
-          "adapterFamily": "openai",
-          "baseUrl": "https://cli-chat-proxy.grok.com/v1"
-        }
-      },
-      "id": "grok-cli",
-      "metadata": {
-        "website": {
-          "docs": "https://docs.x.ai",
-          "official": "https://x.ai"
-        }
-      },
-      "modelListSource": "registry",
-      "name": "Grok CLI"
-    },
-    {
       "authOptional": true,
       "availableInEditions": ["global", "cn"],
       "defaultChatEndpoint": "openai-responses",
@@ -1685,24 +1528,6 @@
         }
       ],
       "supplementModelsFromRegistry": true
-    },
-    {
-      "availableInEditions": ["global"],
-      "defaultChatEndpoint": "openai-chat-completions",
-      "description": "Github Copilot - AI model provider",
-      "endpointConfigs": {
-        "openai-chat-completions": {
-          "adapterFamily": "github-copilot-openai-compatible",
-          "baseUrl": "https://api.githubcopilot.com/"
-        }
-      },
-      "id": "copilot",
-      "metadata": {
-        "website": {
-          "official": "https://github.com/features/copilot"
-        }
-      },
-      "name": "Github Copilot"
     },
     {
       "availableInEditions": ["global", "cn"],
@@ -3107,5 +2932,5 @@
       "name": "Command Code"
     }
   ],
-  "version": "e4ecf87f03137582"
+  "version": "37093307b7ed9bab"
 }

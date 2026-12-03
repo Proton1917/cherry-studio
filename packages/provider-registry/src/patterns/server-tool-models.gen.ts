@@ -463,28 +463,6 @@ export const PROVIDER_SERVER_TOOL_MODEL_IDS: Readonly<
       }
     ]
   },
-  'claude-code': {
-    'url-context': [
-      {
-        ids: [
-          'claude-haiku-4-5',
-          'claude-haiku-5-5',
-          'claude-opus-4',
-          'claude-opus-4-1',
-          'claude-opus-4-5',
-          'claude-opus-4-6',
-          'claude-opus-4-6-v1',
-          'claude-opus-4-7',
-          'claude-opus-4-8',
-          'claude-opus-4-8-fast',
-          'claude-sonnet-4',
-          'claude-sonnet-4-5',
-          'claude-sonnet-4-6',
-          'claude-sonnet-5-5'
-        ]
-      }
-    ]
-  },
   dashscope: {
     'web-search': [
       {

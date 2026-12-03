@@ -19,15 +19,6 @@ describe('Coding model catalog', () => {
     })
   })
 
-  it('keeps the Grok CLI route addressable while resolving Composer metadata', () => {
-    const route = registry.findOverride('grok-cli', 'grok-composer-2.5-fast')
-    expect(route).toMatchObject({
-      apiModelId: 'grok-composer-2.5-fast',
-      endpointTypes: ['openai-responses']
-    })
-    expect(registry.findModel(route?.modelId ?? '')).toMatchObject({ ownedBy: 'cursor', name: 'Composer 2.5 Fast' })
-  })
-
   it.each([
     ['cognition/swe-2.1', ['low', 'medium', 'high', 'xhigh', 'max']],
     ['swe-2.1-ultrafast', ['low', 'medium', 'high', 'xhigh', 'max']],
