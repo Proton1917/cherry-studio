@@ -37,7 +37,7 @@ application.getPath('invalid.key')
 | `app.*` | Electron app: install dir, userData, database, logs, temp root | `app.userdata`, `app.database.file` |
 | `feature.*` | Cherry-owned feature data (grouped by feature) | `feature.files.data`, `feature.mcp.oauth` |
 | `v1.*` | Old-version paths retained only for cleanup | `v1.trace`, `v1.cli.install` |
-| `external.*` | Third-party paths (Cherry reads/writes, does NOT own) | `external.openclaw.config` |
+| `external.*` | Paths owned by third-party applications | `external.obsidian.config_file` |
 
 **Default to `feature.*` for active data.** Use `v1.*` only for old-version cleanup targets. The other scopes are effectively closed.
 `feature.*` → Cherry creates/manages/may delete. `v1.*` → Cherry never creates and may only inspect/delete during
@@ -89,7 +89,6 @@ Type-checked via `satisfies` — typos and stale references fail at compile time
 | Key | Physical location | Note |
 |-----|-------------------|------|
 | `feature.mcp.oauth` | `{cherryHome}/config/mcp/oauth` | Under `config/`, not `mcp/` |
-| `feature.agents.skills.install.temp` | `{app.temp}/skill-install` | Sibling `feature.agents.skills` lives at `{userData}/Data/Skills` |
 | `feature.pdf_translation.babeldoc` | `{userData}/Runtime/models/babeldoc` | Grouped with the other downloaded model caches, not under a `pdf_translation/` dir |
 
 **Never assume filesystem nesting from key nesting.** Consult `pathRegistry.ts` directly.
@@ -118,10 +117,7 @@ The filename is validated — absolute paths, `..`, and separators trigger a war
 ### 3. Dynamic directory segment → `path.join` over a registered key
 
 ```ts
-const workspace = path.join(
-  application.getPath('feature.agents.data'),
-  agentId
-)
+const backupDir = path.join(application.getPath('feature.backup.temp'), backupId)
 ```
 
 Reserved for features that genuinely need per-instance subdirectories.

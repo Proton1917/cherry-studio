@@ -23,7 +23,7 @@ Each identity segment is percent-encoded. The responder reads the current result
 | File | Role |
 |---|---|
 | `types.ts` | `CHERRY_MEDIA_SCHEME`, `MediaKind` + `MEDIA_KINDS`, the internal `MediaEntry` shape |
-| `registerSchemes.ts` | `CHERRY_MEDIA_SCHEME_DECLARATION` — the pre-ready privilege declaration; `main.ts` passes it to the process's single `registerSchemesAsPrivileged` call together with the mini-app scheme |
+| `registerSchemes.ts` | `CHERRY_MEDIA_SCHEME_DECLARATION` — the pre-ready privilege declaration passed by `main.ts` to `registerSchemesAsPrivileged` |
 | `MediaProtocolService.ts` | the store and the `protocol.handle` responder |
 | `index.ts` | barrel — the only import surface for code outside this directory |
 
@@ -54,7 +54,7 @@ Per `core/preboot/README.md` membership criterion 2, this module is *not* in `co
 
 Voice playback registers `MediaKind.Audio` with `{ webContentsId }` and returns a URL over IPC. Audio loads directly from that URL; recordings still use FileManager. Audio responses support GET, HEAD and a single byte range (206 / 416). Multiple disjoint or malformed ranges are ignored and return the full resource. Responses use `Cache-Control: no-store`.
 
-For tool-result images and entries with an access constraint, the default session's `onBeforeRequest` checks a known issuing window and a trusted main frame; access-constrained entries additionally require their owning window. Missing provenance, other windows, and untrusted/subframes are denied. This service owns that listener slot on the default session; restricted browser and mini-app sessions own their separate policies. Do not register another default-session listener over it. Protocol handlers are registered only in the default session.
+For tool-result images and entries with an access constraint, the default session's `onBeforeRequest` checks a known issuing window and a trusted main frame; access-constrained entries additionally require their owning window. Missing provenance, other windows, and untrusted/subframes are denied. This service owns that listener slot on the default session, and the browser sessions own their separate policies. Protocol handlers are registered only in the default session.
 
 The owning voice session removes its output on release, cancellation or teardown; pause retains it. Removal prevents new reads, but cannot retract bytes already buffered by Chromium. The player also pauses, detaches listeners, removes `src`, and calls `load()` before releasing an output. Main guards registration against cancelled operations, including synthesis that returns late.
 

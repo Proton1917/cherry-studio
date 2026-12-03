@@ -196,35 +196,35 @@ describe('SubWindowService', () => {
   })
 
   describe('createWindow - options injection', () => {
-    it('threads initData shape for a pinned webview tab', () => {
+    it('threads initData shape for a pinned browser route', () => {
       const win = createMockWindow()
       windowManagerMock.getWindow.mockReturnValue(win)
 
       svc.createWindow({
         id: 'tab-3',
-        url: 'cherry://agent',
-        title: 'Agent',
-        type: 'webview',
+        url: '/app/browser?url=https%3A%2F%2Fexample.com',
+        title: 'example.com',
+        type: 'route',
         isPinned: true
       })
 
       const { args } = lastOpenCall()
       expect(args.initData).toEqual({
         tabId: 'tab-3',
-        url: 'cherry://agent',
-        title: 'Agent',
-        type: 'webview',
+        url: '/app/browser?url=https%3A%2F%2Fexample.com',
+        title: 'example.com',
+        type: 'route',
         isPinned: true
       })
     })
 
-    it('threads tab.icon through initData when supplied (mini-app logo / emoji descriptor)', () => {
+    it('threads tab.icon through initData when supplied', () => {
       const win = createMockWindow()
       windowManagerMock.getWindow.mockReturnValue(win)
 
       svc.createWindow({
-        id: 'tab-mini',
-        url: '/app/mini-app/chatgpt',
+        id: 'tab-browser',
+        url: '/app/browser?url=https%3A%2F%2Fchatgpt.com',
         title: 'ChatGPT',
         icon: 'chatgpt'
       })
@@ -426,9 +426,9 @@ describe('SubWindowService', () => {
       windowManagerMock.getWindowType.mockReturnValue(WindowType.SubWindow)
       vi.mocked(BrowserWindow.fromWebContents).mockReturnValue(senderWindow as any)
 
-      svc.createWindow({ id: 'returned', url: '/app/mini-app/a' })
+      svc.createWindow({ id: 'returned', url: '/app/chat' })
       svc.attachTab({ id: 'returned' } as Parameters<SubWindowService['attachTab']>[0], 'old')
-      svc.createWindow({ id: 'returned', url: '/app/mini-app/a' })
+      svc.createWindow({ id: 'returned', url: '/app/chat' })
       oldWindow.emit('closed')
       getNativeOnHandler('tab:move-window')({ sender: {} } as any, { tabId: 'returned', x: 120, y: 230 })
 

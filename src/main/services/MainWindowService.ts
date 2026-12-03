@@ -14,7 +14,6 @@ import { isLinux, isLinuxWayland, isMac, isWin } from '@main/core/platform'
 import { isAppRendererUrl } from '@main/core/security/validateSender'
 import { getTitleBarOverlay, syncTitleBarOverlayWithTheme } from '@main/core/window/titleBarOverlay'
 import { WindowType } from '@main/core/window/types'
-import { isMiniAppPartition } from '@main/features/miniApp/runtime/partition'
 import { t } from '@main/i18n'
 import { openRequestPath } from '@main/services/file'
 import { fitMainWindowBounds, resolveMainWindowOptions } from '@main/services/mainWindowBounds'
@@ -32,7 +31,12 @@ import type { MainWindowInitData } from '@shared/types/mainWindow'
 import { normalizeBrowserEntryUrl, normalizeBrowserUrl } from '@shared/utils/browserUrl'
 import { resolveSafeExternalUrl } from '@shared/utils/externalUrlSafety'
 import { HTML_ARTIFACT_PREVIEW_DATA_URL_PREFIX, HTML_ARTIFACT_PREVIEW_PARTITION } from '@shared/utils/htmlArtifact'
-import { getWebviewPartition, getWebviewSecurityProfile, WebviewSecurityProfile } from '@shared/utils/webviewSecurity'
+import {
+  getWebviewPartition,
+  getWebviewSecurityProfile,
+  PROVIDER_WEB_SESSION_PARTITION,
+  WebviewSecurityProfile
+} from '@shared/utils/webviewSecurity'
 import { MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH } from '@shared/utils/window'
 
 import iconPath from '../../../build/icon.png?asset'
@@ -93,6 +97,9 @@ export class MainWindowService extends BaseService {
     })
     this.registerDisposable(
       windowManager.onWindowCreated(({ type, window }) => {
+        if (type === WindowType.Main || type === WindowType.SubWindow || type === WindowType.QuickAssistant) {
+          this.setupWebviewSecurityProfiles(window)
+        }
         if (type !== WindowType.Main) this.setupExternalWebsiteHandlers(window)
       })
     )
@@ -136,11 +143,7 @@ export class MainWindowService extends BaseService {
   }
 
   private registerContextMenu() {
-    // App-level so every webContents gets the menu — the main window's own
-    // (web-contents-created fires during BrowserWindow construction, before
-    // onWindowCreatedByType) and all webviews like miniapp. Must stay a single
-    // registration here: a per-window one would stack one app listener per
-    // singleton main-window rebuild and pop duplicate menus.
+    // 在应用级注册一次，让重新创建的主窗口及其嵌入页面都使用同一套菜单。
     const handler = (_: Electron.Event, webContents: Electron.WebContents) => {
       contextMenu.contextMenu(webContents)
     }
@@ -282,7 +285,6 @@ export class MainWindowService extends BaseService {
     // Runs inside openMainWindow's open() call, so it sees the same preference value.
     if (this.usesTitleBarOverlay()) syncTitleBarOverlayWithTheme(mainWindow)
 
-    this.setupWebviewSecurityProfiles(mainWindow)
     this.setupWindowEvents(mainWindow)
     this.setupWebContentsHandlers(mainWindow)
     this.setupWindowLifecycleEvents(mainWindow)
@@ -294,7 +296,6 @@ export class MainWindowService extends BaseService {
   /**
    * Spell check is preference-driven and not window-scoped: `defaultSession` is shared by
    * every app window, so it converges once here and on every subsequent preference change.
-   * Miniapp webviews live in their own partition and reconcile themselves.
    */
   private setupSpellCheck() {
     const preferenceService = application.get('PreferenceService')
@@ -424,23 +425,20 @@ export class MainWindowService extends BaseService {
     }
   }
 
-  private setupWebviewSecurityProfiles(mainWindow: BrowserWindow) {
+  private setupWebviewSecurityProfiles(window: BrowserWindow) {
     const previewSession = session.fromPartition(HTML_ARTIFACT_PREVIEW_PARTITION)
     const agentBrowserSession = session.fromPartition(getWebviewPartition(WebviewSecurityProfile.AgentBrowser))
     const agentDevSession = session.fromPartition(getWebviewPartition(WebviewSecurityProfile.AgentDevPreview))
     const agentArtifactSession = session.fromPartition(getWebviewPartition(WebviewSecurityProfile.AgentHtmlArtifact))
 
-    mainWindow.webContents.on('will-attach-webview', (event, webPreferences, params) => {
+    window.webContents.on('will-attach-webview', (event, webPreferences, params) => {
       // MCP App attachments are authorized by McpAppViewService for every host.
       if (params.partition?.startsWith(MCP_APP_PARTITION_PREFIX)) return
       const securityProfile = getWebviewSecurityProfile(params.partition ?? '')
-      // Mini app partitions carry their own gate (installMiniAppWebviewHost) and the
-      // shared `persist:webview` lockdown lives in WebviewService.attachWebviewPreload.
       if (!securityProfile) {
-        if (!isMiniAppPartition(params.partition)) event.preventDefault()
+        event.preventDefault()
         return
       }
-      if (securityProfile === WebviewSecurityProfile.MiniApp) return
 
       if (
         (securityProfile === WebviewSecurityProfile.AgentBrowser &&
@@ -463,15 +461,17 @@ export class MainWindowService extends BaseService {
       }
       webPreferences.nodeIntegration = false
       webPreferences.nodeIntegrationInSubFrames = false
+      webPreferences.nodeIntegrationInWorker = false
       webPreferences.contextIsolation = true
       webPreferences.sandbox = true
       webPreferences.webSecurity = true
+      webPreferences.webviewTag = false
       webPreferences.allowRunningInsecureContent = false
       webPreferences.safeDialogs = true
       if (securityProfile === WebviewSecurityProfile.AgentBrowser) webPreferences.enableBlinkFeatures = 'WebMCP'
     })
 
-    mainWindow.webContents.on('did-attach-webview', (_, webContents) => {
+    window.webContents.on('did-attach-webview', (_, webContents) => {
       if (
         webContents.session === agentBrowserSession ||
         webContents.session === agentDevSession ||
@@ -664,7 +664,7 @@ export class MainWindowService extends BaseService {
           action: 'allow',
           overrideBrowserWindowOptions: {
             webPreferences: {
-              partition: getWebviewPartition(WebviewSecurityProfile.MiniApp),
+              partition: PROVIDER_WEB_SESSION_PARTITION,
               // Electron 45 needs the opener's sandbox mode to preserve postMessage callbacks.
               sandbox: !isOAuthPopup,
               nodeIntegration: false,

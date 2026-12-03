@@ -71,43 +71,13 @@ Convert a guaranteed-present timestamp (millisecond epoch) to an ISO string. Use
 
 **Why the signature rejects `null | undefined`:** `new Date(null).toISOString()` silently returns the Unix epoch (`"1970-01-01T00:00:00.000Z"`). Letting the type system refuse `null | undefined` at the call site turns a silent bug into a compile error.
 
-**Behavioral note on `0`:** `0` is a legitimate timestamp (Unix epoch); this helper passes it through. This differs from `timestampToISOOrUndefined` which treats `0` as falsy.
-
-#### `timestampToISOOrUndefined(value: number | Date | null | undefined): string | undefined`
-
-Convert an optional DB timestamp to an ISO string, preserving absence as `undefined`. Reserved for construction paths where the **entire source row may not exist** — not "this column might be null". The audit columns `createdAt` / `updatedAt` are DB-level `NOT NULL` (see `createUpdateTimestamps` in `_columnHelpers.ts`), so a row read from the DB always has real values.
-
-The canonical use case is a merge between a builtin/preset definition and an optional DB preference row:
-
-```ts
-function builtinToMiniApp(def: BuiltinMiniAppDefinition, dbRow?: MiniAppSelect): MiniApp {
-  return {
-    /* ... builtin fields ... */
-    createdAt: timestampToISOOrUndefined(dbRow?.createdAt), // undefined when builtin has no preference row yet
-    updatedAt: timestampToISOOrUndefined(dbRow?.updatedAt)
-  }
-}
-```
-
-**Behavioral note on `0`:** the helper treats `0` as falsy (matching the prior `row.x ? ... : undefined` idiom). Zero is not a valid business timestamp in this codebase.
-
-**Picking between the two helpers:**
-
-| Scenario | Call-site pattern |
-| --- | --- |
-| Standard `rowToEntity` reading a DB row (audit columns are `.notNull()`) | `timestampToISO(row.createdAt)` |
-| Merge path where the source row itself may be absent (e.g. builtin + optional preference) | `timestampToISOOrUndefined(dbRow?.createdAt)` |
-
 **Example:**
 
 ```ts
-import { timestampToISO, timestampToISOOrUndefined } from './rowMappers'
+import { timestampToISO } from './rowMappers'
 
-timestampToISO(1700000000000)                       // "2023-11-14T22:13:20.000Z"
-timestampToISO(0)                                   // "1970-01-01T00:00:00.000Z" (passes through)
-
-timestampToISOOrUndefined(1700000000000)            // "2023-11-14T22:13:20.000Z"
-timestampToISOOrUndefined(undefined)                // undefined (e.g. builtin with no preference row)
+timestampToISO(1700000000000) // "2023-11-14T22:13:20.000Z"
+timestampToISO(0) // "1970-01-01T00:00:00.000Z"
 ```
 
 ### `orderKey.ts` — `order_key` column runtime operations
@@ -128,7 +98,7 @@ Backs every Service's reorder write path and POST-create. Encapsulates the `frac
 - **Only operates on `order_key`**: business validation (does `:id` exist in the resource sense) lives in the service/handler layer, not here.
 - **Must run inside an outer transaction**: helpers take `tx` and never open their own transaction.
 - **`scope?` (SQL)**: constrains neighbor queries to a subset for partial ordering (e.g. `userModel.providerId`, `group.entityType`). Scope applies to BOTH the target lookup and the anchor lookup — anchoring across scopes throws.
-- **`pkColumn` is required**: tables have heterogeneous primary-key column names (`miniapp.appId`, `mcpServer.id`, `topic.id`, `group.id`). Helpers make zero assumptions.
+- **`pkColumn` is required**: tables use primary-key columns such as `userProvider.providerId`, `topic.id`, and `group.id`.
 - **External imports of `fractional-indexing` are forbidden**: always go through the three generator wrappers above.
 - **Character set is locked to base62** (library default); no `digits` parameter is exposed. Changing the alphabet requires a whole-database migration, and the source-of-truth constant lives at the top of `orderKey.ts`.
 
@@ -203,7 +173,7 @@ regex revalidation, bounded offset scanning, and next-cursor assembly.
 
 ### `singleFileRef.ts` — single-file (logo) slot mechanics
 
-Backs the provider / mini-app logo slots. A *single-file slot* is an association table where one owner row holds at most one file: the ref row is the single source of truth for that owner's uploaded file, and the owner row keeps only a preset key.
+Provider logos use a *single-file slot*, an association table that holds at most one file per owner. The ref row holds the uploaded file ID, and the provider row holds the preset key when a preset is selected.
 
 **Exports:**
 
@@ -219,8 +189,8 @@ Backs the provider / mini-app logo slots. A *single-file slot* is an association
 - **DB-only**: never touches the filesystem. The caller stores the bytes first and passes an opaque `fileId`; superseded files are preserved per the file layer's policy.
 - **Structural table constraint**: `SingleFileRefTable` requires only `fileEntryId` + `sourceId` columns plus a unique index on `(sourceId)` — no assumption about the owning domain.
 - **"Single-file" is a precondition, not a label**: it names the category (opposed to the roled collection ref tables `chat_message_file_ref` / `painting_file_ref`, where one owner holds many rows), and the write path relies on it — it clears before inserting, so passing a table that permits several rows per `sourceId` would delete rows the caller never meant to touch.
-- **Two naming layers, deliberately**: the `SingleFileRef*` helpers are the table-agnostic mechanism; `reconcileLogoSlotTx` / `LogoBindInput` / `LogoColumns` sit above it and are logo-specific, because every single-file slot that exists today is a logo slot. Do not genericize the reconcile layer until a second kind of slot exists — `logoKey` maps to a real column name.
-- **`sourceType → table` resolution belongs to the caller**: callers holding a source type instead of a table (the v1 migrator) resolve it via `singleFileRefTablesBySourceType` in `db/schemas/fileRelations.ts`; this module never sees a source type.
+- **Provider logo binding**: `reconcileLogoSlotTx` / `LogoBindInput` / `LogoColumns` resolve the logo slot and its owner's `logoKey` column.
+- **File cleanup** uses `persistentFileRefTablesBySourceType` in `db/schemas/fileRelations.ts` to find persisted references.
 ### `registryDataPaths.ts` — provider-registry file path resolution
 
 Resolves provider-registry paths for the v2 runtime. Remote snapshots may override `models.json` and `provider-models.json`; `providers.json` always resolves to the bundle so unsigned branch data cannot change credential-bearing routing. The one-shot v1-to-v2 migrator deliberately bypasses this resolver and stays pinned to bundled data.
@@ -251,7 +221,7 @@ const loader = new RegistryLoader(resolveRegistryPaths())
 Before adding a new utility to this directory, confirm:
 
 1. **Is domain-neutral** — the file must not name a specific business table, entity, or source type. The test: *when a new consumer adopts it, does this file have to change?* A generic mechanism is closed to that change (`orderKey.ts` and `singleFileRef.ts` take the table as a parameter); logic that grows a branch per consumer is shared **domain** logic and belongs with its owners, not here. Consumer count alone does not qualify a utility — two consumers of the same domain logic is still domain logic.
-2. **Has at least two real consumers** (history: `stripNulls` qualified because `MiniAppService` had made a copy-paste duplicate)
+2. **Has at least two real consumers**
 3. **Do not extract simple single-field operations**: operations like `value ?? undefined` are already well-covered by TypeScript itself — do not wrap them
 4. **Does not duplicate an existing third-party library** (e.g. lodash) — unless we have specific boundary constraints
 5. **Add a new entry to the "File Index" above** documenting responsibility, signature, boundaries, and an example

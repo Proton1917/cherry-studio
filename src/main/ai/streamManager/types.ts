@@ -103,8 +103,6 @@ export type AgentPartChange =
 export type AiStreamSource = { kind: 'chunks'; stream: ReadableStream<UIMessageChunk> }
 
 export interface StreamListener {
-  /** A durable caller (scheduled job) publishes its own final result. */
-  readonly ownsTaskResult?: boolean
   readonly windowId?: string
   /** Stable id used for dedup, detach-by-match, and logging. */
   readonly id: string
@@ -218,7 +216,6 @@ export interface ConversationCompletedEvent {
  *   → all done → 'done' | any error (none streaming) → 'error' | all aborted → 'aborted'
  */
 export interface ActiveStream {
-  hasTaskResultOwner?: boolean
   completedTaskCount?: number
   completionFailed?: boolean
   terminalLifecyclePending?: boolean

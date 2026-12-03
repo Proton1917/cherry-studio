@@ -186,7 +186,7 @@ export class SubWindowService extends BaseService {
     metadata?: Tab['metadata']
   }): string {
     const wm = application.get('WindowManager')
-    const { id: tabId, url, title, icon, type, isPinned, x, y } = payload
+    const { id: tabId, url, title, icon, isPinned, x, y } = payload
     const hasPosition = x !== undefined && y !== undefined
     const dark = nativeTheme.shouldUseDarkColors
     const preferenceService = application.get('PreferenceService')
@@ -197,7 +197,7 @@ export class SubWindowService extends BaseService {
       url,
       title,
       ...(icon && { icon }),
-      type: type === 'route' || type === 'webview' ? type : 'route',
+      type: 'route',
       isPinned,
       metadata: payload.metadata
     }
@@ -247,7 +247,7 @@ export class SubWindowService extends BaseService {
       this.windowState.delete(win.id)
     })
 
-    logger.info(`Created sub window for tab ${tabId}`, { windowId, url, title, type, isPinned })
+    logger.info(`Created sub window for tab ${tabId}`, { windowId, url, title, isPinned })
     return windowId
   }
 

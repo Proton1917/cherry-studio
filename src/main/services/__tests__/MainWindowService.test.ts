@@ -200,7 +200,11 @@ import type * as ExternalUrlSafety from '@main/utils/externalUrlSafety'
 import { isSafeExternalUrl } from '@main/utils/externalUrlSafety'
 import { IpcChannel } from '@shared/IpcChannel'
 import { HTML_ARTIFACT_PREVIEW_DATA_URL_PREFIX, HTML_ARTIFACT_PREVIEW_PARTITION } from '@shared/utils/htmlArtifact'
-import { getWebviewPartition, WebviewSecurityProfile } from '@shared/utils/webviewSecurity'
+import {
+  getWebviewPartition,
+  PROVIDER_WEB_SESSION_PARTITION,
+  WebviewSecurityProfile
+} from '@shared/utils/webviewSecurity'
 
 import { contextMenu } from '../ContextMenu'
 import { markMainRendererReadyForTabAttach, resetMainRendererTabAttachDelivery } from '../mainWindowNavigation'
@@ -764,9 +768,11 @@ describe('MainWindowService', () => {
         contextIsolation: true,
         nodeIntegration: false,
         nodeIntegrationInSubFrames: false,
+        nodeIntegrationInWorker: false,
         safeDialogs: true,
         sandbox: true,
-        webSecurity: true
+        webSecurity: true,
+        webviewTag: false
       })
     })
 
@@ -821,10 +827,12 @@ describe('MainWindowService', () => {
           contextIsolation: true,
           nodeIntegration: false,
           nodeIntegrationInSubFrames: false,
+          nodeIntegrationInWorker: false,
           preload: '/mock/feature.webview.preload_file',
           safeDialogs: true,
           sandbox: true,
-          webSecurity: true
+          webSecurity: true,
+          webviewTag: false
         })
       }
     )
@@ -1427,22 +1435,21 @@ describe('MainWindowService', () => {
     })
   })
 
-  it('leaves MiniApp site webviews to the WebviewService preload gate', () => {
-    ;(svc as any).setupWebviewSecurityProfiles(win)
-    const listener = win.webContents.on.mock.calls.find(([event]) => event === 'will-attach-webview')?.[1]
-    if (!listener) throw new Error('will-attach-webview listener was not registered')
-    const webPreferences = {}
-    const preventDefault = vi.fn()
+  it.each([WindowType.Main, WindowType.SubWindow, WindowType.QuickAssistant])(
+    'blocks provider and retired webview partitions in the %s window',
+    async (type) => {
+      await (svc as any).onInit()
+      windowManagerMock.onWindowCreated.mock.calls[0][0]({ type, window: win })
+      const listener = win.webContents.on.mock.calls.find(([event]) => event === 'will-attach-webview')?.[1]
+      if (!listener) throw new Error('will-attach-webview listener was not registered')
 
-    listener({ preventDefault }, webPreferences, {
-      partition: getWebviewPartition(WebviewSecurityProfile.MiniApp),
-      src: 'https://example.com'
-    })
-
-    // `persist:webview` lockdown and preload live in WebviewService.attachWebviewPreload.
-    expect(preventDefault).not.toHaveBeenCalled()
-    expect(webPreferences).toEqual({})
-  })
+      for (const partition of [PROVIDER_WEB_SESSION_PARTITION, 'persist:miniapp:com.example.app']) {
+        const event = { preventDefault: vi.fn() }
+        listener(event, {}, { partition, src: 'https://example.com' })
+        expect(event.preventDefault).toHaveBeenCalledOnce()
+      }
+    }
+  )
 
   it.each([
     'https://console.inferera.com/token?state=test',
@@ -1457,7 +1464,7 @@ describe('MainWindowService', () => {
       action: 'allow',
       overrideBrowserWindowOptions: {
         webPreferences: {
-          partition: getWebviewPartition(WebviewSecurityProfile.MiniApp),
+          partition: PROVIDER_WEB_SESSION_PARTITION,
           sandbox: false,
           nodeIntegration: false,
           contextIsolation: true,

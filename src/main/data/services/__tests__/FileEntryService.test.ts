@@ -8,6 +8,7 @@ import { fileEntryTable } from '@data/db/schemas/file'
 import {
   chatMessageFileRefTable,
   jobFileRefTable,
+  miniAppFileRefTable,
   miniAppLogoFileRefTable,
   paintingFileRefTable,
   persistentFileRefTablesBySourceType,
@@ -1702,24 +1703,13 @@ describe('FileEntryService', () => {
     })
   }
 
-  async function seedMiniAppLogoRef(fileEntryId: FileEntryId): Promise<void> {
-    const now = Date.now()
+  function seedHistoricalMiniApp(fileEntryId: FileEntryId): string {
     const appId = `app-${fileEntryId.slice(-12)}`
-    await dbh.db.insert(miniAppTable).values({
-      appId,
-      presetMiniAppId: null,
-      name: 'A',
-      url: 'https://a.com',
-      status: 'enabled',
-      orderKey: appId
-    })
-    await dbh.db.insert(miniAppLogoFileRefTable).values({
-      id: `55555555-5555-4555-8555-${fileEntryId.slice(-12)}`,
-      fileEntryId,
-      sourceId: appId,
-      createdAt: now,
-      updatedAt: now
-    })
+    dbh.db
+      .insert(miniAppTable)
+      .values({ appId, kind: 'app', name: 'A', url: `cherry-miniapp://${appId}/index.html`, orderKey: appId })
+      .run()
+    return appId
   }
 
   // Seeds a `job` row plus a `job_file_ref` pointing at `fileEntryId` (mirrors
@@ -1850,7 +1840,7 @@ describe('FileEntryService', () => {
       expect(fileEntryService.findManualUnreferenced().map((e) => e.id)).toEqual([orphan])
     })
 
-    it('excludes entries referenced only by mini_app_logo_file_ref', async () => {
+    it('excludes entries referenced only by a historical mini-app logo', () => {
       const referenced = '019606a0-0000-7000-8000-000000000d33' as FileEntryId
       const orphan = '019606a0-0000-7000-8000-000000000d34' as FileEntryId
       fileEntryService.create({
@@ -1869,7 +1859,8 @@ describe('FileEntryService', () => {
         ext: 'webp',
         size: 1
       })
-      await seedMiniAppLogoRef(referenced)
+      const sourceId = seedHistoricalMiniApp(referenced)
+      dbh.db.insert(miniAppLogoFileRefTable).values({ fileEntryId: referenced, sourceId }).run()
 
       expect(fileEntryService.findManualUnreferenced().map((e) => e.id)).toEqual([orphan])
     })
@@ -2011,6 +2002,22 @@ describe('FileEntryService', () => {
 
       const ids = fileEntryService.findCleanupCandidates({ graceMs: HOUR, limit: 100 }).map((e) => e.id)
       expect(ids).toEqual([orphan])
+    })
+
+    it('keeps historical mini-app logos and saved files out of automatic cleanup', async () => {
+      const logo = '019606a0-0000-7000-8000-0000000ce005' as FileEntryId
+      const savedFile = '019606a0-0000-7000-8000-0000000ce006' as FileEntryId
+      const orphan = '019606a0-0000-7000-8000-0000000ce007' as FileEntryId
+      for (const id of [logo, savedFile, orphan]) {
+        await seedEntry(id, 'delete_when_unreferenced', 2 * HOUR)
+      }
+      const sourceId = seedHistoricalMiniApp(logo)
+      dbh.db.insert(miniAppLogoFileRefTable).values({ fileEntryId: logo, sourceId }).run()
+      dbh.db.insert(miniAppFileRefTable).values({ fileEntryId: savedFile, sourceId, logicalName: 'save' }).run()
+
+      expect(fileEntryService.findCleanupCandidates({ graceMs: HOUR, limit: 100 }).map((entry) => entry.id)).toEqual([
+        orphan
+      ])
     })
 
     it('a tool_output chat ref keeps a persisted tool-output blob out of the candidate set', async () => {

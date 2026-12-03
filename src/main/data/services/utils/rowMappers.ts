@@ -36,25 +36,8 @@ export function nullsToUndefined<T extends Record<string, unknown>>(
  * (`"1970-01-01T00:00:00.000Z"`), a classic silent-failure mode. Let the type
  * system stop that at compile time instead.
  *
- * Unlike `timestampToISOOrUndefined`, this helper does NOT treat `0` as falsy —
- * `0` is a valid timestamp (Unix epoch) and is passed through honestly.
+ * 时间戳 `0` 对应 Unix 纪元。
  */
 export function timestampToISO(value: number | Date): string {
   return new Date(value).toISOString()
-}
-
-/**
- * Convert an optional timestamp to an ISO string, preserving absence as
- * `undefined`.
- *
- * Reserved for construction paths where the ENTIRE source row may not exist —
- * not "this column might be null". The audit columns produced by
- * `createUpdateTimestamps` are DB-level `.notNull()`, so a row selected from
- * the DB always has a real value; use `timestampToISO` there.
- *
- * The canonical use case is merging a builtin/preset definition with an
- * optional DB preference row — see `MiniAppService.builtinToMiniApp`.
- */
-export function timestampToISOOrUndefined(value: number | Date | null | undefined): string | undefined {
-  return value ? new Date(value).toISOString() : undefined
 }

@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest'
 import { agentTable } from '@data/db/schemas/agent'
 import { appStateTable } from '@data/db/schemas/appState'
 import { assistantTable } from '@data/db/schemas/assistant'
-import { miniAppTable } from '@data/db/schemas/miniApp'
 import { preferenceTable } from '@data/db/schemas/preference'
 import { seeders } from '@data/db/seeding/seederRegistry'
 import { SidebarShortcutMigrationSeeder } from '@data/db/seeding/seeders/sidebarShortcutMigrationSeeder'
@@ -41,10 +40,6 @@ describe('SidebarShortcutMigrationSeeder', () => {
       .returning({ id: assistantTable.id })
       .get()
     dbh.db
-      .insert(miniAppTable)
-      .values({ appId: 'mini-1', name: 'Calendar', url: 'https://example.com', orderKey: 'a0' })
-      .run()
-    dbh.db
       .insert(preferenceTable)
       .values({
         scope: 'default',
@@ -52,6 +47,7 @@ describe('SidebarShortcutMigrationSeeder', () => {
         value: [
           { type: 'agent', id: agent.id },
           { type: 'mini_app', id: 'mini-1' },
+          { type: 'app', id: 'mini_app' },
           { type: 'assistant', id: assistant.id },
           { type: 'app', id: 'translate' }
         ]
@@ -67,10 +63,6 @@ describe('SidebarShortcutMigrationSeeder', () => {
       expect.objectContaining({
         fallbackLabel: 'Researcher',
         target: expect.objectContaining({ locator: { providerId: 'core.agent', resourceId: agent.id } })
-      }),
-      expect.objectContaining({
-        fallbackLabel: 'Calendar',
-        target: expect.objectContaining({ locator: { providerId: 'core.mini-app', resourceId: 'mini-1' } })
       }),
       expect.objectContaining({
         fallbackLabel: 'Writer',
@@ -178,5 +170,26 @@ describe('SidebarShortcutMigrationSeeder', () => {
 
     expect(readPreference()).toEqual(shortcuts)
     expect(readPreference('ui.sidebar.favorites')).toEqual(shortcuts)
+  })
+
+  it('cleans retired mini-app entries from shortcuts already migrated by version 2', () => {
+    const shortcut = (providerId: string, resourceId: string) => {
+      const target: SidebarShortcutTarget = { kind: 'resource', locator: { providerId, resourceId } }
+      return { type: 'shortcut', id: createSidebarShortcutId(target), target }
+    }
+    const oldMiniAppEntries = [shortcut('core.app', 'mini_app'), shortcut('core.mini-app', 'calendar')]
+    const kept = [shortcut('core.app', 'translate'), shortcut('core.app', 'notes')]
+    dbh.db
+      .insert(preferenceTable)
+      .values({ key: 'ui.sidebar_shortcut', value: [kept[0], ...oldMiniAppEntries, kept[1]] })
+      .run()
+    dbh.db
+      .insert(appStateTable)
+      .values({ key: 'seed:sidebar-shortcut-migration', value: { version: '2' } })
+      .run()
+
+    new SeedRunner(dbh.db).runAll(preferenceSeeders)
+
+    expect(readPreference()).toEqual(kept)
   })
 })

@@ -32,7 +32,6 @@ type AiServicePrivate = {
   generateTextWithMode: (...args: never[]) => Promise<unknown>
   buildAgentParamsFor: (...args: never[]) => Promise<unknown>
   resolveTransportFor: (...args: never[]) => Promise<unknown>
-  trackUsage: (...args: never[]) => void
 }
 
 const mockGenerateImage = vi.fn()
@@ -44,8 +43,6 @@ const mockDownloadImageAsBase64 = vi.fn()
 const mockDownloadPublicImageAsBase64 = vi.fn()
 const mockApplicationGet = vi.fn()
 const mockAssistantGetById = vi.fn()
-const mockMessageGetById = vi.fn()
-const mockMessageUpdate = vi.fn()
 const mockMessageApplyApproval = vi.fn()
 const mockProviderGetByProviderId = vi.fn()
 const mockProviderGetRotatedApiKey = vi.fn()
@@ -157,8 +154,6 @@ vi.mock('@main/utils/downloadAsBase64', () => ({
 
 vi.mock('@main/data/services/MessageService', () => ({
   messageService: {
-    getById: mockMessageGetById,
-    update: mockMessageUpdate,
     applyToolApprovalDecisions: mockMessageApplyApproval
   }
 }))
@@ -1746,42 +1741,7 @@ describe('AiService tool approval', () => {
     vi.clearAllMocks()
   })
 
-  it('takes the Claude-Agent fast-path when the live registry dispatches the decision', async () => {
-    const respondToolApproval = vi.fn(() => ({ ok: true }))
-    const dispatch = vi.fn()
-    mockApplicationGet.mockImplementation((name: string) => {
-      if (name === 'AgentSessionRuntimeService') return { respondToolApproval }
-      if (name === 'AiStreamManager') return { dispatchCommand: dispatch, hasLiveStream: () => false }
-      return undefined
-    })
-    const getById = vi.spyOn(messageService, 'getById')
-
-    const handler = getApprovalHandler()
-    const result = await handler(fakeEvent(), {
-      approvalId: 'agent-approval-1',
-      approved: true
-    })
-
-    expect(result).toEqual({ ok: true })
-    expect(respondToolApproval).toHaveBeenCalledWith(
-      'agent-approval-1',
-      {
-        approved: true,
-        reason: undefined,
-        updatedInput: undefined
-      },
-      undefined,
-      undefined
-    )
-    // Fast-path short-circuits before any DB read or continue dispatch.
-    expect(getById).not.toHaveBeenCalled()
-    expect(dispatch).not.toHaveBeenCalled()
-  })
-
-  it.each(['undelivered', 'rejected'] as const)('preserves the agent approval outcome: %s', async (reason) => {
-    mockApplicationGet.mockImplementation((name: string) =>
-      name === 'AgentSessionRuntimeService' ? { respondToolApproval: () => ({ ok: false, reason }) } : undefined
-    )
+  it('leaves stored messages untouched when a historical agent approval is submitted', async () => {
     expect(
       await getApprovalHandler()(fakeEvent(), {
         approvalId: 'approval-1',
@@ -1789,16 +1749,11 @@ describe('AiService tool approval', () => {
         topicId: 'agent-session:session-1',
         anchorId: 'message-1'
       })
-    ).toEqual({ ok: false, reason })
+    ).toEqual({ ok: false, reason: 'rejected' })
+    expect(mockMessageApplyApproval).not.toHaveBeenCalled()
   })
 
-  it('returns { ok: false } when there is no live entry and no anchor context', async () => {
-    const respondToolApproval = vi.fn(() => ({ ok: false, reason: 'rejected' }))
-    mockApplicationGet.mockImplementation((name: string) =>
-      name === 'AgentSessionRuntimeService' ? { respondToolApproval } : undefined
-    )
-    const getById = vi.spyOn(messageService, 'getById')
-
+  it('rejects an approval without an anchor context', async () => {
     const handler = getApprovalHandler()
     const result = await handler(fakeEvent(), {
       approvalId: 'orphan-approval-1',
@@ -1807,14 +1762,12 @@ describe('AiService tool approval', () => {
     })
 
     expect(result).toEqual({ ok: false, reason: 'rejected' })
-    expect(getById).not.toHaveBeenCalled()
+    expect(mockMessageApplyApproval).not.toHaveBeenCalled()
   })
 
   it('applies the decision atomically and dispatches continue-conversation when nothing is left pending', async () => {
-    const respondToolApproval = vi.fn(() => ({ ok: false, reason: 'rejected' }))
     const dispatch = vi.fn().mockResolvedValue(undefined)
     mockApplicationGet.mockImplementation((name: string) => {
-      if (name === 'AgentSessionRuntimeService') return { respondToolApproval }
       if (name === 'AiStreamManager') return { dispatchCommand: dispatch, hasLiveStream: () => false }
       return undefined
     })
@@ -1856,10 +1809,8 @@ describe('AiService tool approval', () => {
   })
 
   it('skips the continuation (ok:false) when there is no caller window to stream it to', async () => {
-    const respondToolApproval = vi.fn(() => ({ ok: false, reason: 'rejected' }))
     const dispatch = vi.fn().mockResolvedValue(undefined)
     mockApplicationGet.mockImplementation((name: string) => {
-      if (name === 'AgentSessionRuntimeService') return { respondToolApproval }
       if (name === 'AiStreamManager') return { dispatchCommand: dispatch, hasLiveStream: () => false }
       return undefined
     })
@@ -1886,11 +1837,9 @@ describe('AiService tool approval', () => {
     // land while a sibling exec / another continuation is still live. Dispatching continue-conversation
     // then would hit send()'s inject path and silently swallow the approved turn. Gate it: refuse
     // before touching the row, so the card stays actionable and the renderer can retry post-settle.
-    const respondToolApproval = vi.fn(() => ({ ok: false, reason: 'rejected' }))
     const dispatch = vi.fn().mockResolvedValue(undefined)
     const hasLiveStream = vi.fn(() => true)
     mockApplicationGet.mockImplementation((name: string) => {
-      if (name === 'AgentSessionRuntimeService') return { respondToolApproval }
       if (name === 'AiStreamManager') return { dispatchCommand: dispatch, hasLiveStream }
       return undefined
     })
@@ -1912,10 +1861,8 @@ describe('AiService tool approval', () => {
   })
 
   it('still dispatches when the committed parts report nothing pending (overlay-only decision)', async () => {
-    const respondToolApproval = vi.fn(() => ({ ok: false, reason: 'rejected' }))
     const dispatch = vi.fn().mockResolvedValue(undefined)
     mockApplicationGet.mockImplementation((name: string) => {
-      if (name === 'AgentSessionRuntimeService') return { respondToolApproval }
       if (name === 'AiStreamManager') return { dispatchCommand: dispatch, hasLiveStream: () => false }
       return undefined
     })
@@ -1946,10 +1893,8 @@ describe('AiService tool approval', () => {
   })
 
   it('does not finalize while another approval on the turn is still pending', async () => {
-    const respondToolApproval = vi.fn(() => ({ ok: false, reason: 'rejected' }))
     const dispatch = vi.fn().mockResolvedValue(undefined)
     mockApplicationGet.mockImplementation((name: string) => {
-      if (name === 'AgentSessionRuntimeService') return { respondToolApproval }
       if (name === 'AiStreamManager') return { dispatchCommand: dispatch, hasLiveStream: () => false }
       return undefined
     })
@@ -1979,10 +1924,8 @@ describe('AiService tool approval', () => {
   })
 
   it('ignores duplicate already-settled approval responses without dispatching another continuation', async () => {
-    const respondToolApproval = vi.fn(() => ({ ok: false, reason: 'rejected' }))
     const dispatch = vi.fn().mockResolvedValue(undefined)
     mockApplicationGet.mockImplementation((name: string) => {
-      if (name === 'AgentSessionRuntimeService') return { respondToolApproval }
       if (name === 'AiStreamManager') return { dispatchCommand: dispatch, hasLiveStream: () => false }
       return undefined
     })
@@ -2011,10 +1954,8 @@ describe('AiService tool approval', () => {
   })
 
   it('returns { ok: false } when the anchor message is missing or deleted', async () => {
-    const respondToolApproval = vi.fn(() => ({ ok: false, reason: 'rejected' }))
     const dispatch = vi.fn().mockResolvedValue(undefined)
     mockApplicationGet.mockImplementation((name: string) => {
-      if (name === 'AgentSessionRuntimeService') return { respondToolApproval }
       if (name === 'AiStreamManager') return { dispatchCommand: dispatch, hasLiveStream: () => false }
       return undefined
     })
@@ -2116,20 +2057,19 @@ describe('AiService tool approval', () => {
 
   it('caps embedMany parallelism and derives maxRetries from the retry preference', async () => {
     const service = createService()
-    vi.spyOn(service as unknown as AiServicePrivate, 'trackUsage').mockReturnValue(undefined)
     vi.spyOn(service as unknown as AiServicePrivate, 'resolveTransportFor').mockResolvedValue({
       sdkConfig: { providerId: 'test-provider', providerSettings: {}, modelId: 'test-embed' },
       credentialReceipt: { attribution: 'explicit', id: 'key-a', masked: 'sk-a****aaaa' },
       provider: { id: 'test-provider', name: 'Test Provider', reportsActualCost: false },
       model: { id: 'test-provider::test-embed', name: 'Test Embed' }
     })
-    mockReadRetryPolicy.mockReturnValue({
+    mockReadRetryPolicy.mockReturnValueOnce({
       enabled: true,
       maxAttempts: 3,
       backoffEnabled: false,
       fallbackModelIds: []
     })
-    mockEmbedMany.mockResolvedValue({ embeddings: [[0.1]], usage: { tokens: 4 } })
+    mockEmbedMany.mockResolvedValueOnce({ embeddings: [[0.1], [0.2]], usage: { tokens: 4 } })
 
     await service.embedMany({ uniqueModelId: 'test-provider::test-embed', values: ['a', 'b'] })
 
@@ -2139,6 +2079,7 @@ describe('AiService tool approval', () => {
       expect.objectContaining({
         model: 'test-embed',
         values: ['a', 'b'],
+        maxParallelCalls: 5,
         maxRetries: 3
       })
     )

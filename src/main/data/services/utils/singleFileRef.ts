@@ -23,17 +23,7 @@
  * owner's slot (services/README "Own your table"), and adding a slot type
  * requires no change to this file. Same rationale as `orderKey.ts`.
  *
- * **Two naming layers, deliberately.** `getSingleFileRefId` /
- * `clearSingleFileRefTx` / `insertSingleFileRefTx` are the table-agnostic
- * mechanism. {@link reconcileLogoSlotTx} with {@link LogoBindInput} /
- * {@link LogoColumns} sits one level above and is logo-specific, because every
- * single-file slot that exists today IS a logo slot (`provider_logo`,
- * `mini_app_logo`; the user avatar deliberately has no slot table). The
- * mechanism is named for the category so a future non-logo slot reuses it
- * unchanged; the reconcile layer is named for what it actually resolves — the
- * owner row's `logo_key` column. Do NOT genericize the reconcile layer until a
- * second kind of slot exists: `{ logoKey }` maps to a real column name, and
- * renaming it to `{ key }` only adds impedance at both call sites.
+ * 通用函数读写单文件引用。{@link reconcileLogoSlotTx} 另行解析供应商的 `logo_key` 列值。
  *
  * The file bytes are stored beforehand (the caller passes an opaque `fileId`);
  * this layer never touches the filesystem. Superseded files are preserved per

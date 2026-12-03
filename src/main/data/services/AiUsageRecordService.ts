@@ -1546,7 +1546,7 @@ export class AiUsageRecordService {
     return getAiUsageRecordStats(query)
   }
 
-  /** Tokens used in `range`, optionally only those attributed to one Assistant / Agent / mini app. */
+  /** 汇总指定时间范围的用量，可按来源类型和 ID 筛选历史记录。 */
   totalTokens(range: { from: number; to: number }, source?: { type: AiUsageRecordSourceType; id: string }): number {
     const sourceConditions = source
       ? [eq(aiUsageRecordTable.sourceType, source.type), eq(aiUsageRecordTable.sourceId, source.id)]

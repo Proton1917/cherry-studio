@@ -24,8 +24,7 @@ export class ProviderTransportError extends Error {
  * `provider.settings.extraHeaders`) never reaches the wire. We instead carry the
  * desired value in this non-restricted header and swap it back onto `User-Agent`
  * inside {@link installProviderUserAgentInterceptor}'s `onBeforeSendHeaders`
- * hook — the one place Electron lets the outbound UA be set on the Chromium stack
- * (mirrors `WebviewService.initSessionUserAgent`).
+ * hook — the one place Electron lets the outbound UA be set on the Chromium stack.
  */
 const PROVIDER_USER_AGENT_HEADER = 'x-cherry-studio-user-agent'
 const MAX_REDIRECTS = 20

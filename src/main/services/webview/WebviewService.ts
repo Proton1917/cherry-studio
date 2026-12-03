@@ -1,27 +1,24 @@
-import { existsSync, promises as fs } from 'fs'
+import { promises as fs } from 'fs'
 
-import { app, dialog, session, webContents } from 'electron'
+import { app, session, webContents } from 'electron'
 
 import { application } from '@application'
-import { loggerService } from '@logger'
 import { BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
-import { getAppLanguage, t } from '@main/i18n'
+import { getAppLanguage } from '@main/i18n'
 import type { WindowId } from '@shared/ipc/types'
 import type { WebviewAnnotation, WebviewAnnotationTarget } from '@shared/types/webviewAnnotation'
-import { getWebviewPartition, WebviewSecurityProfile } from '@shared/utils/webviewSecurity'
+import {
+  getWebviewPartition,
+  PROVIDER_WEB_SESSION_PARTITION,
+  WebviewSecurityProfile
+} from '@shared/utils/webviewSecurity'
 
-import { isSafeExternalUrl } from '../../utils/externalUrlSafety'
 import { exportAnnotationDocument } from './annotationExport'
 import { AnnotationSession } from './AnnotationSession'
 import { HiddenGuestFreezer } from './HiddenGuestFreezer'
 import { RemoteDebuggingMonitor } from './RemoteDebuggingMonitor'
 
-const logger = loggerService.withContext('WebviewService')
-/** The one session site mini apps share; every other partition belongs to a policy this service must not touch. */
-const WEBVIEW_PARTITION = 'persist:webview'
-/** Sessions whose guests run the annotation preload: mini-app sites plus the agent browser panes. */
 const ANNOTATION_PARTITIONS = [
-  WEBVIEW_PARTITION,
   getWebviewPartition(WebviewSecurityProfile.AgentBrowser),
   getWebviewPartition(WebviewSecurityProfile.AgentDevPreview),
   getWebviewPartition(WebviewSecurityProfile.AgentHtmlArtifact)
@@ -37,46 +34,10 @@ interface ExportAnnotationsInput {
   annotations: WebviewAnnotation[]
 }
 
-/**
- * WebviewService handles the behavior of links opened from webview elements
- * It controls whether links should be opened within the application or in an external browser.
- *
- * The caller checks that this is an owned site webview. A local mini app guest
- * (`persist:miniapp:*`) carries its own deny-all popup policy, and
- * `setWindowOpenHandler` replaces whatever was installed before it.
- */
-function configureOpenLinkExternal(webview: Electron.WebContents, isExternal: boolean) {
-  webview.setWindowOpenHandler(({ url, disposition }) => {
-    // Keep popup windows in the guest session so auth cookies and opener callbacks survive.
-    if (disposition === 'new-window' && (url.startsWith('http:') || url.startsWith('https:'))) {
-      return { action: 'allow' }
-    }
-
-    if (isExternal || application.get('PreferenceService').get('app.browser.open_links_in_browser')) {
-      if (isSafeExternalUrl(url)) {
-        void application
-          .get('MainWindowService')
-          .openWebsite(url, isExternal)
-          .catch((error) => logger.warn('Failed to open website', { error }))
-      } else {
-        logger.warn(`Blocked shell.openExternal for untrusted URL scheme: ${url}`)
-      }
-      return { action: 'deny' }
-    } else {
-      if (url.startsWith('http:') || url.startsWith('https:')) {
-        return { action: 'allow' }
-      }
-      logger.warn(`Blocked in-app popup for untrusted URL scheme: ${url}`)
-      return { action: 'deny' }
-    }
-  })
-}
-
 @Injectable('WebviewService')
 @DependsOn(['BrowserSessionService'])
 @ServicePhase(Phase.WhenReady)
 export class WebviewService extends BaseService {
-  private readonly preloadBindings = new Map<Electron.WebContents, () => void>()
   private readonly annotationSessions = new Map<number, AnnotationSession>()
   private debuggingMonitor?: RemoteDebuggingMonitor
   private debuggingRevision = 0
@@ -84,7 +45,7 @@ export class WebviewService extends BaseService {
   private readonly hiddenGuests = new HiddenGuestFreezer((guest) => this.isGuestDebugging(guest.id))
 
   protected async onInit() {
-    this.initSessionUserAgent()
+    this.initProviderSessionUserAgent()
     this.initWebviews()
     this.initDebuggingMonitor()
   }
@@ -95,8 +56,6 @@ export class WebviewService extends BaseService {
     const annotationSessions = [...this.annotationSessions.values()]
     for (const annotationSession of annotationSessions) annotationSession.dispose()
     await Promise.all(annotationSessions.map((annotationSession) => annotationSession.waitForIdle()))
-    for (const cleanup of this.preloadBindings.values()) cleanup()
-    this.preloadBindings.clear()
     this.annotationSessions.clear()
   }
 
@@ -161,17 +120,13 @@ export class WebviewService extends BaseService {
     return false
   }
 
-  /**
-   * Initialize the useragent of the webview session.
-   * Removes CherryStudio and Electron from the useragent.
-   */
-  private initSessionUserAgent() {
-    const wvSession = session.fromPartition(WEBVIEW_PARTITION)
-    const originUA = wvSession.getUserAgent()
+  private initProviderSessionUserAgent() {
+    const providerSession = session.fromPartition(PROVIDER_WEB_SESSION_PARTITION)
+    const originUA = providerSession.getUserAgent()
     const newUA = originUA.replace(/CherryStudio\/\S+\s/, '').replace(/Electron\/\S+\s/, '')
 
-    wvSession.setUserAgent(newUA)
-    wvSession.webRequest.onBeforeSendHeaders((details, cb) => {
+    providerSession.setUserAgent(newUA)
+    providerSession.webRequest.onBeforeSendHeaders((details, cb) => {
       const language = getAppLanguage()
       // Only sign-in needs the native identity; application APIs must match the page UA.
       const isGoogleSignIn = new URL(details.url).hostname === 'accounts.google.com'
@@ -182,66 +137,27 @@ export class WebviewService extends BaseService {
       }
       cb({ requestHeaders: headers })
     })
-    this.registerDisposable(() => wvSession.webRequest.onBeforeSendHeaders(null))
+    this.registerDisposable(() => providerSession.webRequest.onBeforeSendHeaders(null))
   }
 
   private initWebviews() {
     webContents.getAllWebContents().forEach((contents) => {
       if (contents.isDestroyed()) return
-      this.attachWebviewPreload(contents)
       this.initializeWebview(contents, true)
     })
 
     const handler = (_: Electron.Event, contents: Electron.WebContents) => {
-      this.attachWebviewPreload(contents)
       this.initializeWebview(contents)
     }
     app.on('web-contents-created', handler)
     this.registerDisposable(() => app.removeListener('web-contents-created', handler))
   }
 
-  private attachWebviewPreload(contents: Electron.WebContents) {
-    if (this.preloadBindings.has(contents)) return
-
-    const preloadPath = application.getPath('feature.webview.preload_file')
-    if (!existsSync(preloadPath)) {
-      logger.error(`Webview preload is missing, annotations and host shortcuts will not work: ${preloadPath}`)
-      return
-    }
-
-    const handler = (
-      _event: Electron.Event,
-      webPreferences: Electron.WebPreferences,
-      params: { partition?: string }
-    ) => {
-      // Local mini apps own a separate capability bridge and sandbox policy. Electron has
-      // one preload slot, so writing here would silently replace that bridge.
-      if (params.partition !== WEBVIEW_PARTITION) return
-      webPreferences.preload = preloadPath
-      webPreferences.nodeIntegration = false
-      webPreferences.nodeIntegrationInSubFrames = false
-      webPreferences.contextIsolation = true
-      webPreferences.sandbox = true
-    }
-
-    contents.on('will-attach-webview', handler)
-    let cleaned = false
-    const cleanup = () => {
-      if (cleaned) return
-      cleaned = true
-      contents.removeListener('will-attach-webview', handler)
-      contents.removeListener('destroyed', cleanup)
-      if (this.preloadBindings.get(contents) === cleanup) this.preloadBindings.delete(contents)
-    }
-    contents.once('destroyed', cleanup)
-    this.preloadBindings.set(contents, cleanup)
-  }
-
   private initializeWebview(contents: Electron.WebContents, announceIfLoaded = false) {
     if (contents.isDestroyed()) return
     // Apply before the webview-only guard so popup windows on these sessions are covered too.
     if (
-      contents.session === session.fromPartition(WEBVIEW_PARTITION) ||
+      contents.session === session.fromPartition(PROVIDER_WEB_SESSION_PARTITION) ||
       contents.session === session.fromPartition(getWebviewPartition(WebviewSecurityProfile.AgentBrowser))
     ) {
       contents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
@@ -281,16 +197,6 @@ export class WebviewService extends BaseService {
     return guest
   }
 
-  private findOwnedSiteWebview(webviewId: number, senderId: WindowId | null): Electron.WebContents | null {
-    const guest = this.findOwnedGuest(webviewId, senderId)
-    if (!guest) return null
-    if (guest.session !== session.fromPartition(WEBVIEW_PARTITION)) {
-      throw new Error('The caller does not own this webview')
-    }
-    return guest
-  }
-
-  /** Annotation routes accept agent browser guests too; link policy stays site-only. */
   private requireOwnedAnnotationWebview(webviewId: number, senderId: WindowId | null) {
     const guest = this.findOwnedGuest(webviewId, senderId)
     if (!guest || !isAnnotationCapableSession(guest.session)) {
@@ -325,106 +231,5 @@ export class WebviewService extends BaseService {
   setGuestVisible(webviewId: number, visible: boolean, senderId: WindowId | null): void {
     const guest = this.findOwnedGuest(webviewId, senderId)
     if (guest) this.hiddenGuests.setVisible(guest, visible)
-  }
-
-  setOpenLinkExternal(webviewId: number, isExternal: boolean, senderId: WindowId | null): void {
-    const webview = this.findOwnedSiteWebview(webviewId, senderId)
-    if (webview) configureOpenLinkExternal(webview, isExternal)
-  }
-
-  /**
-   * Print webview content to PDF.
-   */
-  async printWebviewToPDF(webviewId: number, senderId: WindowId | null): Promise<string | null> {
-    const webview = this.requireOwnedGuest(webviewId, senderId)
-
-    const pageTitle = await webview.executeJavaScript('document.title || "webpage"').catch(() => 'webpage')
-    const sanitizedTitle = pageTitle.replace(/[<>:"/\\|?*]/g, '-').substring(0, 100)
-    const defaultFilename = sanitizedTitle ? `${sanitizedTitle}.pdf` : `webpage-${Date.now()}.pdf`
-
-    const { canceled, filePath } = await dialog.showSaveDialog({
-      title: t('dialog.save_as_pdf'),
-      defaultPath: defaultFilename,
-      filters: [{ name: t('dialog.pdf_files'), extensions: ['pdf'] }]
-    })
-
-    if (canceled || !filePath) {
-      return null
-    }
-
-    const pdfData = await webview.printToPDF({
-      printBackground: true,
-      landscape: false,
-      pageSize: 'A4',
-      preferCSSPageSize: true
-    })
-
-    await fs.writeFile(filePath, pdfData)
-
-    return filePath
-  }
-
-  /**
-   * Save webview content as HTML.
-   */
-  async saveWebviewAsHTML(webviewId: number, senderId: WindowId | null): Promise<string | null> {
-    const webview = this.requireOwnedGuest(webviewId, senderId)
-
-    const pageTitle = await webview.executeJavaScript('document.title || "webpage"').catch(() => 'webpage')
-    const sanitizedTitle = pageTitle.replace(/[<>:"/\\|?*]/g, '-').substring(0, 100)
-    const defaultFilename = sanitizedTitle ? `${sanitizedTitle}.html` : `webpage-${Date.now()}.html`
-
-    const { canceled, filePath } = await dialog.showSaveDialog({
-      title: t('dialog.save_as_html'),
-      defaultPath: defaultFilename,
-      filters: [
-        { name: t('dialog.html_files'), extensions: ['html', 'htm'] },
-        { name: t('dialog.all_files'), extensions: ['*'] }
-      ]
-    })
-
-    if (canceled || !filePath) {
-      return null
-    }
-
-    const html = await webview.executeJavaScript(`
-      (() => {
-        try {
-          // Build complete DOCTYPE string if present
-          let doctype = '';
-          if (document.doctype) {
-            const dt = document.doctype;
-            doctype = '<!DOCTYPE ' + (dt.name || 'html');
-
-            // Add PUBLIC identifier if publicId is present
-            if (dt.publicId) {
-              // Escape single quotes in publicId
-              const escapedPublicId = String(dt.publicId).replace(/'/g, "\\\\'");
-              doctype += " PUBLIC '" + escapedPublicId + "'";
-
-              // Add systemId if present (required when publicId is present)
-              if (dt.systemId) {
-                const escapedSystemId = String(dt.systemId).replace(/'/g, "\\\\'");
-                doctype += " '" + escapedSystemId + "'";
-              }
-            } else if (dt.systemId) {
-              // SYSTEM identifier (without PUBLIC)
-              const escapedSystemId = String(dt.systemId).replace(/'/g, "\\\\'");
-              doctype += " SYSTEM '" + escapedSystemId + "'";
-            }
-
-            doctype += '>';
-          }
-          return doctype + (document.documentElement?.outerHTML || '');
-        } catch (error) {
-          // Fallback: just return the HTML without DOCTYPE if there's an error
-          return document.documentElement?.outerHTML || '';
-        }
-      })()
-    `)
-
-    await fs.writeFile(filePath, html, 'utf-8')
-
-    return filePath
   }
 }

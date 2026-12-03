@@ -45,7 +45,7 @@ interface TableWithOrderKey extends SQLiteTable {
 }
 
 interface InsertWithOrderKeyOptions {
-  /** Primary-key column of the target table (e.g. `miniappTable.appId`). */
+  /** 目标表的主键列，例如 `userProviderTable.providerId`。 */
   pkColumn: AnyColumn
   /** Where to insert relative to existing rows. Defaults to `'last'`. */
   position?: 'first' | 'last'

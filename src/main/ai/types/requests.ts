@@ -152,10 +152,4 @@ export interface AiStreamRequest extends AiChatRequest {
    */
   retainedContext?: RetainedContext
   runtime?: { kind: 'agent-session'; sessionId: string; turnId: string }
-  /**
-   * Attribution for callers with no assistant to derive it from. Neutral on purpose:
-   * `usageContext` identifies a trusted agent turn; reusing it for source
-   * attribution would misclassify a mini app's call as an agent turn.
-   */
-  source?: SourceSnapshot | null
 }

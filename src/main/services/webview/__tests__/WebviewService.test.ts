@@ -1,4 +1,3 @@
-import type * as FsModule from 'fs'
 import { EventEmitter } from 'node:events'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -10,6 +9,7 @@ import { WebSocketServer } from 'ws'
 import { application } from '@application'
 import type * as LifecycleModule from '@main/core/lifecycle'
 import { WEBVIEW_ANNOTATION_BRIDGE_CHANNEL, type WebviewAnnotation } from '@shared/types/webviewAnnotation'
+import { getWebviewPartition, WebviewSecurityProfile } from '@shared/utils/webviewSecurity'
 
 const {
   getBrowserService,
@@ -18,18 +18,18 @@ const {
   getAllWebContents,
   getWindow,
   getPath,
-  siteSession,
-  localSession,
+  providerSession,
+  unknownSession,
   agentSessions
 } = vi.hoisted(() => ({
   getBrowserService: vi.fn(),
-  agentSessions: new Map<string, { setSpellCheckerEnabled: ReturnType<typeof vi.fn> }>(),
+  agentSessions: new Map<string, EventEmitter & { setSpellCheckerEnabled: ReturnType<typeof vi.fn> }>(),
   guestById: new Map<number, unknown>(),
   guestByTarget: new Map<string, unknown>(),
   getAllWebContents: vi.fn(() => [] as unknown[]),
   getWindow: vi.fn(),
   getPath: vi.fn(() => '/app/out/preload/webview.js'),
-  siteSession: {
+  providerSession: {
     on: vi.fn(),
     removeListener: vi.fn(),
     getUserAgent: vi.fn(() => 'CherryStudio/1.0 Electron/1.0 Browser/1.0'),
@@ -37,7 +37,7 @@ const {
     setSpellCheckerEnabled: vi.fn(),
     webRequest: { onBeforeSendHeaders: vi.fn() }
   },
-  localSession: { setSpellCheckerEnabled: vi.fn(), removeListener: vi.fn() }
+  unknownSession: { setSpellCheckerEnabled: vi.fn(), removeListener: vi.fn() }
 }))
 
 vi.mock('@application', async () => {
@@ -72,11 +72,7 @@ vi.mock('@main/core/lifecycle', async (importOriginal) => ({
   Phase: { WhenReady: 'when-ready' },
   LifecycleState: { Stopping: 'stopping' }
 }))
-vi.mock('@main/i18n', () => ({ getAppLanguage: () => 'en-US', t: (key: string) => key }))
-vi.mock('fs', async (importOriginal) => {
-  const actual = await importOriginal<typeof FsModule>()
-  return { ...actual, default: actual, existsSync: () => true }
-})
+vi.mock('@main/i18n', () => ({ getAppLanguage: () => 'en-US' }))
 vi.mock('electron', () => ({
   app: {
     on: vi.fn(),
@@ -86,21 +82,18 @@ vi.mock('electron', () => ({
       getSwitchValue: vi.fn(() => '')
     }
   },
-  dialog: { showSaveDialog: vi.fn() },
   session: {
     fromPartition: vi.fn((partition: string) => {
-      if (partition === 'persist:webview') return siteSession
-      // Agent browser partitions are annotation-capable and must stay distinct
-      // from the local mini app session the non-site rejection cases use.
+      if (partition === 'persist:webview') return providerSession
       if (partition.startsWith('agent-') || partition === 'persist:agent-browser') {
         let agentSession = agentSessions.get(partition)
         if (!agentSession) {
-          agentSession = { setSpellCheckerEnabled: vi.fn() }
+          agentSession = Object.assign(new EventEmitter(), { setSpellCheckerEnabled: vi.fn() })
           agentSessions.set(partition, agentSession)
         }
         return agentSession
       }
-      return localSession
+      return unknownSession
     })
   },
   shell: { openExternal: vi.fn() },
@@ -141,7 +134,6 @@ interface MockContents extends EventEmitter {
   isDevToolsOpened: ReturnType<typeof vi.fn>
   isLoadingMainFrame: ReturnType<typeof vi.fn>
   send: ReturnType<typeof vi.fn>
-  setWindowOpenHandler: ReturnType<typeof vi.fn>
   getWebRTCIPHandlingPolicy: () => string
   setWebRTCIPHandlingPolicy: (policy: string) => void
 }
@@ -163,7 +155,7 @@ function createContents(
   let attached = false
   contents.id = id
   contents.hostWebContents = hostWebContents
-  contents.session = options.session ?? siteSession
+  contents.session = options.session ?? session.fromPartition(getWebviewPartition(WebviewSecurityProfile.AgentBrowser))
   contents.getTitle = vi.fn(() => options.title ?? 'Example')
   contents.getType = vi.fn(() => options.type ?? 'webview')
   contents.getURL = vi.fn(() => options.url ?? 'https://example.com/page')
@@ -171,7 +163,6 @@ function createContents(
   contents.isDevToolsOpened = vi.fn(() => options.devToolsOpened ?? false)
   contents.isLoadingMainFrame = vi.fn(() => options.loadingMainFrame ?? false)
   contents.send = vi.fn()
-  contents.setWindowOpenHandler = vi.fn()
   let webRtcPolicy = 'default'
   contents.getWebRTCIPHandlingPolicy = () => webRtcPolicy
   contents.setWebRTCIPHandlingPolicy = (policy) => {
@@ -217,7 +208,7 @@ const initializeReady = (service: WebviewService, guest: MockContents) => {
 const input = (documentSessionId: string, annotations: WebviewAnnotation[] = [annotation]) => ({
   webviewId: 7,
   documentSessionId,
-  target: { id: 'mini-app:demo', label: 'Demo' },
+  target: { id: 'browser:demo', label: 'Demo' },
   annotations
 })
 
@@ -246,8 +237,8 @@ describe('WebviewService request identity', () => {
     ['https://accounts.google.com@example.com/', 'Browser/1.0']
   ])('preserves sign-in compatibility and browser identity for %s', (url, userAgent) => {
     const service = new WebviewService()
-    ;(service as unknown as { initSessionUserAgent: () => void }).initSessionUserAgent()
-    const handleRequest = siteSession.webRequest.onBeforeSendHeaders.mock.calls.at(-1)![0]
+    ;(service as unknown as { initProviderSessionUserAgent: () => void }).initProviderSessionUserAgent()
+    const handleRequest = providerSession.webRequest.onBeforeSendHeaders.mock.calls.at(-1)![0]
     let headers: Record<string, string> = {}
     handleRequest(
       { url, requestHeaders: { 'User-Agent': 'CherryStudio/1.0 Electron/1.0 Browser/1.0', Accept: '*/*' } },
@@ -338,22 +329,20 @@ describe('WebviewService webview ownership', () => {
     }
   })
 
-  it('protects existing site and browser guests and their popup windows without changing other sessions', async () => {
-    const site = createContents(7, host)
-    const browser = createContents(8, host, { session: session.fromPartition('persist:agent-browser') })
-    const popup = createContents(9, null, { type: 'window' })
-    const local = createContents(10, host, { session: localSession })
+  it('protects existing browser guests and provider windows without changing other sessions', async () => {
+    const browser = createContents(8, host)
+    const popup = createContents(9, null, { type: 'window', session: providerSession })
     const other = createContents(11, host, { session: {} })
     const destroyed = createContents(12, host)
     destroyed.isDestroyed.mockReturnValue(true)
-    getAllWebContents.mockReturnValue([site, browser, popup, local, other, destroyed])
+    getAllWebContents.mockReturnValue([browser, popup, other, destroyed])
 
     await (service as unknown as { onInit: () => Promise<void> }).onInit()
 
-    for (const guest of [site, browser, popup]) {
+    for (const guest of [browser, popup]) {
       expect(guest.getWebRTCIPHandlingPolicy()).toBe('disable_non_proxied_udp')
     }
-    for (const guest of [local, other, destroyed]) {
+    for (const guest of [other, destroyed]) {
       expect(guest.getWebRTCIPHandlingPolicy()).toBe('default')
     }
     await (service as unknown as { onStop: () => Promise<void> }).onStop()
@@ -364,34 +353,29 @@ describe('WebviewService webview ownership', () => {
     const onCreated = (
       vi.mocked(app.on).mock.calls as unknown as Array<[string, (event: unknown, contents: unknown) => void]>
     ).find(([event]) => event === 'web-contents-created')![1]
-    const site = createContents(7, host, { loadingMainFrame: true })
+    const browser = createContents(7, host, { loadingMainFrame: true })
     const browserPopup = createContents(8, null, {
       type: 'window',
       session: session.fromPartition('persist:agent-browser')
     })
 
-    onCreated({}, site)
+    onCreated({}, browser)
     onCreated({}, browserPopup)
 
-    expect(site.getWebRTCIPHandlingPolicy()).toBe('disable_non_proxied_udp')
+    expect(browser.getWebRTCIPHandlingPolicy()).toBe('disable_non_proxied_udp')
     expect(browserPopup.getWebRTCIPHandlingPolicy()).toBe('disable_non_proxied_udp')
-    expect(site.send).not.toHaveBeenCalled()
+    expect(browser.send).not.toHaveBeenCalled()
     await (service as unknown as { onStop: () => Promise<void> }).onStop()
   })
 
-  it('owns preload and annotation listeners outside BaseService disposables and cleans them on stop', async () => {
-    const hostContents = createContents(1, null, { type: 'window' })
+  it('removes annotation listeners on stop', async () => {
     const guest = createContents(7, host)
-    ;(service as any).attachWebviewPreload(hostContents)
     initializeReady(service, guest)
-    expect(hostContents.listenerCount('will-attach-webview')).toBe(1)
     expect(guest.listenerCount('did-start-navigation')).toBe(1)
 
     await (service as unknown as { onStop: () => Promise<void> }).onStop()
 
-    expect(hostContents.listenerCount('will-attach-webview')).toBe(0)
     expect(guest.listenerCount('did-start-navigation')).toBe(0)
-    expect((service as any).preloadBindings.size).toBe(0)
     expect((service as any).annotationSessions.size).toBe(0)
   })
 
@@ -477,7 +461,7 @@ describe('WebviewService webview ownership', () => {
     expect(guest.send).toHaveBeenCalledOnce()
   })
 
-  it('rejects unowned, non-site, stale-session, and duplicate-id exports before accessibility capture', async () => {
+  it('rejects unowned or unsupported guests, stale sessions, and duplicate ids before accessibility capture', async () => {
     const guest = createContents(7, host)
     guestById.set(7, guest)
     const sessionId = initializeReady(service, guest)
@@ -487,11 +471,12 @@ describe('WebviewService webview ownership', () => {
       'The caller does not own this webview'
     )
     getWindow.mockReturnValue({ webContents: host })
-    guest.session = localSession
+    const browserSession = guest.session
+    guest.session = providerSession
     await expect(service.exportAnnotations(input(sessionId), 'owner')).rejects.toThrow(
       'The caller does not own this webview'
     )
-    guest.session = siteSession
+    guest.session = browserSession
     await expect(service.exportAnnotations(input('00000000-0000-4000-8000-000000000099'), 'owner')).rejects.toThrow(
       'Annotation document session is stale'
     )
@@ -501,95 +486,37 @@ describe('WebviewService webview ownership', () => {
     expect(guest.debugger.attach).not.toHaveBeenCalled()
   })
 
-  it('rejects unowned print, save, and spell-check operations before touching the guest', async () => {
+  it('rejects spell-check operations from callers that do not own the guest', () => {
     const guest = createContents(7, host)
     guestById.set(7, guest)
     getWindow.mockReturnValue(undefined)
 
-    await expect(service.printWebviewToPDF(7, 'other')).rejects.toThrow('The caller does not own this webview')
-    await expect(service.saveWebviewAsHTML(7, 'other')).rejects.toThrow('The caller does not own this webview')
     expect(() => service.setSpellCheckerEnabled(7, false, 'other')).toThrow('The caller does not own this webview')
-    expect(siteSession.setSpellCheckerEnabled).not.toHaveBeenCalled()
+    expect((guest.session as Electron.Session).setSpellCheckerEnabled).not.toHaveBeenCalled()
   })
 
-  it.each([
-    ['site webview', siteSession],
-    ['local mini app', localSession]
-  ])('applies spell-check settings for an owned %s', (_label, guestSession) => {
-    const guest = createContents(7, host, { session: guestSession })
-    guestById.set(7, guest)
+  it.each([WebviewSecurityProfile.AgentBrowser, WebviewSecurityProfile.AgentHtmlArtifact])(
+    'applies spell-check settings for an owned %s guest',
+    (profile) => {
+      const guestSession = session.fromPartition(getWebviewPartition(profile))
+      const guest = createContents(7, host, { session: guestSession })
+      guestById.set(7, guest)
 
-    service.setSpellCheckerEnabled(7, false, 'owner')
+      service.setSpellCheckerEnabled(7, false, 'owner')
 
-    expect(guestSession.setSpellCheckerEnabled).toHaveBeenCalledWith(false)
-  })
+      expect(guestSession.setSpellCheckerEnabled).toHaveBeenCalledWith(false)
+    }
+  )
 
   it('ignores best-effort guest settings after the guest has detached', () => {
     expect(() => service.setSpellCheckerEnabled(7, false, 'owner')).not.toThrow()
-    expect(() => service.setOpenLinkExternal(7, true, 'owner')).not.toThrow()
 
     const destroyedGuest = createContents(7, host)
     destroyedGuest.isDestroyed.mockReturnValue(true)
     guestById.set(7, destroyedGuest)
 
     expect(() => service.setSpellCheckerEnabled(7, false, 'owner')).not.toThrow()
-    expect(() => service.setOpenLinkExternal(7, true, 'owner')).not.toThrow()
-    expect(siteSession.setSpellCheckerEnabled).not.toHaveBeenCalled()
-    expect(destroyedGuest.setWindowOpenHandler).not.toHaveBeenCalled()
-  })
-
-  it('preserves explicit external intent when global internal browsing is enabled', async () => {
-    await application.get('PreferenceService').set('app.browser.open_links_in_browser', true)
-    try {
-      const guest = createContents(7, host)
-      guestById.set(7, guest)
-      service.setOpenLinkExternal(7, true, 'owner')
-      const external = guest.setWindowOpenHandler.mock.calls.at(-1)![0]
-      expect(external({ url: 'https://accounts.google.com', disposition: 'new-window' })).toEqual({
-        action: 'allow'
-      })
-      expect(application.get('MainWindowService').openWebsite).not.toHaveBeenCalled()
-      expect(external({ url: 'https://example.com', disposition: 'foreground-tab' })).toEqual({ action: 'deny' })
-      expect(application.get('MainWindowService').openWebsite).toHaveBeenLastCalledWith('https://example.com', true)
-      expect(external({ url: 'javascript:alert(1)', disposition: 'new-window' })).toEqual({ action: 'deny' })
-
-      service.setOpenLinkExternal(7, false, 'owner')
-      const automatic = guest.setWindowOpenHandler.mock.calls.at(-1)![0]
-      expect(automatic({ url: 'https://accounts.google.com', disposition: 'new-window' })).toEqual({
-        action: 'allow'
-      })
-      expect(automatic({ url: 'https://example.com', disposition: 'foreground-tab' })).toEqual({ action: 'deny' })
-      expect(application.get('MainWindowService').openWebsite).toHaveBeenLastCalledWith('https://example.com', false)
-    } finally {
-      await application.get('PreferenceService').set('app.browser.open_links_in_browser', false)
-    }
-  })
-
-  it('changes popup policy only for an owned site webview', () => {
-    const guest = createContents(7, host)
-    guestById.set(7, guest)
-
-    service.setOpenLinkExternal(7, true, 'owner')
-    expect(guest.setWindowOpenHandler).toHaveBeenCalledOnce()
-    const externalHandler = guest.setWindowOpenHandler.mock.calls[0][0]
-    expect(externalHandler({ url: 'https://cherrystudio.com/page' })).toEqual({ action: 'deny' })
-    expect(application.get('MainWindowService').openWebsite).toHaveBeenCalledWith('https://cherrystudio.com/page', true)
-    expect(externalHandler({ url: 'file:///etc/passwd' })).toEqual({ action: 'deny' })
-    expect(application.get('MainWindowService').openWebsite).toHaveBeenCalledOnce()
-
-    service.setOpenLinkExternal(7, false, 'owner')
-    const inAppHandler = guest.setWindowOpenHandler.mock.calls[1][0]
-    expect(inAppHandler({ url: 'https://cherrystudio.com/page' })).toEqual({ action: 'allow' })
-    expect(inAppHandler({ url: 'javascript:alert(1)' })).toEqual({ action: 'deny' })
-
-    getWindow.mockReturnValue(undefined)
-    expect(() => service.setOpenLinkExternal(7, false, 'other')).toThrow('The caller does not own this webview')
-    expect(guest.setWindowOpenHandler).toHaveBeenCalledTimes(2)
-
-    getWindow.mockReturnValue({ webContents: host })
-    guest.session = localSession
-    expect(() => service.setOpenLinkExternal(7, false, 'owner')).toThrow('The caller does not own this webview')
-    expect(guest.setWindowOpenHandler).toHaveBeenCalledTimes(2)
+    expect((destroyedGuest.session as Electron.Session).setSpellCheckerEnabled).not.toHaveBeenCalled()
   })
 
   it('restores a failed navigation and rotates only after a successful new-document navigation', async () => {

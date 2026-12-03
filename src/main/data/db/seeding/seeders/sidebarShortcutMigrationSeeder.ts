@@ -2,7 +2,6 @@ import { and, eq } from 'drizzle-orm'
 
 import { agentTable } from '@data/db/schemas/agent'
 import { assistantTable } from '@data/db/schemas/assistant'
-import { miniAppTable } from '@data/db/schemas/miniApp'
 import { preferenceTable } from '@data/db/schemas/preference'
 import {
   createSidebarShortcutId,
@@ -16,7 +15,6 @@ const SIDEBAR_FAVORITES_KEY = 'ui.sidebar.favorites'
 const SIDEBAR_SHORTCUT_KEY = 'ui.sidebar_shortcut'
 const LEGACY_PROVIDER_BY_TYPE = {
   app: 'core.app',
-  mini_app: 'core.mini-app',
   agent: 'core.agent',
   assistant: 'core.assistant'
 } as const
@@ -38,6 +36,14 @@ function isShortcutTarget(value: unknown): value is SidebarShortcutTarget {
   )
 }
 
+function isRemovedMiniAppShortcut(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  if (value.type === 'mini_app' || (value.type === 'app' && value.id === 'mini_app')) return true
+  if (value.type !== 'shortcut' || !isShortcutTarget(value.target)) return false
+  const { providerId, resourceId } = value.target.locator
+  return providerId === 'core.mini-app' || (providerId === 'core.app' && resourceId === 'mini_app')
+}
+
 function createShortcut(target: SidebarShortcutTarget, fallbackLabel?: string): SidebarShortcutItem {
   return {
     type: 'shortcut',
@@ -49,16 +55,21 @@ function createShortcut(target: SidebarShortcutTarget, fallbackLabel?: string): 
 
 export class SidebarShortcutMigrationSeeder implements ISeeder {
   readonly name = 'sidebar-shortcut-migration'
-  readonly version = '2'
-  readonly description = 'Copy legacy sidebar favorites to a separate resource shortcut preference'
+  readonly version = '3'
+  readonly description = 'Migrate legacy sidebar favorites to the current shortcut preference'
 
   run(db: DbType): void {
-    const existing = db
-      .select({ key: preferenceTable.key })
-      .from(preferenceTable)
-      .where(and(eq(preferenceTable.scope, 'default'), eq(preferenceTable.key, SIDEBAR_SHORTCUT_KEY)))
-      .get()
-    if (existing) return
+    const shortcutScope = and(eq(preferenceTable.scope, 'default'), eq(preferenceTable.key, SIDEBAR_SHORTCUT_KEY))
+    const existing = db.select({ value: preferenceTable.value }).from(preferenceTable).where(shortcutScope).get()
+    if (existing) {
+      if (Array.isArray(existing.value)) {
+        const shortcuts = existing.value.filter((item) => !isRemovedMiniAppShortcut(item))
+        if (shortcuts.length !== existing.value.length) {
+          db.update(preferenceTable).set({ value: shortcuts }).where(shortcutScope).run()
+        }
+      }
+      return
+    }
 
     const [row] = db
       .select({ value: preferenceTable.value })
@@ -74,11 +85,6 @@ export class SidebarShortcutMigrationSeeder implements ISeeder {
     )
 
     const names = new Map<string, string>()
-    if (legacyTypes.has('mini_app')) {
-      for (const item of db.select({ id: miniAppTable.appId, name: miniAppTable.name }).from(miniAppTable).all()) {
-        names.set(`mini_app:${item.id}`, item.name)
-      }
-    }
     if (legacyTypes.has('agent')) {
       for (const item of db.select({ id: agentTable.id, name: agentTable.name }).from(agentTable).all()) {
         names.set(`agent:${item.id}`, item.name)
@@ -94,7 +100,7 @@ export class SidebarShortcutMigrationSeeder implements ISeeder {
     const migrated: unknown[] = []
 
     for (const value of row.value) {
-      if (!isRecord(value)) {
+      if (!isRecord(value) || isRemovedMiniAppShortcut(value)) {
         continue
       }
 

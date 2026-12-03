@@ -363,7 +363,7 @@ describe('applyMigrations over a populated database', () => {
         total_tokens: 120
       }
     ])
-    // `billingHook` writes exactly this value for every mini app call that reaches `finish`.
+    // 旧版小程序的用量记录使用 `mini-app` 来源。
     expect(() =>
       insert.run('bbbbbbbb-bbbb-7bbb-8bbb-bbbbbbbbbbbb', 'req-mini', 'mini-app', 'com.example.alpha', 'Alpha', 90, now)
     ).not.toThrow()

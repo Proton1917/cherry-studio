@@ -185,7 +185,7 @@ export const translateHistoryFileRefTable = sqliteTable(
 )
 
 /**
- * Single-file entity-image refs (provider logo, mini-app logo).
+ * Provider logo file references.
  *
  * These model a single-file slot and are the **single source of truth** for an
  * owner's uploaded logo — the owner row keeps only `logo_key` (preset / URL
@@ -195,8 +195,8 @@ export const translateHistoryFileRefTable = sqliteTable(
  * `getSingleFileRefId` (one indexed lookup on the unique `(sourceId)` index).
  * `sourceId` carries a **FK to the owner** (`onDelete: 'cascade'`) and
  * `fileEntryId` a FK to the file (`onDelete: 'cascade'`), matching the
- * collection ref tables (`chat_message`, `painting`): dropping a provider /
- * mini-app or its file drops the ref row, so orphan-counting stays exact.
+ * collection ref tables (`chat_message`, `painting`): dropping a provider
+ * or its file drops the ref row, so orphan-counting stays exact.
  * Because both FKs are enforced, a write must order its inserts
  * `file_entry → owner row → ref row` (the ref's `fileEntryId` FK needs the file,
  * its `sourceId` FK needs the owner): the live `set_logo` path always updates an
@@ -221,6 +221,7 @@ export const providerLogoFileRefTable = sqliteTable(
   (t) => [index('plfr_entry_id_idx').on(t.fileEntryId), uniqueIndex('plfr_source_id_idx').on(t.sourceId)]
 )
 
+// 历史小程序图标引用参与文件清理判定。
 export const miniAppLogoFileRefTable = sqliteTable(
   'mini_app_logo_file_ref',
   {
@@ -265,40 +266,7 @@ export const agentAvatarFileRefTable = sqliteTable(
   (t) => [index('agafr_entry_id_idx').on(t.fileEntryId), uniqueIndex('agafr_source_id_idx').on(t.sourceId)]
 )
 
-/** The roleless single-file slot source types. */
-export type SingleFileRefSourceType =
-  | typeof agentAvatarRef.sourceType
-  | typeof assistantAvatarRef.sourceType
-  | typeof providerLogoRef.sourceType
-  | typeof miniAppLogoRef.sourceType
-
-/**
- * Single-file slot tables by source type — the `sourceType → table` bridge for
- * callers that carry a source type they cannot resolve statically (the v1
- * migrator). Service write paths pass their own table directly instead, which
- * is what keeps a service from reaching another owner's slot.
- */
-export const singleFileRefTablesBySourceType = {
-  [agentAvatarRef.sourceType]: agentAvatarFileRefTable,
-  [assistantAvatarRef.sourceType]: assistantAvatarFileRefTable,
-  [providerLogoRef.sourceType]: providerLogoFileRefTable,
-  [miniAppLogoRef.sourceType]: miniAppLogoFileRefTable
-} as const satisfies Record<
-  SingleFileRefSourceType,
-  | typeof agentAvatarFileRefTable
-  | typeof assistantAvatarFileRefTable
-  | typeof providerLogoFileRefTable
-  | typeof miniAppLogoFileRefTable
->
-
-/**
- * Mini app sandbox files.
- *
- * `logicalName` lives here rather than on `file_entry.name` because it expresses
- * how THIS app names the file — a property of the relation, mirroring the `role`
- * columns on the other ref tables. `file_entry.name` is globally non-unique, but
- * `file.save('slot1')` twice must overwrite.
- */
+// 历史小程序保存的文件通过 logicalName 记录其在应用内的名称。
 export const miniAppFileRefTable = sqliteTable(
   'mini_app_file_ref',
   {
@@ -319,18 +287,17 @@ export const miniAppFileRefTable = sqliteTable(
   ]
 )
 
-/**
- * Every persistent source type has an association table. Intentionally has NO
- * runtime consumer — the `satisfies` below is a compile-time completeness
- * assertion: adding a source type without its table fails typecheck right here.
- */
+// 文件清理用此映射查找所有持久来源的文件引用。
 export const persistentFileRefTablesBySourceType = {
   [chatMessageSourceType]: chatMessageFileRefTable,
   [agentSessionMessageSourceType]: agentSessionMessageFileRefTable,
   [paintingSourceType]: paintingFileRefTable,
   [jobSourceType]: jobFileRefTable,
   [translateHistorySourceType]: translateHistoryFileRefTable,
-  ...singleFileRefTablesBySourceType,
+  [agentAvatarRef.sourceType]: agentAvatarFileRefTable,
+  [assistantAvatarRef.sourceType]: assistantAvatarFileRefTable,
+  [providerLogoRef.sourceType]: providerLogoFileRefTable,
+  [miniAppLogoRef.sourceType]: miniAppLogoFileRefTable,
   [miniAppFileRef.sourceType]: miniAppFileRefTable
 } as const satisfies Record<
   PersistentFileRefSourceType,
@@ -375,5 +342,4 @@ export type InsertTranslateHistoryFileRefRow = typeof translateHistoryFileRefTab
 export type ProviderLogoFileRefRow = typeof providerLogoFileRefTable.$inferSelect
 export type InsertProviderLogoFileRefRow = typeof providerLogoFileRefTable.$inferInsert
 export type MiniAppLogoFileRefRow = typeof miniAppLogoFileRefTable.$inferSelect
-export type InsertMiniAppLogoFileRefRow = typeof miniAppLogoFileRefTable.$inferInsert
 export type MiniAppFileRefRow = typeof miniAppFileRefTable.$inferSelect

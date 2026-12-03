@@ -171,7 +171,6 @@ describe('CacheCleanupService', () => {
         ),
         'feature.trace': tracePath,
         'app.logs': logsPath,
-        'feature.mini_app.logs': path.join(logsPath, 'mini-apps'),
         'v1.trace': rootPath('Home', 'trace'),
         'v1.cli.install': rootPath('Home', 'install'),
         'v1.database.file': path.join(userDataPath, 'cherrystudio.sqlite'),
@@ -258,23 +257,18 @@ describe('CacheCleanupService', () => {
     await expectExisting(...retained)
   })
 
-  it('cleans only cache data from existing legacy and mini-app partitions', async () => {
-    const known = [
-      { name: 'persist:default', root: rootPath('Session', 'Partitions', 'default') },
-      { name: 'persist:miniapp:com.example.app', root: rootPath('Session', 'Partitions', 'miniapp%3Acom.example.app') }
-    ]
-    for (const { root } of known) {
+  it('cleans the legacy default cache while preserving retired partition files', async () => {
+    const legacyDefault = rootPath('Session', 'Partitions', 'default')
+    const retired = rootPath('Session', 'Partitions', 'miniapp%3Acom.example.app')
+    for (const root of [legacyDefault, retired]) {
       await writeTestFile(path.join(root, 'Service Worker', 'CacheStorage', 'cache'), Buffer.alloc(10))
       await writeTestFile(path.join(root, 'Cookies'), 'keep')
       await writeTestFile(path.join(root, 'IndexedDB', 'data'), 'keep')
     }
-    const unexpected = rootPath('Session', 'Partitions', 'miniapp%3Acom%2Funsafe', 'Code Cache', 'resource')
-    await writeTestFile(unexpected, 'keep')
     const partitionLookup = vi.mocked(session.fromPartition)
     const lookup = partitionLookup.getMockImplementation()!
     partitionLookup.mockImplementation((name) => {
-      const partition = known.find((entry) => entry.name === name)
-      if (!partition) return lookup(name)
+      if (name !== 'persist:default') return lookup(name)
       return Object.assign({}, lookup(name), {
         getCacheSize: async () => 0,
         clearData: async (options) => {
@@ -283,20 +277,20 @@ describe('CacheCleanupService', () => {
         clearCodeCaches: async () => {},
         clearStorageData: async (options) => {
           expect(options?.storages).toEqual(['shadercache', 'cachestorage'])
-          await fs.rm(path.join(partition.root, 'Service Worker', 'CacheStorage'), { recursive: true })
+          await fs.rm(path.join(legacyDefault, 'Service Worker', 'CacheStorage'), { recursive: true })
         }
       } satisfies Partial<Session>)
     })
 
     try {
-      expect((await cacheCleanupService.inspect(['normal_cache'])).results[0]?.size.bytes).toBe(20)
+      expect((await cacheCleanupService.inspect(['normal_cache'])).results[0]?.size.bytes).toBe(10)
       expect((await cacheCleanupService.run(['normal_cache'])).results[0]?.status).toBe('cleared')
-      for (const { root } of known) {
-        await expectMissing(path.join(root, 'Service Worker', 'CacheStorage'))
+      await expectMissing(path.join(legacyDefault, 'Service Worker', 'CacheStorage'))
+      for (const root of [legacyDefault, retired]) {
         await expectExisting(path.join(root, 'Cookies'), path.join(root, 'IndexedDB', 'data'))
       }
-      await expectExisting(unexpected)
-      expect(partitionLookup.mock.calls.map(([name]) => name)).not.toContain('persist:miniapp:com/unsafe')
+      await expectExisting(path.join(retired, 'Service Worker', 'CacheStorage', 'cache'))
+      expect(partitionLookup).not.toHaveBeenCalledWith('persist:miniapp:com.example.app')
     } finally {
       partitionLookup.mockImplementation(lookup)
     }
@@ -322,38 +316,27 @@ describe('CacheCleanupService', () => {
     await expectExisting(cache)
   })
 
-  it('measures and clears independent mini-app site data without counting or clearing its cache', async () => {
-    const miniApp = 'persist:miniapp:com.example.app'
+  it('measures and clears provider website data while preserving retired partition storage', async () => {
     const root = rootPath('Session', 'Partitions', 'miniapp%3Acom.example.app')
     const storage = path.join(root, 'Local Storage', 'data.bin')
     const cache = path.join(root, 'Service Worker', 'CacheStorage', 'data.bin')
-    await writeTestFile(rootPath('Session', 'Partitions', 'webview', 'Local Storage', 'data.bin'), Buffer.alloc(17))
+    const providerStorage = rootPath('Session', 'Partitions', 'webview', 'Local Storage', 'data.bin')
+    await writeTestFile(providerStorage, Buffer.alloc(17))
     await writeTestFile(storage, Buffer.alloc(23))
     await writeTestFile(cache, Buffer.alloc(31))
-
-    const partitionLookup = vi.mocked(session.fromPartition)
-    const lookup = partitionLookup.getMockImplementation()!
-    partitionLookup.mockImplementation((name) => {
-      if (name !== miniApp) return lookup(name)
-      return Object.assign({}, lookup(name), {
-        clearData: async (options) => {
-          if (options?.dataTypes?.includes('localStorage')) await fs.rm(storage)
-          if (options?.dataTypes?.includes('cache')) await fs.rm(cache)
-        }
-      } satisfies Partial<Session>)
+    webviewSession.clearData.mockImplementationOnce(async (options) => {
+      if (options?.dataTypes?.includes('localStorage')) await fs.rm(providerStorage)
     })
-    try {
-      const result = await cacheCleanupService.inspect(['site_data'])
-      expect(result.results[0]).toEqual({
-        group: 'site_data',
-        size: { bytes: 40, accuracy: 'estimated', completeness: 'complete' }
-      })
-      expect((await cacheCleanupService.run(['site_data'])).results[0]?.status).toBe('cleared')
-      await expectMissing(storage)
-      await expectExisting(cache)
-    } finally {
-      partitionLookup.mockImplementation(lookup)
-    }
+
+    const result = await cacheCleanupService.inspect(['site_data'])
+    expect(result.results[0]).toEqual({
+      group: 'site_data',
+      size: { bytes: 17, accuracy: 'estimated', completeness: 'complete' }
+    })
+    expect((await cacheCleanupService.run(['site_data'])).results[0]?.status).toBe('cleared')
+    await expectMissing(providerStorage)
+    await expectExisting(storage, cache)
+    expect(session.fromPartition).not.toHaveBeenCalledWith('persist:miniapp:com.example.app')
   })
 
   it('clears both the active and legacy trace directories', async () => {
@@ -651,7 +634,6 @@ describe('CacheCleanupService', () => {
       path.join(logsPath, `app.${stamp(0)}.log`),
       path.join(logsPath, `app.${stamp(7)}.log`),
       path.join(logsPath, 'app.log'),
-      // Mini apps keep their newest activity days however old they are.
       path.join(logsPath, 'mini-apps', 'app-1', `activity.${stamp(40)}.log`)
     ]
     const expired = [
@@ -674,9 +656,9 @@ describe('CacheCleanupService', () => {
       rootPath('config.json'),
       rootPath('window-state.json'),
       rootPath('miniWindow-state.json'),
-      rootPath('quickAssistant-state.json'),
-      rootPath('Data', 'Files', 'custom-minapps.json')
+      rootPath('quickAssistant-state.json')
     ]
+    const legacyCustomSites = rootPath('Data', 'Files', 'custom-minapps.json')
     const legacyDirectories = [rootPath('migration_temp'), rootPath('Home', 'install')]
     const restoreDirectories = [
       rootPath('Data.restore'),
@@ -685,7 +667,7 @@ describe('CacheCleanupService', () => {
     ]
     const externalPath = rootPath('external-data')
 
-    for (const targetPath of legacyFiles) {
+    for (const targetPath of [...legacyFiles, legacyCustomSites]) {
       await writeTestFile(targetPath, 'not-json')
     }
     for (const targetPath of [...legacyDirectories, ...restoreDirectories]) {
@@ -702,7 +684,7 @@ describe('CacheCleanupService', () => {
     expect(inspection.results.every(({ size }) => size.bytes !== null && size.completeness === 'complete')).toBe(true)
     expect(cleanup.results.every(({ status }) => status === 'cleared')).toBe(true)
     await expectMissing(...legacyFiles, ...legacyDirectories, ...restoreDirectories)
-    await expectExisting(externalPath)
+    await expectExisting(externalPath, legacyCustomSites)
   })
 
   it('does not remove a legacy directory that contains the active userData directory', async () => {

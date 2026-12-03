@@ -4,7 +4,6 @@ import { app, crashReporter } from 'electron'
 
 import { loggerService } from '@logger'
 import { isDev } from '@main/core/platform'
-import { isSelfHardenedSession } from '@main/core/security/selfHardenedSessions'
 
 const logger = loggerService.withContext('CrashTelemetry')
 
@@ -81,13 +80,6 @@ function installProcessErrorHandlers(): void {
  */
 function hardenWebContents(): void {
   app.on('web-contents-created', (_, webContents) => {
-    // Owns every session's single `onHeadersReceived` slot EXCEPT the ones whose owner
-    // installs its own: Electron keeps ONE listener per session, so two registrations are
-    // not two policies, they are the later one. The second consumer this comment used to
-    // forbid has appeared (mini apps re-deliver their CSP on this slot), so the two are
-    // separated by session instead of by a coordinator — each is then the only writer on
-    // the sessions it owns. `Document-Policy` is for OUR renderers' crash reports anyway.
-    if (isSelfHardenedSession(webContents.session)) return
     webContents.session.webRequest.onHeadersReceived((details, callback) => {
       callback({
         responseHeaders: {

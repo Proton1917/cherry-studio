@@ -35,7 +35,6 @@ vi.mock('@main/core/paths/pathRegistry', async () => {
         // Cherry-owned directories (eligible for auto-ensure)
         'feature.files.data': resolvePath('/mock/userData/Data/Files'),
         'feature.notes.data': resolvePath('/mock/userData/Data/Notes'),
-        'feature.agents.system_workspaces': resolvePath('/mock/userData/Data/Agents/system'),
         'cherry.bin': resolvePath('/mock/home/.cherrystudio/bin'),
         // Cherry-owned files (auto-ensure dirname only)
         'feature.mcp.memory_file': resolvePath('/mock/home/.cherrystudio/config/memory.json'),
@@ -43,8 +42,9 @@ vi.mock('@main/core/paths/pathRegistry', async () => {
         // NO_ENSURE — exact key entries (build artifacts)
         'app.exe_file': resolvePath('/mock/install/CherryStudio'),
         'app.extra_resources': resolvePath('/mock/resources'),
+        'feature.backup.restore.session': resolvePath('/mock/userData/restore-session'),
         // NO_ENSURE — namespace prefixes
-        'external.openclaw.config': resolvePath('/mock/home/.openclaw'),
+        'external.obsidian.config_file': resolvePath('/mock/home/.config/obsidian/obsidian.json'),
         'sys.home': resolvePath('/mock/home')
       })
   }
@@ -158,13 +158,13 @@ describe('Application.getPath', () => {
       expect(fs.mkdirSync).not.toHaveBeenCalled()
     })
 
-    it('does not mkdir the system-workspace root while a DataApi service only resolves its path', () => {
-      expect(app.getPath('feature.agents.system_workspaces')).toBe(resolvePath('/mock/userData/Data/Agents/system'))
+    it('leaves creation of the restore session directory to backup restoration', () => {
+      expect(app.getPath('feature.backup.restore.session')).toBe(resolvePath('/mock/userData/restore-session'))
       expect(fs.mkdirSync).not.toHaveBeenCalled()
     })
 
     it('does not mkdir for keys under the external.* prefix', () => {
-      app.getPath('external.openclaw.config')
+      app.getPath('external.obsidian.config_file')
       expect(fs.mkdirSync).not.toHaveBeenCalled()
     })
 
