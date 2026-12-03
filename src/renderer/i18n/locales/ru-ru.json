@@ -293,7 +293,6 @@
   "chat.input.prefill.replace": "Заменить",
   "chat.input.prefill.replace_content": "Введённый вами текст будет заменён.",
   "chat.input.prefill.replace_title": "Заменить черновик?",
-  "chat.input.quota_notice.provider_quota": "Недостаточно квоты на аккаунте. Пополните баланс или смените провайдера либо оформите подписку Cherry AI, чтобы продолжить",
   "chat.input.quota_notice.sign_in_required": "Войдите в Cherry AI, чтобы использовать эту модель",
   "chat.input.quota_notice.switch_model": "Сменить модель",
   "chat.input.reference_panel.load_failed": "Не удалось загрузить указанный разговор",

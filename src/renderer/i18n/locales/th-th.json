@@ -291,7 +291,6 @@
   "chat.input.prefill.replace": "แทนที่",
   "chat.input.prefill.replace_content": "ข้อความที่คุณพิมพ์ไว้จะถูกแทนที่",
   "chat.input.prefill.replace_title": "แทนที่ข้อความร่างหรือไม่",
-  "chat.input.quota_notice.provider_quota": "โควตาบัญชีไม่เพียงพอ โปรดเติมเงินหรือเปลี่ยนผู้ให้บริการ หรือสมัครแพ็กเกจ Cherry AI เพื่อใช้งานต่อ",
   "chat.input.quota_notice.sign_in_required": "ลงชื่อเข้าใช้ Cherry AI เพื่อใช้โมเดลนี้",
   "chat.input.quota_notice.switch_model": "เปลี่ยนโมเดล",
   "chat.input.reference_panel.load_failed": "ไม่สามารถโหลดการสนทนาที่อ้างอิง",

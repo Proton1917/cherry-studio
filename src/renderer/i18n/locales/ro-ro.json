@@ -291,7 +291,6 @@
   "chat.input.prefill.replace": "Înlocuiește",
   "chat.input.prefill.replace_content": "Textul pe care l-ați introdus va fi înlocuit.",
   "chat.input.prefill.replace_title": "Înlocuiți ciorna?",
-  "chat.input.quota_notice.provider_quota": "Cota contului este insuficientă. Reîncarcă creditul sau schimbă furnizorul, ori abonează-te la Cherry AI pentru a continua",
   "chat.input.quota_notice.sign_in_required": "Conectează-te la Cherry AI pentru a folosi acest model",
   "chat.input.quota_notice.switch_model": "Schimbă modelul",
   "chat.input.reference_panel.load_failed": "Nu s-a putut încărca conversația referențiată",
