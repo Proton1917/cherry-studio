@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  antigravityGatewayModel,
-  normalizeAntigravityModelPath
-} from '@cherrystudio/agent-runtime-antigravity-acp/terminal'
 import { CHERRYAI_DEFAULT_MODEL_ID, CHERRYAI_PROVIDER_ID } from '@shared/data/presets/cherryai'
 import { formatGatewayModelId, gatewayClientOrigin } from '@shared/utils/apiGateway'
 
@@ -39,13 +35,6 @@ describe('formatGatewayModelId', () => {
     // constraint belongs to that producer — the colon address here round-trips fine.
     const id = formatGatewayModelId('team/models/west', 'gemini-2.5-pro')
     expect(parseByFirstColon(id)).toEqual({ providerId: 'team/models/west', modelId: 'gemini-2.5-pro' })
-  })
-
-  it('round-trips an apiModelId that itself contains the Antigravity separator', () => {
-    const id = formatGatewayModelId('provider-a', 'models/gemini-flash')
-    const native = antigravityGatewayModel(id)
-    expect(native).toBe('gemini-api://provider-a/models/models/gemini-flash')
-    expect(normalizeAntigravityModelPath(native.slice('gemini-api://'.length))).toBe(id)
   })
 })
 

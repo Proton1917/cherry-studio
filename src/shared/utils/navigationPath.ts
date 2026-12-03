@@ -70,7 +70,6 @@ const KNOWN_NAVIGATION_ROUTES = [
   '/settings/code-execution',
   '/settings/dependencies',
   '/settings/scheduled-tasks',
-  '/settings/skills',
   '/settings/usage',
   '/settings/profile',
   '/settings/mcp/servers',

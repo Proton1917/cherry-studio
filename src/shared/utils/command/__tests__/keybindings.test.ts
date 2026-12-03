@@ -137,14 +137,6 @@ describe('resolveCommandKeybinding', () => {
 
   it('filters by context and platform', () => {
     expect(resolveCommandKeybinding({ command: 'quick_assistant.toggle', context: {} })).toBeUndefined()
-
-    expect(
-      resolveCommandKeybinding({
-        command: 'selection.toggle',
-        context: { 'feature.selection.enabled': true },
-        platform: 'linux'
-      })?.binding
-    ).toEqual([])
   })
 })
 

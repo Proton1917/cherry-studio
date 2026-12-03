@@ -1,8 +1,6 @@
 import * as z from 'zod'
 
 import {
-  APPLE_ASR_MODEL_ID,
-  APPLE_TTS_MODEL_ID,
   QWEN3_TTS_MODEL_ID,
   KOKORO_TTS_MODEL_ID,
   FUNASR_MODEL_ID,
@@ -14,9 +12,7 @@ import {
   MAX_SPEECH_SPEED,
   MIN_SPEECH_SPEED,
   VOICE_SESSION_SOURCES,
-  VOICE_SESSION_TRIGGERS,
-  WINDOWS_ASR_MODEL_ID,
-  WINDOWS_TTS_MODEL_ID
+  VOICE_SESSION_TRIGGERS
 } from '@shared/ai/localVoice'
 import { SpeechInputKind, SpeechOutputKind, TranscriptionInputKind, TranscriptionOutputKind } from '@shared/ai/voice'
 import type { SpeechStreamEvent, TranscriptionStreamEvent } from '@shared/ai/voice'
@@ -62,10 +58,10 @@ const sourceEntityId = z
 const sessionAdmission = request.extend({ sourceEntityId: sourceEntityId.optional() })
 const abort = session.extend({ requestId: z.uuid() })
 const modelId = z.enum(LOCAL_VOICE_MODEL_IDS)
-const asrModelId = z.enum([APPLE_ASR_MODEL_ID, WINDOWS_ASR_MODEL_ID, FUNASR_MODEL_ID, QWEN3_ASR_MODEL_ID])
+const asrModelId = z.enum([FUNASR_MODEL_ID, QWEN3_ASR_MODEL_ID])
 const speechInput = sessionAdmission
   .extend({
-    modelId: z.enum([APPLE_TTS_MODEL_ID, WINDOWS_TTS_MODEL_ID, QWEN3_TTS_MODEL_ID, KOKORO_TTS_MODEL_ID]).optional(),
+    modelId: z.enum([QWEN3_TTS_MODEL_ID, KOKORO_TTS_MODEL_ID]).optional(),
     text: z.string().trim().min(1).max(10_000),
     preferStream: z.boolean().optional(),
     textStream: z.literal(true).optional(),
@@ -168,10 +164,9 @@ const voiceStatus = z.strictObject({
     .enum(Object.keys(voiceErrorCodes) as [keyof typeof voiceErrorCodes, ...Array<keyof typeof voiceErrorCodes>])
     .optional()
 })
-const speechModelId = z.enum([APPLE_TTS_MODEL_ID, WINDOWS_TTS_MODEL_ID, QWEN3_TTS_MODEL_ID, KOKORO_TTS_MODEL_ID])
+const speechModelId = z.enum([QWEN3_TTS_MODEL_ID, KOKORO_TTS_MODEL_ID])
 
 export const voiceRequestSchemas = {
-  'ai.voice.resources.open_settings': defineRoute({ input: z.void(), output: z.void() }),
   'ai.voice.transcription.resolve': defineRoute({
     input: z.strictObject({ modelId: asrModelId.optional(), language: transcriptionLanguage.optional() }),
     output: z.strictObject({

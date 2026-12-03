@@ -55,7 +55,6 @@ export interface PreferenceSchemas {
     // target-key-definitions/complex/complex
     'agent.session.sort': PreferenceTypes.ConversationListSort
     // target-key-definitions/complex/complex
-    'agent.skills.external_export.enabled': boolean
     // target-key-definitions/complex/complex
     'app.browser.agent_control.enabled': boolean
     // target-key-definitions/complex/complex
@@ -444,12 +443,6 @@ export interface PreferenceSchemas {
     'feature.binary.install_settings': PreferenceTypes.BinaryInstallSettings
     // target-key-definitions/complex/complex
     'feature.binary.tools': PreferenceTypes.CustomToolDefinition[]
-    // target-key-definitions/complex/complex
-    'feature.code_cli.agent_order': string[]
-    // target-key-definitions/complex/complex
-    'feature.code_cli.configs': PreferenceTypes.CodeCliConfigs
-    // target-key-definitions/complex/complex
-    'feature.code_cli.workspace': PreferenceTypes.CodeCliWorkspace
     // redux/preprocess/defaultProvider
     'feature.file_processing.default_document_to_markdown': PreferenceTypes.FileProcessorId | null
     // redux/ocr/imageProviderId
@@ -713,7 +706,6 @@ export interface PreferenceSchemas {
     // target-key-definitions/complex/complex
     'ui.launchpad.app_order': PreferenceTypes.SidebarFavorite[]
     // target-key-definitions/complex/complex
-    'ui.marketplace.skill_sources': PreferenceTypes.SkillSubscriptionSource[]
     // redux/settings/navbarPosition
     'ui.navbar.position': 'left' | 'top'
     // target-key-definitions/complex/complex
@@ -745,7 +737,6 @@ export const DefaultPreferences: PreferenceSchemas = {
     'agent.session.display_mode': 'agent',
     'agent.session.position': 'left',
     'agent.session.sort': { by: 'lastActivityAt', direction: 'desc' },
-    'agent.skills.external_export.enabled': false,
     'app.browser.agent_control.enabled': true,
     'app.browser.auto_open_panel': true,
     'app.browser.open_links_in_browser': true,
@@ -940,9 +931,6 @@ export const DefaultPreferences: PreferenceSchemas = {
     'feature.api_gateway.port': 23333,
     'feature.binary.install_settings': { githubMirror: '', githubToken: '', npmRegistry: '', pipIndexUrl: '', verifySignatures: true },
     'feature.binary.tools': [],
-    'feature.code_cli.agent_order': [],
-    'feature.code_cli.configs': {},
-    'feature.code_cli.workspace': {},
     'feature.file_processing.default_document_to_markdown': null,
     'feature.file_processing.default_image_to_text': null,
     'feature.file_processing.overrides': {},
@@ -1074,7 +1062,6 @@ export const DefaultPreferences: PreferenceSchemas = {
     'topic.tab.show': true,
     'ui.custom_css': '',
     'ui.launchpad.app_order': [],
-    'ui.marketplace.skill_sources': [],
     'ui.navbar.position': 'top',
     'ui.sidebar.favorites': [{ id: 'agents', type: 'app' }, { id: 'assistants', type: 'app' }, { id: 'translate', type: 'app' }, { id: 'paintings', type: 'app' }, { id: 'knowledge', type: 'app' }],
     'ui.sidebar_shortcut': [{ id: 'sidebar-shortcut:core.app:agents', target: { kind: 'resource', locator: { providerId: 'core.app', resourceId: 'agents' } }, type: 'shortcut' }, { id: 'sidebar-shortcut:core.app:assistants', target: { kind: 'resource', locator: { providerId: 'core.app', resourceId: 'assistants' } }, type: 'shortcut' }, { id: 'sidebar-shortcut:core.app:scheduled_tasks', target: { kind: 'resource', locator: { providerId: 'core.app', resourceId: 'scheduled_tasks' } }, type: 'shortcut' }, { id: 'sidebar-shortcut:core.app:translate', target: { kind: 'resource', locator: { providerId: 'core.app', resourceId: 'translate' } }, type: 'shortcut' }, { id: 'sidebar-shortcut:core.app:paintings', target: { kind: 'resource', locator: { providerId: 'core.app', resourceId: 'paintings' } }, type: 'shortcut' }, { id: 'sidebar-shortcut:core.app:knowledge', target: { kind: 'resource', locator: { providerId: 'core.app', resourceId: 'knowledge' } }, type: 'shortcut' }],

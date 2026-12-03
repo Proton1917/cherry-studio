@@ -5,9 +5,7 @@ import type { DeferredToolResultRef } from '@shared/ai/transport'
 import type { CherryUIMessage } from '@shared/data/types/message'
 import type { ErrorPartData } from '@shared/data/types/uiParts'
 
-export type ProjectionTarget =
-  | { kind: 'topic'; topicId: string }
-  | { kind: 'child'; sessionId: string; toolCallId: string }
+export type ProjectionTarget = { kind: 'topic'; topicId: string }
 
 export interface ChildProjectionState {
   kind: 'child'

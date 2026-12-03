@@ -1,5 +1,4 @@
 import type { RouteDef } from '../define'
-import { agentRequestSchemas } from './agent'
 import { type AiEventSchemas, aiRequestSchemas } from './ai'
 import { type ApiGatewayEventSchemas, apiGatewayRequestSchemas } from './apiGateway'
 import { type AppEventSchemas, appRequestSchemas } from './app'
@@ -7,22 +6,17 @@ import { assistantRequestSchemas } from './assistant'
 import { type BackupEventSchemas, backupRequestSchemas } from './backup'
 import { type BinaryEventSchemas, binaryRequestSchemas } from './binary'
 import { type BrowserEventSchemas, browserRequestSchemas } from './browser'
-import { type ChannelEventSchemas, channelRequestSchemas } from './channel'
+import { type ChannelEventSchemas } from './channel'
 import { type CherryCloudEventSchemas, cherryCloudRequestSchemas } from './cherryCloud'
 import { citationRequestSchemas } from './citation'
-import { codeCliRequestSchemas } from './codeCli'
 import { type ComputerUseEventSchemas, computerUseRequestSchemas } from './computerUse'
-import { conversationImportRequestSchemas } from './conversationImport'
-import { deepSeekHarnessRequestSchemas } from './deepSeekHarness'
 import { diagnosticsRequestSchemas } from './diagnostics'
 import { doctorRequestSchemas } from './doctor'
-import { doctorAgentRequestSchemas } from './doctorAgent'
 import { exportRequestSchemas } from './export'
 import { externalAppRequestSchemas } from './externalApp'
 import { type FileEventSchemas, fileRequestSchemas } from './file'
 import { type FileObservationEventSchemas, fileObservationRequestSchemas } from './fileObservation'
 import { fileProcessingRequestSchemas } from './fileProcessing'
-import { hermesDashboardRequestSchemas } from './hermesDashboard'
 import { knowledgeRequestSchemas } from './knowledge'
 import { localModelRequestSchemas } from './localModel'
 import { type McpEventSchemas, mcpRequestSchemas } from './mcp'
@@ -30,7 +24,6 @@ import { type MiniAppEventSchemas, miniAppRequestSchemas } from './miniApp'
 import { type NavigationEventSchemas, navigationRequestSchemas } from './navigation'
 import { type NotificationEventSchemas, notificationRequestSchemas } from './notification'
 import { oauthRequestSchemas } from './oauth'
-import { openclawRequestSchemas } from './openclaw'
 import { ovmsRequestSchemas } from './ovms'
 import { pdfjsRequestSchemas } from './pdfjs'
 import { printRequestSchemas } from './print'
@@ -41,8 +34,6 @@ import { type QuickAssistantEventSchemas, quickAssistantRequestSchemas } from '.
 import { sandboxRequestSchemas } from './sandbox'
 import { type ScreenshotEventSchemas, screenshotRequestSchemas } from './screenshot'
 import { screenshotChatRequestSchemas, type ScreenshotChatEventSchemas } from './screenshotChat'
-import { type SelectionEventSchemas, selectionRequestSchemas } from './selection'
-import { skillRequestSchemas } from './skill'
 import { type SystemEventSchemas, systemRequestSchemas } from './system'
 import { type TabEventSchemas, tabRequestSchemas } from './tab'
 import { toolResultRequestSchemas } from './toolResult'
@@ -62,26 +53,19 @@ import { type WindowEventSchemas, windowRequestSchemas } from './window'
  */
 export const ipcRequestSchemas = {
   ...aiRequestSchemas,
-  ...agentRequestSchemas,
   ...voiceRequestSchemas,
   ...apiGatewayRequestSchemas,
   ...appRequestSchemas,
   ...backupRequestSchemas,
   ...binaryRequestSchemas,
   ...browserRequestSchemas,
-  ...channelRequestSchemas,
   ...cherryCloudRequestSchemas,
   ...citationRequestSchemas,
-  ...codeCliRequestSchemas,
-  ...conversationImportRequestSchemas,
   ...computerUseRequestSchemas,
-  ...deepSeekHarnessRequestSchemas,
   ...diagnosticsRequestSchemas,
   ...doctorRequestSchemas,
-  ...doctorAgentRequestSchemas,
   ...exportRequestSchemas,
   ...externalAppRequestSchemas,
-  ...hermesDashboardRequestSchemas,
   ...fileRequestSchemas,
   ...fileObservationRequestSchemas,
   ...fileProcessingRequestSchemas,
@@ -92,7 +76,6 @@ export const ipcRequestSchemas = {
   ...navigationRequestSchemas,
   ...notificationRequestSchemas,
   ...oauthRequestSchemas,
-  ...openclawRequestSchemas,
   ...ovmsRequestSchemas,
   ...pdfjsRequestSchemas,
   ...printRequestSchemas,
@@ -104,8 +87,6 @@ export const ipcRequestSchemas = {
   ...sandboxRequestSchemas,
   ...screenshotRequestSchemas,
   ...screenshotChatRequestSchemas,
-  ...selectionRequestSchemas,
-  ...skillRequestSchemas,
   ...systemRequestSchemas,
   ...tabRequestSchemas,
   ...translateRequestSchemas,
@@ -143,7 +124,6 @@ export type IpcEventSchemas = AiEventSchemas &
   QuickAssistantEventSchemas &
   ScreenshotEventSchemas &
   ScreenshotChatEventSchemas &
-  SelectionEventSchemas &
   SystemEventSchemas &
   TabEventSchemas &
   TranslateEventSchemas &

@@ -17,13 +17,7 @@ export type EntitySearchTarget =
   | { type: 'knowledge-base'; target: { knowledgeBaseId: string } }
 
 export type EntitySearchType = EntitySearchTarget['type']
-export const entitySearchTypes = [
-  'assistant',
-  'agent',
-  'topic',
-  'session',
-  'knowledge-base'
-] as const satisfies readonly EntitySearchType[]
+export const entitySearchTypes = ['assistant', 'topic', 'knowledge-base'] as const satisfies readonly EntitySearchType[]
 export const EntitySearchTypeSchema = z.enum(entitySearchTypes)
 export const ENTITY_SEARCH_MAX_LIMIT_PER_TYPE = 200
 
@@ -66,7 +60,7 @@ export type EntitySearchSchemas = {
   }
 }
 
-export const contentSearchSourceTypes = ['topic-message', 'session-message'] as const satisfies readonly string[]
+export const contentSearchSourceTypes = ['topic-message'] as const
 export type ContentSearchSourceType = (typeof contentSearchSourceTypes)[number]
 export const ContentSearchSourceTypeSchema = z.enum(contentSearchSourceTypes)
 

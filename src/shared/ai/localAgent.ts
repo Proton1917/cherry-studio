@@ -8,44 +8,13 @@ import {
   type PermissionModeApplication,
   type PermissionModeChoice
 } from '@cherrystudio/agent-runtime/cli'
-import {
-  getLocalAgentPreset,
-  LOCAL_AGENT_PRESETS,
-  type LocalAgentProtocol,
-  type LocalCliAgentPreset
-} from '@shared/data/presets/localAgents'
 import { ModelSchema, UniqueModelIdSchema } from '@shared/data/types/model'
 
 export const LocalAgentBrowserControlModeSchema = z.enum(['inherit', 'readonly', 'disabled'])
 export type LocalAgentBrowserControlMode = z.infer<typeof LocalAgentBrowserControlModeSchema>
 
-export {
-  getLocalAgentPreset,
-  LOCAL_AGENT_PRESETS,
-  type LocalAgentPreset,
-  type LocalAgentProtocol,
-  type LocalCliAgentPreset
-} from '@shared/data/presets/localAgents'
-
-export function usesPresetAcpLaunch(config: Pick<LocalAgentConfiguration, 'presetId' | 'executableOverride' | 'args'>) {
-  const preset = getLocalAgentPreset(config.presetId)
-  return (
-    preset?.protocol === 'acp' &&
-    config.executableOverride === undefined &&
-    (config.args.length === 0 ||
-      (config.args.length === preset.args.length && config.args.every((arg, i) => arg === preset.args[i])))
-  )
-}
-
-export function getLocalAgentProtocol(presetId: string | undefined): LocalAgentProtocol {
-  if (presetId === undefined) return 'acp'
-  const preset = getLocalAgentPreset(presetId)
-  if (!preset) throw new Error('Invalid local agent preset')
-  return preset.protocol
-}
-
 export const LocalAgentConfigurationSchema = z.strictObject({
-  presetId: z.enum(LOCAL_AGENT_PRESETS.map(({ id }) => id)).optional(),
+  presetId: z.string().min(1).optional(),
   enabled: z.boolean().default(false),
   executableOverride: z.string().trim().min(1).optional(),
   args: z.array(z.string()).default([]),
@@ -114,24 +83,6 @@ export const LocalAgentLaunchSettingsSchema = LocalAgentConfigurationSchema.pick
   env: true
 })
 export type LocalAgentLaunchSettings = z.infer<typeof LocalAgentLaunchSettingsSchema>
-
-export const LOCAL_CLI_AGENT_PRESETS = LOCAL_AGENT_PRESETS.filter((preset) => preset.protocol !== 'cursor')
-
-export const localCliPresetById: ReadonlyMap<string, LocalCliAgentPreset> = new Map(
-  LOCAL_CLI_AGENT_PRESETS.map((preset) => [preset.id, preset])
-)
-
-const placeholderTitles = LOCAL_CLI_AGENT_PRESETS.flatMap(({ id, placeholderTitle }) =>
-  placeholderTitle ? [{ id, pattern: placeholderTitle }] : []
-)
-
-/** Resolve the owner only for a matching native title, including when it requires an archive lookup. */
-export function isLocalAgentPlaceholderTitle(
-  title: string | null | undefined,
-  presetId: () => string | undefined
-): boolean {
-  return !!title && placeholderTitles.some(({ id, pattern }) => pattern.test(title.trim()) && id === presetId())
-}
 
 export interface LocalAgentDetection {
   presetId: string
@@ -238,17 +189,6 @@ export function getAcpHostPermissionModeSelection(
   }
 }
 
-export function getAcpLaunchBypassArgs(config: Pick<LocalAgentConfiguration, 'presetId' | 'args'>) {
-  const preset = getLocalAgentPreset(config.presetId)
-  if (preset?.protocol !== 'acp') return
-  if (
-    config.args.length &&
-    (config.args.length !== preset.args.length || config.args.some((arg, i) => arg !== preset.args[i]))
-  )
-    return
-  return preset.permissionMode?.bypassArgs
-}
-
 export function getAcpLaunchPermission(
   base: LocalAgentSelection | undefined,
   enabled: boolean
@@ -276,14 +216,6 @@ export function getAcpLaunchPermission(
 
 export function isAcpHostPermissionMode(value: string): value is AcpHostPermissionMode {
   return acpHostPermissionChoices.some((choice) => choice.value === value)
-}
-
-export function getLocalAgentLaunchMode(
-  config: Pick<LocalAgentConfiguration, 'presetId' | 'env'>
-): LocalAgentSelection | undefined {
-  const preset = getLocalAgentPreset(config.presetId)
-  const catalog = preset?.modeForLaunch?.(config.env) ?? preset?.defaultMode
-  return catalog && { ...catalog, options: [...catalog.options] }
 }
 
 export function getLocalPermissionChoice(mode: LocalAgentSelection | undefined, permission: AgentPermissionMode) {

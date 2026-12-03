@@ -299,13 +299,6 @@ export const PRESETS_MINI_APPS: MiniAppPreset[] = [
     supportedRegions: ['CN', 'Global']
   },
   {
-    id: 'github-copilot',
-    name: 'GitHub Copilot',
-    logo: 'githubcopilot',
-    url: 'https://github.com/copilot',
-    supportedRegions: ['Global']
-  },
-  {
     id: 'genspark',
     name: 'Genspark',
     logo: 'genspark',

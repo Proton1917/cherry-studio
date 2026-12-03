@@ -83,7 +83,6 @@ export const DOCTOR_CHECK_IDS = [
   'install-native-modules',
   'install-provider-registry-readable',
   'permission-screen-capture',
-  'permission-accessibility',
   'storage-userdata-location',
   'storage-disk-space',
   'storage-diagnostic-data-size',
@@ -107,7 +106,6 @@ export const DOCTOR_CHECK_IDS = [
   'mcp-servers-connected',
   'mcp-launch-commands',
   'runtime-managed-tools',
-  'runtime-claude-login',
   'logs-recent-findings'
 ] as const
 export type DoctorCheckId = (typeof DOCTOR_CHECK_IDS)[number]
@@ -171,14 +169,6 @@ export const DOCTOR_CHECK_CATALOG = {
     scope: 'global',
     fixes: [{ id: 'request', reversible: true, relaunch: false }],
     details: ['denied', 'restricted'],
-    requires: []
-  },
-  'permission-accessibility': {
-    domain: 'permission',
-    tier: 'quick',
-    scope: 'global',
-    fixes: [{ id: 'request', reversible: true, relaunch: false }],
-    details: ['denied'],
     requires: []
   },
   'storage-userdata-location': {
@@ -364,14 +354,6 @@ export const DOCTOR_CHECK_CATALOG = {
     details: ['failed'],
     requires: []
   },
-  'runtime-claude-login': {
-    domain: 'runtime',
-    tier: 'quick',
-    scope: 'global',
-    fixes: [],
-    details: ['not_logged_in'],
-    requires: []
-  },
   'logs-recent-findings': {
     domain: 'logs',
     tier: 'quick',
@@ -415,7 +397,6 @@ export type DoctorNavigateTarget =
   | '/settings/general'
   | '/settings/mcp'
   | '/settings/provider'
-  | '/settings/provider?id=claude-code'
 
 export type DoctorAction<Id extends DoctorCheckId = DoctorCheckId> =
   | DoctorFixAction<Id>
