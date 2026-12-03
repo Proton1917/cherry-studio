@@ -291,7 +291,6 @@
   "chat.input.prefill.replace": "Sostituisci",
   "chat.input.prefill.replace_content": "Il testo che hai digitato verrà sostituito.",
   "chat.input.prefill.replace_title": "Sostituire la bozza?",
-  "chat.input.quota_notice.provider_quota": "Quota dell'account insufficiente. Ricarica il credito o cambia provider, oppure abbonati a Cherry AI per continuare",
   "chat.input.quota_notice.sign_in_required": "Accedi a Cherry AI per usare questo modello",
   "chat.input.quota_notice.switch_model": "Cambia modello",
   "chat.input.reference_panel.load_failed": "Impossibile caricare la conversazione citata",

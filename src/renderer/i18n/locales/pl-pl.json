@@ -293,7 +293,6 @@
   "chat.input.prefill.replace": "Zastąp",
   "chat.input.prefill.replace_content": "Wpisany tekst zostanie zastąpiony.",
   "chat.input.prefill.replace_title": "Zastąpić wersję roboczą?",
-  "chat.input.quota_notice.provider_quota": "Niewystarczający limit konta. Doładuj saldo lub zmień dostawcę albo zasubskrybuj Cherry AI, aby kontynuować",
   "chat.input.quota_notice.sign_in_required": "Zaloguj się do Cherry AI, aby korzystać z tego modelu",
   "chat.input.quota_notice.switch_model": "Zmień model",
   "chat.input.reference_panel.load_failed": "Nie udało się załadować wskazanego czatu",

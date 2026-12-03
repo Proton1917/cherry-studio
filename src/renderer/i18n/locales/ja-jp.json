@@ -291,7 +291,6 @@
   "chat.input.prefill.replace": "置き換える",
   "chat.input.prefill.replace_content": "入力中のテキストは置き換えられます。",
   "chat.input.prefill.replace_title": "下書きを置き換えますか？",
-  "chat.input.quota_notice.provider_quota": "アカウントの利用枠が不足しています。チャージするかプロバイダーを切り替えるか、CherryAI のプランに登録してご利用ください",
   "chat.input.quota_notice.sign_in_required": "このモデルを使うには CherryAI にサインインしてください",
   "chat.input.quota_notice.switch_model": "モデルを切り替え",
   "chat.input.reference_panel.load_failed": "参照された会話の読み込みに失敗しました",

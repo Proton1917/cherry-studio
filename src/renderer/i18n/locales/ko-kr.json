@@ -291,7 +291,6 @@
   "chat.input.prefill.replace": "바꾸기",
   "chat.input.prefill.replace_content": "입력한 내용이 바뀝니다.",
   "chat.input.prefill.replace_title": "작성 중인 내용을 바꿀까요?",
-  "chat.input.quota_notice.provider_quota": "계정 한도가 부족합니다. 충전하거나 서비스 제공자를 변경하거나, Cherry AI를 구독해 계속 이용하세요",
   "chat.input.quota_notice.sign_in_required": "Cherry AI 요금제 모델을 사용하려면 로그인하세요",
   "chat.input.quota_notice.switch_model": "모델 전환",
   "chat.input.reference_panel.load_failed": "참조한 대화를 불러오지 못했습니다",
