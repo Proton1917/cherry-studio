@@ -212,9 +212,7 @@ const WebviewSearch: FC<WebviewSearchProps> = ({
 
   useEffect(() => {
     const handleKeydown = (event: KeyboardEvent) => {
-      // A key replayed from a MiniApp guest carries its `<webview>` as target, which
-      // names the pane it belongs to. Host keys have no such owner and fall through
-      // to the ownership rules below.
+      // WebView 转发的按键以对应的元素为目标，用于识别所属窗格。
       const guestTarget = event.target instanceof Element && event.target.tagName === 'WEBVIEW' ? event.target : null
       if (guestTarget && guestTarget !== webviewRef.current) return
 

@@ -2,7 +2,7 @@ import dayjs from 'dayjs'
 
 import { cacheService } from '@data/CacheService'
 import type { Topic } from '@renderer/types/topic'
-import { parseAppRouteUrl } from '@renderer/utils/appRouteUrl'
+import { isRetiredAppRoute, parseAppRouteUrl } from '@renderer/utils/appRouteUrl'
 import type { AgentSessionEntity } from '@shared/data/api/schemas/agentSessions'
 import type {
   EntitySearchItem,
@@ -99,16 +99,6 @@ const FILTER_TYPES: Record<GlobalSearchFilter, Array<'topic' | 'assistant' | 'kn
 
 const INTERNAL_ROUTE_PREFIXES = ['/app/', '/settings']
 const COARSE_ENTITY_ROUTE_PATHS = new Set(['/app/chat', '/app/agents'])
-const LEGACY_ROUTE_PATHS = new Set([
-  '/app/library',
-  '/app/launchpad',
-  '/app/agents',
-  '/app/marketplace',
-  '/app/translate',
-  '/app/code',
-  '/app/scheduled-tasks',
-  '/settings/local-agents'
-])
 
 export function getGlobalSearchTypes(filter: GlobalSearchFilter) {
   return FILTER_TYPES[filter]
@@ -154,13 +144,13 @@ function getRoutePathname(url: string) {
 }
 
 function isLegacyRouteRecentEntry(entry: GlobalSearchRecentEntry) {
-  return entry.kind === 'session' || (entry.kind === 'route' && LEGACY_ROUTE_PATHS.has(getRoutePathname(entry.url)))
+  return entry.kind === 'session' || (entry.kind === 'route' && isRetiredAppRoute(getRoutePathname(entry.url)))
 }
 
 export function sanitizeGlobalSearchRecentEntries(
   entries: readonly GlobalSearchRecentEntry[]
 ): GlobalSearchRecentEntry[] {
-  const next = entries.filter((entry) => entry.kind !== 'session' && !isLegacyRouteRecentEntry(entry))
+  const next = entries.filter((entry) => !isLegacyRouteRecentEntry(entry))
   return next.length === entries.length ? (entries as GlobalSearchRecentEntry[]) : next
 }
 
@@ -222,7 +212,7 @@ export function createRecentRouteEntryFromTab(
 
   const pathname = parseAppRouteUrl(tab.url)?.pathname
   if (pathname === undefined) return null
-  if (LEGACY_ROUTE_PATHS.has(pathname)) return null
+  if (isRetiredAppRoute(pathname)) return null
   if (COARSE_ENTITY_ROUTE_PATHS.has(pathname)) return null
 
   if (!INTERNAL_ROUTE_PREFIXES.some((prefix) => pathname === prefix.slice(0, -1) || pathname.startsWith(prefix))) {

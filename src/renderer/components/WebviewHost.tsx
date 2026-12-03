@@ -24,8 +24,6 @@ interface Props {
   partition: string
   reloadKey?: number | string
   allowPopups?: boolean
-  /** Omit to preserve a runtime-owned popup policy, such as a local MiniApp sandbox. */
-  openLinksExternal?: boolean
   userAgent?: string
   className?: string
   style?: CSSProperties
@@ -56,7 +54,6 @@ export function WebviewHost({
   partition,
   reloadKey,
   allowPopups = false,
-  openLinksExternal,
   userAgent,
   className,
   style,
@@ -113,16 +110,11 @@ export function WebviewHost({
         void ipcApi
           .request('webview.set_spell_check_enabled', { webviewId, isEnable: enableSpellCheck })
           .catch((error) => logger.debug('Failed to update WebView spell check', { id, error }))
-        if (openLinksExternal !== undefined) {
-          void ipcApi
-            .request('webview.set_open_link_external', { webviewId, isExternal: openLinksExternal })
-            .catch((error) => logger.debug('Failed to update WebView link handling', { id, error }))
-        }
       } catch (error) {
         logger.debug('WebView is not ready for guest preferences', { id, error })
       }
     },
-    [enableSpellCheck, id, openLinksExternal]
+    [enableSpellCheck, id]
   )
 
   const handleDomReady = useEffectEvent((guest: WebviewTag) => {

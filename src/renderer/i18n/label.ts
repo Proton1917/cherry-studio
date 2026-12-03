@@ -166,26 +166,6 @@ export const getRestoreProgressLabelKey = (key: string): string => {
   return getLabelKey(restoreProgressKeyMap, key)
 }
 
-const titleKeyMap = {
-  // TODO: update i18n key
-  apps: 'title.apps',
-  code: 'title.code',
-  files: 'title.files',
-  home: 'title.home',
-  knowledge: 'title.knowledge',
-  launchpad: 'title.launchpad',
-  'mcp-servers': 'title.mcp-servers',
-  notes: 'title.notes',
-  paintings: 'title.paintings',
-  settings: 'title.settings',
-  translate: 'title.translate',
-  agents: 'agent.sidebar_title'
-} as const
-
-export const getTitleLabelKey = (key: string): string => {
-  return getLabelKey(titleKeyMap, key)
-}
-
 const themeModeKeyMap = {
   dark: 'settings.theme.dark',
   light: 'settings.theme.light',
@@ -194,45 +174,6 @@ const themeModeKeyMap = {
 
 export const getThemeModeLabelKey = (key: string): string => {
   return getLabelKey(themeModeKeyMap, key)
-}
-
-const sidebarIconKeyMap = {
-  scheduled_tasks: 'settings.scheduledTasks.title',
-  assistants: 'title.chat',
-  agents: 'title.work',
-  paintings: 'title.paintings',
-  marketplace: 'title.marketplace',
-  translate: 'translate.title',
-  mini_app: 'miniApp.title',
-  knowledge: 'knowledge.title',
-  files: 'files.title',
-  code_tools: 'code.title',
-  notes: 'notes.title',
-  api_gateway: 'code.api_gateway.title'
-} as const
-
-export const getSidebarIconLabelKey = (key: string): string => {
-  return getLabelKey(sidebarIconKeyMap, key)
-}
-
-// Transitional: feat renamed this to `getSidebarIconLabelKey` (above) and deleted
-// the old one, but main's `components/app/Sidebar` still calls it. Kept until the
-// chat carve brings feat's Sidebar; remove together with that.
-const sidebarFavoriteKeyMap = {
-  scheduled_tasks: 'settings.scheduledTasks.title',
-  assistants: 'assistants.title',
-  agents: 'title.work',
-  store: 'assistants.presets.title',
-  paintings: 'title.paintings',
-  translate: 'translate.title',
-  mini_app: 'miniApp.title',
-  knowledge: 'knowledge.title',
-  files: 'files.title',
-  code_tools: 'code.title',
-  notes: 'notes.title'
-} as const
-export const getSidebarFavoriteLabelKey = (key: string): string => {
-  return getLabelKey(sidebarFavoriteKeyMap, key)
 }
 
 const selectionDescriptionKeyMap = {
@@ -292,15 +233,6 @@ const mcpTypeKeyMap = {
 
 export const getMcpTypeLabelKey = (key: string): string => {
   return getLabelKey(mcpTypeKeyMap, key)
-}
-
-const miniAppsStatusKeyMap = {
-  visible: 'settings.miniApps.visible',
-  disabled: 'settings.miniApps.disabled'
-} as const
-
-export const getMiniAppsStatusLabelKey = (key: string): string => {
-  return getLabelKey(miniAppsStatusKeyMap, key)
 }
 
 const httpMessageKeyMap = {

@@ -47,7 +47,7 @@ vi.mock('@renderer/routeTree.gen', async () => {
     )
   }
   const root = createRootRoute()
-  const routes = ['/a', '/b', '/app/chat', '/app/agents', '/app/mini-app/$appId'].map((path) =>
+  const routes = ['/a', '/b', '/app/chat', '/app/agents', '/app/translate'].map((path) =>
     createRoute({
       getParentRoute: () => root,
       path,
@@ -364,9 +364,7 @@ describe('TabRouter', () => {
   })
 
   it('quietly covers the outgoing page while an external retarget is unresolved', async () => {
-    const { rerender } = render(
-      <TabRouter tab={tab('route-tab', '/app/mini-app/claude')} isActive onUrlChange={() => {}} />
-    )
+    const { rerender } = render(<TabRouter tab={tab('route-tab', '/app/translate')} isActive onUrlChange={() => {}} />)
 
     await screen.findByTestId('router-provider')
     let resolve!: () => void

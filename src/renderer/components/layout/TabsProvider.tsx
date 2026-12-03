@@ -17,7 +17,7 @@ import {
 } from '@renderer/hooks/tab'
 import { ipcApi, useIpcOn } from '@renderer/ipc'
 import { TabLruManager } from '@renderer/services/TabLruManager'
-import { parseAppRouteUrl } from '@renderer/utils/appRouteUrl'
+import { isRetiredAppRoute, parseAppRouteUrl } from '@renderer/utils/appRouteUrl'
 import { getDefaultRouteTitle, isPageTitledRoute, isTopLevelRoute } from '@renderer/utils/routeTitle'
 import type { Tab, TabSavedState } from '@shared/data/cache/cacheValueTypes'
 
@@ -45,63 +45,18 @@ function hibernateTab(tab: Tab, hibernatedIds: ReadonlySet<string>): Tab {
   return { ...tab, isDormant: true, savedState }
 }
 
-// Route no longer served — its orphaned pinned tabs are dropped on restore.
-const LEGACY_LIBRARY_ROUTE_PATH = '/app/library'
-// OpenClaw was folded into the Code page (its sidebar entry + `/app/openclaw` route were removed),
-// so an already-persisted OpenClaw pin is redirected here rather than restoring to a dead route.
-const LEGACY_OPENCLAW_ROUTE_PATH = '/app/openclaw'
+function isRetiredTab(tab: Tab): boolean {
+  return tab.type !== 'route' || isRetiredAppRoute(routePathOfTab(tab) ?? '')
+}
 
 function routePathOfTab(tab: Tab): string | null {
-  if (tab.type !== 'route') return null
   return parseAppRouteUrl(tab.url)?.pathname ?? null
 }
 
-function isRetiredTab(tab: Tab): boolean {
-  const path = routePathOfTab(tab)
-  return (
-    path !== null &&
-    [
-      '/app/launchpad',
-      '/app/agents',
-      '/app/scheduled-tasks',
-      '/app/marketplace',
-      '/app/translate',
-      '/app/code',
-      '/settings/local-agents'
-    ].includes(path)
-  )
-}
-
-function isTransientMiniAppTab(tab: Tab): boolean {
-  return tab.metadata?.transientMiniApp === true
-}
-
-/**
- * Reconcile persisted pinned tabs against routes that have since been removed or relocated: drop
- * `/app/library` pins outright, and redirect `/app/openclaw` pins to `/app/code` (deduping so the
- * redirect never produces a second Code pin). `changed` is true when anything was dropped or
- * rewritten, signalling the caller to write the reconciled list back to the persistent cache.
- */
+/** 清除已移除页面的固定标签，并通知调用方写回缓存。 */
 export function migratePinnedTabs(pinnedTabs: Tab[]): { tabs: Tab[]; changed: boolean } {
-  const tabs: Tab[] = []
-  let changed = false
-  for (const tab of pinnedTabs) {
-    if (isTransientMiniAppTab(tab) || isRetiredTab(tab)) {
-      changed = true
-      continue
-    }
-    const path = routePathOfTab(tab)
-    if (path === LEGACY_LIBRARY_ROUTE_PATH) {
-      changed = true
-      continue
-    }
-    if (path === LEGACY_OPENCLAW_ROUTE_PATH) {
-      changed = true
-      continue
-    }
-    tabs.push(tab)
-  }
-  return { tabs, changed }
+  const tabs = pinnedTabs.filter((tab) => !isRetiredTab(tab))
+  return { tabs, changed: tabs.length !== pinnedTabs.length }
 }
 
 export type PinnedRepairResult = { tabs: Tab[]; changed: boolean }
@@ -114,7 +69,7 @@ export function repairPinnedTabs(raw: unknown, normalTabs: readonly Tab[]): Pinn
   for (const entry of raw) {
     if (!isPlainObject(entry)) continue
     if (typeof entry.id !== 'string' || !entry.id.trim()) continue
-    if (entry.type !== 'route' && entry.type !== 'webview') continue
+    if (entry.type !== 'route') continue
     if (typeof entry.url !== 'string' || !entry.url.trim()) continue
     try {
       new URL(entry.url, 'https://cherryai.com')
@@ -148,29 +103,17 @@ export function repairPinnedTabs(raw: unknown, normalTabs: readonly Tab[]): Pinn
 }
 
 function withLocalizedRouteTitle(tab: Tab): Tab {
-  if (tab.type !== 'route') return tab
   // Chat / agent tabs are page-titled — never auto-localize, or the route title clobbers them.
   if (isPageTitledRoute(tab.url)) {
     return tab.title ? tab : { ...tab, title: getDefaultRouteTitle(tab.url) }
   }
-  // Only auto-localize titles for top-level and settings routes. Parameterized
-  // routes (e.g. /app/mini-app/<id>) preserve the title supplied at openTab
-  // time so callers can pass per-entity names like a mini-app's display name.
-  //
-  // The `home` tab follows the SAME rule — it must not be special-cased into an
-  // unconditional route-default title. When the home tab is reused for a
-  // per-entity route (e.g. opening a mini-app from the sidebar), forcing the
-  // route default here clobbers the caller-supplied title every render and
-  // fights MiniAppPage's title-sync effect, spinning into an infinite
-  // `updateTab` loop ("Maximum update depth exceeded"). On top-level / settings
-  // routes the branch below still relocalizes the home tab, so language changes
-  // are unaffected.
+  // 顶级页面与设置页使用翻译标题，其他页面沿用调用方指定的标题。
   if (!isTopLevelRoute(tab.url) && !isSettingsRouteTab(tab)) return tab
   return { ...tab, title: getDefaultRouteTitle(tab.url) }
 }
 
 function isSettingsRouteTab(tab: Tab): boolean {
-  return tab.type === 'route' && tab.url.startsWith('/settings')
+  return tab.url.startsWith('/settings')
 }
 
 type InitialSession = { normalTabs: Tab[]; pinnedTabs: Tab[]; activeTabId: string }
@@ -191,11 +134,10 @@ function computeInitialSession(params: {
   includePinnedTabs: boolean
   initialDefaultTab: Tab | null
   pinnedTabs: Tab[]
-  persistedNormalTabs: Tab[]
+  restorableNormalTabs: Tab[]
   persistedActiveTabId: string
 }): InitialSession {
-  const { includePinnedTabs, initialDefaultTab, pinnedTabs, persistedNormalTabs, persistedActiveTabId } = params
-  const restorableNormalTabs = persistedNormalTabs.filter((tab) => !isTransientMiniAppTab(tab) && !isRetiredTab(tab))
+  const { includePinnedTabs, initialDefaultTab, pinnedTabs, restorableNormalTabs, persistedActiveTabId } = params
 
   const freshSession: InitialSession = {
     normalTabs:
@@ -281,12 +223,10 @@ export function TabsProvider({
   // have to be reworked (e.g. re-seed when the hydrated value arrives) before that change lands.
   const initialSessionRef = useRef<InitialSession | null>(null)
   if (!initialSessionRef.current) {
-    const restorableNormals = (persistedNormalTabs ?? []).filter(
-      (tab) => !isTransientMiniAppTab(tab) && !isRetiredTab(tab)
-    )
+    const restorableNormalTabs = (persistedNormalTabs ?? []).filter((tab) => !isRetiredTab(tab))
     const initialPins =
       includePinnedTabs && !pinnedTabFeedbackService.episode.closed
-        ? repairPinnedTabs(pinnedTabs, restorableNormals).tabs
+        ? repairPinnedTabs(pinnedTabs, restorableNormalTabs).tabs
         : []
     initialSessionRef.current = computeInitialSession({
       includePinnedTabs,
@@ -294,7 +234,7 @@ export function TabsProvider({
       // Check the active-pinned tab against the migrated set that actually renders, not the raw
       // persisted pins — a pin dropped/redirected by migratePinnedTabs must not resolve as active.
       pinnedTabs: initialPins,
-      persistedNormalTabs: persistedNormalTabs ?? [],
+      restorableNormalTabs,
       persistedActiveTabId: persistedActiveTabId ?? ''
     })
   }
@@ -358,7 +298,7 @@ export function TabsProvider({
   // coalesces redundant writes.
   useEffect(() => {
     if (!includePinnedTabs) return
-    setPersistedNormalTabs(normalTabs.filter((tab) => !isTransientMiniAppTab(tab) && !isRetiredTab(tab)))
+    setPersistedNormalTabs(normalTabs.filter((tab) => !isRetiredTab(tab)))
   }, [includePinnedTabs, normalTabs, setPersistedNormalTabs])
 
   useEffect(() => {
@@ -584,9 +524,9 @@ export function TabsProvider({
    */
   const openTab = useCallback(
     (url: string, options: OpenTabOptions = {}) => {
-      const { forceNew = false, title, type = 'route', id, icon, metadata, isPinned, position } = options
+      const { forceNew = false, title, id, icon, metadata, isPinned, position } = options
 
-      if (includePinnedTabs && type === 'route' && parseAppRouteUrl(url)?.pathname === '/app/chat') {
+      if (includePinnedTabs && parseAppRouteUrl(url)?.pathname === '/app/chat') {
         const current = projectedTabsRef.current
         const active = current.find((tab) => tab.id === activeTabIdRef.current)
         const chat =
@@ -601,7 +541,7 @@ export function TabsProvider({
       }
 
       if (!forceNew) {
-        const existingTab = projectedTabsRef.current.find((t) => t.type === type && t.url === url)
+        const existingTab = projectedTabsRef.current.find((t) => t.url === url)
         if (existingTab) {
           addTab(existingTab)
           return existingTab.id
@@ -610,7 +550,7 @@ export function TabsProvider({
 
       const newTab: Tab = {
         id: id || uuid(),
-        type,
+        type: 'route',
         url,
         title: title || getDefaultRouteTitle(url),
         icon,
@@ -633,7 +573,7 @@ export function TabsProvider({
   const pinTab = useCallback(
     (id: string) => {
       const tab = projectedTabsRef.current.find((t) => t.id === id)
-      if (!tab || tab.isPinned || isTransientMiniAppTab(tab)) return
+      if (!tab || tab.isPinned) return
 
       if (!includePinnedTabs) {
         updateTab(id, { isPinned: true })

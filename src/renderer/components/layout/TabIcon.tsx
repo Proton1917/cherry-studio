@@ -2,27 +2,17 @@ import { Globe } from 'lucide-react'
 import { type FC, useState } from 'react'
 
 import { Avatar, AvatarFallback, AvatarImage, EmojiIcon } from '@cherrystudio/ui'
-import { getMiniAppsLogoRef, useMiniAppLogo } from '@renderer/components/icons/miniAppsLogo'
-import { MINI_APP_ROUTE_PREFIX } from '@renderer/utils/miniAppKeepAlive'
 import { cn } from '@renderer/utils/style'
 import { TAB_ICON_EMOJI_PREFIX } from '@renderer/utils/tabIcons'
 
 import type { Tab } from '../../hooks/tab'
 import { getTabIcon } from './tabIcons'
 
-/**
- * Renders a tab's icon: a per-entity emoji, a CLI avatar, a mini-app logo,
- * an image url, or — when no icon is set — the route's default glyph.
- * 独立窗口的标题图标。
- */
+/** 独立窗口的标题图标。 */
 export const TabIcon: FC<{ tab: Tab; size: number; className?: string }> = ({ tab, size, className }) => {
-  // Branching is decided synchronously from the ref; only the icon component
-  // itself loads async (a size-stable placeholder covers that brief window).
-  const Logo = useMiniAppLogo(tab.icon)
   const [failedIcon, setFailedIcon] = useState<string>()
   // A broken uploaded avatar falls back to the saved emoji, like the chat header.
   const icon = tab.icon && tab.icon === failedIcon ? tab.iconFallback : tab.icon
-  const isMiniApp = tab.url.startsWith(MINI_APP_ROUTE_PREFIX)
   if (tab.url === '/app/browser' || tab.url.startsWith('/app/browser?')) {
     return (
       <Avatar className={cn('rounded-[3px]', className)} style={{ width: size, height: size }}>
@@ -37,24 +27,6 @@ export const TabIcon: FC<{ tab: Tab; size: number; className?: string }> = ({ ta
     // Per-entity emoji (chat assistant / agent avatar), stored as `emoji:<glyph>`.
     if (icon.startsWith(TAB_ICON_EMOJI_PREFIX)) {
       return <EmojiIcon emoji={icon.slice(TAB_ICON_EMOJI_PREFIX.length)} size={size} className={className} />
-    }
-    if (getMiniAppsLogoRef(icon)) {
-      return Logo ? (
-        <Logo.Avatar size={size} shape={isMiniApp ? 'circle' : 'rounded'} className={cn('select-none', className)} />
-      ) : (
-        <span className={cn('inline-block shrink-0', className)} style={{ width: size, height: size }} />
-      )
-    }
-    if (isMiniApp) {
-      return (
-        <img
-          src={icon}
-          alt=""
-          draggable={false}
-          className={cn('shrink-0 select-none rounded-full object-cover', className)}
-          style={{ width: size, height: size }}
-        />
-      )
     }
     return (
       <img

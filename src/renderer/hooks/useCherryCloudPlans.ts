@@ -1,7 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import useSWR from 'swr'
 
-import { usePersistCache } from '@data/hooks/useCache'
 import { useAppEdition } from '@renderer/hooks/useAppEdition'
 import { useCherryAccountSession } from '@renderer/hooks/useCherryAccountSession'
 import { useCherryCloudReceipt } from '@renderer/hooks/useCherryCloudReceipt'
@@ -41,14 +40,6 @@ export function useCherryCloudPlans(enabled = true) {
     mutate
   }
   return { session, plansQuery, activePaid, upcomingPaid, isPlansReady, plansFreshness }
-}
-
-/** China-edition Subscribe dot, quiet while current-account plans are unknown. */
-export function useCherryCloudSubscribeReminder(): boolean {
-  const [subscribePromptSeen] = usePersistCache('ui.cherry_cloud.subscribe_prompt_seen')
-  const remindToSubscribe = useAppEdition() === 'cn' && !subscribePromptSeen
-  const { session, isPlansReady, activePaid, upcomingPaid } = useCherryCloudPlans(remindToSubscribe)
-  return remindToSubscribe && (session.status?.phase === 'signed-out' || (isPlansReady && !activePaid && !upcomingPaid))
 }
 
 /** China-edition Subscribe offer for a user without a paid plan, quiet while current-account plans are unknown. */

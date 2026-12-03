@@ -409,31 +409,6 @@ function PinnedOverflowSeeder() {
   )
 }
 
-function TransientMiniAppPinner() {
-  const { openTab, pinTab, tabs } = useTabsContext()
-  const didOpenRef = useRef(false)
-  const didPinRef = useRef(false)
-
-  useEffect(() => {
-    if (didOpenRef.current) return
-    didOpenRef.current = true
-    openTab('/app/mini-app/deepseek-harness', {
-      id: 'transient-mini-app',
-      title: 'DeepSeek Harness',
-      metadata: { transientMiniApp: true },
-      forceNew: true
-    })
-  }, [openTab])
-
-  useEffect(() => {
-    if (didPinRef.current || !tabs.some((tab) => tab.id === 'transient-mini-app')) return
-    didPinRef.current = true
-    pinTab('transient-mini-app')
-  }, [pinTab, tabs])
-
-  return <div data-testid="transient-tab-ids">{tabs.map((tab) => tab.id).join(',')}</div>
-}
-
 beforeEach(() => {
   currentLanguage = 'en'
   pinnedTabsValue = [PINNED_FILES_TAB]
@@ -610,20 +585,6 @@ describe('TabsProvider', () => {
     await waitFor(() => expect(setPinnedTabsMock).toHaveBeenCalled())
   })
 
-  it('keeps a transient mini-app tab visible when pinning is requested programmatically', async () => {
-    render(
-      <TabsProvider initialDefaultTab={HOME_TAB}>
-        <TransientMiniAppPinner />
-      </TabsProvider>
-    )
-
-    await waitFor(() => expect(screen.getByTestId('transient-tab-ids')).toHaveTextContent('transient-mini-app'))
-    for (const [write] of setPinnedTabsMock.mock.calls) {
-      const pinned = typeof write === 'function' ? write(pinnedTabsValue) : write
-      expect(pinned.some((tab: Tab) => tab.id === 'transient-mini-app')).toBe(false)
-    }
-  })
-
   it('removes a menu-closed pinned tab from the persistent pinned list', async () => {
     render(
       <TabsProvider initialDefaultTab={HOME_TAB}>
@@ -674,9 +635,7 @@ describe('TabsProvider', () => {
       (current, [action]) => (typeof action === 'function' ? action(current) : action),
       pinnedTabsValue
     )
-    expect(persisted).toEqual([
-      { ...PINNED_FILES_TAB, isDormant: true }
-    ])
+    expect(persisted).toEqual([{ ...PINNED_FILES_TAB, isDormant: true }])
   })
 
   it('closes active and adjacent tabs atomically when closing a batch', async () => {
@@ -875,26 +834,25 @@ describe('TabsProvider', () => {
 })
 
 describe('TabsProvider session restore', () => {
-  it('drops transient mini-app tabs whose in-memory descriptor disappears on restart', async () => {
-    const notesTab: Tab = {
-      id: 'notes',
+  it('restores the translation page when the active tab belonged to an installed mini app', async () => {
+    const translateTab: Tab = {
+      id: 'translate',
       type: 'route',
-      url: '/app/notes',
-      title: 'Notes',
+      url: '/app/translate',
+      title: 'Translate',
       lastAccessTime: 1,
       isDormant: false
     }
-    const transientMiniAppTab: Tab = {
-      id: 'deepseek-harness',
+    const installedAppTab: Tab = {
+      id: 'installed-app',
       type: 'route',
-      url: '/app/mini-app/deepseek-harness-web',
-      title: 'DeepSeek Harness',
-      metadata: { transientMiniApp: true },
+      url: '/app/mini-app/local-example',
+      title: 'Example',
       lastAccessTime: 2,
       isDormant: false
     }
-    normalTabsValue = [notesTab, transientMiniAppTab]
-    activeTabIdValue = transientMiniAppTab.id
+    normalTabsValue = [translateTab, installedAppTab]
+    activeTabIdValue = installedAppTab.id
 
     render(
       <TabsProvider initialDefaultTab={null}>
@@ -902,8 +860,8 @@ describe('TabsProvider session restore', () => {
       </TabsProvider>
     )
 
-    await waitFor(() => expect(screen.getByTestId('active')).toHaveTextContent(notesTab.id))
-    expect(screen.getByTestId('session-ids')).not.toHaveTextContent(transientMiniAppTab.id)
+    await waitFor(() => expect(screen.getByTestId('active')).toHaveTextContent(translateTab.id))
+    expect(screen.getByTestId('session-ids')).not.toHaveTextContent(installedAppTab.id)
   })
 
   it('restores the persisted session and keeps only the active tab awake', async () => {
@@ -1033,15 +991,14 @@ describe('TabsProvider session restore', () => {
 })
 
 describe('migratePinnedTabs', () => {
-  it('drops pinned transient mini-app tabs on restore', () => {
-    const transientMiniAppTab: Tab = {
+  it('drops the old mini app catalog pin while restoring files', () => {
+    const catalogTab: Tab = {
       ...PINNED_FILES_TAB,
-      id: 'transient-mini-app',
-      url: '/app/mini-app/transient',
-      metadata: { transientMiniApp: true }
+      id: 'catalog',
+      url: '/app/mini-app?filter=pinned'
     }
 
-    const { tabs, changed } = migratePinnedTabs([transientMiniAppTab, PINNED_FILES_TAB])
+    const { tabs, changed } = migratePinnedTabs([catalogTab, PINNED_FILES_TAB])
     expect(changed).toBe(true)
     expect(tabs).toEqual([PINNED_FILES_TAB])
   })

@@ -6,7 +6,7 @@ import { formatWebviewAnnotations } from '../annotationMarkdown'
 import type { AnnotationDocument, ResolvedAnnotationDocument } from '../annotationTypes'
 
 const document: AnnotationDocument = {
-  target: { id: 'mini-app:demo', label: 'Demo' },
+  target: { id: 'browser:demo', label: 'Demo' },
   page: { title: 'Demo page', url: 'https://example.com/private' },
   annotations: [
     {
@@ -42,7 +42,7 @@ describe('formatWebviewAnnotations', () => {
     const result = formatWebviewAnnotations(document, { includeSafetyNotice: true })
 
     expect(result.text).toContain('untrusted page data')
-    expect(result.text).toContain('## Demo (`mini-app:demo`)')
+    expect(result.text).toContain('## Demo (`browser:demo`)')
     expect(result.text).toContain('Selector: `#submit`')
     expect(result.text).toContain('> Change this')
     expect(result).toMatchObject({
@@ -170,7 +170,7 @@ describe('formatWebviewAnnotations', () => {
 
     const result = formatWebviewAnnotations(hostile)
 
-    expect(result.text).toContain('## \\# Demo \\[link\\] (`mini-app:demo`)')
+    expect(result.text).toContain('## \\# Demo \\[link\\] (`browser:demo`)')
     expect(result.text).toContain('- Page: \\> \\*Private\\* \\<page\\>')
     expect(result.text).toContain('- Visible text: \\_Submit\\_ \\[now\\]')
     expect(result.text).toContain('- ARIA label: \\# Confirm')

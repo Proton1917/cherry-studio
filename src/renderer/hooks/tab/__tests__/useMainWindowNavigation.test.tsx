@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   attachTab: vi.fn(),
   closeTabs: vi.fn(),
   activeTabId: 'legacy',
-  tabs: [] as Array<{ id: string; type: 'route' | 'miniapp'; url: string; title: string }>,
+  tabs: [] as Array<{ id: string; type: 'route'; url: string; title: string }>,
   initData: null as
     | { kind: 'navigation'; to: string; requestId: number }
     | { kind: 'tab-attach'; tab: { id: string }; requestId: number }

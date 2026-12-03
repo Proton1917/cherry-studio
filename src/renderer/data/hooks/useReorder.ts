@@ -178,7 +178,7 @@ type ReorderParamsOption<TCollection extends TemplateApiPaths> =
  *
  * - **Flat array** `T[]` — e.g. `GET /pins`, `GET /groups`, `GET /tags`
  * - **Wrapped pagination** `{ items, total, page }` or `{ items, nextCursor }`
- *   — e.g. `GET /mini-apps`, `GET /mcp-servers`, `GET /assistants`
+ *   — e.g. `GET /mcp-servers`, `GET /assistants`
  * - **Naked items wrapper** `{ items: T[] }` — e.g. `GET /knowledges/:id/items`
  *
  * For nested or otherwise custom shapes (grouped views, GraphQL connections,
@@ -216,8 +216,8 @@ type ReorderParamsOption<TCollection extends TemplateApiPaths> =
  * <ReorderableList items={data ?? []} getId={getId} renderItem={renderRow} onReorder={applyReorderedList} />
  *
  * @example Paginated collection (items live under `.items`)
- * const { data } = useQuery('/mini-apps')
- * const { applyReorderedList } = useReorder('/mini-apps', { idKey: 'appId' })
+ * const { data } = useQuery('/assistants')
+ * const { applyReorderedList } = useReorder('/assistants')
  * <ReorderableList items={data?.items ?? []} getId={getId} renderItem={renderRow} onReorder={applyReorderedList} />
  *
  * @example Nested group view via accessors

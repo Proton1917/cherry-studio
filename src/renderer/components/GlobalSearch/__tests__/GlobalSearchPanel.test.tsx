@@ -58,8 +58,6 @@ const mocks = vi.hoisted(() => ({
   // has not yet re-rendered the deferred lane.
   holdDeferredValue: false,
   recentItems: [] as GlobalSearchRecentEntry[],
-  pinnedMiniApps: [] as any[],
-  openedMiniApps: [] as any[],
   tabs: [] as Tab[],
   preferenceValues: {
     'app.user.name': 'JD',
@@ -79,9 +77,6 @@ const mocks = vi.hoisted(() => ({
   setPreferences: vi.fn(),
   setActiveTab: vi.fn(),
   cacheSet: vi.fn(),
-  setOpenedKeepAliveMiniApps: vi.fn(),
-  updateMiniAppStatus: vi.fn(),
-  removeCustomMiniApp: vi.fn(),
   dataApiGet: vi.fn(),
   dataApiPut: vi.fn(),
   invalidateCache: vi.fn(),
@@ -276,13 +271,7 @@ vi.mock('@renderer/components/resourceCatalog/dialogs/edit', () => ({
 }))
 
 vi.mock('@renderer/components/icons/SvgIcon', () => ({
-  McpLogo: (props: React.ComponentProps<'svg'>) => <svg aria-hidden="true" {...props} />,
-  OpenClawIcon: (props: React.ComponentProps<'svg'>) => <svg aria-hidden="true" {...props} />,
-  OpenClawSidebarIcon: (props: React.ComponentProps<'svg'>) => <svg aria-hidden="true" {...props} />
-}))
-
-vi.mock('@renderer/components/icons/MiniAppIcon', () => ({
-  default: ({ app }: any) => <span aria-hidden="true">{app.logo ?? 'mini-app-icon'}</span>
+  McpLogo: (props: React.ComponentProps<'svg'>) => <svg aria-hidden="true" {...props} />
 }))
 
 vi.mock('@renderer/components/VirtualList', async () => {
@@ -389,23 +378,9 @@ vi.mock('@renderer/hooks/useConversationNavigation', () => ({
   }
 }))
 
-vi.mock('@renderer/hooks/useMiniApps', () => ({
-  useMiniApps: () => ({
-    miniApps: [...mocks.pinnedMiniApps, ...mocks.openedMiniApps],
-    openedKeepAliveMiniApps: mocks.openedMiniApps,
-    pinned: mocks.pinnedMiniApps,
-    currentMiniAppId: '',
-    miniAppShow: false,
-    setOpenedKeepAliveMiniApps: mocks.setOpenedKeepAliveMiniApps,
-    updateAppStatus: mocks.updateMiniAppStatus,
-    removeCustomMiniApp: mocks.removeCustomMiniApp
-  })
-}))
-
 vi.mock('@renderer/utils/routeTitle', () => ({
   getDefaultRouteTitle: (path: string) =>
     ({
-      '/app/mini-app': 'Apps',
       '/app/knowledge': 'Knowledge',
       '/app/paintings/zhipu': 'Paintings',
       '/app/translate': 'Translate',
@@ -496,23 +471,6 @@ vi.mock('../GlobalSearchMessagePreviewPanel', () => ({
   )
 }))
 
-vi.mock('@renderer/i18n/label', () => ({
-  getSidebarIconLabelKey: (key: string) =>
-    ({
-      assistants: 'Chat',
-      agents: 'Agent',
-      store: 'Library',
-      paintings: 'Paintings',
-      translate: 'Translate',
-      mini_app: 'Mini Apps',
-      knowledge: 'Knowledge',
-      files: 'Files',
-      code_tools: 'Code',
-      notes: 'Notes',
-      openclaw: 'OpenClaw'
-    })[key]
-}))
-
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: Record<string, string>) => {
@@ -537,8 +495,6 @@ vi.mock('react-i18next', () => ({
           'globalSearch.groups.agent': 'Agent',
           'globalSearch.groups.knowledge-base': 'Knowledge',
           'globalSearch.keyboard.select': 'Select',
-          'launchpad.apps': 'Apps',
-          'launchpad.miniApps': 'Mini Apps',
           'library.title': 'Library',
           'title.apps': 'Apps',
           'title.code': 'Code',
@@ -637,8 +593,6 @@ describe('GlobalSearchPanel', () => {
         lastAccessTime: 20
       }
     ]
-    mocks.pinnedMiniApps = []
-    mocks.openedMiniApps = []
     mocks.tabs = []
     mocks.queryResult = undefined
     mocks.messageQueryResult = undefined

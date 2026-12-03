@@ -1,6 +1,6 @@
 import { createContext, use } from 'react'
 
-import type { Tab, TabType } from '@shared/data/cache/cacheValueTypes'
+import type { Tab } from '@shared/data/cache/cacheValueTypes'
 
 /**
  * Options for opening a tab
@@ -12,11 +12,9 @@ export interface OpenTabOptions {
   forceNew?: boolean
   /** Tab title (defaults to URL path) */
   title?: string
-  /** Tab type (defaults to 'route') */
-  type?: TabType
   /** Custom tab ID (auto-generated if not provided) */
   id?: string
-  /** Per-entity icon descriptor (e.g. mini-app logo string); rendered in the tab bar when set */
+  /** 页面标题显示的专用图标。 */
   icon?: string
   /** Optional tab metadata copied into the newly-created tab. */
   metadata?: Tab['metadata']

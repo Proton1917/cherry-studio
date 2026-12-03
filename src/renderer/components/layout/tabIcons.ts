@@ -5,7 +5,6 @@ import {
   Folder,
   Globe,
   Languages,
-  LayoutGrid,
   MessageCircle,
   MousePointerClick,
   NotepadText,
@@ -33,7 +32,6 @@ export const ROUTE_ICONS: Record<string, IconComponent> = {
   '/app/paintings': Palette,
   '/app/marketplace': Store,
   '/app/translate': Languages,
-  '/app/mini-app': LayoutGrid,
   '/app/launchpad': Rocket,
   '/app/api-gateway': SIDEBAR_ICON_COMPONENTS.api_gateway,
   '/app/knowledge': FileSearch,
@@ -46,7 +44,6 @@ export const ROUTE_ICONS: Record<string, IconComponent> = {
 }
 
 export function getTabIcon(tab: Tab): IconComponent {
-  if (tab.type === 'webview') return Globe
   const pathname = parseAppRouteUrl(tab.url)?.pathname ?? '/'
   const segments = pathname.split('/').filter(Boolean)
   const key = segments[0] === 'app' && segments.length >= 2 ? '/app/' + segments[1] : '/' + (segments[0] || '')

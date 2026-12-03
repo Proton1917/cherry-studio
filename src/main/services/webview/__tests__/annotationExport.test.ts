@@ -70,7 +70,7 @@ function createGuest(
 const exportFrom = (guest: MockGuest, annotations: WebviewAnnotation[] = [annotation]) =>
   exportAnnotationDocument({
     guest: guest as unknown as Electron.WebContents,
-    target: { id: 'mini-app:demo', label: 'Demo' },
+    target: { id: 'browser:demo', label: 'Demo' },
     annotations
   })
 

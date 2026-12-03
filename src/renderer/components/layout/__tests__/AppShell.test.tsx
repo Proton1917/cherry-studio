@@ -112,10 +112,6 @@ vi.mock('../../GlobalSearch/globalSearchGroups', () => ({
   upsertGlobalSearchRecentEntry: (items: unknown[]) => items
 }))
 
-vi.mock('../../MiniApp/MiniAppTabsPool', () => ({
-  default: () => <div data-testid="mini-app-pool" />
-}))
-
 vi.mock('../../ResourceViewSourceProvider', () => ({
   ResourceViewSourceProvider: ({ children }: { children: ReactNode }) => (
     <div data-testid="resource-view-source-provider">{children}</div>

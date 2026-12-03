@@ -8,7 +8,6 @@ import {
   createRecentRouteEntryFromTab,
   createRecentSessionEntryFromSession,
   createRecentTopicEntryFromTopic,
-  getDisplayGlobalSearchRecentEntries,
   getGlobalSearchTypes,
   getMessageSearchSources,
   GLOBAL_MESSAGE_SEARCH_GROUP_COLLAPSED_LIMIT,
@@ -55,9 +54,9 @@ describe('globalSearchGroups', () => {
         lastAccessTime: 20
       },
       {
-        kind: 'session' as const,
-        sessionId: 'session-1',
-        title: 'Session 1',
+        kind: 'route' as const,
+        url: '/app/translate',
+        title: 'Translate',
         lastAccessTime: 10
       }
     ]
@@ -80,69 +79,16 @@ describe('globalSearchGroups', () => {
     expect(changed[0]).toEqual(expect.objectContaining({ kind: 'topic', topicId: 'topic-1', lastAccessTime: 30 }))
   })
 
-  it('filters legacy assistant library route recents', () => {
-    const entries = [
-      {
-        kind: 'route' as const,
-        url: '/app/library?resourceType=assistant',
-        title: 'Library',
-        lastAccessTime: 30
-      },
-      {
-        kind: 'route' as const,
-        url: '/app/settings',
-        title: 'Settings',
-        lastAccessTime: 20
-      }
-    ]
+  it('discards visits to retired pages and preserves translation in recent results', () => {
+    const translation = { kind: 'route' as const, url: '/app/translate', title: 'Translate', lastAccessTime: 20 }
+    const retired = ['/app/library?resourceType=assistant', '/app/mini-app', '/app/mini-app/example'].map((url) => ({
+      kind: 'route' as const,
+      url,
+      title: 'Retired page',
+      lastAccessTime: 30
+    }))
 
-    expect(sanitizeGlobalSearchRecentEntries(entries)).toEqual([
-      {
-        kind: 'route',
-        url: '/app/settings',
-        title: 'Settings',
-        lastAccessTime: 20
-      }
-    ])
-    expect(
-      upsertGlobalSearchRecentEntry(entries, {
-        kind: 'route',
-        url: '/app/library',
-        title: 'Library',
-        lastAccessTime: 40
-      })
-    ).toEqual([
-      {
-        kind: 'route',
-        url: '/app/settings',
-        title: 'Settings',
-        lastAccessTime: 20
-      }
-    ])
-    expect(
-      getDisplayGlobalSearchRecentEntries([
-        ...entries,
-        {
-          kind: 'topic',
-          topicId: 'topic-1',
-          title: 'Topic',
-          lastAccessTime: 10
-        }
-      ])
-    ).toEqual([
-      {
-        kind: 'route',
-        url: '/app/settings',
-        title: 'Settings',
-        lastAccessTime: 20
-      },
-      {
-        kind: 'topic',
-        topicId: 'topic-1',
-        title: 'Topic',
-        lastAccessTime: 10
-      }
-    ])
+    expect(sanitizeGlobalSearchRecentEntries([...retired, translation])).toEqual([translation])
   })
 
   it('shows recent items only before a search query is entered', () => {
@@ -212,7 +158,7 @@ describe('globalSearchGroups', () => {
       ]
     }
 
-    expect(getGlobalSearchTypes('all')).toEqual(['topic', 'session', 'assistant', 'agent', 'knowledge-base'])
+    expect(getGlobalSearchTypes('all')).toEqual(['topic', 'assistant', 'knowledge-base'])
     expect(getGlobalSearchTypes('knowledge')).toEqual(['knowledge-base'])
     expect(
       buildGlobalSearchGroups({
@@ -281,7 +227,7 @@ describe('globalSearchGroups', () => {
     })
   })
 
-  it('collapses topic and session groups only in all search', () => {
+  it('collapses the topic group only in all search', () => {
     const response: EntitySearchResponse = {
       query: 'plan',
       groups: [
@@ -292,15 +238,6 @@ describe('globalSearchGroups', () => {
             id: `topic-${index}`,
             title: `Topic ${index}`,
             target: { topicId: `topic-${index}` }
-          }))
-        },
-        {
-          type: 'session',
-          items: Array.from({ length: GLOBAL_SEARCH_ENTITY_GROUP_COLLAPSED_LIMIT + 1 }, (_, index) => ({
-            type: 'session',
-            id: `session-${index}`,
-            title: `Session ${index}`,
-            target: { sessionId: `session-${index}`, agentId: 'agent-1' }
           }))
         }
       ]
@@ -322,7 +259,6 @@ describe('globalSearchGroups', () => {
       })
     )
     expect(collapsedGroups[0]?.items).toHaveLength(GLOBAL_SEARCH_ENTITY_GROUP_COLLAPSED_LIMIT)
-    expect(collapsedGroups[1]?.items).toHaveLength(GLOBAL_SEARCH_ENTITY_GROUP_COLLAPSED_LIMIT)
 
     const expandedGroups = buildGlobalSearchGroups({
       expandedGroupIds: new Set(['topic']),
@@ -380,7 +316,7 @@ describe('globalSearchGroups', () => {
   })
 
   it('maps message search source filters and groups message results by parent', () => {
-    expect(getMessageSearchSources('all')).toEqual(['topic', 'session'])
+    expect(getMessageSearchSources('all')).toEqual(['topic'])
     expect(getMessageSearchSources('topic')).toEqual(['topic'])
     expect(getMessageSearchSources('session')).toEqual(['session'])
 

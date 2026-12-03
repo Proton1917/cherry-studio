@@ -9,7 +9,6 @@ import { TabsContext, type TabsContextValue } from '@renderer/hooks/tab'
 import type { NotificationRecord } from '@shared/data/types/notification'
 
 import { NotificationCenterButton, NotificationCenterProvider } from '../NotificationCenter'
-import { UserAccountPanel } from '../UserAccountPanel'
 
 vi.unmock('@cherrystudio/ui')
 vi.unmock('@data/hooks/useDataApi')
@@ -58,7 +57,7 @@ describe('NotificationCenter reading', () => {
     expect(mockDataApiService.patch).not.toHaveBeenCalled()
   })
 
-  it('keeps unread state on the account-menu entry until notifications are marked read', async () => {
+  it('keeps the notification button unread until notifications are marked read', async () => {
     let unread = 2
     mockDataApiService.get.mockImplementation(async (path) =>
       path === '/notifications/unread-count' ? { count: unread } : { items: [] }
@@ -67,19 +66,17 @@ describe('NotificationCenter reading', () => {
       unread = 0
       return undefined
     })
-    const closeMenu = vi.fn()
     const user = userEvent.setup()
     render(
       <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
         <NotificationCenterProvider>
-          <UserAccountPanel onRequestClose={closeMenu} />
+          <NotificationCenterButton />
         </NotificationCenterProvider>
       </SWRConfig>
     )
     const entry = await screen.findByRole('button', { name: 'Notifications' })
     await waitFor(() => expect(entry).toHaveAccessibleDescription(getI18n().t('notification.center.unread')))
     await user.click(entry)
-    expect(closeMenu).toHaveBeenCalledOnce()
     expect(await screen.findByRole('dialog')).toBeVisible()
     expect(entry).toHaveAccessibleDescription(getI18n().t('notification.center.unread'))
     expect(mockDataApiService.patch).not.toHaveBeenCalled()

@@ -142,7 +142,7 @@ describe('pinned persistence with the real store and hook', () => {
       pin('blank-url', { url: '  ' }),
       pin('num-url', { url: 9 }),
       pin('library', { url: '/app/library' }),
-      pin('temp', { metadata: { transientMiniApp: true } }),
+      pin('old-app', { type: 'miniapp', url: '/app/mini-app/example' }),
       pin('a'),
       pin('b', {
         title: null,
@@ -159,26 +159,35 @@ describe('pinned persistence with the real store and hook', () => {
       pin('c', { savedState: null, metadata: null }),
       pin('d', { isPinned: 'yes', lastAccessTime: NaN, savedState: { scrollPosition: Infinity } }),
       pin('e', { title: undefined, isPinned: undefined, lastAccessTime: 'now', icon: null }),
-      pin('web', { type: 'webview', metadata: { entity: 'kept' }, savedState: { scrollPosition: 5 } })
+      pin('web', { type: 'webview', url: 'https://example.com' }),
+      pin('browser', {
+        url: '/app/browser?url=https%3A%2F%2Fexample.com',
+        metadata: { entity: 'kept' },
+        savedState: { scrollPosition: 5 }
+      })
     ]
     await mount(raw, [{ ...home }, pin('normal', { isPinned: false })])
     const { repairPinnedTabs } = await import('../TabsProvider')
     // oxlint-disable-next-line no-restricted-globals -- Isolate synthetic fixture data from later test mutations.
     const original = structuredClone(raw)
     const repaired = repairPinnedTabs(raw, [pin('normal')])
-    expect(repaired.tabs.map((tab) => tab.id)).toEqual(['a', 'b', 'c', 'd', 'e', 'web'])
+    expect(repaired.tabs.map((tab) => tab.id)).toEqual(['a', 'b', 'c', 'd', 'e', 'browser'])
     expect(repaired.tabs[0]).not.toHaveProperty('isDormant')
     expect(repaired.tabs[1]).toEqual(pin('b', { title: 'unknown', isDormant: true, savedState: { keep: 1 }, extra: 2 }))
     expect(repaired.tabs[2]).toEqual(pin('c'))
     expect(repaired.tabs[3]).toEqual(pin('d', { savedState: {} }))
     expect(repaired.tabs[4]).toEqual(pin('e', { title: 'unknown' }))
     expect(repaired.tabs[5]).toEqual(
-      pin('web', { type: 'webview', metadata: { entity: 'kept' }, savedState: { scrollPosition: 5 } })
+      pin('browser', {
+        url: '/app/browser?url=https%3A%2F%2Fexample.com',
+        metadata: { entity: 'kept' },
+        savedState: { scrollPosition: 5 }
+      })
     )
     expect(raw).toEqual(original)
     expect(repairPinnedTabs(repaired.tabs, [pin('normal')])).toEqual({ tabs: repaired.tabs, changed: false })
     expect(repairPinnedTabs(undefined, [])).toEqual({ tabs: [], changed: false })
-    expect(context.tabs.map((tab) => tab.id)).toEqual(['a', 'b', 'c', 'd', 'e', 'web', 'home', 'normal'])
+    expect(context.tabs.map((tab) => tab.id)).toEqual(['a', 'b', 'c', 'd', 'e', 'browser', 'home', 'normal'])
     const notified = vi.fn()
     disposables.push(service.subscribe(key, notified))
     const snapshot = service.getPersist(key)
@@ -193,10 +202,10 @@ describe('pinned persistence with the real store and hook', () => {
   it('restores pinned home once and keeps distinct ids with the same URL', async () => {
     await mount([
       pin('home', { url: '/app/chat' }),
-      pin('code-a', { url: '/app/code' }),
-      pin('code-b', { url: '/app/code' })
+      pin('files-a', { url: '/app/files' }),
+      pin('files-b', { url: '/app/files' })
     ])
-    expect(context.tabs.map((tab) => tab.id)).toEqual(['home', 'code-a', 'code-b'])
+    expect(context.tabs.map((tab) => tab.id)).toEqual(['home', 'files-a', 'files-b'])
     expect(context.activeTabId).toBe('home')
     expect(context.tabs.filter((tab) => !tab.isDormant).map((tab) => tab.id)).toEqual(['home'])
     expect(service.getPersist('ui.tab.normal_tabs')).toEqual([])
@@ -351,15 +360,16 @@ describe('pinned persistence with the real store and hook', () => {
     expect(service.getPersist('ui.tab.normal_tabs')).toEqual([{ ...home, isDormant: false }])
   })
 
-  it('creates an awake launchpad when feedback rejects the only tab', async () => {
+  it('opens chat when pinned cache recovery discards the only tab', async () => {
     await mount([pin('home')], [], 'home', false, true)
     expect(service.getPersist(key)).toEqual([])
     expect(context.tabs).toHaveLength(1)
-    expect(context.activeTab).toMatchObject({ url: '/app/launchpad', isDormant: false })
+    expect(context.activeTab).toMatchObject({ url: '/app/chat', isDormant: false })
     expect(context.activeTabId).toBe(context.tabs[0].id)
     expect(screen.getByRole('status').textContent).toBe(context.activeTabId)
-    expect(service.getPersist('ui.tab.normal_tabs')).toEqual([context.activeTab])
-    expect(service.getPersist('ui.tab.normal_tabs').some((tab) => tab.id === 'home')).toBe(false)
+    expect(service.getPersist('ui.tab.normal_tabs')).toMatchObject([
+      { id: context.activeTabId, url: '/app/chat', isDormant: false }
+    ])
   })
 
   it('rejects delayed ingress in the store before accepting a new pin command', async () => {

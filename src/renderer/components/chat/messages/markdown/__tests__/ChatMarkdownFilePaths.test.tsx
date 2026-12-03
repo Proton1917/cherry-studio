@@ -140,17 +140,14 @@ describe('ChatMarkdown code entries', () => {
     expect(await screen.findByRole('link', { name: expected })).toHaveAttribute('data-file-path', expected)
   })
 
-  it.each(['/app/chat', '/settings/skills', '/settings/channels', '/app/mini-app/example'])(
-    'routes %s through the navigation entry',
-    async (path) => {
-      const user = userEvent.setup()
-      render(<ChatMarkdownRuntime block={{ id: 'route', content: '`' + path + '`', status: 'success' }} />)
+  it.each(['/app/chat', '/settings/mcp', '/app/notes'])('routes %s through the navigation entry', async (path) => {
+    const user = userEvent.setup()
+    render(<ChatMarkdownRuntime block={{ id: 'route', content: '`' + path + '`', status: 'success' }} />)
 
-      await user.click(await screen.findByRole('button'))
-      expect(mocks.navigateToRoute).toHaveBeenCalledWith({ path, query: undefined })
-      expect(screen.queryByRole('link')).not.toBeInTheDocument()
-    }
-  )
+    await user.click(await screen.findByRole('button'))
+    expect(mocks.navigateToRoute).toHaveBeenCalledWith({ path, query: undefined })
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
 
   it.each(['`const count = 1`', '```javascript\n' + path + '\n```', '```text\n/tmp/first.ts\n/tmp/second.ts\n```'])(
     'keeps ordinary or multiline code as code: %s',

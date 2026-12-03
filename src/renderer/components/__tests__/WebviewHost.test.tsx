@@ -28,7 +28,7 @@ describe('WebviewHost', () => {
     vi.spyOn(mockRendererLoggerService, 'debug').mockImplementation(() => {})
   })
 
-  it('owns the common guest lifecycle without MiniApp-specific state', async () => {
+  it('applies spell check and responds to guest navigation and reload', async () => {
     const onWebviewChange = vi.fn()
     const onNavigate = vi.fn()
     const view = render(
@@ -38,7 +38,6 @@ describe('WebviewHost', () => {
         partition="agent-dev-preview"
         reloadKey={0}
         allowPopups
-        openLinksExternal={false}
         elementAttributes={{ 'data-owner': 'agent-pane' }}
         onWebviewChange={onWebviewChange}
         onDidNavigate={onNavigate}
@@ -62,10 +61,6 @@ describe('WebviewHost', () => {
       expect(mocks.ipcRequest).toHaveBeenCalledWith('webview.set_spell_check_enabled', {
         webviewId: 42,
         isEnable: true
-      })
-      expect(mocks.ipcRequest).toHaveBeenCalledWith('webview.set_open_link_external', {
-        webviewId: 42,
-        isExternal: false
       })
     })
 
@@ -117,14 +112,10 @@ describe('WebviewHost', () => {
     mocks.ipcRequest.mockClear()
 
     MockUsePreferenceUtils.setPreferenceValue('app.spell_check.enabled', false)
-    view.rerender(<WebviewHost {...props} openLinksExternal={false} onDomReady={loaded} onDidNavigate={navigated} />)
+    view.rerender(<WebviewHost {...props} onDomReady={loaded} onDidNavigate={navigated} />)
     expect(view.container.querySelector('webview')).toBe(guest)
     expect(loaded).toHaveBeenCalledOnce()
     expect(mocks.ipcRequest).toHaveBeenCalledWith('webview.set_spell_check_enabled', { webviewId: 42, isEnable: false })
-    expect(mocks.ipcRequest).toHaveBeenCalledWith('webview.set_open_link_external', {
-      webviewId: 42,
-      isExternal: false
-    })
     act(() => {
       guest.dispatchEvent(Object.assign(new Event('did-navigate'), { url: 'https://example.com/next' }))
     })
