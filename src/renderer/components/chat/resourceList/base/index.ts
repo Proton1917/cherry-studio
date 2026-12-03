@@ -13,7 +13,6 @@ export {
   buildIconTypeActionDescriptors,
   buildResolvedIconTypeActions,
   buildResolvedIconTypeMenuAction,
-  renderAgentEntityIcon,
   renderAssistantEntityIcon,
   RESOURCE_ICON_TYPE_OPTIONS
 } from './resourceEntityIcon'

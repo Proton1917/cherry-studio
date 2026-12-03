@@ -8,7 +8,6 @@ import { dataApiService } from '@renderer/data/DataApiService'
 import { preferenceService } from '@renderer/data/PreferenceService'
 // @vitest-environment jsdom
 import type { SidebarShortcutTarget } from '@shared/data/preference/preferenceTypes'
-import { CodeCli } from '@shared/types/codeCli'
 
 import { createSidebarShortcutTarget } from '../../../../utils/sidebar'
 import { CORE_SIDEBAR_SHORTCUT_PROVIDERS } from '../providers'
@@ -41,12 +40,9 @@ describe('core sidebar shortcut providers', () => {
     ['core.app', 'api_gateway', 'workspace', '/app/api-gateway'],
     ['core.app', 'code_tools', 'workspace', '/settings/local-agents'],
     ['core.mini-app', 'mini app/one', 'workspace', '/app/mini-app/mini%20app%2Fone'],
-    ['core.agent', 'agent/one', 'workspace', '/app/agents?agentId=agent%2Fone'],
     ['core.assistant', 'assistant/one', 'workspace', '/app/chat?assistantId=assistant%2Fone'],
     ['core.knowledge-base', 'base/one', 'workspace', '/app/knowledge?baseId=base%2Fone'],
     ['core.topic', 'topic/one', 'workspace', '/app/chat?topicId=topic%2Fone'],
-    ['core.agent-session', 'session/one', 'workspace', '/app/agents?sessionId=session%2Fone'],
-    ['core.code-cli', CodeCli.OPENAI_CODEX, 'workspace', '/settings/local-agents?tool=openai-codex'],
     [
       'core.file-entry',
       '018f47d2-e657-7b4c-a7c1-8b52cbb9d114',
@@ -84,10 +80,7 @@ describe('core sidebar shortcut providers', () => {
     expect(shortcutProvider.validate(target)).toBe(false)
   })
 
-  it.each([
-    ['core.assistant', '/topics/latest', 'topic', 'assistant', '/app/chat?topicId=conversation-1'],
-    ['core.agent', '/agent-sessions/latest', 'session', 'agent', '/app/agents?sessionId=conversation-1']
-  ])(
+  it.each([['core.assistant', '/topics/latest', 'topic', 'assistant', '/app/chat?topicId=conversation-1']])(
     'resolves %s to a stable conversation before opening',
     async (providerId, endpoint, field, conversationType, url) => {
       mocks.dataGet.mockImplementation(async (path, options) => {
@@ -105,14 +98,13 @@ describe('core sidebar shortcut providers', () => {
       expect(openWorkspace).toHaveBeenCalledWith(
         expect.objectContaining({
           url,
-          conversation: { conversationType, conversationId: 'conversation-1' },
-          ...(providerId === 'core.agent' ? { metadata: { agentPinPending: true } } : {})
+          conversation: { conversationType, conversationId: 'conversation-1' }
         })
       )
     }
   )
 
-  it.each(['core.assistant', 'core.agent'])('does not navigate when %s entry resolution fails', async (providerId) => {
+  it.each(['core.assistant'])('does not navigate when %s entry resolution fails', async (providerId) => {
     mocks.dataGet.mockRejectedValue(new Error('offline'))
     await expect(
       provider(providerId).activate(createSidebarShortcutTarget(providerId, 'owner-1'), gateway)
@@ -120,14 +112,14 @@ describe('core sidebar shortcut providers', () => {
     expect(openWorkspace).not.toHaveBeenCalled()
   })
 
-  it.each([
-    ['core.assistant', 'assistantId', '/app/chat?topicId=topic-1'],
-    ['core.agent', 'agentId', '/app/agents?sessionId=session-1']
-  ])('highlights %s by the current conversation owner after redirect', (providerId, ownerKey, url) => {
-    const target = createSidebarShortcutTarget(providerId, 'owner-1')
-    expect(provider(providerId).isActive?.(target, { url, [ownerKey]: 'owner-1' })).toBe(true)
-    expect(provider(providerId).isActive?.(target, { url, [ownerKey]: 'other-owner' })).toBe(false)
-  })
+  it.each([['core.assistant', 'assistantId', '/app/chat?topicId=topic-1']])(
+    'highlights %s by the current conversation owner after redirect',
+    (providerId, ownerKey, url) => {
+      const target = createSidebarShortcutTarget(providerId, 'owner-1')
+      expect(provider(providerId).isActive?.(target, { url, [ownerKey]: 'owner-1' })).toBe(true)
+      expect(provider(providerId).isActive?.(target, { url, [ownerKey]: 'other-owner' })).toBe(false)
+    }
+  )
 
   it.each(['core.skill', 'core.mcp-server', 'core.provider'])('does not register %s', (providerId) => {
     expect(CORE_SIDEBAR_SHORTCUT_PROVIDERS.some((candidate) => candidate.id === providerId)).toBe(false)
@@ -164,29 +156,6 @@ describe('core sidebar shortcut providers', () => {
     mocks.dataGet.mockResolvedValue({ items: [] })
     await shortcutProvider.activate(target, gateway)
     expect(openWorkspace).not.toHaveBeenCalled()
-  })
-
-  it('accepts known Code Mate CLIs and rejects unknown resource ids', () => {
-    const shortcutProvider = provider('core.code-cli')
-
-    expect(shortcutProvider.validate(createSidebarShortcutTarget('core.code-cli', CodeCli.CLAUDE_CODE))).toBe(true)
-    expect(shortcutProvider.validate(createSidebarShortcutTarget('core.code-cli', 'unknown-cli'))).toBe(false)
-  })
-
-  it('resolves Code Mate CLIs from the static presentation catalog', async () => {
-    const targets = [
-      createSidebarShortcutTarget('core.code-cli', CodeCli.OPENAI_CODEX),
-      createSidebarShortcutTarget('core.code-cli', CodeCli.CLAUDE_CODE)
-    ]
-
-    const result = await provider('core.code-cli').resolveMany(targets)
-
-    expect([...result.values()].map((item) => item.label)).toEqual([
-      'code.cli_tools.claude_code',
-      'code.cli_tools.openai_codex'
-    ])
-    expect([...result.values()].every((item) => item.supportsNewTab === false)).toBe(true)
-    expect(mocks.dataGet).not.toHaveBeenCalled()
   })
 
   it('keeps a configured Mini App image in the full icon slot', async () => {
@@ -274,8 +243,6 @@ describe('core sidebar shortcut providers', () => {
   it.each([
     ['core.knowledge-base', 'base-1', '/app/knowledge?baseId=base-1'],
     ['core.topic', 'topic-1', '/app/chat?topicId=topic-1'],
-    ['core.agent-session', 'session-1', '/app/agents?sessionId=session-1'],
-    ['core.code-cli', CodeCli.CLAUDE_CODE, '/settings/local-agents?tool=claude-code'],
     [
       'core.file-entry',
       '018f47d2-e657-7b4c-a7c1-8b52cbb9d114',

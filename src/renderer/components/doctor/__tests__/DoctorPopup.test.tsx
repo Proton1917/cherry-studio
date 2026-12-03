@@ -400,7 +400,7 @@ describe('DoctorPopup', () => {
             durationMs: 1
           },
           {
-            id: 'permission-accessibility',
+            id: 'permission-screen-capture',
             status: 'warn',
             durationMs: 1,
             attribution: 'user-fixable',
@@ -475,7 +475,7 @@ describe('DoctorPopup', () => {
     const expectedTitles = [
       'settings.doctor.checks.storage-disk-space.title',
       'Provider model',
-      'settings.doctor.checks.permission-accessibility.title',
+      'settings.doctor.checks.permission-screen-capture.title',
       'settings.doctor.checks.network-online.title',
       'settings.doctor.checks.logs-recent-findings.title',
       'settings.doctor.checks.install-version-channel.title',
@@ -523,7 +523,7 @@ describe('DoctorPopup', () => {
     await user.keyboard('{Escape}')
 
     const firstCheck = within(checks).getByRole('button', {
-      name: /settings\.doctor\.checks\.permission-accessibility\.title.*settings\.doctor\.status\.warn/
+      name: /settings\.doctor\.checks\.permission-screen-capture\.title.*settings\.doctor\.status\.warn/
     })
     const failingCheck = within(checks).getByRole('button', {
       name: /settings\.doctor\.checks\.storage-disk-space\.title.*settings\.doctor\.status\.fail/
@@ -550,7 +550,7 @@ describe('DoctorPopup', () => {
     const user = userEvent.setup()
     mocks.doctorState = completedDoctorState([
       {
-        id: 'permission-accessibility',
+        id: 'permission-screen-capture',
         status: 'warn',
         durationMs: 1,
         attribution: 'user-fixable',
@@ -566,14 +566,14 @@ describe('DoctorPopup', () => {
     })
 
     await user.click(
-      await screen.findByRole('button', { name: /settings\.doctor\.checks\.permission-accessibility\.title/ })
+      await screen.findByRole('button', { name: /settings\.doctor\.checks\.permission-screen-capture\.title/ })
     )
     await user.click(screen.getByRole('button', { name: 'settings.doctor.fixes.request_accessibility' }))
 
     expect(mocks.request).toHaveBeenCalledWith('diagnostics.doctor.fix', {
       scope: 'global',
       runId: 'completed-quick',
-      checkId: 'permission-accessibility',
+      checkId: 'permission-screen-capture',
       fixId: 'request'
     })
   })

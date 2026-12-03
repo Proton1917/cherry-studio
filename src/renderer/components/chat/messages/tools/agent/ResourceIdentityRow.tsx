@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 
 import { EmojiAvatar } from '@cherrystudio/ui'
 import { AssistantAvatarImage } from '@renderer/components/Avatar/AssistantAvatarImage'
-import { DEFAULT_AGENT_CREATE_AVATAR } from '@shared/ai/agentCreateCommand'
 import { DEFAULT_ASSISTANT_CREATE_AVATAR } from '@shared/ai/assistantCreateDto'
 
 /** An Agent's or Assistant's avatar: its uploaded image, else its emoji, else the kind's default. */
@@ -18,7 +17,7 @@ export function ResourceAvatar({
   avatarSrc?: string
   size: number
 }) {
-  const fallbackEmoji = kind === 'agent' ? DEFAULT_AGENT_CREATE_AVATAR : DEFAULT_ASSISTANT_CREATE_AVATAR
+  const fallbackEmoji = kind === 'agent' ? '✨' : DEFAULT_ASSISTANT_CREATE_AVATAR
   return (
     <AssistantAvatarImage
       src={avatarSrc}

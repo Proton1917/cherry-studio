@@ -1,4 +1,4 @@
-import { Bot, ChevronRight, FileArchive, Github, Mail } from 'lucide-react'
+import { ChevronRight, FileArchive, Github, Mail } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -18,7 +18,6 @@ import {
 import { loggerService } from '@logger'
 import { DoctorPopup } from '@renderer/components/doctor'
 import { ipcApi } from '@renderer/ipc'
-import { openRoute } from '@renderer/services/mainWindowNavigation'
 import { toast } from '@renderer/services/toast'
 import { openExternalWebsite } from '@renderer/services/website'
 
@@ -26,10 +25,6 @@ export const FEEDBACK_GITHUB_URL = 'https://github.com/CherryHQ/cherry-studio/is
 const FEEDBACK_EMAIL = 'support@cherry-ai.com'
 
 const logger = loggerService.withContext('FeedbackDialog')
-
-export function getFeedbackAgentRoute(sessionId: string): string {
-  return `/app/agents?intent=feedback&sessionId=${encodeURIComponent(sessionId)}`
-}
 
 interface FeedbackDialogProps {
   open: boolean
@@ -76,16 +71,6 @@ export function FeedbackDialog({ open, onOpenChange }: FeedbackDialogProps) {
     }, 0)
   }
 
-  const openAgentFeedback = async () => {
-    try {
-      const { sessionId } = await ipcApi.request('ai.agent.support_session.create')
-      openRoute(getFeedbackAgentRoute(sessionId))
-    } catch (error) {
-      logger.error('Failed to create Cherry Support feedback session', error as Error)
-      toast.error(t('settings.about.feedback.agent_error'))
-    }
-  }
-
   const openGitHubIssue = async () => {
     try {
       await openExternalWebsite(FEEDBACK_GITHUB_URL)
@@ -122,12 +107,6 @@ export function FeedbackDialog({ open, onOpenChange }: FeedbackDialogProps) {
                 await DoctorPopup.show({ initialPanel: 'report' })
               })
             }
-          />
-          <FeedbackOption
-            icon={<Bot className="size-5" />}
-            title={t('settings.about.feedback.agent.title')}
-            description={t('settings.about.feedback.agent.description')}
-            onSelect={() => selectOption(openAgentFeedback)}
           />
           <FeedbackOption
             icon={<Github className="size-5" />}

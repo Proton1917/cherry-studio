@@ -5,13 +5,11 @@ import type { ToastAction } from '@cherrystudio/ui'
 import { loggerService } from '@logger'
 import { dataApiService } from '@renderer/data/DataApiService'
 import { useInvalidateCache, useMutation, useWriteCache } from '@renderer/data/hooks/useDataApi'
-import { ipcApi } from '@renderer/ipc'
 import { requestBatchedFileMutation } from '@renderer/services/fileBatchMutation'
 import { openRoute } from '@renderer/services/mainWindowNavigation'
 import { toast } from '@renderer/services/toast'
 import { isDataApiNotFoundError } from '@shared/data/api/errors'
 import type { ConcreteApiPaths } from '@shared/data/api/types'
-import { isAgentNotFoundError, isAgentSessionNotFoundError } from '@shared/ipc/errors/ai'
 
 import type { ArchiveBatchOutcome, ArchiveItem } from './archive'
 import { runPerItem } from './archive'
@@ -214,138 +212,6 @@ export function useTopicArchiveActions(refresh: () => Promise<unknown>) {
   })
 
   return useDataArchiveActions('topics', refresh, goToConversation)
-}
-
-export function useAgentArchiveActions(refresh: () => Promise<unknown>) {
-  const { t } = useTranslation()
-  const runAction = useArchiveActionRunner()
-  const invalidate = useInvalidateCache()
-  const [pendingRestoreId, setPendingRestoreId] = useState<string | null>(null)
-
-  const restoreItem = (item: ArchiveItem) =>
-    reconcileNotFound(
-      async () => {
-        const restored = await ipcApi.request('ai.agent.restore', { agentId: item.id })
-        try {
-          await invalidate(['/agents', `/agents/${item.id}`])
-        } catch (error) {
-          logger.warn('failed to refresh agents after restore', error as Error)
-        }
-        return restored
-      },
-      refresh,
-      `/agents/${item.id}`,
-      isAgentNotFoundError
-    )
-
-  const handleRestore = async (item: ArchiveItem) => {
-    setPendingRestoreId(item.id)
-    try {
-      await runAction('restore', () => restoreItem(item))
-    } finally {
-      setPendingRestoreId(null)
-    }
-  }
-
-  const handleRestoreMany = (targets: ArchiveItem[]) => runPerItem(targets, restoreItem)
-  const handleDeleteMany = async (targets: ArchiveItem[]) => {
-    const staleIds = new Set<string>()
-    const staleMessage = t('settings.data.trash.permanent_delete.no_longer_in_recycle_bin')
-    const outcome = await runPerItem(targets, async (target) => {
-      const result = await ipcApi.request('ai.agent.delete', {
-        agentId: target.id,
-        deleteSessions: false,
-        permanent: true
-      })
-      if (!result.deleted) {
-        staleIds.add(target.id)
-        throw new Error(staleMessage)
-      }
-    })
-    // Retained sessions lose their agent id, so their rows move too.
-    try {
-      await invalidate(['/agents', '/agent-sessions'])
-    } catch (error) {
-      logger.warn('failed to refresh agents after permanent delete', error as Error)
-    }
-    return classifyStaleFailures(outcome, staleIds)
-  }
-  const handleDelete = (item: ArchiveItem) => runSinglePermanentDelete(item, runAction, handleDeleteMany)
-
-  return {
-    pendingRestoreId,
-    onRestore: handleRestore,
-    onRestoreMany: handleRestoreMany,
-    onPermanentDelete: handleDelete,
-    onPermanentDeleteMany: handleDeleteMany
-  }
-}
-
-export function useSessionArchiveActions(refresh: () => Promise<unknown>) {
-  const writeCache = useWriteCache()
-  const { t } = useTranslation()
-  const runAction = useArchiveActionRunner()
-  const invalidate = useInvalidateCache()
-  const [pendingRestoreId, setPendingRestoreId] = useState<string | null>(null)
-
-  const restoreItem = (item: ArchiveItem) =>
-    reconcileNotFound(
-      async () => {
-        const restored = await ipcApi.request('ai.agent.session.restore', { sessionId: item.id })
-        try {
-          await writeCache(`/agent-sessions/${item.id}`, restored)
-          await invalidate(['/agent-sessions', `/agent-sessions/${item.id}`, '/agents/*'])
-        } catch (error) {
-          logger.warn('failed to refresh sessions after restore', error as Error)
-        }
-        return restored
-      },
-      refresh,
-      `/agent-sessions/${item.id}`,
-      isAgentSessionNotFoundError
-    )
-
-  const handleRestore = async (item: ArchiveItem) => {
-    setPendingRestoreId(item.id)
-    try {
-      // A session is a conversation too, so it gets the same way back as a restored topic.
-      await runAction('restore', () => restoreItem(item), {
-        label: t('settings.data.trash.restore.go_to_conversation'),
-        onClick: () => openRoute('/app/agents', { sessionId: item.id })
-      })
-    } finally {
-      setPendingRestoreId(null)
-    }
-  }
-
-  const handleRestoreMany = (targets: ArchiveItem[]) => runPerItem(targets, restoreItem)
-  const handleDeleteMany = async (targets: ArchiveItem[]) => {
-    const staleIds = new Set<string>()
-    const staleMessage = t('settings.data.trash.permanent_delete.no_longer_in_recycle_bin')
-    const outcome = await runPerItem(targets, async (target) => {
-      const result = await ipcApi.request('ai.agent.session.delete', { sessionIds: [target.id], permanent: true })
-      if (!result.deletedIds.includes(target.id)) {
-        staleIds.add(target.id)
-        throw new Error(staleMessage)
-      }
-    })
-    // `/agents/*` stays: the parent agent survives and its session counts change.
-    try {
-      await invalidate(['/agent-sessions', '/agents/*'])
-    } catch (error) {
-      logger.warn('failed to refresh sessions after permanent delete', error as Error)
-    }
-    return classifyStaleFailures(outcome, staleIds)
-  }
-  const handleDelete = (item: ArchiveItem) => runSinglePermanentDelete(item, runAction, handleDeleteMany)
-
-  return {
-    pendingRestoreId,
-    onRestore: handleRestore,
-    onRestoreMany: handleRestoreMany,
-    onPermanentDelete: handleDelete,
-    onPermanentDeleteMany: handleDeleteMany
-  }
 }
 
 export function useAssistantArchiveActions(refresh: () => Promise<unknown>) {

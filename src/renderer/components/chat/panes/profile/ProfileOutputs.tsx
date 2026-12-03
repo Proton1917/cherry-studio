@@ -39,31 +39,6 @@ const GROUPS: readonly { value: OutputsGroup; label: string }[] = [
   { value: 'earlier', label: 'chat.profile_pane.outputs.group.earlier' }
 ]
 
-/** Everything the Agent reported as a deliverable; a click opens it in the Files pane. */
-export function AgentOutputs({ agentId, onOpen }: { agentId: string; onOpen?: (path: string) => void }) {
-  const [filter, setFilter] = useState<OutputsFilter>('all')
-  const { data, error, refetch } = useQuery('/agents/:agentId/artifacts', {
-    params: { agentId },
-    query: filter === 'all' ? {} : { kind: filter },
-    // Keeps the list in place while another kind loads.
-    swrOptions: { keepPreviousData: true }
-  })
-  useDataChange('/agents/:agentId/artifacts', () => void refetch(), { routeParams: { agentId } })
-
-  return (
-    <OutputsList
-      list={data}
-      failed={Boolean(error) && !data}
-      onRetry={() => void refetch()}
-      filter={filter}
-      onFilterChange={setFilter}
-      emptyHint="chat.profile_pane.outputs.empty.agent"
-      untitledSource="agent.session.new"
-      onOpen={onOpen ? (item) => item.path && onOpen(item.path) : undefined}
-    />
-  )
-}
-
 /** Images the Assistant generated in its topics; a click previews the image. */
 export function AssistantOutputs({ assistantId }: { assistantId: string }) {
   const [filter, setFilter] = useState<OutputsFilter>('all')

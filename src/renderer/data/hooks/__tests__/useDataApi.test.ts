@@ -17,7 +17,6 @@ import { dataApiService } from '@data/DataApiService'
 import type * as RendererConstantModule from '@renderer/utils/platform'
 import type { ResponseForPath } from '@shared/data/api/paths'
 import type { ConcreteApiPaths } from '@shared/data/api/types'
-import type { AgentSessionMessageEntity } from '@shared/data/types/agent'
 import type { BranchMessagesResponse } from '@shared/data/types/message'
 
 import { createSWRTestWrapper as makeWrapper } from './testUtils'
@@ -669,30 +668,36 @@ describe('useInfiniteFlatItems behavior', () => {
 })
 
 describe('unified useInfiniteQuery mock parity', () => {
-  const path = '/agent-sessions/:sessionId/messages' as const
-  const options = (sessionId: string, deferToolOutputs: boolean, limit: number) => ({
-    params: { sessionId },
-    query: { deferToolOutputs },
+  const path = '/topics/:topicId/messages' as const
+  const options = (sessionId: string, includeSiblings: boolean, limit: number) => ({
+    params: { topicId: sessionId },
+    query: { includeSiblings },
     limit
   })
   const pages = (id: string): ResponseForPath<typeof path, 'GET'>[] => [
     {
       items: [
         {
-          id,
-          sessionId: 'session-1',
-          role: 'user',
-          data: { parts: [{ type: 'text', text: id }] },
-          searchableText: id,
-          status: 'success',
-          modelId: null,
-          messageSnapshot: null,
-          stats: null,
-          runtimeResumeToken: null,
-          createdAt: '2026-01-01T00:00:00.000Z',
-          updatedAt: '2026-01-01T00:00:00.000Z'
-        } satisfies AgentSessionMessageEntity
+          message: {
+            id,
+            topicId: 'session-1',
+            parentId: null,
+            siblingsGroupId: 0,
+            role: 'user',
+            data: { parts: [{ type: 'text', text: id }] },
+            searchableText: id,
+            status: 'success',
+            modelId: null,
+            messageSnapshot: null,
+            stats: null,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z'
+          }
+        }
       ],
+      activeNodeId: null,
+      rootId: null,
+      assistantId: null,
       nextCursor: undefined
     }
   ]
@@ -719,9 +724,9 @@ describe('unified useInfiniteQuery mock parity', () => {
     MockUseDataApiUtils.seedInfiniteQuery(path, expected, queryOptions)
     const mocked = renderHook(() => mockUseReadCache())
     for (const reader of [real.result.current.read, mocked.result.current]) {
-      expect(reader('/agent-sessions/session-1/messages', queryOptions.query, { limit: 20 })).toEqual(expected)
-      expect(reader('/agent-sessions/session-1/messages', queryOptions.query, { limit: 10 })).toBeUndefined()
-      expect(reader('/agent-sessions/session-1/messages', { deferToolOutputs: false }, { limit: 20 })).toBeUndefined()
+      expect(reader('/topics/session-1/messages', queryOptions.query, { limit: 20 })).toEqual(expected)
+      expect(reader('/topics/session-1/messages', queryOptions.query, { limit: 10 })).toBeUndefined()
+      expect(reader('/topics/session-1/messages', { includeSiblings: false }, { limit: 20 })).toBeUndefined()
     }
   })
 
@@ -739,9 +744,9 @@ describe('unified useInfiniteQuery mock parity', () => {
     expect(new Set(productionKeys).size).toBe(cases.length)
 
     vi.spyOn(dataApiService, 'get').mockImplementation((async (resolvedPath: string, request = {}) => {
-      const query = (request as { query?: { deferToolOutputs?: boolean; limit?: number } }).query
+      const query = (request as { query?: { includeSiblings?: boolean; limit?: number } }).query
       const sessionId = resolvedPath.split('/')[2]
-      const id = `${sessionId}-${query?.deferToolOutputs ? 'deferred' : 'full'}-${query?.limit}`
+      const id = `${sessionId}-${query?.includeSiblings ? 'deferred' : 'full'}-${query?.limit}`
       return pages(id)[0]
     }) as never)
     const { Wrapper } = makeWrapper()
@@ -751,7 +756,7 @@ describe('unified useInfiniteQuery mock parity', () => {
     })
     for (const { id, options: queryOptions } of cases) {
       real.rerender({ queryOptions })
-      await waitFor(() => expect(real.result.current.pages[0]?.items[0]?.id).toBe(id))
+      await waitFor(() => expect(real.result.current.pages[0]?.items[0]?.message.id).toBe(id))
     }
 
     for (const { id, options: queryOptions } of cases) {
@@ -761,7 +766,9 @@ describe('unified useInfiniteQuery mock parity', () => {
     const results = cases.map(({ options: queryOptions }) =>
       renderHook(() => mockUseInfiniteQuery<typeof path>(path, queryOptions))
     )
-    expect(results.map(({ result }) => result.current.pages[0]?.items[0]?.id)).toEqual(cases.map(({ id }) => id))
+    expect(results.map(({ result }) => result.current.pages[0]?.items[0]?.message.id)).toEqual(
+      cases.map(({ id }) => id)
+    )
   })
 
   it('matches functional mutate and mounted-subscriber behavior', async () => {
@@ -1648,12 +1655,12 @@ describe('useMutation trigger identity & option freshness', () => {
     let rejectSessionOne!: (error: Error) => void
     let resolveSessionTwo!: (value: unknown) => void
     vi.spyOn(dataApiService, 'delete').mockImplementation((path) => {
-      if (path === '/agent-sessions/session-1/messages/message-1') {
+      if (path === '/messages/message-1') {
         return new Promise((_, reject) => {
           rejectSessionOne = reject
         }) as never
       }
-      if (path === '/agent-sessions/session-2/messages/message-2') {
+      if (path === '/messages/message-2') {
         return new Promise((resolve) => {
           resolveSessionTwo = resolve
         }) as never
@@ -1661,16 +1668,13 @@ describe('useMutation trigger identity & option freshness', () => {
       throw new Error(`Unexpected DELETE path: ${path}`)
     })
     const { Wrapper } = makeWrapper()
-    const { result } = renderHook(
-      () => useMutation('DELETE', '/agent-sessions/:sessionId/messages/:messageId', { onError }),
-      { wrapper: Wrapper }
-    )
+    const { result } = renderHook(() => useMutation('DELETE', '/messages/:id', { onError }), { wrapper: Wrapper })
 
     let sessionOneDelete!: Promise<unknown>
     let sessionTwoDelete!: Promise<unknown>
     act(() => {
-      sessionOneDelete = result.current.trigger({ params: { sessionId: 'session-1', messageId: 'message-1' } })
-      sessionTwoDelete = result.current.trigger({ params: { sessionId: 'session-2', messageId: 'message-2' } })
+      sessionOneDelete = result.current.trigger({ params: { id: 'message-1' } })
+      sessionTwoDelete = result.current.trigger({ params: { id: 'message-2' } })
     })
 
     await act(async () => {

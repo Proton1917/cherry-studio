@@ -19,7 +19,7 @@ it('applies a revision before waking a mounted cell, isolates the other target a
   const ipc = projectionIpc()
   const store = new MessageProjectionService()
   const root: ProjectionTarget = { kind: 'topic', topicId: 'root' }
-  const child: ProjectionTarget = { kind: 'child', sessionId: 'root', toolCallId: 'child' }
+  const child: ProjectionTarget = { kind: 'topic', topicId: 'other-topic' }
   const rootReader = store.partsFor(root)
   const childReader = store.partsFor(child)
   const readChild = vi.spyOn(childReader, 'read')
@@ -38,14 +38,7 @@ it('applies a revision before waking a mounted cell, isolates the other target a
   const rows = render(<Rows reader={rootReader} />)
   const [a, b] = ipc.attachments
   const topic = { kind: 'topic' as const, topicId: 'root', executions: [] }
-  const config = {
-    kind: 'child' as const,
-    sessionId: 'child',
-    contextId: 'ctx',
-    active: true,
-    available: true,
-    canSubmit: true
-  }
+  const config = { kind: 'topic' as const, topicId: 'other-topic', executions: [] }
   const message = (text: string) => ({
     id: 'row',
     role: 'assistant' as const,
@@ -83,7 +76,7 @@ it('applies a revision before waking a mounted cell, isolates the other target a
   expect(ipc.attachments).toHaveLength(2)
   act(() =>
     ipc.emit(b.subscriptionId, {
-      kind: 'child',
+      kind: 'topic',
       type: 'parts',
       revision: 1,
       patches: [

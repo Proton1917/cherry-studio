@@ -7,12 +7,10 @@ import type { ComposerToolLauncher } from '@renderer/components/composer/toolLau
 import { defineTool, type ToolRenderContext, TopicType } from '@renderer/components/composer/tools/types'
 import { McpLogo } from '@renderer/components/icons/SvgIcon'
 import { type QuickPanelCallBackOptions, type QuickPanelListItem, useQuickPanel } from '@renderer/components/QuickPanel'
-import { useAgent } from '@renderer/hooks/agent/useAgent'
 import { useScopedMcpServers } from '@renderer/hooks/useMcpServer'
 import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
 import { isSupportedToolUse } from '@renderer/utils/assistant'
-import { AGENT_RUNTIME_CAPABILITIES } from '@shared/ai/agentRuntimeCapabilities'
 import { DEFAULT_MCP_MODE } from '@shared/data/types/assistant'
 import type { McpResource } from '@shared/types/mcp'
 
@@ -69,17 +67,14 @@ export const McpResourceComposerRuntime = ({ context }: { context: McpResourceTo
    * a reference promising a reader that is not there is worse than refusing the pick.
    */
   const resourceReader = useMemo<'runtime' | 'mcp_resource_read' | null>(() => {
-    if (scope === TopicType.Session) return 'runtime'
     return isSupportedToolUse(model) ? 'mcp_resource_read' : null
   }, [model, scope])
 
-  const { agent } = useAgent(dataRequested && scope === TopicType.Session ? (session?.agentId ?? null) : null)
   const boundServerIds = useMemo<readonly string[] | 'all' | null>(() => {
-    if (scope === TopicType.Session) return agent?.type === 'local' && !agent.mcps?.length ? 'all' : (agent?.mcps ?? [])
     const mode = assistant ? (assistant.settings?.mcpMode ?? DEFAULT_MCP_MODE) : 'disabled'
     if (mode === 'disabled') return null
     return mode === 'auto' ? 'all' : (assistant?.mcpServerIds ?? [])
-  }, [agent?.mcps, agent?.type, assistant, scope])
+  }, [assistant])
   const { servers } = useScopedMcpServers(boundServerIds, { enabled: dataRequested })
 
   useEffect(() => {
@@ -285,8 +280,7 @@ export const McpResourceComposerRuntime = ({ context }: { context: McpResourceTo
 const mcpResourceTool = defineTool({
   key: 'mcp_resources',
   label: (t) => t('chat.input.mcp_resources.title'),
-  visibleInScopes: [TopicType.Chat, TopicType.Session],
-  condition: ({ session }) => !session?.agentType || AGENT_RUNTIME_CAPABILITIES[session.agentType].mcp,
+  visibleInScopes: [TopicType.Chat],
 
   dependencies: {
     actions: ['onTextChange'] as const

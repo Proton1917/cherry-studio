@@ -5,11 +5,9 @@ import { useTranslation } from 'react-i18next'
 
 import { Button, Dialog, DialogContent, DialogTitle, Form, MenuItem, ScrollArea } from '@cherrystudio/ui'
 import { cn } from '@cherrystudio/ui/lib/utils'
-import { toAgentChannelDraft } from '@renderer/components/channel/channelDraft'
 import { DiscardChangesDialog } from '@renderer/components/DiscardChangesDialog'
 import { type ModelSelectorFilter } from '@renderer/components/ModelSelector'
 import { useInvalidateCache } from '@renderer/data/hooks/useDataApi'
-import { useAgentModelFilter } from '@renderer/hooks/agent/useAgentModelFilter'
 import { useIsCherryCloudModelSelectable } from '@renderer/hooks/cherryCloud/useIsCherryCloudModelSelectable'
 import { type AutoConfigProgressView, useResourceAutoConfigure } from '@renderer/hooks/resourceCatalog'
 import { useDefaultModel, useModels } from '@renderer/hooks/useModel'
@@ -19,15 +17,7 @@ import { toast } from '@renderer/services/toast'
 import type { ResourceEditDialogTarget } from '@renderer/types/resourceCatalog'
 import { formatErrorMessageWithPrefix, getErrorMessage } from '@renderer/utils/error'
 import type { AutoConfigDraft } from '@renderer/utils/resourceCatalog'
-import { DEFAULT_AGENT_CREATE_AVATAR } from '@shared/ai/agentCreateCommand'
-import {
-  DEFAULT_HEARTBEAT_INTERVAL_MINUTES,
-  DEFAULT_HEARTBEAT_ENABLED,
-  DEFAULT_HEARTBEAT_TIMEOUT_MINUTES
-} from '@shared/ai/agentHeartbeat'
-import { AGENT_RUNTIME_CAPABILITIES } from '@shared/ai/agentRuntimeCapabilities'
 import { DEFAULT_ASSISTANT_CREATE_AVATAR } from '@shared/ai/assistantCreateDto'
-import type { McpServer } from '@shared/data/types/mcpServer'
 import type { UniqueModelId } from '@shared/data/types/model'
 
 import {
@@ -37,15 +27,10 @@ import {
   resourceDialogTitleClassName
 } from '../components/EditDialogShared'
 import { type CreatedResource, ResourceCreateResultView, ResourceCreateWorkingView } from './ResourceCreateResult'
-import { AdvancedStep } from './steps/AdvancedStep'
 import { AutoCreateEntry } from './steps/AutoCreateEntry'
 import { BasicInfoStep } from './steps/BasicInfoStep'
-import { CapabilityStep } from './steps/CapabilityStep'
-import { ChannelsStep } from './steps/ChannelsStep'
 import { KnowledgeStep } from './steps/KnowledgeStep'
-import { McpStep } from './steps/McpStep'
 import { SystemPromptStep } from './steps/SystemPromptStep'
-import { ToolsStep } from './steps/ToolsStep'
 import type { ResourceCreateWizardFormValues, ResourceCreateWizardKind, ResourceCreateWizardValues } from './types'
 
 export type { ResourceCreateWizardKind, ResourceCreateWizardValues } from './types'
@@ -73,44 +58,30 @@ type ResourceCreateWizardProps = {
   initialValues?: Partial<Pick<ResourceCreateWizardFormValues, 'name' | 'description' | 'avatar' | 'prompt'>>
 }
 
-type StepId = 'basic' | 'system-prompt' | 'tools' | 'capability' | 'knowledge' | 'mcp' | 'channels' | 'advanced'
+type StepId = 'basic' | 'system-prompt' | 'knowledge'
 type WizardView = 'entry' | 'steps' | 'working' | 'result'
 
 const AUTO_CREATE_TIMEOUT_MS = 60_000
 
 /** The avatar a brand-new resource starts with — exported so callers can preview what they'd create. */
-export function getResourceCreateDefaultAvatar(kind: ResourceCreateWizardKind) {
-  return kind === 'assistant' ? DEFAULT_ASSISTANT_CREATE_AVATAR : DEFAULT_AGENT_CREATE_AVATAR
+export function getResourceCreateDefaultAvatar() {
+  return DEFAULT_ASSISTANT_CREATE_AVATAR
 }
 
 function getDefaultValues(
-  kind: ResourceCreateWizardKind,
   initialName = '',
   initialValues: ResourceCreateWizardProps['initialValues'] = {}
 ): ResourceCreateWizardFormValues {
-  const agentType = kind === 'agent' ? 'pi-durable' : 'claude-code'
   return {
-    avatar: getResourceCreateDefaultAvatar(kind),
+    avatar: getResourceCreateDefaultAvatar(),
     avatarImage: null,
     name: initialName,
     description: '',
-    agentType,
-    permissionMode: AGENT_RUNTIME_CAPABILITIES[agentType].createDefaults.permissionMode,
     modelId: null,
     prompt: '',
     knowledgeBaseIds: [],
-    skillIds: [],
     mcpServerIds: [],
     enableWebSearch: false,
-    disabledTools: [],
-    channels: [],
-    languageMode: 'inherit',
-    languageCustom: '',
-    claudeCodeNativePromptEnabled: true,
-    heartbeatEnabled: DEFAULT_HEARTBEAT_ENABLED,
-    heartbeatInterval: DEFAULT_HEARTBEAT_INTERVAL_MINUTES,
-    heartbeatTimeoutMinutes: DEFAULT_HEARTBEAT_TIMEOUT_MINUTES,
-    envVarsText: '',
     ...initialValues
   }
 }
@@ -133,9 +104,7 @@ function applyAutoConfigDraft(
     prompt: draft.prompt,
     knowledgeBaseIds: draft.knowledgeBaseIds,
     mcpServerIds: draft.mcpServerIds,
-    skillIds: draft.skillIds,
-    enableWebSearch: draft.enableWebSearch,
-    ...(draft.permissionMode ? { permissionMode: draft.permissionMode } : {})
+    enableWebSearch: draft.enableWebSearch
   }
 }
 
@@ -196,37 +165,31 @@ function EntryFooter({
  */
 function WizardFooter({
   form,
-  stepId,
   stepIndex,
   isLast,
   isSubmitting,
   imagePending,
-  mcpInstallPending,
   onCancel,
   onBack,
   onNext,
   onCreate
 }: {
   form: UseFormReturn<ResourceCreateWizardFormValues>
-  stepId: StepId
   stepIndex: number
   isLast: boolean
   isSubmitting: boolean
   imagePending: boolean
-  mcpInstallPending: boolean
   onCancel: () => void
   onBack: () => void
   onNext: () => void
   onCreate: () => void
 }) {
   const { t } = useTranslation()
-  const [name, modelId, channels] = useWatch({ control: form.control, name: ['name', 'modelId', 'channels'] })
+  const [name, modelId] = useWatch({ control: form.control, name: ['name', 'modelId'] })
   const submitting = isSubmitting || form.formState.isSubmitting
   const rootError = form.formState.errors.root?.message
   const basicValid = (name?.trim().length ?? 0) > 0 && Boolean(modelId)
-  // A channel the main process would reject fails the whole create, so it blocks here instead.
-  const channelsValid = channels.every((channel) => toAgentChannelDraft(channel, channels) !== null)
-  const canProceed = (stepIndex !== 0 || basicValid) && (stepId !== 'channels' || channelsValid)
+  const canProceed = stepIndex !== 0 || basicValid
 
   return (
     <div className="flex shrink-0 items-center justify-end gap-2 border-border-subtle border-t px-6 py-3">
@@ -235,27 +198,16 @@ function WizardFooter({
         {t('common.cancel')}
       </Button>
       {stepIndex > 0 ? (
-        <Button
-          type="button"
-          variant="outline"
-          disabled={submitting || imagePending || mcpInstallPending}
-          onClick={onBack}>
+        <Button type="button" variant="outline" disabled={submitting || imagePending} onClick={onBack}>
           {t('library.config.dialogs.create.back')}
         </Button>
       ) : null}
       {isLast ? (
-        <Button
-          type="button"
-          loading={submitting}
-          disabled={!basicValid || !channelsValid || imagePending || mcpInstallPending}
-          onClick={onCreate}>
+        <Button type="button" loading={submitting} disabled={!basicValid || imagePending} onClick={onCreate}>
           {t('library.config.dialogs.create.submit')}
         </Button>
       ) : (
-        <Button
-          type="button"
-          disabled={!canProceed || submitting || imagePending || mcpInstallPending}
-          onClick={onNext}>
+        <Button type="button" disabled={!canProceed || submitting || imagePending} onClick={onNext}>
           {t('library.config.dialogs.create.next')}
         </Button>
       )}
@@ -264,20 +216,6 @@ function WizardFooter({
 }
 
 /**
- * Create flow shared by assistant + agent. It opens on an entry view (avatar, name, purpose,
- * model) where Auto create generates the configuration once and submits it, and Manual create
- * continues into the steps; callers that seed a prompt (catalog templates) start on the steps.
- * Every successful create ends on a result page whose actions open the edit dialog or run the
- * caller's `onStartConversation`.
- *
- * In the steps, Assistants go basic → System Prompt → knowledge; Agents go basic → tools → skills →
- * knowledge → MCP → channels → advanced (System Prompt, language, heartbeat, env vars), each shown only when
- * the runtime supports it. A left rail tracks step progress
- * (completed and current steps keep their numbers); the right pane swaps the active
- * step's form as the footer drives navigation. One form collects every field
- * and hands the validated payload to `onSubmit`. Replaces the former
- * single-page ResourceCreateDialog.
- *
  * The shell intentionally does NOT subscribe to form values — avatar/footer
  * watching lives in leaf components — so ordinary field edits do not re-render
  * DialogContent. This preserves the ref stability required by the dialog body.
@@ -296,12 +234,10 @@ export function ResourceCreateWizard({
   const { t } = useTranslation()
   const invalidate = useInvalidateCache()
   const form = useForm<ResourceCreateWizardFormValues>({
-    defaultValues: getDefaultValues(kind, initialName, initialValues)
+    defaultValues: getDefaultValues(initialName, initialValues)
   })
-  const agentType = form.watch('agentType')
-  const agentModelFilter = useAgentModelFilter(kind === 'agent' ? agentType : undefined)
-  const activeModelFilter = kind === 'agent' ? agentModelFilter : modelFilter
-  const isModelSelectable = useIsCherryCloudModelSelectable({ includeAgentOnlyModels: kind === 'agent', enabled: open })
+  const activeModelFilter = modelFilter
+  const isModelSelectable = useIsCherryCloudModelSelectable({ includeAgentOnlyModels: false, enabled: open })
   const { models: availableModels } = useModels({ enabled: true }, { fetchEnabled: open })
   const { defaultModel, isDefaultModelLoading } = useDefaultModel({ enabled: open })
   const { provider: defaultModelProvider } = useProviderById(open ? defaultModel?.providerId : undefined)
@@ -318,8 +254,6 @@ export function ResourceCreateWizard({
   const [stepIndex, setStepIndex] = useState(0)
   const [imagePending, setImagePending] = useState(false)
   const submitPendingRef = useRef(false)
-  const mcpInstallDraft = useRef({ pending: 0 })
-  const [mcpInstallPending, setMcpInstallPending] = useState(false)
   const [view, setView] = useState<WizardView>(() => getInitialView(initialValues))
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [created, setCreated] = useState<CreatedResource | null>(null)
@@ -336,8 +270,7 @@ export function ResourceCreateWizard({
   // otherwise a failure would write its error into an already-closed form.
   const { isSubmitting: isFormSubmitting, isDirty } = useFormState({ control: form.control })
   const submitting = isSubmitting || isFormSubmitting
-  const hasDraft =
-    view !== 'result' && (isDirty || !!initialValues || view === 'working' || mcpInstallPending || imagePending)
+  const hasDraft = view !== 'result' && (isDirty || !!initialValues || view === 'working' || imagePending)
   const requestClose = () => {
     if (submitPendingRef.current || submitting) return
     if (hasDraft) setConfirmDiscard(true)
@@ -348,24 +281,8 @@ export function ResourceCreateWizard({
     const basic = { id: 'basic' as const, label: t('library.config.dialogs.create.step.basic') }
     const systemPrompt = { id: 'system-prompt' as const, label: t('library.config.prompt.label') }
     const knowledge = { id: 'knowledge' as const, label: t('library.config.dialogs.create.step.knowledge') }
-    if (kind === 'assistant') return [basic, systemPrompt, knowledge]
-
-    const tools = { id: 'tools' as const, label: t('library.config.dialogs.edit.tools_tab') }
-    const capability = { id: 'capability' as const, label: t('library.config.dialogs.create.step.capability') }
-    const mcp = { id: 'mcp' as const, label: t('library.config.agent.section.tools.tab.mcp') }
-    const channels = { id: 'channels' as const, label: t('settings.channels.title') }
-    const advanced = { id: 'advanced' as const, label: t('library.config.dialogs.edit.advanced_tab') }
-    const caps = AGENT_RUNTIME_CAPABILITIES[agentType]
-    return [
-      basic,
-      tools,
-      ...(caps.skills ? [capability] : []),
-      ...(caps.knowledgeBases ? [knowledge] : []),
-      ...(caps.mcp ? [mcp] : []),
-      channels,
-      advanced
-    ]
-  }, [agentType, kind, t])
+    return [basic, systemPrompt, knowledge]
+  }, [t])
 
   useEffect(() => {
     setStepIndex((index) => Math.min(index, steps.length - 1))
@@ -376,9 +293,8 @@ export function ResourceCreateWizard({
   // user is already filling in — the shared wizard has five callers and a comment would not hold them.
   const resetForOpen = useEffectEvent(() => {
     autoSelectedDefaultModelIdRef.current = null
-    form.reset(getDefaultValues(kind, initialName, initialValues))
+    form.reset(getDefaultValues(initialName, initialValues))
     form.clearErrors()
-    setMcpInstallPending(false)
     setStepIndex(0)
     setView(getInitialView(initialValues))
     setCreated(null)
@@ -396,7 +312,6 @@ export function ResourceCreateWizard({
     if (previous?.kind === kind && previous.open === open) return
 
     lastHandledResetKeyRef.current = { kind, open }
-    mcpInstallDraft.current = { pending: 0 }
     if (!open) return
 
     resetForOpen()
@@ -432,28 +347,11 @@ export function ResourceCreateWizard({
 
     autoSelectedDefaultModelIdRef.current = selectableDefaultModelId
     form.setValue('modelId', selectableDefaultModelId, { shouldDirty: false, shouldTouch: false })
-  }, [agentType, form, kind, open, selectableDefaultModelId])
+  }, [form, kind, open, selectableDefaultModelId])
 
   const isLast = stepIndex === steps.length - 1
 
-  const installDraftMcp = async (install: Promise<McpServer>) => {
-    const draft = mcpInstallDraft.current
-    draft.pending++
-    setMcpInstallPending(true)
-    try {
-      const server = await install
-      if (draft === mcpInstallDraft.current) {
-        const ids = form.getValues('mcpServerIds')
-        if (!ids.includes(server.id)) form.setValue('mcpServerIds', [...ids, server.id], { shouldDirty: true })
-      }
-    } finally {
-      draft.pending--
-      if (draft === mcpInstallDraft.current) setMcpInstallPending(draft.pending > 0)
-    }
-  }
-
   const goNext = () => {
-    if (mcpInstallDraft.current.pending > 0) return
     if (stepIndex === 0) {
       const { name, modelId } = form.getValues()
       if (!(name.trim().length > 0 && modelId)) return
@@ -510,43 +408,20 @@ export function ResourceCreateWizard({
   const submitValues = async (values: ResourceCreateWizardFormValues, generated = false): Promise<boolean> => {
     if (!values.modelId) return false
     form.clearErrors('root')
-    const channels = values.channels.map((channel) => toAgentChannelDraft(channel, values.channels))
-    if (channels.some((channel) => channel === null)) {
-      form.setError('root', { message: t('library.config.dialogs.create.channels.invalid') })
-      return false
-    }
     const payload: ResourceCreateWizardValues = {
       avatar: values.avatar,
-      // An Agent's image is created with it in one transaction; an Assistant's is saved after.
-      ...(kind === 'agent' && values.avatarImage ? { avatarImage: values.avatarImage.data } : {}),
-      agentType: values.agentType,
-      permissionMode: values.permissionMode,
       name: values.name.trim(),
       modelId: values.modelId,
       description: values.description.trim(),
       prompt: values.prompt.trim(),
       knowledgeBaseIds: values.knowledgeBaseIds,
-      skillIds: values.skillIds,
       mcpServerIds: values.mcpServerIds,
-      enableWebSearch: values.enableWebSearch,
-      disabledTools: values.disabledTools,
-      channels: channels.filter((channel) => channel !== null),
-      agentSettings: {
-        languageMode: values.languageMode,
-        languageCustom: values.languageCustom,
-        ...(values.agentType === 'claude-code' && !values.claudeCodeNativePromptEnabled
-          ? { claudeCodeNativePromptEnabled: false }
-          : {}),
-        heartbeatEnabled: values.heartbeatEnabled,
-        heartbeatInterval: values.heartbeatInterval,
-        heartbeatTimeoutMinutes: values.heartbeatTimeoutMinutes,
-        envVarsText: values.envVarsText
-      }
+      enableWebSearch: values.enableWebSearch
     }
     try {
       const id = await onSubmit(payload)
       const image = values.avatarImage
-      const saved = image && (kind === 'agent' || (await saveAssistantAvatar(id, image.data)))
+      const saved = image && (await saveAssistantAvatar(id, image.data))
       const avatarSrc = saved ? image.previewUrl : undefined
       setCreated({ id, values: payload, generated, avatarSrc })
       setView('result')
@@ -560,7 +435,7 @@ export function ResourceCreateWizard({
   }
   const submitForm = form.handleSubmit((values) => submitValues(values))
   const handleCreate = async () => {
-    if (submitPendingRef.current || submitting || imagePending || mcpInstallDraft.current.pending > 0) return
+    if (submitPendingRef.current || submitting || imagePending) return
     submitPendingRef.current = true
     try {
       await submitForm()
@@ -596,7 +471,6 @@ export function ResourceCreateWizard({
       draft = await Promise.race([
         cancelled,
         generate({
-          agentType: values.agentType,
           purpose: values.description,
           name: values.name,
           signal,
@@ -665,16 +539,8 @@ export function ResourceCreateWizard({
     view === 'working'
       ? t('library.config.dialogs.create.result.working_title')
       : view === 'result'
-        ? t(
-            kind === 'assistant'
-              ? 'library.config.dialogs.create.result.assistant_title'
-              : 'library.config.dialogs.create.result.agent_title'
-          )
-        : t(
-            kind === 'assistant'
-              ? 'library.config.dialogs.create.assistant_title'
-              : 'library.config.dialogs.create.agent_title'
-          )
+        ? t('library.config.dialogs.create.result.assistant_title')
+        : t('library.config.dialogs.create.assistant_title')
   const currentStep = steps[Math.min(stepIndex, steps.length - 1)]
 
   return (
@@ -712,12 +578,11 @@ export function ResourceCreateWizard({
                 <>
                   <div className="px-6 pt-6 pb-5">
                     <AutoCreateEntry
-                      kind={kind}
                       form={form}
                       portalContainer={dialogContentElement}
-                      fallbackAvatar={getResourceCreateDefaultAvatar(kind)}
+                      fallbackAvatar={getResourceCreateDefaultAvatar()}
                       modelFilter={activeModelFilter}
-                      includeAgentOnlyModels={kind === 'agent'}
+                      includeAgentOnlyModels={false}
                       disabled={submitting}
                       onImagePendingChange={setImagePending}
                       onSettingsNavigate={closeBeforeAction}
@@ -730,20 +595,15 @@ export function ResourceCreateWizard({
                     imagePending={imagePending}
                     onManual={() => {
                       form.clearErrors('root')
-                      const { description, prompt } = form.getValues()
-                      if (kind === 'agent' && !prompt.trim() && description.trim()) {
-                        form.setValue('prompt', description.trim(), { shouldDirty: true })
-                      }
                       setView('steps')
                     }}
                     onAuto={(autoConfigure) => void handleAutoCreate(autoConfigure)}
                   />
                 </>
               ) : view === 'working' ? (
-                <ResourceCreateWorkingView kind={kind} form={form} progress={autoProgress} />
+                <ResourceCreateWorkingView form={form} progress={autoProgress} />
               ) : view === 'result' && created ? (
                 <ResourceCreateResultView
-                  kind={kind}
                   created={created}
                   onAdjust={() => closeThen(() => setEditTarget({ kind, id: created.id }))}
                   onStart={onStartConversation ? () => closeThen(() => onStartConversation(created.id)) : undefined}
@@ -775,7 +635,7 @@ export function ResourceCreateWizard({
                               }
                               label={step.label}
                               active={active}
-                              disabled={!done || submitting || imagePending || mcpInstallPending}
+                              disabled={!done || submitting || imagePending}
                               onClick={() => done && setStepIndex(index)}
                               aria-current={active ? 'step' : undefined}
                               className={cn(resourceDialogRailItemClassName, 'disabled:opacity-100')}
@@ -795,9 +655,8 @@ export function ResourceCreateWizard({
                           onImagePendingChange={setImagePending}
                           form={form}
                           portalContainer={dialogContentElement}
-                          fallbackAvatar={getResourceCreateDefaultAvatar(kind)}
+                          fallbackAvatar={getResourceCreateDefaultAvatar()}
                           modelFilter={activeModelFilter}
-                          showAgentFields={kind === 'agent'}
                           onSettingsNavigate={closeBeforeAction}
                         />
                       ) : null}
@@ -807,35 +666,15 @@ export function ResourceCreateWizard({
                       {currentStep.id === 'knowledge' ? (
                         <KnowledgeStep form={form} isSubmitting={submitting} portalContainer={dialogContentElement} />
                       ) : null}
-                      {currentStep.id === 'tools' ? <ToolsStep form={form} /> : null}
-                      {currentStep.id === 'capability' ? (
-                        <CapabilityStep form={form} portalContainer={dialogContentElement} />
-                      ) : null}
-                      {currentStep.id === 'mcp' ? (
-                        <McpStep
-                          form={form}
-                          onFeaturedInstall={installDraftMcp}
-                          isSubmitting={submitting}
-                          portalContainer={dialogContentElement}
-                        />
-                      ) : null}
-                      {currentStep.id === 'channels' ? (
-                        <ChannelsStep form={form} portalContainer={dialogContentElement} />
-                      ) : null}
-                      {currentStep.id === 'advanced' ? (
-                        <AdvancedStep form={form} portalContainer={dialogContentElement} />
-                      ) : null}
                     </ScrollArea>
                   </div>
 
                   <WizardFooter
                     form={form}
-                    stepId={currentStep.id}
                     stepIndex={stepIndex}
                     isLast={isLast}
                     isSubmitting={isSubmitting}
                     imagePending={imagePending}
-                    mcpInstallPending={mcpInstallPending}
                     onCancel={requestClose}
                     onBack={goBack}
                     onNext={goNext}

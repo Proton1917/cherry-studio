@@ -1,4 +1,4 @@
-import { ListTodo, MessageSquare } from 'lucide-react'
+import { MessageSquare } from 'lucide-react'
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -12,11 +12,9 @@ import type { ArchiveBatchOutcome, ArchiveItem } from './archive'
 import type { ArchiveDomainSectionProps } from './ArchiveDomainSections'
 import ArchiveSection from './ArchiveSection'
 import {
-  useAgentArchiveActions,
   useAssistantArchiveActions,
   useFileArchiveActions,
   usePaintingArchiveActions,
-  useSessionArchiveActions,
   useTopicArchiveActions
 } from './useArchiveActions'
 
@@ -25,8 +23,6 @@ const logger = loggerService.withContext('AllArchiveSection')
 const DOMAIN_PRESENTATION = {
   topics: { icon: MessageSquare, labelKey: 'settings.data.trash.domain.topics' },
   assistants: { icon: SIDEBAR_ICON_COMPONENTS.assistants, labelKey: 'settings.data.trash.domain.assistants' },
-  agents: { icon: SIDEBAR_ICON_COMPONENTS.agents, labelKey: 'settings.data.trash.domain.agents' },
-  sessions: { icon: ListTodo, labelKey: 'settings.data.trash.domain.sessions' },
   paintings: { icon: SIDEBAR_ICON_COMPONENTS.paintings, labelKey: 'settings.data.trash.domain.paintings' },
   files: { icon: SIDEBAR_ICON_COMPONENTS.files, labelKey: 'settings.data.trash.domain.files' }
 } as const
@@ -56,15 +52,13 @@ export default function AllArchiveSection(props: ArchiveDomainSectionProps) {
       cancelled = true
     }
   }, [refreshArchive])
-  useDataChange(['/topics', '/assistants', '/agents', '/agent-sessions', '/paintings', '/files/entries'], () => {
+  useDataChange(['/topics', '/assistants', '/paintings', '/files/entries'], () => {
     void refreshArchive()
   })
 
   const actions = {
     topics: useTopicArchiveActions(refreshArchive),
     assistants: useAssistantArchiveActions(refreshArchive),
-    agents: useAgentArchiveActions(refreshArchive),
-    sessions: useSessionArchiveActions(refreshArchive),
     paintings: usePaintingArchiveActions(refreshArchive),
     files: useFileArchiveActions()
   }

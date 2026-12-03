@@ -5,27 +5,28 @@ import { unstable_serialize as serializeInfinite } from 'swr/infinite'
 import { expect, it, vi } from 'vitest'
 
 import type { CursorPaginationResponse } from '@shared/data/api/types'
-import type { CherryUIMessage } from '@shared/data/types/message'
+import type { Topic } from '@shared/data/types/topic'
 
 import { useInfiniteQuery, useWriteInfiniteCache, useWriteInfinitePage } from '../useDataApi'
 import { createSWRTestWrapper } from './testUtils'
 
 vi.unmock('@data/hooks/useDataApi')
 
-const path = '/agent-sessions/:sessionId/children/:toolCallId/history'
-const options = (sessionId: string) => ({
-  params: { sessionId, toolCallId: 'tool' },
-  query: { before: 'start' },
-  limit: 50
+const path = '/topics'
+const options = (q: string) => ({ query: { q }, limit: 50 })
+const readKey = (q: string, index: number) => ['/topics', { q, limit: 50, ...(index > 0 && { cursor: String(index) }) }]
+const topic = (id: string): Topic => ({
+  id,
+  name: id,
+  isNameManuallyEdited: false,
+  orderKey: id,
+  createdAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-01T00:00:00Z',
+  lastActivityAt: '2026-01-01T00:00:00Z'
 })
-const readKey = (sessionId: string, index: number) => [
-  `/agent-sessions/${sessionId}/children/tool/history`,
-  { before: 'start', limit: 50, ...(index > 0 && { cursor: String(index) }) }
-]
-const message = (id: string): CherryUIMessage => ({ id, role: 'assistant', parts: [] })
-type Page = CursorPaginationResponse<CherryUIMessage>
+type Page = CursorPaginationResponse<Topic>
 
-it.each([20, 20_000])('updates two rows on one page of %i messages without writing other pages', async (count) => {
+it.each([20, 20_000])('updates two rows on one page of %i topics without writing other pages', async (count) => {
   const { Wrapper, cache } = createSWRTestWrapper()
   const { result } = renderHook(
     () => ({
@@ -35,7 +36,7 @@ it.each([20, 20_000])('updates two rows on one page of %i messages without writi
     { wrapper: Wrapper }
   )
   const pages: Page[] = Array.from({ length: Math.ceil(count / 50) }, (_, i) => ({
-    items: Array.from({ length: Math.min(50, count - i * 50) }, (_, j) => message(`${i}.${j}`)),
+    items: Array.from({ length: Math.min(50, count - i * 50) }, (_, j) => topic(`${i}.${j}`)),
     nextCursor: String(i + 1)
   }))
   await act(() => result.current.seed(pages))
@@ -43,17 +44,14 @@ it.each([20, 20_000])('updates two rows on one page of %i messages without writi
   const index = pages.length - 1
   const update = (slot: number) => (page: Page) => {
     const items = page.items.slice()
-    items[slot] = { ...items[slot], parts: [{ type: 'text', text: 'saved' }] }
+    items[slot] = { ...items[slot], name: 'saved' }
     return items
   }
   await act(() => Promise.all([result.current.write(index, update(0)), result.current.write(index, update(1))]))
   const group = serializeInfinite(() => readKey('a', 0))
   const pageKey = unstable_serialize(readKey('a', index))
   const committed = cache.get(group)?.data as Page[]
-  expect(committed[index].items.slice(0, 2).map((row) => row.parts)).toEqual([
-    [{ type: 'text', text: 'saved' }],
-    [{ type: 'text', text: 'saved' }]
-  ])
+  expect(committed[index].items.slice(0, 2).map((row) => row.name)).toEqual(['saved', 'saved'])
   expect(cache.get(pageKey)?.data).toBe(committed[index])
   expect(new Set(writes.mock.calls.map(([key]) => key))).toEqual(new Set([group, pageKey]))
 })
@@ -67,15 +65,15 @@ it('keeps late reads scoped to their query and gives the updater the current pag
     }),
     { wrapper: Wrapper, initialProps: { scope: 'a' } }
   )
-  const previous = message('reply')
+  const previous = topic('reply')
   await act(() => result.current.seed([{ items: [previous] }]))
   const writeA = result.current.write
   rerender({ scope: 'b' })
-  const current = message('same-local-id')
+  const current = topic('same-local-id')
   await act(() => result.current.seed([{ items: [current] }]))
-  const edited = { ...previous, parts: [{ type: 'text' as const, text: 'edited' }] }
+  const edited = { ...previous, name: 'edited' }
   await act(() => writeA(0, () => [edited]))
-  await act(() => writeA(0, (page) => (page.items[0] === previous ? [message('late')] : page.items)))
+  await act(() => writeA(0, (page) => (page.items[0] === previous ? [topic('late')] : page.items)))
   const pageA = cache.get(unstable_serialize(readKey('a', 0)))?.data as Page
   const pageB = cache.get(unstable_serialize(readKey('b', 0)))?.data as Page
   expect(pageA.items[0]).toBe(edited)
@@ -83,7 +81,7 @@ it('keeps late reads scoped to their query and gives the updater the current pag
 })
 
 it('preserves a concurrent branch refresh when a saved row from the old branch arrives', async () => {
-  const oldRow = message('old')
+  const oldRow = topic('old')
   mockDataApiService.get.mockResolvedValue({ items: [oldRow] })
   const { Wrapper } = createSWRTestWrapper()
   const { result } = renderHook(
@@ -102,16 +100,16 @@ it('preserves a concurrent branch refresh when a saved row from the old branch a
   await waitFor(() => expect(result.current.history.isRefreshing).toBe(true))
   await act(async () => {
     const completing = result.current.write(0, (page) =>
-      page.items[0] === oldRow ? [message('old-completed')] : page.items
+      page.items[0] === oldRow ? [topic('old-completed')] : page.items
     )
-    branch.resolve({ items: [message('selected-branch')] })
+    branch.resolve({ items: [topic('selected-branch')] })
     await completing
   })
   expect(result.current.history.pages[0].items.map((row) => row.id)).toEqual(['selected-branch'])
 })
 
 it('preserves a membership read failure when a waiting row write succeeds', async () => {
-  mockDataApiService.get.mockResolvedValue({ items: [message('old')] })
+  mockDataApiService.get.mockResolvedValue({ items: [topic('old')] })
   const { Wrapper } = createSWRTestWrapper()
   const { result } = renderHook(
     () => ({ history: useInfiniteQuery(path, options('a')), write: useWriteInfinitePage(path, options('a')) }),
@@ -127,7 +125,7 @@ it('preserves a membership read failure when a waiting row write succeeds', asyn
   })
   await waitFor(() => expect(result.current.history.isRefreshing).toBe(true))
   await act(async () => {
-    const write = result.current.write(0, () => [message('committed')])
+    const write = result.current.write(0, () => [topic('committed')])
     membership.reject(offline)
     await write
   })
@@ -137,7 +135,7 @@ it('preserves a membership read failure when a waiting row write succeeds', asyn
 })
 
 it('releases a row write waiting for an unmounted history reader', async () => {
-  mockDataApiService.get.mockResolvedValue({ items: [message('old')] })
+  mockDataApiService.get.mockResolvedValue({ items: [topic('old')] })
   const { Wrapper, cache } = createSWRTestWrapper()
   const hook = renderHook(
     () => ({
@@ -153,7 +151,7 @@ it('releases a row write waiting for an unmounted history reader', async () => {
     void hook.result.current.history.refresh()
   })
   await waitFor(() => expect(hook.result.current.history.isRefreshing).toBe(true))
-  const write = hook.result.current.write(0, () => [message('late reply')])
+  const write = hook.result.current.write(0, () => [topic('late reply')])
   hook.unmount()
   await write
   expect(cache.get(unstable_serialize(readKey('a', 0)))?.data).toMatchObject({ items: [{ id: 'old' }] })
@@ -161,8 +159,8 @@ it('releases a row write waiting for an unmounted history reader', async () => {
 })
 
 it('returns the failed read to its caller even after an independent cache update recovers the list', async () => {
-  const page = { items: [message('old')] }
-  const recovered = { items: [message('new')] }
+  const page = { items: [topic('old')] }
+  const recovered = { items: [topic('new')] }
   mockDataApiService.get.mockResolvedValue(page)
   const { Wrapper } = createSWRTestWrapper()
   const { result } = renderHook(
@@ -196,8 +194,8 @@ it('returns the failed read to its caller even after an independent cache update
 })
 
 it('keeps the outcome of each reader when a newer refresh finishes first', async () => {
-  const oldPage = { items: [message('old')] }
-  const newPage = { items: [message('new')] }
+  const oldPage = { items: [topic('old')] }
+  const newPage = { items: [topic('new')] }
   mockDataApiService.get.mockResolvedValue(oldPage)
   const { Wrapper } = createSWRTestWrapper()
   const { result } = renderHook(
@@ -224,8 +222,8 @@ it('keeps the outcome of each reader when a newer refresh finishes first', async
 })
 
 it('checks each selected cursor and follows the new end of the branch when it shrinks', async () => {
-  const head = { items: [message('head')], nextCursor: 'older' }
-  const tail = { items: [message('tail')] }
+  const head = { items: [topic('head')], nextCursor: 'older' }
+  const tail = { items: [topic('tail')] }
   mockDataApiService.get.mockImplementation(async (_path, options) => (options?.query?.cursor ? tail : head))
   const { Wrapper } = createSWRTestWrapper()
   const { result } = renderHook(() => useInfiniteQuery(path, options('a')), { wrapper: Wrapper })
@@ -247,7 +245,7 @@ it('checks each selected cursor and follows the new end of the branch when it sh
 })
 
 it('releases a strict read when its query changes and rejects a refresh with no active reader', async () => {
-  const page = { items: [message('old')] }
+  const page = { items: [topic('old')] }
   mockDataApiService.get.mockResolvedValue(page)
   const { Wrapper } = createSWRTestWrapper()
   const hook = renderHook(({ scope, enabled }) => useInfiniteQuery(path, { ...options(scope), enabled }), {

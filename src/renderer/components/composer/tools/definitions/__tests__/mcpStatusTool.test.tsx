@@ -165,7 +165,6 @@ describe('mcpStatusTool', () => {
       mcpStatuses: { active: status('connecting'), inactive: status('connected') },
       canEditBindings: true,
       onToggleBinding,
-      scope: TopicType.Chat,
       t
     })
 
@@ -173,28 +172,8 @@ describe('mcpStatusTool', () => {
     expect(onToggleBinding).toHaveBeenCalledWith('active', false)
   })
 
-  it('builds session rows from all installed servers even when the current agent has no bindings', () => {
-    const onToggleBinding = vi.fn()
-    const items = buildMcpStatusItems({
-      agent: { mcps: [] },
-      mcpServers: [
-        server({ id: 'active', name: 'filesystem', isActive: true }),
-        server({ id: 'inactive', name: 'search', isActive: false })
-      ],
-      mcpStatuses: { active: status('error') },
-      canEditBindings: true,
-      onToggleBinding,
-      scope: TopicType.Session,
-      t
-    })
-
-    items[0].action?.({} as any)
-    expect(onToggleBinding).toHaveBeenCalledWith('active', true)
-  })
-
   it('updates only the assistant or agent MCP binding field for the active scope', async () => {
     const updateAssistant = vi.fn().mockResolvedValue({})
-    const updateAgent = vi.fn().mockResolvedValue({})
     const assistant = {
       settings: { mcpMode: 'manual' },
       mcpServerIds: ['existing']
@@ -204,45 +183,27 @@ describe('mcpStatusTool', () => {
       updateMcpBinding({
         assistant,
         enabled: true,
-        scope: TopicType.Chat,
         serverId: 'new-server',
-        updateAgent,
         updateAssistant
       })
     ).resolves.toBe(true)
     expect(updateAssistant).toHaveBeenCalledWith({ mcpServerIds: ['existing', 'new-server'] })
-    expect(updateAgent).not.toHaveBeenCalled()
 
-    await expect(
-      updateMcpBinding({
-        agent: { mcps: ['existing', 'remove-me'] },
-        enabled: false,
-        scope: TopicType.Session,
-        serverId: 'remove-me',
-        updateAgent,
-        updateAssistant
-      })
-    ).resolves.toBe(true)
-    expect(updateAgent).toHaveBeenCalledWith({ mcps: ['existing'] })
     expect(updateAssistant).toHaveBeenCalledTimes(1)
   })
 
   it.each(['auto', 'disabled'] as const)('does not mutate chat bindings in %s mode', async (mcpMode) => {
     const updateAssistant = vi.fn().mockResolvedValue({})
-    const updateAgent = vi.fn().mockResolvedValue({})
 
     await expect(
       updateMcpBinding({
         assistant: { settings: { mcpMode }, mcpServerIds: [] } as unknown as Assistant,
         enabled: true,
-        scope: TopicType.Chat,
         serverId: 'server',
-        updateAgent,
         updateAssistant
       })
     ).resolves.toBe(false)
     expect(updateAssistant).not.toHaveBeenCalled()
-    expect(updateAgent).not.toHaveBeenCalled()
   })
 
   it('registers a root-panel-only launcher that opens a read-only MCP panel and clears typed query text', () => {
@@ -277,30 +238,24 @@ describe('mcpStatusTool', () => {
   it('reports MCP toolbar activation from assistant mode or agent bindings', () => {
     expect(
       isMcpToolbarActive({
-        scope: TopicType.Chat,
         assistant: { settings: { mcpMode: 'disabled' }, mcpServerIds: [] }
       })
     ).toBe(false)
     expect(
       isMcpToolbarActive({
-        scope: TopicType.Chat,
         assistant: { settings: { mcpMode: 'auto' }, mcpServerIds: [] }
       })
     ).toBe(true)
     expect(
       isMcpToolbarActive({
-        scope: TopicType.Chat,
         assistant: { settings: { mcpMode: 'manual' }, mcpServerIds: [] }
       })
     ).toBe(false)
     expect(
       isMcpToolbarActive({
-        scope: TopicType.Chat,
         assistant: { settings: { mcpMode: 'manual' }, mcpServerIds: ['server-1'] }
       })
     ).toBe(true)
-    expect(isMcpToolbarActive({ scope: TopicType.Session, agent: { mcps: [] } })).toBe(false)
-    expect(isMcpToolbarActive({ scope: TopicType.Session, agent: { mcps: ['server-1'] } })).toBe(true)
   })
 
   it('marks the MCP launcher active when the conversation has enabled MCP tools', () => {
@@ -389,19 +344,13 @@ describe('mcpStatusTool', () => {
   })
 
   it('resolves the MCP config target from the conversation scope', () => {
-    expect(resolveMcpConfigTarget({ scope: TopicType.Session, agentId: 'agent-1' })).toEqual({
-      kind: 'agent',
-      id: 'agent-1',
-      initialTab: 'tools.mcp'
-    })
-    expect(resolveMcpConfigTarget({ scope: TopicType.Chat, assistantId: 'assistant-1' })).toEqual({
+    expect(resolveMcpConfigTarget({ assistantId: 'assistant-1' })).toEqual({
       kind: 'assistant',
       id: 'assistant-1',
       initialTab: 'tools.mcp'
     })
     // Session ignores the assistant id and vice versa; missing id yields no target.
-    expect(resolveMcpConfigTarget({ scope: TopicType.Session, assistantId: 'assistant-1' })).toBeNull()
-    expect(resolveMcpConfigTarget({ scope: TopicType.Chat })).toBeNull()
+    expect(resolveMcpConfigTarget({})).toBeNull()
   })
 
   it('builds an accessible MCP footer action that opens the edit dialog', () => {

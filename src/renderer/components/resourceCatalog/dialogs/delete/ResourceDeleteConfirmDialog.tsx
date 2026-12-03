@@ -7,18 +7,12 @@ import { loggerService } from '@logger'
 import { DeleteConversationOwnerConfirmDialog } from '@renderer/components/chat/DeleteConversationOwnerConfirmDialog'
 import { dataApiService } from '@renderer/data/DataApiService'
 import { useInvalidateCache, useMutation } from '@renderer/data/hooks/useDataApi'
-import {
-  useAssistantMutationsById,
-  usePromptMutationsById,
-  useSkillMutationsById
-} from '@renderer/hooks/resourceCatalog'
+import { useAssistantMutationsById, usePromptMutationsById } from '@renderer/hooks/resourceCatalog'
 import { useCloseConversationTabs } from '@renderer/hooks/tab'
 import { useExitPresence } from '@renderer/hooks/useExitPresence'
-import { ipcApi } from '@renderer/ipc'
 import { restoreRecycleBinUndoGroup, showRecycleBinUndo } from '@renderer/services/recycleBinFeedback'
 import { toast } from '@renderer/services/toast'
 import type { ResourceItem } from '@renderer/types/resourceCatalog'
-import { isAgentNotFoundError, isAgentSessionNotFoundError } from '@shared/ipc/errors/ai'
 import { isTrashTargetNotFoundError, isTrashTopicBusyError } from '@shared/ipc/errors/trash'
 
 const logger = loggerService.withContext('ResourceDeleteConfirmDialog')
@@ -52,9 +46,7 @@ const DeleteDialogBody: FC<{ resource: ResourceItem; open: boolean; onClose: () 
   onClose
 }) => {
   if (resource.type === 'assistant') return <AssistantDeleteDialog resource={resource} open={open} onClose={onClose} />
-  if (resource.type === 'agent') return <AgentDeleteDialog resource={resource} open={open} onClose={onClose} />
-  if (resource.type === 'skill') return <SkillDeleteDialog resource={resource} open={open} onClose={onClose} />
-  return <PromptDeleteDialog resource={resource} open={open} onClose={onClose} />
+  return resource.type === 'prompt' ? <PromptDeleteDialog resource={resource} open={open} onClose={onClose} /> : null
 }
 
 const AssistantDeleteDialog: FC<{
@@ -130,93 +122,20 @@ const AssistantDeleteDialog: FC<{
   return <ConversationOwnerDeleteDialogContent resource={resource} open={open} onClose={onClose} onDelete={onDelete} />
 }
 
-const AgentDeleteDialog: FC<{
-  resource: Extract<ResourceItem, { type: 'agent' }>
-  open: boolean
-  onClose: () => void
-}> = ({ resource, open, onClose }) => {
-  const { t } = useTranslation()
-  const invalidate = useInvalidateCache()
-  const closeConversationTabs = useCloseConversationTabs()
-  const restoreAgent = useCallback((agentId: string) => ipcApi.request('ai.agent.restore', { agentId }), [])
-  const restoreSession = useCallback(
-    (sessionId: string) => ipcApi.request('ai.agent.session.restore', { sessionId }),
-    []
-  )
-  const refreshAffected = useCallback(async () => {
-    const outcomes = await Promise.allSettled(['/agents', '/agents/*', '/agent-sessions'].map((key) => invalidate(key)))
-    for (const outcome of outcomes) {
-      if (outcome.status === 'rejected') {
-        logger.warn('Failed to refresh Agent resources after catalog deletion', { err: outcome.reason })
-      }
-    }
-  }, [invalidate])
-  const onDelete = useCallback(
-    async (deleteSessions: boolean) => {
-      const result = await ipcApi.request('ai.agent.delete', {
-        agentId: resource.id,
-        deleteSessions
-      })
-      await refreshAffected()
-      if (!result.deleted) {
-        toast.info(t('recycle_bin.already_moved'))
-        return
-      }
-
-      const deletedSessionIds = result.deletedSessionIds ?? []
-      if (deletedSessionIds.length > 0) closeConversationTabs('agents', deletedSessionIds)
-      showRecycleBinUndo({
-        itemName: resource.name,
-        title: t('common.archived', { name: resource.name }),
-        description: t('agent.archive.related_resources'),
-        onUndo: () =>
-          restoreRecycleBinUndoGroup({
-            primary: {
-              id: resource.id,
-              restore: (id) => restoreAgent(id),
-              isNotFound: isAgentNotFoundError,
-              getActive: (id) => dataApiService.get(`/agents/${id}`)
-            },
-            related: {
-              ids: deletedSessionIds,
-              restore: restoreSession,
-              getActive: (id) => dataApiService.get(`/agent-sessions/${id}`),
-              isNotFound: isAgentSessionNotFoundError
-            },
-            refresh: refreshAffected
-          })
-      })
-    },
-    [closeConversationTabs, refreshAffected, resource.id, resource.name, restoreAgent, restoreSession, t]
-  )
-
-  return <ConversationOwnerDeleteDialogContent resource={resource} open={open} onClose={onClose} onDelete={onDelete} />
-}
-
-const SkillDeleteDialog: FC<{
-  resource: Extract<ResourceItem, { type: 'skill' }>
-  open: boolean
-  onClose: () => void
-}> = ({ resource, open, onClose }) => {
-  const { uninstallSkill } = useSkillMutationsById(resource.id)
-  return <DeleteDialogContent resource={resource} open={open} onClose={onClose} onDelete={uninstallSkill} />
-}
-
 const PromptDeleteDialog: FC<{
   resource: Extract<ResourceItem, { type: 'prompt' }>
   open: boolean
   onClose: () => void
 }> = ({ resource, open, onClose }) => {
   const { deletePrompt } = usePromptMutationsById(resource.id)
-  return <DeleteDialogContent resource={resource} open={open} onClose={onClose} onDelete={deletePrompt} />
+  return <DeleteDialogContent open={open} onClose={onClose} onDelete={deletePrompt} />
 }
 
 const DeleteDialogContent: FC<{
-  resource: Extract<ResourceItem, { type: 'skill' | 'prompt' }>
   onClose: () => void
   onDelete: () => Promise<void>
   open: boolean
-}> = ({ resource, open, onClose, onDelete }) => {
+}> = ({ open, onClose, onDelete }) => {
   const { t } = useTranslation()
   const [pending, setPending] = useState(false)
 
@@ -232,9 +151,9 @@ const DeleteDialogContent: FC<{
     }
   }, [onDelete, t])
 
-  const title = t(resource.type === 'skill' ? 'library.delete.skill.title' : 'settings.prompts.delete')
-  const description = t(resource.type === 'skill' ? 'library.delete.skill.content' : 'settings.prompts.deleteConfirm')
-  const confirmText = t(resource.type === 'skill' ? 'library.action.uninstall' : 'common.delete')
+  const title = t('settings.prompts.delete')
+  const description = t('settings.prompts.deleteConfirm')
+  const confirmText = t('common.delete')
 
   return (
     <ConfirmDialog

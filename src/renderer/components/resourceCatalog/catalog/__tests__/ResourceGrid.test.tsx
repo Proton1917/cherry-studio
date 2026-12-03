@@ -441,19 +441,6 @@ it('renders assistant card images with an emoji fallback for missing or broken i
   expect(screen.getByText('🤖')).toBeVisible()
 })
 
-function createSkillResource(version: string | null = null, isGlobalEnabled = true): ResourceItem {
-  return {
-    id: 'skill-1',
-    type: 'skill',
-    name: 'Skill',
-    description: '',
-    avatar: 'S',
-    createdAt: '2026-05-06T00:00:00.000Z',
-    updatedAt: '2026-05-06T00:00:00.000Z',
-    raw: { version, isGlobalEnabled, source: 'local' } as Extract<ResourceItem, { type: 'skill' }>['raw']
-  }
-}
-
 function createPromptResource(): ResourceItem {
   return {
     id: 'prompt-1',
@@ -482,7 +469,6 @@ function renderResourceGrid(props: Partial<ComponentProps<typeof ResourceGrid>> 
       onCreate={vi.fn()}
       onImportAssistant={vi.fn()}
       onExportAssistants={vi.fn()}
-      onOpenSkillMarketplace={vi.fn()}
       groups={[]}
       activeGroupId={null}
       onGroupFilter={vi.fn()}
@@ -505,47 +491,11 @@ function getResourceCardProps(overrides: Partial<ComponentProps<typeof ResourceC
 }
 
 describe('ResourceGrid empty state copy', () => {
-  it('searches resources from both the library and settings toolbars', async () => {
-    const { unmount } = renderResourceGrid()
-
-    expect(screen.getByPlaceholderText('library.toolbar.search_placeholder')).toBeInTheDocument()
-
-    unmount()
-    const onSearchChange = vi.fn()
-    renderResourceGrid({ activeResourceType: 'skill', onSearchChange, variant: 'settings', title: '技能' })
-    await userEvent.setup().click(screen.getByRole('button', { name: 'common.search' }))
-
-    fireEvent.change(screen.getByPlaceholderText('library.toolbar.search_placeholder'), {
-      target: { value: 'creator' }
-    })
-    expect(onSearchChange).toHaveBeenCalledWith('creator')
-  })
-
   it('shows loading placeholders before the empty state while data is loading', () => {
     renderResourceGrid({ isLoading: true })
 
     expect(screen.getByTestId('resource-grid-loading')).toBeInTheDocument()
     expect(screen.queryByTestId('empty-state')).not.toBeInTheDocument()
-  })
-
-  it('uses the card content width rather than the wider scroll viewport for columns', async () => {
-    const width = vi
-      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
-      .mockImplementation(function (this: HTMLElement) {
-        return this.querySelector('[data-testid="resource-grid-loading"]') && !this.hasAttribute('data-slot')
-          ? 618
-          : 658
-      })
-    try {
-      renderResourceGrid({ activeResourceType: 'skill', isLoading: true })
-      await waitFor(() =>
-        expect(screen.getByTestId('resource-grid-loading')).toHaveStyle({
-          gridTemplateColumns: 'repeat(1, minmax(0, 1fr))'
-        })
-      )
-    } finally {
-      width.mockRestore()
-    }
   })
 
   it('uses the generic resource empty copy when there is no search', () => {
@@ -574,22 +524,6 @@ describe('ResourceGrid empty state copy', () => {
 })
 
 describe('ResourceGrid assistant add actions', () => {
-  it('offers batch Export only for assistants and keeps it distinct from per-card export', async () => {
-    const user = userEvent.setup()
-    const onExportAssistants = vi.fn()
-    const onExport = vi.fn()
-    const view = renderResourceGrid({ onExportAssistants, onExport })
-    await user.click(screen.getByRole('button', { name: '导出' }))
-    expect(onExportAssistants).toHaveBeenCalledExactlyOnceWith(expect.anything())
-    expect(onExport).not.toHaveBeenCalled()
-    view.unmount()
-    const agent = renderResourceGrid({ activeResourceType: 'agent' })
-    expect(screen.queryByRole('button', { name: '导出' })).not.toBeInTheDocument()
-    agent.unmount()
-    renderResourceGrid({ activeResourceType: 'skill' })
-    expect(screen.queryByRole('button', { name: '导出' })).not.toBeInTheDocument()
-  })
-
   it('renders assistant actions inline and dispatches the selected action', async () => {
     const user = userEvent.setup()
     const onCreate = vi.fn()
@@ -619,62 +553,6 @@ describe('ResourceGrid assistant add actions', () => {
     expect(screen.getByRole('button', { name: '新建助手' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '助手库' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: '导入助手' })).toBeInTheDocument()
-  })
-})
-
-describe('ResourceGrid skill add actions', () => {
-  it('renders skill actions inline and dispatches online, system, or local actions', async () => {
-    const user = userEvent.setup()
-    const onCreate = vi.fn()
-    const onOpenSkillMarketplace = vi.fn()
-    const onOpenSystemSkills = vi.fn()
-
-    renderResourceGrid({
-      activeResourceType: 'skill',
-      onCreate,
-      onOpenSkillMarketplace,
-      onOpenSystemSkills
-    })
-
-    expect(screen.getByRole('button', { name: '添加技能' })).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: '添加技能' }))
-
-    expect(screen.getByRole('menuitem', { name: '在线搜索' })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: '本地导入' })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: '系统搜索' })).toBeInTheDocument()
-
-    await user.click(screen.getByRole('menuitem', { name: '在线搜索' }))
-
-    expect(onOpenSkillMarketplace).toHaveBeenCalledTimes(1)
-    expect(onCreate).not.toHaveBeenCalled()
-
-    await user.click(screen.getByRole('menuitem', { name: '本地导入' }))
-
-    expect(onCreate).toHaveBeenCalledWith('skill')
-
-    await user.click(screen.getByRole('menuitem', { name: '系统搜索' }))
-
-    expect(onOpenSystemSkills).toHaveBeenCalledTimes(1)
-  })
-
-  it('hides system search when no current agent is available', () => {
-    renderResourceGrid({ activeResourceType: 'skill' })
-
-    fireEvent.click(screen.getByRole('button', { name: '添加技能' }))
-
-    expect(screen.queryByRole('menuitem', { name: '系统搜索' })).not.toBeInTheDocument()
-  })
-
-  it('offers Agent creation when the builtin creator is available', async () => {
-    const user = userEvent.setup()
-    const onCreateSkillWithAgent = vi.fn()
-
-    renderResourceGrid({ activeResourceType: 'skill', onCreateSkillWithAgent })
-    await user.click(screen.getByRole('button', { name: '添加技能' }))
-    await user.click(screen.getByRole('menuitem', { name: '通过 Agent 创建' }))
-
-    expect(onCreateSkillWithAgent).toHaveBeenCalledOnce()
   })
 })
 
@@ -798,53 +676,6 @@ describe('ResourceGrid group toolbar management', () => {
 })
 
 describe('ResourceGrid card actions', () => {
-  it('toggles a Skill globally from its settings card without opening the card', async () => {
-    const user = userEvent.setup()
-    const onEdit = vi.fn()
-    updateSkillGlobalEnabledMock.mockResolvedValueOnce({})
-
-    render(
-      <ResourceCard
-        resource={createSkillResource(null, true)}
-        variant="settings"
-        {...getResourceCardProps({ onEdit })}
-      />
-    )
-
-    const toggle = screen.getByRole('switch', { name: '全局启用技能' })
-    expect(toggle).toHaveAttribute('aria-checked', 'true')
-    await user.click(toggle)
-
-    expect(updateSkillGlobalEnabledMock).toHaveBeenCalledWith(false)
-    expect(onEdit).not.toHaveBeenCalled()
-  })
-
-  it('shows the Skill version tag only when a version is available', () => {
-    const { rerender } = render(<ResourceCard resource={createSkillResource('1.2.3')} {...getResourceCardProps()} />)
-
-    expect(screen.getByText('1.2.3')).toBeInTheDocument()
-
-    rerender(<ResourceCard resource={createSkillResource()} {...getResourceCardProps()} />)
-
-    expect(screen.queryByText('1.2.3')).not.toBeInTheDocument()
-  })
-
-  it('keeps Try Now and More visible on every settings Skill card', async () => {
-    const user = userEvent.setup()
-    const skill = createSkillResource()
-    const onLaunchSkill = vi.fn()
-    const onDelete = vi.fn()
-
-    render(<ResourceCard resource={skill} variant="settings" {...getResourceCardProps({ onDelete, onLaunchSkill })} />)
-
-    expect(screen.getByText('本地')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '立即试用' }))
-    expect(onLaunchSkill).toHaveBeenCalledExactlyOnceWith(skill)
-
-    expect(screen.getByRole('button', { name: /common.more/ })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '删除' })).not.toBeInTheDocument()
-  })
-
   it.each([createAssistantResource, createAgentResource])(
     'offers only archiving for owner cards',
     async (createResource) => {
@@ -1044,24 +875,6 @@ describe('ResourceCardMenu group binding', () => {
     await waitFor(() => {
       expect(updateAssistantMock).toHaveBeenCalledWith({ groupId: 'group-beta' })
     })
-  })
-
-  it('keeps uninstall available for skill resources without extra menu actions', async () => {
-    const user = userEvent.setup()
-
-    render(
-      <ResourceCardMenu
-        resource={createSkillResource()}
-        onClose={vi.fn()}
-        onDuplicate={vi.fn()}
-        onDelete={vi.fn()}
-        onExport={vi.fn()}
-        allGroups={[]}
-      />
-    )
-
-    await user.click(screen.getByRole('button', { name: /common.more/ }))
-    expect(screen.getByRole('menuitem', { name: /library.action.uninstall/ })).toBeInTheDocument()
   })
 
   it('offers archive without permanent deletion for assistant resources', async () => {

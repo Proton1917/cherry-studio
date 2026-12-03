@@ -32,7 +32,7 @@ vi.mock('../ArchiveDomainSections', async () => {
   const React = await import('react')
   const { default: ArchiveSection } = await import('../ArchiveSection')
   const topic = { id: 'topic-1', name: 'Deleted topic', deletedAt: 1_750_000_000_000 }
-  const session = { id: 'session-1', name: 'Deleted session', deletedAt: 1_750_000_000_000 }
+  const assistant = { id: 'assistant-1', name: 'Deleted assistant', deletedAt: 1_750_000_000_000 }
 
   const buildSelectionSection = (item: ArchiveItem | null) =>
     function SelectionSection(props: {
@@ -80,27 +80,25 @@ vi.mock('../ArchiveDomainSections', async () => {
   }
 
   const TopicSection = buildSelectionSection(topic)
-  const SessionSection = buildSelectionSection(session)
+  const AssistantSection = buildSelectionSection(assistant)
   const EmptySection = buildSelectionSection(null)
   return {
     TopicArchiveSection: TopicSection,
-    AgentArchiveSection: EmptySection,
-    SessionArchiveSection: SessionSection,
-    AssistantArchiveSection: EmptySection,
+    AssistantArchiveSection: AssistantSection,
     PaintingArchiveSection: EmptySection,
     FileArchiveSection: FileSection
   }
 })
 vi.mock('../AllArchiveSection', async () => {
   const React = await import('react')
-  const { TopicArchiveSection, SessionArchiveSection } = await import('../ArchiveDomainSections')
+  const { TopicArchiveSection, AssistantArchiveSection } = await import('../ArchiveDomainSections')
   return {
     default: (props: React.ComponentProps<typeof TopicArchiveSection>) =>
       React.createElement(
         React.Fragment,
         null,
         React.createElement(TopicArchiveSection, props),
-        React.createElement(SessionArchiveSection, props),
+        React.createElement(AssistantArchiveSection, props),
         mocks.allItems.length > 0 &&
           React.createElement(
             'button',
@@ -209,12 +207,12 @@ describe('ArchiveSettings', () => {
     render(<ArchiveSettings />)
     expect(screen.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByText('Deleted topic')).toBeVisible()
-    expect(screen.getByText('Deleted session')).toBeVisible()
+    expect(screen.getByText('Deleted assistant')).toBeVisible()
     await chooseCategory(user, 'Topics')
-    expect(screen.queryByText('Deleted session')).not.toBeInTheDocument()
+    expect(screen.queryByText('Deleted assistant')).not.toBeInTheDocument()
     await chooseCategory(user, 'All')
     expect(screen.getByText('Deleted topic')).toBeVisible()
-    expect(screen.getByText('Deleted session')).toBeVisible()
+    expect(screen.getByText('Deleted assistant')).toBeVisible()
   })
 
   it('keeps the cleanup preference editable from its settings row without deleting items', async () => {
@@ -241,19 +239,19 @@ describe('ArchiveSettings', () => {
     await chooseCategory(user, i18n.language === 'zh-CN' ? '话题' : 'Topics')
 
     const tabs = within(screen.getByRole('tablist', { name: '归档' }))
-    for (const name of ['全部', '助手', '智能体', '话题', '任务', '绘图', '文件']) {
+    for (const name of ['全部', '助手', '话题', '绘图', '文件']) {
       expect(tabs.getByRole('tab', { name })).toBeVisible()
     }
     expect(screen.getByRole('tabpanel', { name: '话题' })).toHaveTextContent('Deleted topic')
 
-    await user.click(tabs.getByRole('tab', { name: '任务' }))
-    expect(screen.getByRole('tabpanel', { name: '任务' })).toHaveTextContent('Deleted session')
+    await user.click(tabs.getByRole('tab', { name: '助手' }))
+    expect(screen.getByRole('tabpanel', { name: '助手' })).toHaveTextContent('Deleted assistant')
     expect(screen.queryByText('Deleted topic')).not.toBeInTheDocument()
 
-    await user.keyboard('{Home}{ArrowRight}{ArrowRight}{ArrowRight}')
+    await user.keyboard('{Home}{ArrowRight}{ArrowRight}')
     expect(tabs.getByRole('tab', { name: '话题' })).toHaveFocus()
     expect(screen.getByRole('tabpanel', { name: '话题' })).toHaveTextContent('Deleted topic')
-    expect(screen.queryByText('Deleted session')).not.toBeInTheDocument()
+    expect(screen.queryByText('Deleted assistant')).not.toBeInTheDocument()
   })
 
   it('only enables batch management for loaded content in the current category', async () => {
@@ -274,7 +272,7 @@ describe('ArchiveSettings', () => {
     mocks.hideItems = false
     rerender(<ArchiveSettings />)
     expect(manage).toBeEnabled()
-    await chooseCategory(user, 'Assistants')
+    await chooseCategory(user, 'Paintings')
     expect(manage).toBeDisabled()
     await chooseCategory(user, 'Topics')
     expect(manage).toBeEnabled()
@@ -310,7 +308,6 @@ describe('ArchiveSettings', () => {
     const dialog = screen.getByRole('dialog')
     expect(dialog).toHaveTextContent('Everything in the Archive will be permanently deleted.')
     expect(dialog).toHaveTextContent('Files still in use are kept.')
-    expect(dialog).toHaveTextContent('Their conversations are kept and move to Unlinked Agent.')
     expect(dialog).toHaveTextContent('Their topics are kept and move to Unlinked Assistant.')
     await user.click(within(dialog).getByRole('button', { name: 'Empty Archive' }))
 
@@ -381,26 +378,26 @@ describe('ArchiveSettings permanent-delete confirmation', () => {
     await user.click(screen.getByRole('button', { name: 'Done' }))
     expect(screen.getByRole('tab', { name: 'Topics' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.queryByRole('button', { name: 'Restore 1' })).not.toBeInTheDocument()
-    await chooseCategory(user, 'Tasks')
+    await chooseCategory(user, 'Assistants')
     await user.click(screen.getByRole('button', { name: 'Batch manage' }))
 
     expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument()
     expect(screen.queryByText('1 selected')).not.toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: 'Select Deleted session' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Select Deleted assistant' })).not.toBeChecked()
     expect(screen.getByRole('button', { name: 'Restore 0' })).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Clear selection' })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('checkbox', { name: 'Select Deleted session' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Select Deleted assistant' }))
     await user.click(screen.getByRole('button', { name: 'Clear selection' }))
     expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument()
     expect(screen.queryByText('1 selected')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Restore 0' })).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Clear selection' })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('checkbox', { name: 'Select Deleted session' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Select Deleted assistant' }))
     await user.click(screen.getByRole('button', { name: 'Done' }))
     expect(screen.getByRole('button', { name: 'Batch manage' })).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.queryByRole('checkbox', { name: 'Select Deleted session' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Select Deleted assistant' })).not.toBeInTheDocument()
   })
 
   it('names the single item, states its scope, and waits for a fresh file reference preview', async () => {

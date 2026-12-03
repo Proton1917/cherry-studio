@@ -3,9 +3,9 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type * as CherryStudioUi from '@cherrystudio/ui'
-import { toAgentSessionUIMessage } from '@renderer/hooks/useAgentSessionParts'
 import type { Topic } from '@renderer/types/topic'
-import type { AgentSessionMessageEntity } from '@shared/data/types/agent'
+import { sharedMessageToUIMessage } from '@renderer/utils/message/messageProjection'
+import type { Message } from '@shared/data/types/message'
 
 import { MessageListProvider } from '../../MessageListProvider'
 import { defaultMessageRenderConfig, type MessageListItem, type MessageListProviderValue } from '../../types'
@@ -213,7 +213,9 @@ describe('MessageTokens', () => {
   it('retains known cost details after reloading a message without token counts', () => {
     const row = {
       id: 'agent-message-1',
-      sessionId: 'agent-session-1',
+      topicId: 'topic-1',
+      parentId: null,
+      siblingsGroupId: 0,
       role: 'assistant',
       data: { parts: [{ type: 'text', text: 'Completed' }] },
       searchableText: 'Completed',
@@ -232,14 +234,12 @@ describe('MessageTokens', () => {
         ],
         runtimeTiming: { startedAt: 1_000, completedAt: 2_000, spans: [] }
       },
-      runtimeResumeToken: 'claude-session-1',
-      delivery: null,
       createdAt: '2026-09-04T00:00:00.000Z',
       updatedAt: '2026-09-04T00:00:01.000Z'
-    } as AgentSessionMessageEntity
-    const reloadedMessage = toMessageListItem(toAgentSessionUIMessage(row), { topicId: row.sessionId })
+    } as Message
+    const reloadedMessage = toMessageListItem(sharedMessageToUIMessage(row), { topicId: row.topicId })
 
-    renderWithProvider(reloadedMessage, 'agent-session')
+    renderWithProvider(reloadedMessage)
 
     expect(screen.queryByRole('button', { name: /Tokens/ })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cost' })).toBeEnabled()

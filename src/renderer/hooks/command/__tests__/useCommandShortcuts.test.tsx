@@ -60,13 +60,13 @@ describe('useCommandShortcuts', () => {
   })
 
   it('retains feature availability filtering independently of keyboard focus', () => {
-    mocks.context = { 'feature.selection.enabled': false }
+    mocks.context = { 'feature.quick_assistant.enabled': false }
     const { result, rerender } = renderHook(() => useCommandShortcuts())
-    expect(result.current.shortcuts.some((item) => item.command === 'selection.toggle')).toBe(false)
+    expect(result.current.shortcuts.some((item) => item.command === 'quick_assistant.toggle')).toBe(false)
 
-    mocks.context = { 'feature.selection.enabled': true, 'webview.focused': true }
+    mocks.context = { 'feature.quick_assistant.enabled': true, 'webview.focused': true }
     rerender()
-    expect(result.current.shortcuts.some((item) => item.command === 'selection.toggle')).toBe(true)
+    expect(result.current.shortcuts.some((item) => item.command === 'quick_assistant.toggle')).toBe(true)
   })
 
   it('keeps the platform default binding when only toggling enabled', async () => {

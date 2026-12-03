@@ -1239,7 +1239,7 @@ const ChatComposerInner = ({
 
     return items
   }, [addNewTopic, hasNewTopicAction, newTopicDisabled, screenshotEnabled, startScreenshot, t])
-  const mcpToolbarActive = isMcpToolbarActive({ scope: TopicType.Chat, assistant })
+  const mcpToolbarActive = isMcpToolbarActive({ assistant })
   const toolbarCustomTools = useMemo<ComposerToolbarCustomTool[]>(
     () => [
       ...(screenshotEnabled

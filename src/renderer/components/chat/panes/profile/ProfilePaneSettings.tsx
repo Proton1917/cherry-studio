@@ -4,22 +4,14 @@ import { useTranslation } from 'react-i18next'
 import { Switch } from '@cherrystudio/ui'
 import { loggerService } from '@logger'
 import { type ModelSelectorFilter, ModelSelector } from '@renderer/components/ModelSelector'
-import { PermissionModeSelect } from '@renderer/components/PermissionModeOption'
 import { DialogModelTrigger } from '@renderer/components/resourceCatalog/dialogs/components/DialogFormFields'
 import { ReplyLanguageSelect } from '@renderer/components/resourceCatalog/dialogs/components/ReplyLanguageSelect'
 import { openResourceEditDialog } from '@renderer/components/resourceCatalog/dialogs/ResourceEditDialogEventHost'
-import { useAgentModelFilter } from '@renderer/hooks/agent/useAgentModelFilter'
-import { useAgentMutationsById } from '@renderer/hooks/resourceCatalog'
 import { useAssistant } from '@renderer/hooks/useAssistant'
-import { useModelById } from '@renderer/hooks/useModel'
 import { toast } from '@renderer/services/toast'
-import type { PermissionMode } from '@renderer/types/agent'
-import { getPermissionModeCards } from '@renderer/utils/agent'
 import { diffAssistantUpdate, initialAssistantFormState } from '@renderer/utils/resourceCatalog'
 import { cn } from '@renderer/utils/style'
-import { type AgentFormState, buildInitialAgentFormState, diffAgentUpdate } from '@shared/ai/agentForm'
-import { AGENT_RUNTIME_CAPABILITIES } from '@shared/ai/agentRuntimeCapabilities'
-import type { AgentEntity } from '@shared/data/types/agent'
+import { type AgentFormState } from '@shared/ai/agentForm'
 import type { Assistant } from '@shared/data/types/assistant'
 import type { Model } from '@shared/data/types/model'
 import { isNonChatModel } from '@shared/utils/model'
@@ -96,75 +88,6 @@ export function AssistantProfileSettings({ assistant }: { assistant: Assistant }
 }
 
 /** The Agent's model, permission mode and reply language, changed in place. */
-export function AgentProfileSettings({
-  agent,
-  sessionId,
-  model: conversationModel,
-  onModelChange
-}: {
-  agent: AgentEntity
-  sessionId?: string
-  /** The conversation's model, which a session may set apart from the Agent's. */
-  model?: Model
-  /** Switches the conversation's model, asking first when it already has messages. */
-  onModelChange?: (model: Model) => void
-}) {
-  const { t } = useTranslation()
-  const { model: agentModel } = useModelById(agent.model)
-  const model = conversationModel ?? agentModel
-  const modelFilter = useAgentModelFilter(agent.type)
-  const { updateAgent } = useAgentMutationsById(agent.id)
-  const saveWithToast = useSaveWithToast()
-  const baseline = buildInitialAgentFormState(agent)
-
-  const saveForm = (patch: Partial<AgentFormState>) => {
-    const diff = diffAgentUpdate(baseline, { ...baseline, ...patch })
-    if (diff) saveWithToast(updateAgent(diff.dto), { agentId: agent.id })
-  }
-
-  const permissionCards = getPermissionModeCards(agent.type)
-  const permissionMode = permissionCards.find((card) => card.mode === baseline.permissionMode)?.mode ?? 'default'
-  const modelLabel = t('common.model')
-  const permissionLabel = t('chat.profile_pane.permission')
-
-  return (
-    <ProfileSettingsSection onOpenAll={() => openResourceEditDialog({ kind: 'agent', id: agent.id, sessionId })}>
-      {agent.type !== 'local' && (
-        <ProfileSettingsRow label={modelLabel}>
-          <ModelPill
-            label={modelLabel}
-            model={model}
-            fallbackName={agent.modelName}
-            filter={modelFilter}
-            includeAgentOnlyModels
-            onSelect={onModelChange}
-          />
-        </ProfileSettingsRow>
-      )}
-      {AGENT_RUNTIME_CAPABILITIES[agent.type].permissionModes.length > 0 && (
-        <ProfileSettingsRow label={permissionLabel}>
-          <PermissionModeSelect
-            cards={permissionCards}
-            value={permissionMode}
-            onValueChange={(next: PermissionMode) => saveForm({ permissionMode: next })}
-            portalContainer={null}
-            ariaLabel={permissionLabel}
-            scopeName={agent.name}
-            standalone
-            compact
-            triggerClassName={cn(pillClassName, 'w-auto justify-between font-normal')}
-            t={t}
-          />
-        </ProfileSettingsRow>
-      )}
-      <ReplyLanguageRow
-        value={{ languageMode: baseline.languageMode, languageCustom: baseline.languageCustom }}
-        onSave={saveForm}
-      />
-    </ProfileSettingsSection>
-  )
-}
-
 function ProfileSettingsSection({ onOpenAll, children }: { onOpenAll: () => void; children: ReactNode }) {
   const { t } = useTranslation()
   return (

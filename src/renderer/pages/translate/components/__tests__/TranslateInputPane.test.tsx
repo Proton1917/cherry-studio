@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TabIdContext } from '@renderer/hooks/tab'
 import i18n from '@renderer/i18n/resolver'
 import { dictationService, voiceService, voiceTargetManager } from '@renderer/services/voice'
-import { APPLE_ASR_MODEL_ID, TranscriptionLanguageSource } from '@shared/ai/localVoice'
+import { QWEN3_ASR_MODEL_ID, TranscriptionLanguageSource } from '@shared/ai/localVoice'
 import type { InputFor } from '@shared/ipc/types'
 
 import TranslateInputPane from '../TranslateInputPane'
@@ -213,7 +213,7 @@ describe('TranslateInputPane', () => {
         return {
           ok: true,
           data: {
-            modelId: APPLE_ASR_MODEL_ID,
+            modelId: QWEN3_ASR_MODEL_ID,
             language: { source: TranscriptionLanguageSource.Explicit, locale: 'en-US' },
             status: { status: 'ready' }
           }

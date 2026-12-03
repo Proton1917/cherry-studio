@@ -1,5 +1,5 @@
 import { chunk } from 'es-toolkit'
-import { ListTodo, MessageSquare } from 'lucide-react'
+import { MessageSquare } from 'lucide-react'
 import type { FC } from 'react'
 import { useMemo } from 'react'
 import useSWR from 'swr'
@@ -8,7 +8,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@cherrystudio/ui'
 import { usePreference } from '@data/hooks/usePreference'
 import { loggerService } from '@logger'
 import { SIDEBAR_ICON_COMPONENTS } from '@renderer/components/app/sidebarIcons'
-import { renderAgentEntityIcon, renderAssistantEntityIcon } from '@renderer/components/chat/resourceList/base'
+import { renderAssistantEntityIcon } from '@renderer/components/chat/resourceList/base'
 import {
   useDataChange,
   useInfiniteFlatItems,
@@ -23,8 +23,6 @@ import { toEpochMs } from './archive'
 import ArchiveSection, { type PendingPermanentDelete } from './ArchiveSection'
 import {
   useTopicArchiveActions,
-  useAgentArchiveActions,
-  useSessionArchiveActions,
   useAssistantArchiveActions,
   usePaintingArchiveActions,
   useFileArchiveActions
@@ -75,119 +73,6 @@ export const TopicArchiveSection: FC<ArchiveDomainSectionProps> = ({
     <ArchiveSection
       domain="topics"
       icon={MessageSquare}
-      batchToolbarContainer={batchToolbarContainer}
-      isBatchMode={isBatchMode}
-      onBatchAvailabilityChange={onBatchAvailabilityChange}
-      items={items}
-      isLoading={isLoading}
-      error={error}
-      onRetry={refresh}
-      pagination={{ kind: 'cursor', hasMore: hasNext, isLoadingMore: isRefreshing, onLoadMore: loadNext }}
-      retentionDays={retentionDays}
-      isPermanentDeleting={isPermanentDeleting}
-      {...actions}
-      onRequestDelete={onRequestDelete}
-    />
-  )
-}
-
-export const AgentArchiveSection: FC<ArchiveDomainSectionProps> = ({
-  retentionDays,
-  batchToolbarContainer,
-  isBatchMode,
-  onBatchAvailabilityChange,
-  isPermanentDeleting,
-  onRequestDelete
-}) => {
-  const {
-    items: agents,
-    total,
-    page,
-    isLoading,
-    error,
-    hasNext,
-    hasPrev,
-    nextPage,
-    prevPage,
-    refresh
-  } = usePaginatedQuery('/agents', { query: ARCHIVED_ITEMS_QUERY, limit: 50 })
-  const [iconType] = usePreference('agent.icon_type')
-  const [defaultModelId] = usePreference('chat.default_model_id')
-  const items = useMemo<ArchiveItem[]>(
-    () =>
-      agents.map((agent) => ({
-        id: agent.id,
-        name: agent.name ?? '',
-        deletedAt: toEpochMs(agent.deletedAt),
-        icon: renderAgentEntityIcon(iconType, agent, defaultModelId, 36)
-      })),
-    [agents, iconType, defaultModelId]
-  )
-  const totalPages = Math.ceil(total / 50)
-  useDataChange('/agents', () => void refresh())
-
-  const actions = useAgentArchiveActions(refresh)
-
-  return (
-    <ArchiveSection
-      domain="agents"
-      icon={SIDEBAR_ICON_COMPONENTS.agents}
-      batchToolbarContainer={batchToolbarContainer}
-      isBatchMode={isBatchMode}
-      onBatchAvailabilityChange={onBatchAvailabilityChange}
-      items={items}
-      isLoading={isLoading}
-      error={error}
-      onRetry={refresh}
-      pagination={{
-        kind: 'offset',
-        page,
-        totalPages,
-        totalCount: total,
-        hasPrev,
-        hasNext,
-        onPrevPage: prevPage,
-        onNextPage: nextPage
-      }}
-      retentionDays={retentionDays}
-      isPermanentDeleting={isPermanentDeleting}
-      {...actions}
-      onRequestDelete={onRequestDelete}
-    />
-  )
-}
-
-export const SessionArchiveSection: FC<ArchiveDomainSectionProps> = ({
-  retentionDays,
-  batchToolbarContainer,
-  isBatchMode,
-  onBatchAvailabilityChange,
-  isPermanentDeleting,
-  onRequestDelete
-}) => {
-  const { pages, isLoading, isRefreshing, error, hasNext, loadNext, refresh } = useInfiniteQuery('/archives', {
-    query: { domain: 'sessions' },
-    limit: 50
-  })
-  const entries = useInfiniteFlatItems(pages)
-  useDataChange('/agent-sessions', () => void refresh())
-  const items = useMemo<ArchiveItem[]>(
-    () =>
-      entries.map((entry) => ({
-        id: entry.entityId,
-        name: entry.name,
-        deletedAt: toEpochMs(entry.deletedAt),
-        parentName: entry.parentName
-      })),
-    [entries]
-  )
-
-  const actions = useSessionArchiveActions(refresh)
-
-  return (
-    <ArchiveSection
-      domain="sessions"
-      icon={ListTodo}
       batchToolbarContainer={batchToolbarContainer}
       isBatchMode={isBatchMode}
       onBatchAvailabilityChange={onBatchAvailabilityChange}

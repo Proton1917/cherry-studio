@@ -2,12 +2,9 @@ import { createContext, use, useCallback } from 'react'
 
 import { dataApiService } from '@data/DataApiService'
 import { usePreference } from '@renderer/data/hooks/usePreference'
-import { ipcApi } from '@renderer/ipc'
 import type { Topic as RendererTopic } from '@renderer/types/topic'
-import type { AgentSessionWorkspaceSource } from '@shared/data/api/schemas/agentWorkspaces'
 import type { Topic as ApiTopic } from '@shared/data/types/topic'
 
-import { useSessions } from './agent/useSession'
 import { mapApiTopicToRendererTopic, useTopics } from './useTopic'
 
 /**
@@ -20,9 +17,6 @@ import { mapApiTopicToRendererTopic, useTopics } from './useTopic'
  * that need the list when they fire use `readSessionListItems`, which reads the
  * SWR cache directly and can be ahead of that snapshot during a refresh.
  */
-
-/** Full agent-session page size — kept in one place so the rail and right panel never drift. */
-const AGENT_SESSIONS_LOAD_ALL_PAGE_SIZE = 200
 
 export function useRawAssistantTopicsSource({ enabled }: { enabled?: boolean } = {}) {
   const [sort] = usePreference('chat.topics.sort')
@@ -43,37 +37,7 @@ export function useRawAssistantTopicsSource({ enabled }: { enabled?: boolean } =
   return { ...listSource, loadLatestTopic, reuseOrCreateTopic }
 }
 
-export function useRawAgentSessionsSource({ enabled }: { enabled?: boolean } = {}) {
-  const [sort] = usePreference('agent.session.sort')
-  const listSource = useSessions(undefined, {
-    sort,
-    loadAll: true,
-    pageSize: AGENT_SESSIONS_LOAD_ALL_PAGE_SIZE,
-    enabled
-  })
-  const loadLatestSession = useCallback(async (agentId?: string | null) => {
-    const result =
-      agentId === undefined
-        ? await dataApiService.get('/agent-sessions/latest')
-        : await dataApiService.get('/agent-sessions/latest', { query: { agentId: agentId ?? 'unlinked' } })
-    return result.session
-  }, [])
-  const reuseOrCreateSession = useCallback(
-    async (agentId: string, workspace: AgentSessionWorkspaceSource, excludeSessionId?: string) => {
-      return ipcApi.request('ai.agent.session.reuse_or_create', {
-        agentId,
-        workspace,
-        ...(excludeSessionId ? { excludeSessionId } : {})
-      })
-    },
-    []
-  )
-
-  return { ...listSource, loadLatestSession, reuseOrCreateSession }
-}
-
 type RawAssistantTopicsSource = ReturnType<typeof useRawAssistantTopicsSource>
-type RawAgentSessionsSource = ReturnType<typeof useRawAgentSessionsSource>
 
 /**
  * A background refresh that failed while a committed snapshot is still on
@@ -118,46 +82,12 @@ export type AssistantTopicsSource = Pick<
   RefreshError &
   AssistantTopicsView
 
-export type AgentSessionsSource = Pick<
-  RawAgentSessionsSource,
-  | 'sessions'
-  | 'pinIdBySessionId'
-  | 'hasMore'
-  | 'error'
-  | 'isLoading'
-  | 'isLoadingMore'
-  | 'isValidating'
-  | 'reload'
-  | 'deleteSession'
-  | 'deleteSessionWithOutcome'
-  | 'deleteSessions'
-  | 'readSessionListItems'
-  | 'restoreSession'
-  | 'reorderSession'
-  | 'togglePin'
-  | 'isFullyLoaded'
-  | 'isLoadingAll'
-  | 'isPinsLoading'
-  | 'loadLatestSession'
-  | 'reuseOrCreateSession'
-> &
-  RefreshError
-
 export const AssistantTopicsSourceContext = createContext<AssistantTopicsSource | null>(null)
-export const AgentSessionsSourceContext = createContext<AgentSessionsSource | null>(null)
 
 export function useAssistantTopicsSource(): AssistantTopicsSource {
   const source = use(AssistantTopicsSourceContext)
   if (!source) {
     throw new Error('useAssistantTopicsSource must be used within ResourceViewSourceProvider')
-  }
-  return source
-}
-
-export function useAgentSessionsSource(): AgentSessionsSource {
-  const source = use(AgentSessionsSourceContext)
-  if (!source) {
-    throw new Error('useAgentSessionsSource must be used within ResourceViewSourceProvider')
   }
   return source
 }

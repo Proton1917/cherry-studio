@@ -248,8 +248,8 @@ describe('ProviderCustomHeaderDrawer', () => {
 
     render(<ProviderCustomHeaderDrawer providerId={provider.id} open onClose={onClose} />)
 
-    await user.click(screen.getByRole('button', { name: 'settings.provider.copilot.toggle_headers_editor_json' }))
-    const textarea = screen.getByLabelText('settings.provider.copilot.custom_headers')
+    await user.click(screen.getByRole('button', { name: 'settings.provider.headers.toggle_headers_editor_json' }))
+    const textarea = screen.getByLabelText('settings.provider.headers.custom_headers')
     await user.clear(textarea)
     await user.type(textarea, '{{}')
     await user.click(screen.getByRole('button', { name: 'common.save' }))

@@ -19,7 +19,7 @@ import { formatRelativeTime } from '@renderer/utils/time'
 import type { EntitySearchItem } from '@shared/data/api/schemas/search'
 import type { AgentSessionMessageSearchRole } from '@shared/data/types/message'
 
-import { GlobalSearchSessionContext, GlobalSearchTopicContext } from './GlobalSearchEntryContext'
+import { GlobalSearchTopicContext } from './GlobalSearchEntryContext'
 import type {
   GlobalMessageSearchPanelGroup,
   GlobalMessageSearchPanelItem,
@@ -184,13 +184,6 @@ export function GlobalSearchRow({
     : item.result.type === 'topic'
       ? item.result.target.topicId
       : undefined
-  const sessionId = isRecent
-    ? item.recent.kind === 'session'
-      ? item.recent.sessionId
-      : undefined
-    : item.result.type === 'session'
-      ? item.result.target.sessionId
-      : undefined
   const Icon = isRecent ? RECENT_ICONS[item.recent.kind] : RESULT_ICONS[item.result.type]
   const emoji =
     !isRecent && ['assistant', 'agent', 'knowledge-base'].includes(item.result.type) ? item.result.emoji : undefined
@@ -227,7 +220,6 @@ export function GlobalSearchRow({
         )}
       </span>
       {topicId && <GlobalSearchTopicContext key={topicId} topicId={topicId} />}
-      {sessionId && <GlobalSearchSessionContext key={sessionId} sessionId={sessionId} />}
       {timestampLabel && (
         <span className="text-muted-foreground ml-2 shrink-0 text-xs leading-4" title={displayTimestamp}>
           {timestampLabel}

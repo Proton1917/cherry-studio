@@ -45,7 +45,7 @@ vi.mock('react-i18next', () => ({
   })
 }))
 
-import { FEEDBACK_GITHUB_URL, FeedbackDialog, getFeedbackAgentRoute } from '../FeedbackDialog'
+import { FEEDBACK_GITHUB_URL, FeedbackDialog } from '../FeedbackDialog'
 
 function ControlledFeedbackDialog() {
   const [open, setOpen] = useState(true)
@@ -107,26 +107,6 @@ describe('FeedbackDialog', () => {
 
     await waitFor(() => expect(mocks.showDoctor).toHaveBeenCalledWith({ initialPanel: 'report' }))
     expect(mocks.ipcRequest).not.toHaveBeenCalled()
-  })
-
-  it('creates an isolated feedback session before opening the Agent route', async () => {
-    render(<ControlledFeedbackDialog />)
-
-    await userEvent.setup().click(screen.getByRole('button', { name: /Feedback assistant/ }))
-
-    await waitFor(() => expect(mocks.ipcRequest).toHaveBeenCalledWith('ai.agent.support_session.create'))
-    await waitFor(() => expect(mocks.openRoute).toHaveBeenCalledWith(getFeedbackAgentRoute('feedback-session')))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-  })
-
-  it('reports feedback-session creation failures without opening an empty Agent route', async () => {
-    mocks.ipcRequest.mockRejectedValue(new Error('restore failed'))
-    render(<FeedbackDialog open onOpenChange={vi.fn()} />)
-
-    await userEvent.setup().click(screen.getByRole('button', { name: /Feedback assistant/ }))
-
-    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith(enUs['settings.about.feedback.agent_error']))
-    expect(mocks.openRoute).not.toHaveBeenCalled()
   })
 
   it('opens the GitHub issue chooser', async () => {

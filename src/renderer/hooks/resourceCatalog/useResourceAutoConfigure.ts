@@ -3,9 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useBuiltinMcpCatalog } from '@renderer/hooks/useBuiltinMcpCatalog'
 import { useKnowledgeBases } from '@renderer/hooks/useKnowledgeBase'
-import { useInstalledSkills } from '@renderer/hooks/useSkills'
 import { getBuiltInMcpServerDescriptionLabelKey } from '@renderer/i18n/label'
-import { permissionModeCards } from '@renderer/utils/agent'
 import { fetchGenerate } from '@renderer/utils/aiGeneration'
 import {
   type AutoConfigCatalogs,
@@ -18,7 +16,6 @@ import {
   RESOURCE_AUTO_CONFIG_SYSTEM_PROMPT,
   toFeaturedMcpId
 } from '@renderer/utils/resourceCatalog'
-import type { AgentType } from '@shared/data/types/agent'
 import { isBrowserMcpServer } from '@shared/utils/mcp'
 
 /** What a streaming auto create has produced so far, named for display. */
@@ -27,8 +24,6 @@ export type AutoConfigProgressView = {
   promptDone: boolean
   /** MCP servers and the permission mode (Agent) or web search (Assistant) picked so far. */
   tools: { done: boolean; picks: string[] }
-  /** Agent only. */
-  skills: { done: boolean; picks: string[] }
 }
 
 /**
@@ -38,16 +33,12 @@ export type AutoConfigProgressView = {
  */
 export function useResourceAutoConfigure(kind: AutoConfigKind) {
   const { t } = useTranslation()
-  const { skills, loading: skillsLoading } = useInstalledSkills(undefined, { enabled: kind === 'agent' })
   const { bases, isLoading: basesLoading } = useKnowledgeBases()
   const mcpCatalog = useBuiltinMcpCatalog()
   const { mcpServers, featured, isLoading: mcpLoading } = mcpCatalog
 
   const catalogs = useMemo<AutoConfigCatalogs>(
     () => ({
-      skills: skills
-        .filter((skill) => skill.source !== 'builtin' && skill.isGlobalEnabled)
-        .map(({ id, name, description }) => ({ id, name, description })),
       knowledgeBases: bases.map(({ id, name }) => ({ id, name })),
       mcpServers: [
         ...mcpServers
@@ -60,7 +51,7 @@ export function useResourceAutoConfigure(kind: AutoConfigKind) {
         }))
       ]
     }),
-    [bases, featured, mcpServers, skills, t]
+    [bases, featured, mcpServers, t]
   )
 
   const generate = useCallback(
@@ -68,7 +59,6 @@ export function useResourceAutoConfigure(kind: AutoConfigKind) {
       signal,
       ...request
     }: {
-      agentType: AgentType
       purpose: string
       name: string
       signal: AbortSignal
@@ -87,8 +77,7 @@ export function useResourceAutoConfigure(kind: AutoConfigKind) {
         onTextDelta: onProgress
           ? (delta) => {
               streamed += delta
-              const { prompt, promptDone, tools, skills } = readAutoConfigProgress(streamed, kind)
-              const permission = permissionModeCards.find((card) => card.mode === tools.permissionMode)
+              const { prompt, promptDone, tools } = readAutoConfigProgress(streamed)
               onProgress({
                 prompt,
                 promptDone,
@@ -96,16 +85,14 @@ export function useResourceAutoConfigure(kind: AutoConfigKind) {
                   done: tools.done,
                   picks: [
                     ...nameOf(catalogs.mcpServers, tools.mcpServerIds),
-                    ...(permission ? [t(permission.titleKey)] : []),
                     ...(tools.enableWebSearch ? [t('library.config.dialogs.create.result.web_search')] : [])
                   ]
-                },
-                skills: { done: skills.done, picks: nameOf(catalogs.skills, skills.skillIds) }
+                }
               })
             }
           : undefined
       })
-      return parseAutoConfigDraft(text, { kind, agentType: input.agentType, catalogs })
+      return parseAutoConfigDraft(text, { catalogs })
     },
     [catalogs, kind, t]
   )
@@ -121,5 +108,5 @@ export function useResourceAutoConfigure(kind: AutoConfigKind) {
     return resolved
   }
 
-  return { ready: !skillsLoading && !basesLoading && !mcpLoading, generate, installFeaturedMcpServers }
+  return { ready: !basesLoading && !mcpLoading, generate, installFeaturedMcpServers }
 }

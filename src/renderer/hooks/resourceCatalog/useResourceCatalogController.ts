@@ -2,14 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { dataApiService } from '@data/DataApiService'
-import { loggerService } from '@logger'
-import { useInvalidateCache } from '@renderer/data/hooks/useDataApi'
 import { resolveTemplate } from '@renderer/data/utils/dataApiPath'
-import { useCloseConversationTabs } from '@renderer/hooks/tab'
 import { useAssistantMutations } from '@renderer/hooks/useAssistant'
 import { useGroupMutations, useGroups } from '@renderer/hooks/useGroups'
-import { ipcApi } from '@renderer/ipc'
-import { restoreRecycleBinItems, showRecycleBinBatchUndo } from '@renderer/services/recycleBinFeedback'
 import { toast } from '@renderer/services/toast'
 import type {
   GroupItem,
@@ -19,31 +14,19 @@ import type {
   ResourceType
 } from '@renderer/types/resourceCatalog'
 import { serializeAssistantForExport, serializeAssistantsForExport } from '@renderer/utils/assistantTransfer'
-import { buildCreateAgentCommand } from '@shared/ai/agentCreateCommand'
 import { buildCreateAssistantDto } from '@shared/ai/assistantCreateDto'
-import { isProtectedBuiltinAgentRole } from '@shared/ai/builtinAgent'
 import type { ConcreteApiPaths } from '@shared/data/api/paths'
 import { ASSISTANTS_MAX_LIMIT } from '@shared/data/api/schemas/assistants'
-import type { InstalledSkill } from '@shared/data/types/agent'
 import type { Assistant } from '@shared/data/types/assistant'
 import type { Group } from '@shared/data/types/group'
-import { isAgentSessionNotFoundError } from '@shared/ipc/errors/ai'
 
-import { useAgentMutations } from './agentAdapter'
 import { useDuplicateAssistantMutation } from './assistantAdapter'
 import { useResourceLibrary } from './useResourceLibrary'
 
-type ResourceCreateWizardKind = 'assistant' | 'agent'
-type ResourceCatalogControllerType = Extract<ResourceType, 'assistant' | 'agent' | 'skill'>
+type ResourceCreateWizardKind = 'assistant'
+type ResourceCatalogControllerType = Extract<ResourceType, 'assistant'>
 
 const CREATE_DIALOG_EXIT_ANIMATION_MS = 200
-const logger = loggerService.withContext('useResourceCatalogController')
-
-interface ResourceCatalogControllerOptions {
-  onConfirmArchiveAgentSessions?: (agentName: string, action: () => Promise<void>) => Promise<boolean>
-  onOpenSkill?: (skill: InstalledSkill) => void
-  onLaunchSkill?: (skill: InstalledSkill) => Promise<void>
-}
 
 /**
  * Build the top-bar chip list.
@@ -66,12 +49,8 @@ function buildGroups(resources: ResourceItem[], groups: Group[], filterType?: Re
   })
 }
 
-export function useResourceCatalogController(
-  resourceType: ResourceCatalogControllerType,
-  options: ResourceCatalogControllerOptions = {}
-) {
+export function useResourceCatalogController(resourceType: ResourceCatalogControllerType) {
   const { t } = useTranslation()
-  const { onConfirmArchiveAgentSessions, onLaunchSkill, onOpenSkill } = options
   const [search, setSearch] = useState('')
   const [activeGroupId, setActiveGroupId] = useState<string | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState<ResourceItem | null>(null)
@@ -88,14 +67,8 @@ export function useResourceCatalogController(
   const assistantExportEpoch = useRef(0)
   const assistantExportBusy = useRef(false)
   const [assistantLibraryOpen, setAssistantLibraryOpen] = useState(false)
-  const [skillImportOpen, setSkillImportOpen] = useState(false)
-  const [skillMarketplaceOpen, setSkillMarketplaceOpen] = useState(false)
-  const [systemSkillOpen, setSystemSkillOpen] = useState(false)
-  const deletingProtectedAgentRef = useRef<string | null>(null)
 
   const isAssistantLibrary = resourceType === 'assistant'
-  const invalidate = useInvalidateCache()
-  const closeConversationTabs = useCloseConversationTabs()
 
   const {
     resources,
@@ -116,7 +89,6 @@ export function useResourceCatalogController(
 
   const { createAssistant } = useAssistantMutations()
   const { duplicateAssistant } = useDuplicateAssistantMutation()
-  const { createAgent } = useAgentMutations()
   const { groups, isLoading: groupsLoading, error: groupsError } = useGroups('assistant')
   const { createGroup } = useGroupMutations('assistant')
   const groupById = useMemo(() => new Map(groups.map((group) => [group.id, group] as const)), [groups])
@@ -133,37 +105,11 @@ export function useResourceCatalogController(
     return () => window.clearTimeout(timeoutId)
   }, [createDialogKind, createDialogOpen])
 
-  const handleOpenResource = useCallback(
-    (resource: ResourceItem) => {
-      if (resource.type === 'assistant') {
-        setEditDialogTarget({ kind: 'assistant', id: resource.id })
-      } else if (resource.type === 'agent') {
-        setEditDialogTarget({ kind: 'agent', id: resource.id })
-      } else if (resource.type === 'skill') {
-        onOpenSkill?.(resource.raw)
-      }
-    },
-    [onOpenSkill]
-  )
-
-  const handleLaunchSkill = useCallback(
-    (resource: ResourceItem) => {
-      if (resource.type === 'skill') void onLaunchSkill?.(resource.raw)
-    },
-    [onLaunchSkill]
-  )
-
-  const handleCreateSkillWithAgent = useCallback(() => {
-    const creator = allResources.find(
-      (resource) =>
-        resource.type === 'skill' && resource.raw.source === 'builtin' && resource.raw.folderName === 'skill-creator'
-    )
-    if (!creator || creator.type !== 'skill') {
-      toast.error(t('settings.skills.creatorUnavailable'))
-      return
+  const handleOpenResource = useCallback((resource: ResourceItem) => {
+    if (resource.type === 'assistant') {
+      setEditDialogTarget({ kind: 'assistant', id: resource.id })
     }
-    void onLaunchSkill?.(creator.raw)
-  }, [allResources, onLaunchSkill, t])
+  }, [])
 
   const handleDuplicate = useCallback(
     async (resource: ResourceItem) => {
@@ -311,11 +257,6 @@ export function useResourceCatalogController(
     if (type === 'assistant') {
       setCreateDialogKind('assistant')
       setCreateDialogOpen(true)
-    } else if (type === 'agent') {
-      setCreateDialogKind('agent')
-      setCreateDialogOpen(true)
-    } else if (type === 'skill') {
-      setSkillImportOpen(true)
     }
   }, [])
 
@@ -334,10 +275,7 @@ export function useResourceCatalogController(
 
       setCreatingResource(true)
       try {
-        const created =
-          kind === 'assistant'
-            ? await createAssistant(buildCreateAssistantDto(values))
-            : await createAgent(buildCreateAgentCommand(values))
+        const created = await createAssistant(buildCreateAssistantDto(values))
 
         refetch()
         return created.id
@@ -345,75 +283,7 @@ export function useResourceCatalogController(
         setCreatingResource(false)
       }
     },
-    [createAgent, createAssistant, createDialogKind, creatingResource, refetch, t]
-  )
-
-  const refreshProtectedAgentResources = useCallback(async () => {
-    const outcomes = await Promise.allSettled(
-      ['/agents', '/agents/*', '/agent-sessions', '/agent-workspaces', '/pins', '/agent-channels'].map((key) =>
-        invalidate(key)
-      )
-    )
-    for (const outcome of outcomes) {
-      if (outcome.status === 'rejected') {
-        logger.warn('Failed to refresh protected Agent resources after deleting Sessions', { err: outcome.reason })
-      }
-    }
-  }, [invalidate])
-
-  const restoreSession = useCallback(
-    (sessionId: string) => ipcApi.request('ai.agent.session.restore', { sessionId }),
-    []
-  )
-
-  const handleDeleteProtectedAgentSessions = useCallback(
-    async (resource: Extract<ResourceItem, { type: 'agent' }>) => {
-      if (deletingProtectedAgentRef.current) return
-      deletingProtectedAgentRef.current = resource.id
-
-      try {
-        const result = await ipcApi.request('ai.agent.sessions.delete', { agentId: resource.id })
-        const deletedSessionIds = [...result.deletedIds]
-        await refreshProtectedAgentResources()
-        if (deletedSessionIds.length === 0) {
-          toast.info(t('recycle_bin.already_moved'))
-          return
-        }
-
-        closeConversationTabs('agents', deletedSessionIds)
-        showRecycleBinBatchUndo({
-          itemCount: deletedSessionIds.length,
-          onUndo: () =>
-            restoreRecycleBinItems({
-              ids: deletedSessionIds,
-              restore: restoreSession,
-              getActive: (sessionId) => dataApiService.get(`/agent-sessions/${sessionId}`),
-              isNotFound: isAgentSessionNotFoundError,
-              refresh: refreshProtectedAgentResources
-            })
-        })
-      } catch (error) {
-        logger.error('Failed to delete protected Agent Sessions from resource catalog', {
-          resourceId: resource.id,
-          error
-        })
-        throw error
-      } finally {
-        deletingProtectedAgentRef.current = null
-      }
-    },
-    [closeConversationTabs, refreshProtectedAgentResources, restoreSession, t]
-  )
-
-  const handleDelete = useCallback(
-    (resource: ResourceItem) => {
-      if (resource.type === 'agent' && isProtectedBuiltinAgentRole(resource.raw.configuration?.builtin_role)) {
-        void onConfirmArchiveAgentSessions?.(resource.name, () => handleDeleteProtectedAgentSessions(resource))
-        return
-      }
-      setDeleteConfirm(resource)
-    },
-    [handleDeleteProtectedAgentSessions, onConfirmArchiveAgentSessions]
+    [createAssistant, createDialogKind, creatingResource, refetch, t]
   )
 
   return {
@@ -427,7 +297,7 @@ export function useResourceCatalogController(
       onSearchChange: setSearch,
       onEdit: handleOpenResource,
       onDuplicate: handleDuplicate,
-      onDelete: handleDelete,
+      onDelete: setDeleteConfirm,
       onExport: (resource: ResourceItem) => {
         void handleExport(resource)
       },
@@ -435,10 +305,6 @@ export function useResourceCatalogController(
       onImportAssistant: () => setAssistantImportOpen(true),
       onExportAssistants: () => handleAssistantExportOpenChange(true),
       onOpenAssistantLibrary: isAssistantLibrary ? () => setAssistantLibraryOpen(true) : undefined,
-      onOpenSkillMarketplace: () => setSkillMarketplaceOpen(true),
-      onOpenSystemSkills: () => setSystemSkillOpen(true),
-      onCreateSkillWithAgent: onLaunchSkill ? handleCreateSkillWithAgent : undefined,
-      onLaunchSkill: onLaunchSkill ? handleLaunchSkill : undefined,
       groups: scopedGroups,
       activeGroupId,
       onGroupFilter: setActiveGroupId,
@@ -461,16 +327,10 @@ export function useResourceCatalogController(
       creatingResource,
       deleteConfirm,
       editDialogTarget,
-      skillImportOpen,
-      skillMarketplaceOpen,
-      systemSkillOpen,
       setAssistantImportOpen,
       setAssistantLibraryOpen,
       setDeleteConfirm,
       setEditDialogTarget,
-      setSkillImportOpen,
-      setSkillMarketplaceOpen,
-      setSystemSkillOpen,
       handleCreateDialogOpenChange,
       handleSubmitCreateResource
     }

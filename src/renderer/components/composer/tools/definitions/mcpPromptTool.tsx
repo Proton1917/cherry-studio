@@ -7,11 +7,9 @@ import type { ComposerToolLauncher } from '@renderer/components/composer/toolLau
 import { defineTool, type ToolRenderContext, TopicType } from '@renderer/components/composer/tools/types'
 import { McpLogo } from '@renderer/components/icons/SvgIcon'
 import { type QuickPanelCallBackOptions, type QuickPanelListItem, useQuickPanel } from '@renderer/components/QuickPanel'
-import { useAgent } from '@renderer/hooks/agent/useAgent'
 import { useScopedMcpServers } from '@renderer/hooks/useMcpServer'
 import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
-import { AGENT_RUNTIME_CAPABILITIES } from '@shared/ai/agentRuntimeCapabilities'
 import { DEFAULT_MCP_MODE } from '@shared/data/types/assistant'
 import type { McpPrompt } from '@shared/types/mcp'
 
@@ -45,7 +43,7 @@ export function flattenMcpPromptMessages(result: unknown): string {
 }
 
 const McpPromptComposerRuntime = ({ context }: { context: McpPromptToolContext }) => {
-  const { actions, assistant, launcher, scope, session, t } = context
+  const { actions, assistant, launcher, session, t } = context
   const { isVisible, symbol, updateList } = useQuickPanel()
   const rootPanelVisible = isVisible && symbol === ComposerPanelSymbol.Root
   const [dataRequested, setDataRequested] = useState(false)
@@ -74,13 +72,11 @@ const McpPromptComposerRuntime = ({ context }: { context: McpPromptToolContext }
     }
   }, [])
 
-  const { agent } = useAgent(dataRequested && scope === TopicType.Session ? (session?.agentId ?? null) : null)
   const boundServerIds = useMemo<readonly string[] | 'all' | null>(() => {
-    if (scope === TopicType.Session) return agent?.type === 'local' && !agent.mcps?.length ? 'all' : (agent?.mcps ?? [])
     const mode = assistant ? (assistant.settings?.mcpMode ?? DEFAULT_MCP_MODE) : 'disabled'
     if (mode === 'disabled') return null
     return mode === 'auto' ? 'all' : (assistant?.mcpServerIds ?? [])
-  }, [agent?.mcps, agent?.type, assistant, scope])
+  }, [assistant])
   const { servers } = useScopedMcpServers(boundServerIds, { enabled: dataRequested })
 
   useEffect(() => {
@@ -292,8 +288,7 @@ const McpPromptComposerRuntime = ({ context }: { context: McpPromptToolContext }
 const mcpPromptTool = defineTool({
   key: 'mcp_prompts',
   label: (t) => t('chat.input.mcp_prompts.title'),
-  visibleInScopes: [TopicType.Chat, TopicType.Session],
-  condition: ({ session }) => !session?.agentType || AGENT_RUNTIME_CAPABILITIES[session.agentType].mcp,
+  visibleInScopes: [TopicType.Chat],
 
   dependencies: {
     actions: ['onTextChange'] as const

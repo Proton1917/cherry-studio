@@ -2,26 +2,13 @@ import { useEffect, useRef } from 'react'
 
 import { dataApiService } from '@data/DataApiService'
 import { useDataChange } from '@renderer/data/hooks/useDataApi'
-import type { ConversationAppId } from '@renderer/types/conversation'
 import { getSidebarApp, tabBelongsToApp } from '@renderer/utils/sidebar'
 import type { Tab } from '@shared/data/cache/cacheValueTypes'
 
 import { useOptionalTabsContext } from './useTabsContext'
 
-/** The read model holding each conversation app's conversation names. */
-const NAME_ENDPOINT = {
-  assistants: '/topics/:id',
-  agents: '/agent-sessions/:sessionId'
-} as const satisfies Record<ConversationAppId, string>
-
-const CONVERSATION_APP_IDS = Object.keys(NAME_ENDPOINT) as ConversationAppId[]
-
-function readConversationName(appId: ConversationAppId, id: string): Promise<{ name?: string | null }> {
-  return appId === 'assistants' ? dataApiService.get(`/topics/${id}`) : dataApiService.get(`/agent-sessions/${id}`)
-}
-
-function boundConversationKey(tab: Tab, appId: ConversationAppId): string | undefined {
-  const app = getSidebarApp(appId)
+function boundConversationKey(tab: Tab): string | undefined {
+  const app = getSidebarApp('assistants')
   if (tab.type !== 'route' || !app?.conversationRoute || !tabBelongsToApp(app, tab.url)) return undefined
   return app.conversationRoute.keyFromUrl(tab.url)
 }
@@ -51,30 +38,28 @@ export function useConversationTabTitleChangeSync() {
   // one is guaranteed to see the newest committed name.
   const latestReadRef = useRef(new Map<string, number>())
 
-  const relabel = (appId: ConversationAppId, id: string, name: string | null | undefined) => {
+  const relabel = (id: string, name: string | null | undefined) => {
     const title = name?.trim()
     const context = contextRef.current
     if (!mountedRef.current || !context || !title) return
     for (const tab of context.tabs) {
-      if (tab.title !== title && boundConversationKey(tab, appId) === id) context.updateTab(tab.id, { title })
+      if (tab.title !== title && boundConversationKey(tab) === id) context.updateTab(tab.id, { title })
     }
   }
 
-  useDataChange(Object.values(NAME_ENDPOINT), (effects) => {
+  useDataChange('/topics/:id', (effects) => {
     const tabs = contextRef.current?.tabs
     if (!tabs) return
     for (const effect of effects) {
-      const appId = CONVERSATION_APP_IDS.find((candidate) => NAME_ENDPOINT[candidate] === effect.endpoint)
-      if (!appId) continue
-      const bound = new Set(tabs.map((tab) => boundConversationKey(tab, appId)))
+      const bound = new Set(tabs.map((tab) => boundConversationKey(tab)))
       for (const id of effect.entityIds ?? []) {
         if (!id || !bound.has(id)) continue
-        const key = `${appId}:${id}`
-        const seq = (latestReadRef.current.get(key) ?? 0) + 1
-        latestReadRef.current.set(key, seq)
-        void readConversationName(appId, id)
+        const seq = (latestReadRef.current.get(id) ?? 0) + 1
+        latestReadRef.current.set(id, seq)
+        void dataApiService
+          .get(`/topics/${id}`)
           .then((row) => {
-            if (latestReadRef.current.get(key) === seq) relabel(appId, id, row.name)
+            if (latestReadRef.current.get(id) === seq) relabel(id, row.name)
           })
           .catch(() => {
             // A row that vanished under the change needs no label.

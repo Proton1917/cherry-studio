@@ -2,7 +2,6 @@ export { colorizeShellOutput, shellColorPalettes, TERMINAL_SURFACE_CLASS } from 
 export { getAcpToolDisclosure, readAcpTool } from './AcpTool'
 export { getAgentConfigToolKind } from './agentConfigTool'
 export { AgentExecutionTimeline } from './AgentExecutionTimeline'
-export { agentInlineResultPresentationRegistry } from './agentInlineResultPresentationRegistry'
 export { AskUserQuestionCard } from './AskUserQuestionCard'
 export { AskUserQuestionOptimisticInputProvider } from './AskUserQuestionOptimisticContext'
 export { MessageChannelConfigTool } from './MessageChannelConfigTool'

@@ -271,7 +271,7 @@ export default function ProviderCustomHeaderDrawer({ providerId, open, onClose }
   const applyJsonToRowsOrToast = useCallback((): boolean => {
     const parsed = parseHeadersJsonDraft(jsonDraft)
     if (!parsed.ok) {
-      toast.error(t('settings.provider.copilot.invalid_json'))
+      toast.error(t('settings.provider.headers.invalid_json'))
       return false
     }
     setRows(headersObjectToRows(parsed.headers))
@@ -330,7 +330,7 @@ export default function ProviderCustomHeaderDrawer({ providerId, open, onClose }
     if (headersUiMode === 'json') {
       const parsed = parseHeadersJsonDraft(jsonDraft)
       if (!parsed.ok) {
-        toast.error(t('settings.provider.copilot.invalid_json'))
+        toast.error(t('settings.provider.headers.invalid_json'))
         return
       }
       parsedHeaders = parsed.headers
@@ -399,8 +399,8 @@ export default function ProviderCustomHeaderDrawer({ providerId, open, onClose }
 
   const toggleLabel =
     headersUiMode === 'list'
-      ? t('settings.provider.copilot.toggle_headers_editor_json')
-      : t('settings.provider.copilot.toggle_headers_editor_list')
+      ? t('settings.provider.headers.toggle_headers_editor_json')
+      : t('settings.provider.headers.toggle_headers_editor_list')
 
   /** Endpoint types not yet shown that the user can still add. */
   const addableEndpointTypes = (Object.keys(ENDPOINT_TYPE_LABEL_KEYS) as EndpointType[]).filter(
@@ -506,8 +506,8 @@ export default function ProviderCustomHeaderDrawer({ providerId, open, onClose }
 
         <div className="space-y-2.5">
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="text-xs text-muted-foreground">{t('settings.provider.copilot.custom_headers')}</span>
-            {headersUiMode === 'json' && <HelpTooltip content={t('settings.provider.copilot.headers_description')} />}
+            <span className="text-xs text-muted-foreground">{t('settings.provider.headers.custom_headers')}</span>
+            {headersUiMode === 'json' && <HelpTooltip content={t('settings.provider.headers.headers_description')} />}
             <Tooltip content={toggleLabel}>
               <button
                 type="button"
@@ -538,8 +538,8 @@ export default function ProviderCustomHeaderDrawer({ providerId, open, onClose }
                             const v = e.target.value
                             setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, key: v } : r)))
                           }}
-                          placeholder={t('settings.provider.copilot.header_name_placeholder')}
-                          aria-label={t('settings.provider.copilot.header_field_name')}
+                          placeholder={t('settings.provider.headers.header_name_placeholder')}
+                          aria-label={t('settings.provider.headers.header_field_name')}
                           autoComplete="off"
                         />
                       </InputGroup>
@@ -552,8 +552,8 @@ export default function ProviderCustomHeaderDrawer({ providerId, open, onClose }
                             const v = e.target.value
                             setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, value: v } : r)))
                           }}
-                          placeholder={t('settings.provider.copilot.header_value_placeholder')}
-                          aria-label={t('settings.provider.copilot.header_field_value')}
+                          placeholder={t('settings.provider.headers.header_value_placeholder')}
+                          aria-label={t('settings.provider.headers.header_field_value')}
                           autoComplete="off"
                         />
                       </InputGroup>
@@ -580,7 +580,7 @@ export default function ProviderCustomHeaderDrawer({ providerId, open, onClose }
                 className={customHeaderDrawerClasses.addRowButton}
                 onClick={() => setRows((prev) => [...prev, newRow()])}>
                 <Plus className="size-2.5 shrink-0" aria-hidden />
-                <span>{t('settings.provider.copilot.add_request_header')}</span>
+                <span>{t('settings.provider.headers.add_request_header')}</span>
               </Button>
             </>
           ) : (
@@ -593,8 +593,8 @@ export default function ProviderCustomHeaderDrawer({ providerId, open, onClose }
                 spellCheck={false}
                 autoComplete="off"
                 rows={8}
-                aria-label={t('settings.provider.copilot.custom_headers')}
-                placeholder={t('settings.provider.copilot.headers_json_placeholder')}
+                aria-label={t('settings.provider.headers.custom_headers')}
+                placeholder={t('settings.provider.headers.headers_json_placeholder')}
                 className={customHeaderDrawerClasses.headersJsonEditor}
               />
             </div>

@@ -1,5 +1,4 @@
 import { getTopicMessages } from '@renderer/hooks/useTopic'
-import { getAgentSessionMessagesForExport } from '@renderer/services/agentSessionExport'
 import { getNamingTextContent } from '@renderer/utils/message/find'
 
 export interface ReferenceTranscriptEntry {
@@ -7,9 +6,7 @@ export interface ReferenceTranscriptEntry {
   text: string
 }
 
-export type EntityReferenceTarget =
-  | { entityType: 'topic'; id: string; name: string }
-  | { entityType: 'session'; id: string; name: string; agentId: string | null }
+export type EntityReferenceTarget = { entityType: 'topic'; id: string; name: string }
 
 export const REFERENCE_CONTEXT_MAX_TOTAL_CHARS = 8000
 export const REFERENCE_CONTEXT_MAX_MESSAGE_CHARS = 2000
@@ -70,13 +67,7 @@ export function buildEntityReferencePromptText(options: {
 
 /** Fetches the referenced conversation's newest messages and formats them into token prompt text. */
 export async function fetchEntityReferencePromptText(target: EntityReferenceTarget): Promise<string> {
-  const messages =
-    target.entityType === 'topic'
-      ? await getTopicMessages(target.id, { maxMessages: REFERENCE_CONTEXT_MAX_MESSAGES })
-      : await getAgentSessionMessagesForExport(
-          { id: target.id, agentId: target.agentId, name: target.name },
-          { maxMessages: REFERENCE_CONTEXT_MAX_MESSAGES }
-        )
+  const messages = await getTopicMessages(target.id, { maxMessages: REFERENCE_CONTEXT_MAX_MESSAGES })
 
   return buildEntityReferencePromptText({
     name: target.name,

@@ -23,12 +23,6 @@ vi.mock('@renderer/hooks/resourceCatalog/agentAdapter', () => ({
   }
 }))
 
-vi.mock('@renderer/hooks/resourceCatalog/skillAdapter', () => ({
-  skillAdapter: {
-    useList: mocks.useSkillList
-  }
-}))
-
 vi.mock('@renderer/hooks/resourceCatalog/promptAdapter', () => ({
   promptAdapter: {
     useList: mocks.usePromptList
@@ -78,33 +72,6 @@ const assistantListItem = {
   updatedAt: '2026-04-27T00:00:00.000Z'
 }
 
-const agentListItem = {
-  id: 'agent-1',
-  name: 'Agent',
-  description: '',
-  configuration: {},
-  model: 'anthropic::claude-sonnet-4-5',
-  modelName: null,
-  createdAt: '2026-04-27T00:00:00.000Z',
-  updatedAt: '2026-04-27T00:00:00.000Z'
-}
-
-const skillListItem = {
-  id: 'skill-1',
-  name: '网页摘要',
-  description: '自动提取网页核心内容',
-  folderName: 'web-summary',
-  source: 'marketplace',
-  sourceUrl: null,
-  namespace: null,
-  author: null,
-  sourceTags: [],
-  contentHash: 'hash',
-  isEnabled: false,
-  createdAt: '2026-04-27T00:00:00.000Z',
-  updatedAt: '2026-04-27T00:00:00.000Z'
-}
-
 describe('useResourceLibrary', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -149,75 +116,6 @@ describe('useResourceLibrary', () => {
     const { result } = renderResourceLibrary()
 
     expect(result.current.allResources).toMatchObject([{ id: 'assistant-1', groupId: 'group-work', groupName: 'Work' }])
-  })
-
-  it('uses backend-resolved model names for agent resource cards', () => {
-    mocks.useAgentList.mockReturnValue(listResult([{ ...agentListItem, modelName: 'Claude Sonnet 4.5' }]))
-
-    const { result } = renderResourceLibrary({ resourceType: 'agent' })
-
-    expect(result.current.allResources).toMatchObject([{ id: 'agent-1', type: 'agent', model: 'Claude Sonnet 4.5' }])
-  })
-
-  it('forwards trimmed agent search to the server and retains the builtin display fallback', () => {
-    mocks.useAgentList.mockReturnValue(
-      listResult([
-        {
-          ...agentListItem,
-          name: 'Cherry Assistant',
-          configuration: { builtin_role: 'assistant' },
-          model: null
-        }
-      ])
-    )
-
-    const { result } = renderResourceLibrary({ resourceType: 'agent', search: '诊断' })
-    expect(result.current.resources.map((resource) => resource.id)).toEqual(['agent-1'])
-  })
-
-  it('does not apply a second client-only agent search filter', () => {
-    mocks.useAgentList.mockReturnValue(
-      listResult([
-        {
-          ...agentListItem,
-          name: 'Cherry Assistant',
-          configuration: { builtin_role: 'assistant' },
-          model: null
-        }
-      ])
-    )
-
-    const { result } = renderResourceLibrary({ resourceType: 'agent', search: 'nonexistent' })
-    expect(result.current.resources.map((resource) => resource.id)).toEqual(['agent-1'])
-  })
-
-  it('omits the agent card model when the backend cannot resolve a modelName', () => {
-    mocks.useAgentList.mockReturnValue(listResult([agentListItem]))
-
-    const { result } = renderResourceLibrary({ resourceType: 'agent' })
-
-    expect(result.current.allResources[0]?.model).toBeUndefined()
-  })
-
-  it('passes skill search to the backend and ignores activeGroupId', () => {
-    mocks.useSkillList.mockReturnValue(
-      listResult([
-        {
-          ...skillListItem,
-          id: 'skill-filtered',
-          description: '由 /skills 返回',
-          folderName: 'backend-filtered',
-          contentHash: 'filtered-hash'
-        }
-      ])
-    )
-
-    const { result } = renderResourceLibrary({
-      resourceType: 'skill',
-      activeGroupId: '11111111-1111-4111-8111-111111111111',
-      search: ' summary '
-    })
-    expect(result.current.resources.map((resource) => resource.id)).toEqual(['skill-filtered'])
   })
 
   it('maps prompt resources and forwards search without tag filters', () => {

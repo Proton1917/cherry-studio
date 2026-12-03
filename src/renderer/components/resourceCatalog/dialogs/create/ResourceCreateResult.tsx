@@ -1,23 +1,16 @@
 import { Check } from 'lucide-react'
-import { Fragment, type ReactNode, useState } from 'react'
+import { type ReactNode } from 'react'
 import { type UseFormReturn, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
 import { Button, EmojiAvatar } from '@cherrystudio/ui'
 import { AssistantAvatarImage } from '@renderer/components/Avatar/AssistantAvatarImage'
-import { ChannelQrLoginDialog } from '@renderer/components/channel/ChannelQrLoginDialog'
-import { useChannels } from '@renderer/hooks/agent/useChannels'
 import type { AutoConfigProgressView } from '@renderer/hooks/resourceCatalog'
 import { useKnowledgeBases } from '@renderer/hooks/useKnowledgeBase'
 import { useMcpServers } from '@renderer/hooks/useMcpServer'
 import { useModelById } from '@renderer/hooks/useModel'
-import { useInstalledSkills } from '@renderer/hooks/useSkills'
-import { permissionModeCards } from '@renderer/utils/agent'
-import { AGENT_RUNTIME_CAPABILITIES } from '@shared/ai/agentRuntimeCapabilities'
-import { isQrLoginChannel } from '@shared/data/api/schemas/agentChannels'
 
-import { getAgentBuiltinTools } from '../components/builtinTools'
-import type { ResourceCreateWizardFormValues, ResourceCreateWizardKind, ResourceCreateWizardValues } from './types'
+import type { ResourceCreateWizardFormValues, ResourceCreateWizardValues } from './types'
 
 export type CreatedResource = {
   id: string
@@ -75,58 +68,13 @@ function SummaryRow({ label, children }: { label: string; children: ReactNode })
   )
 }
 
-/** The new Agent's channels, read back so a pending QR login can start from here. */
-function ChannelsSummary({ agentId }: { agentId: string }) {
-  const { t } = useTranslation()
-  const { channels } = useChannels({ agentId })
-  const [loginId, setLoginId] = useState<string | null>(null)
-  const login = channels.find((channel) => channel.id === loginId)
-
-  if (channels.length === 0) return <>{t('library.config.dialogs.create.result.empty.not_connected')}</>
-  return (
-    <>
-      {channels.map((channel, index) => {
-        const pending = isQrLoginChannel(channel) && !channel.isActive
-        return (
-          <Fragment key={channel.id}>
-            {index > 0 ? t('library.config.dialogs.create.result.list_separator') : null}
-            {channel.name}
-            {pending ? (
-              <>
-                <span className="ml-0.5">{t('library.config.dialogs.create.result.qr_pending')}</span>
-                <Button
-                  type="button"
-                  variant="link"
-                  size="sm"
-                  className="ml-1.5 h-auto p-0 text-[13px] underline shadow-none"
-                  onClick={() => setLoginId(channel.id)}>
-                  {t('library.config.dialogs.create.result.qr_login')}
-                </Button>
-              </>
-            ) : null}
-          </Fragment>
-        )
-      })}
-      {login && (login.type === 'wechat' || login.type === 'feishu') ? (
-        <ChannelQrLoginDialog
-          key={login.id}
-          channel={{ id: login.id, type: login.type }}
-          onClose={() => setLoginId(null)}
-        />
-      ) : null}
-    </>
-  )
-}
-
-type WorkingStepState = 'active' | 'done'
-
 function WorkingStep({
   state,
   label,
   aside,
   children
 }: {
-  state: WorkingStepState
+  state: 'active' | 'done'
   label: string
   aside?: ReactNode
   children?: ReactNode
@@ -176,11 +124,9 @@ function WorkingPicks({ picks }: { picks: string[] }) {
  * with what the model has produced so far: the prompt as it streams, then the picks as they arrive.
  */
 export function ResourceCreateWorkingView({
-  kind,
   form,
   progress
 }: {
-  kind: ResourceCreateWizardKind
   form: UseFormReturn<ResourceCreateWizardFormValues>
   /** `null` until the first streamed text arrives; a model that cannot stream stays there until done. */
   progress: AutoConfigProgressView | null
@@ -190,22 +136,14 @@ export function ResourceCreateWorkingView({
     control: form.control,
     name: ['avatar', 'avatarImage', 'name', 'description']
   })
-  const isAgent = kind === 'agent'
-  const fallbackName = isAgent
-    ? t('library.config.dialogs.create.result.agent_fallback_name')
-    : t('library.config.dialogs.create.result.assistant_fallback_name')
+  const fallbackName = t('library.config.dialogs.create.result.assistant_fallback_name')
   const prompt = progress?.prompt ?? ''
   const promptLines = prompt.split('\n').filter((line) => line.trim())
   const promptDone = progress?.promptDone ?? false
   const toolsDone = progress?.tools.done ?? false
-  const skillsDone = progress?.skills.done ?? false
-  const toolsLabel = isAgent
-    ? toolsDone
-      ? t('library.config.dialogs.create.result.working.tools_done')
-      : t('library.config.dialogs.create.result.working.tools_active')
-    : toolsDone
-      ? t('library.config.dialogs.create.result.working.assistant_tools_done')
-      : t('library.config.dialogs.create.result.working.assistant_tools_active')
+  const toolsLabel = toolsDone
+    ? t('library.config.dialogs.create.result.working.assistant_tools_done')
+    : t('library.config.dialogs.create.result.working.assistant_tools_active')
 
   return (
     <div className="flex flex-col gap-5 px-6 pt-6 pb-5">
@@ -248,17 +186,6 @@ export function ResourceCreateWorkingView({
             <WorkingPicks picks={progress?.tools.picks ?? []} />
           </WorkingStep>
         ) : null}
-        {isAgent && toolsDone ? (
-          <WorkingStep
-            state={skillsDone ? 'done' : 'active'}
-            label={
-              skillsDone
-                ? t('library.config.dialogs.create.result.working.skills_done')
-                : t('library.config.dialogs.create.result.working.skills_active')
-            }>
-            <WorkingPicks picks={progress?.skills.picks ?? []} />
-          </WorkingStep>
-        ) : null}
       </div>
     </div>
   )
@@ -269,13 +196,11 @@ export function ResourceCreateWorkingView({
  * re-renders the dialog shell.
  */
 export function ResourceCreateResultView({
-  kind,
   created,
   onAdjust,
   onStart,
   onClose
 }: {
-  kind: ResourceCreateWizardKind
   created: CreatedResource
   onAdjust: () => void
   /** Absent when the caller has no conversation to open; the page then offers Close. */
@@ -284,9 +209,7 @@ export function ResourceCreateResultView({
 }) {
   const { t } = useTranslation()
   const { values, generated } = created
-  const isAgent = kind === 'agent'
   const { model } = useModelById(values.modelId)
-  const { skills } = useInstalledSkills(undefined, { enabled: isAgent })
   const { bases } = useKnowledgeBases()
   const { mcpServers } = useMcpServers()
 
@@ -303,16 +226,6 @@ export function ResourceCreateResultView({
     : generated
       ? t('library.config.dialogs.create.result.prompt_generated')
       : t('library.config.dialogs.create.result.prompt_filled')
-  const permissionCard = permissionModeCards.find((card) => card.mode === values.permissionMode)
-  const caps = AGENT_RUNTIME_CAPABILITIES[values.agentType]
-  const builtinTools = getAgentBuiltinTools(values.agentType, values.knowledgeBaseIds.length > 0)
-  const disabledTools = new Set(values.disabledTools)
-  const settings = values.agentSettings
-  // Builtin skills are always enabled for a new Agent, whatever was picked.
-  const skillIds = [
-    ...skills.filter((skill) => skill.source === 'builtin').map((skill) => skill.id),
-    ...values.skillIds
-  ]
 
   return (
     <>
@@ -326,48 +239,19 @@ export function ResourceCreateResultView({
         <div className="rounded-xl border border-border-subtle px-3.5 py-1.5">
           <SummaryRow label={t('library.config.prompt.label')}>{promptState}</SummaryRow>
           <SummaryRow label={t('common.model')}>{model?.name ?? values.modelId}</SummaryRow>
-          {isAgent && permissionCard ? (
-            <SummaryRow label={t('library.config.agent.section.permission.title')}>
-              {t(permissionCard.titleKey, permissionCard.titleFallback)}
-            </SummaryRow>
-          ) : null}
+
           <SummaryRow label={t('library.config.agent.section.tools.tab.tools')}>
-            {isAgent
-              ? t('library.config.dialogs.create.result.tools_enabled', {
-                  enabled: builtinTools.filter((tool) => !disabledTools.has(tool.id)).length,
-                  total: builtinTools.length
-                })
-              : values.enableWebSearch
-                ? t('library.config.dialogs.create.result.web_search')
-                : t('library.config.dialogs.create.result.empty.not_enabled')}
+            {values.enableWebSearch
+              ? t('library.config.dialogs.create.result.web_search')
+              : t('library.config.dialogs.create.result.empty.not_enabled')}
           </SummaryRow>
-          {isAgent ? (
-            <SummaryRow label={t('library.config.agent.section.tools.tab.skills')}>
-              {namesOf(skills, skillIds, notAdded)}
-            </SummaryRow>
-          ) : null}
+
           <SummaryRow label={t('library.config.agent.section.tools.tab.mcp')}>
-            {namesOf(
-              mcpServers,
-              values.mcpServerIds ?? [],
-              isAgent ? t('library.config.dialogs.create.result.empty.not_bound') : notAdded
-            )}
+            {namesOf(mcpServers, values.mcpServerIds ?? [], notAdded)}
           </SummaryRow>
           <SummaryRow label={t('library.config.dialogs.create.step.knowledge')}>
             {namesOf(bases, values.knowledgeBaseIds, t('library.config.dialogs.create.result.empty.not_linked'))}
           </SummaryRow>
-          {isAgent ? (
-            <SummaryRow label={t('settings.channels.title')}>
-              <ChannelsSummary agentId={created.id} />
-            </SummaryRow>
-          ) : null}
-          {isAgent && caps.heartbeat ? (
-            <SummaryRow label={t('library.config.agent.field.heartbeat_enabled.label')}>
-              {settings?.heartbeatEnabled
-                ? t('library.config.dialogs.create.result.heartbeat_every', { minutes: settings.heartbeatInterval })
-                : t('library.config.dialogs.create.result.heartbeat_off')}
-            </SummaryRow>
-          ) : null}
         </div>
       </div>
       <div className="flex shrink-0 items-center justify-end gap-2 px-6 pb-5">

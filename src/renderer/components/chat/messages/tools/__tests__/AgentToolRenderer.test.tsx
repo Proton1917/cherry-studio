@@ -1,8 +1,7 @@
 import { MockDataApiUtils } from '@test-mocks/renderer/DataApiService'
-import { mockUseQuery, MockUseDataApiUtils } from '@test-mocks/renderer/useDataApi'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type * as CherryUi from '@cherrystudio/ui'
 import { SubagentStatusProvider } from '@renderer/components/chat/messages/blocks/SubagentStatusContext'
@@ -11,7 +10,7 @@ import type { McpToolResponse, NormalToolResponse } from '@renderer/types/mcpToo
 import type { CherryMessagePart } from '@shared/data/types/message'
 
 import { ToolBlockGroup } from '../../blocks/ToolBlockGroup'
-import { AgentExecutionTimeline, agentInlineResultPresentationRegistry, isValidAgentToolsType } from '../agent'
+import { AgentExecutionTimeline, isValidAgentToolsType } from '../agent'
 import { AskUserQuestionOptimisticInputProvider } from '../agent/AskUserQuestionOptimisticContext'
 import MessageTool from '../MessageTool'
 import MessageTools from '../MessageTools'
@@ -852,22 +851,6 @@ describe('AgentExecutionTimeline', () => {
     })
 
     // An Agent with an uploaded avatar still records an emoji, which the card must not show in its place.
-    it("shows an updated Agent's uploaded avatar instead of its recorded emoji", () => {
-      const defaultUseQuery = mockUseQuery.getMockImplementation()
-      onTestFinished(() => {
-        if (defaultUseQuery) mockUseQuery.mockImplementation(defaultUseQuery)
-      })
-      MockUseDataApiUtils.mockQueryData('/agents/:agentId', {
-        id: 'agent-created',
-        avatarSrc: 'file:///avatars/reviewer.webp'
-      } as never)
-      const updated = { ...createdAgent, emoji: '✨', summary: ['Reply language: English → Chinese'] }
-      render(<MessageTools toolResponse={configToolResponse('cherry-tools', 'config_update', structured(updated))} />)
-
-      const card = screen.getByTestId('resource-identity-card')
-      expect(card.querySelector('img')).toHaveAttribute('src', 'file:///avatars/reviewer.webp')
-      expect(within(card).queryByText('✨')).not.toBeInTheDocument()
-    })
 
     // The card keeps one size however many fields changed; the current → new lines open on demand.
     it('shows an update as a change count that opens each change as current → new', async () => {
@@ -973,15 +956,6 @@ describe('AgentExecutionTimeline', () => {
 
       expect(screen.getByRole('button', { name: 'Adjust settings: Reviewer' })).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Start conversation: Reviewer' })).not.toBeInTheDocument()
-    })
-
-    it.each([
-      ['a failed call', 'error' as const, { isError: true, content: [{ type: 'text', text: 'Unknown skill ID: x' }] }],
-      ['a pending call', 'invoking' as const, undefined]
-    ])('leaves %s to the regular tool rendering', (_case, status, response) => {
-      const toolResponse = configToolResponse('assistant', 'create_agent', response, status)
-
-      expect(agentInlineResultPresentationRegistry.renderResult(toolResponse)).toBeUndefined()
     })
   })
 

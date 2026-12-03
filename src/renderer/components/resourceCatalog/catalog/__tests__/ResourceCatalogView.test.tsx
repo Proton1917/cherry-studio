@@ -217,7 +217,7 @@ describe('ResourceCatalogView', () => {
     expect(screen.queryByTestId('resource-create-wizard')).not.toBeInTheDocument()
   })
 
-  it.each(['assistant', 'agent'] as const)(
+  it.each(['assistant'] as const)(
     'opens a conversation with the new %s through the matching chat callback',
     async (kind) => {
       const controller = createController()
@@ -226,52 +226,13 @@ describe('ResourceCatalogView', () => {
         dialogs: { ...controller.dialogs, createDialogKind: kind, createDialogOpen: true }
       })
       const onOpenAssistantChat = vi.fn()
-      const onOpenAgentChat = vi.fn()
-      render(
-        <ResourceCatalogView
-          resourceType={kind}
-          onOpenAssistantChat={onOpenAssistantChat}
-          onOpenAgentChat={onOpenAgentChat}
-        />
-      )
+      render(<ResourceCatalogView resourceType={kind} onOpenAssistantChat={onOpenAssistantChat} />)
 
       fireEvent.click(await screen.findByRole('button', { name: 'start conversation' }))
 
-      expect(kind === 'agent' ? onOpenAgentChat : onOpenAssistantChat).toHaveBeenCalledExactlyOnceWith('created-id')
-      expect(kind === 'agent' ? onOpenAssistantChat : onOpenAgentChat).not.toHaveBeenCalled()
+      expect(onOpenAssistantChat).toHaveBeenCalledExactlyOnceWith('created-id')
     }
   )
-
-  it('filters controller resources before rendering the grid', () => {
-    const enabledSkill = { id: 'enabled', type: 'skill', raw: { isGlobalEnabled: true } } as ResourceItem
-    const disabledSkill = { id: 'disabled', type: 'skill', raw: { isGlobalEnabled: false } } as ResourceItem
-    resourceCatalogControllerMock.mockReturnValue(createController(undefined, [enabledSkill, disabledSkill]))
-
-    render(
-      <ResourceCatalogView
-        resourceType="skill"
-        filterResource={(resource) => resource.type === 'skill' && resource.raw.isGlobalEnabled}
-      />
-    )
-
-    expect(resourceGridMock).toHaveBeenCalledWith(
-      expect.objectContaining({ resources: [enabledSkill], hasHiddenResources: false })
-    )
-  })
-
-  it('tells the grid when an external filter hides every available resource', () => {
-    const disabledSkill = { id: 'disabled', type: 'skill', raw: { isGlobalEnabled: false } } as ResourceItem
-    resourceCatalogControllerMock.mockReturnValue(createController(undefined, [disabledSkill]))
-
-    render(
-      <ResourceCatalogView
-        resourceType="skill"
-        filterResource={(resource) => resource.type === 'skill' && resource.raw.isGlobalEnabled}
-      />
-    )
-
-    expect(resourceGridMock).toHaveBeenCalledWith(expect.objectContaining({ resources: [], hasHiddenResources: true }))
-  })
 
   it('keeps toolbar leading available when the catalog enters the error state', () => {
     resourceCatalogControllerMock.mockReturnValue(createController(new Error('catalog failed')))

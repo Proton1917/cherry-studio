@@ -1,10 +1,8 @@
-import { MockDataApiUtils } from '@test-mocks/renderer/DataApiService'
 import { projectionIpc } from '@test-mocks/renderer/ProjectionIpc'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type {
   LivePartPatch,
-  ChildPartPlacement,
   TimelinePlacement,
   MessageProjectionUpdate,
   MessageProjectionView,
@@ -12,7 +10,6 @@ import type {
 } from '@shared/ai/messageProjection'
 
 import { MessageProjectionService } from '../MessageProjectionService'
-import { toolResultService } from '../ToolResultService'
 
 const flush = async () => {
   await new Promise((resolve) => setTimeout(resolve, 0))
@@ -139,55 +136,6 @@ describe('shared projection delivery', () => {
       partIds: ['a', 'c', 'b'],
       parts: [{ text: 'A1' }, { type: 'data-compaction-anchor' }, { text: 'B' }]
     })
-    off()
-  })
-
-  it('commits linked insertions once and rolls back a cross-row anchor at the end of a batch', async () => {
-    const target = { kind: 'child', sessionId: 's', toolCallId: 'call' } as const
-    const ipc = projectionIpc()
-    const store = new MessageProjectionService()
-    const shell = vi.fn()
-    const off = store.subscribe(target, shell)
-    const attachment = ipc.attachments[0]
-    attachment.resolve({
-      ...target,
-      active: true,
-      available: true,
-      canSubmit: true,
-      contextId: 'c',
-      revision: 0,
-      messages: [
-        { ...base.messages[0], partIds: ['first'] },
-        { ...base.messages[0], id: 'another', partIds: ['elsewhere'] }
-      ]
-    })
-    await flush()
-    const publish = (revision: number, patches: LivePartPatch<ChildPartPlacement>[]) =>
-      ipc.emit(attachment.subscriptionId, { type: 'parts', kind: 'child', revision, patches })
-    const row = store.partsFor(target).row('m')!
-    const snapshots: string[][] = []
-    const stopLayout = row.subscribe(() => snapshots.push([...store.readMessage(target, base.messages[0]).partIds!]))
-    const observed: unknown[] = []
-    const stop = store.watchPart(target, 'reason', () => observed.push(store.readPart(target, 'reason')))
-    publish(1, [
-      { type: 'part-open', kind: 'reasoning', partId: 'reason', messageId: 'm', afterPartId: 'first' },
-      { type: 'part-append', partId: 'reason', text: 'why' },
-      { type: 'part-open', kind: 'text', partId: 'answer', messageId: 'm', afterPartId: 'reason' },
-      { type: 'part-finish', partId: 'reason' }
-    ])
-    expect(snapshots).toEqual([['first', 'reason', 'answer']])
-    expect(shell).toHaveBeenCalledTimes(1)
-    expect(observed).toEqual([{ type: 'reasoning', text: 'why', state: 'done' }])
-    publish(2, [
-      { type: 'part-append', partId: 'answer', text: 'unpublished' },
-      { type: 'part-open', kind: 'text', partId: 'invalid', messageId: 'm', afterPartId: 'elsewhere' }
-    ])
-    expect(store.readPart(target, 'answer')).toMatchObject({ text: '' })
-    expect(store.readPart(target, 'invalid')).toBeUndefined()
-    expect(snapshots).toHaveLength(1)
-    stopLayout()
-    expect(ipc.attachments).toHaveLength(2)
-    stop()
     off()
   })
 
@@ -386,75 +334,3 @@ describe('shared projection delivery', () => {
 })
 
 // A child lookup belongs to its parent, but detail storage belongs to the child's separate archive.
-it('invalidates and releases the installed child archive without clearing its parent or another child observer', async () => {
-  const ipc = projectionIpc()
-  const projectionRequest = ipc.request.getMockImplementation()
-  if (!projectionRequest) throw new Error('Projection bridge is unavailable')
-  let output = 'A'
-  ipc.request.mockImplementation(async (route, input) =>
-    route === 'ai.tool.get_result'
-      ? { ok: true, data: { status: 'ready', purpose: 'preview', output, truncated: false } }
-      : projectionRequest(route, input)
-  )
-  const childTarget: ProjectionTarget = { kind: 'child', sessionId: 'parent', toolCallId: 'spawn' }
-  const childBase: MessageProjectionView = {
-    kind: 'child',
-    sessionId: 'child-archive',
-    contextId: 'child-context',
-    active: false,
-    available: true,
-    canSubmit: false,
-    revision: 0,
-    messages: []
-  }
-  const childRef = { topicId: 'agent-session:child-archive', messageId: 'message', toolCallId: 'tool' }
-  const parentRef = { ...childRef, topicId: 'agent-session:parent' }
-  const parentRelease = toolResultService.retainTopic(parentRef.topicId)
-  const store = new MessageProjectionService()
-  const first = store.subscribe(childTarget, () => {})
-  const second = store.subscribe(childTarget, () => {})
-  ipc.attachments[0].resolve(childBase)
-  await flush()
-  await toolResultService.read(childRef)
-  await toolResultService.read(parentRef)
-  first()
-  expect(toolResultService.getSnapshot(childRef)).toMatchObject({ status: 'ready', output: 'A' })
-  ipc.emit(ipc.attachments[0].subscriptionId, { ...childBase, revision: 3, patches: [] })
-  expect(toolResultService.getSnapshot(childRef)).toEqual({ status: 'idle' })
-  expect(toolResultService.getSnapshot(parentRef)).toMatchObject({ status: 'ready', output: 'A' })
-  output = 'B'
-  ipc.attachments[1].resolve({ ...childBase, revision: 3 })
-  await flush()
-  await toolResultService.read(childRef)
-  const earlier = { ...childRef, messageId: 'earlier' }
-  await toolResultService.read(earlier)
-  MockDataApiUtils.emitDataChange([
-    {
-      endpoint: '/agent-sessions/:sessionId/messages',
-      kind: 'projection',
-      routeParams: { sessionId: 'child-archive' },
-      entityIds: [childRef.messageId]
-    }
-  ])
-  expect(toolResultService.getSnapshot(earlier)).toMatchObject({ status: 'ready', output: 'B' })
-  expect(toolResultService.getSnapshot(childRef)).toEqual({ status: 'idle' })
-  await toolResultService.read(childRef)
-  MockDataApiUtils.emitDataChange([
-    { endpoint: '/agent-sessions/:sessionId/messages', kind: 'membership', routeParams: { sessionId: 'child-archive' } }
-  ])
-  expect(toolResultService.getSnapshot(childRef)).toEqual({ status: 'idle' })
-  await toolResultService.read(childRef)
-  expect(toolResultService.getSnapshot(childRef)).toMatchObject({ status: 'ready', output: 'B' })
-  ipc.emit(ipc.attachments[1].subscriptionId, { ...childBase, revision: 6, patches: [] })
-  ipc.attachments[2].resolve({ ...childBase, sessionId: 'replacement-child', revision: 6 })
-  await flush()
-  const replacementRef = { ...childRef, topicId: 'agent-session:replacement-child' }
-  await toolResultService.read(replacementRef)
-  expect(toolResultService.getSnapshot(childRef)).toEqual({ status: 'idle' })
-  expect(toolResultService.getSnapshot(replacementRef)).toMatchObject({ status: 'ready', output: 'B' })
-  second()
-  expect(toolResultService.getSnapshot(replacementRef)).toEqual({ status: 'idle' })
-  expect(toolResultService.getSnapshot(childRef)).toEqual({ status: 'idle' })
-  expect(toolResultService.getSnapshot(parentRef)).toMatchObject({ status: 'ready', output: 'A' })
-  parentRelease()
-})

@@ -1,19 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import {
-  Bot,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  FolderSearch,
-  Import,
-  Library,
-  Pencil,
-  Plus,
-  Search,
-  Tag,
-  Trash2
-} from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, Import, Library, Pencil, Plus, Tag, Trash2 } from 'lucide-react'
 import type { FC, ReactNode, RefObject } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -31,10 +17,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
   EmptyState,
   Input,
   ScrollArea,
@@ -76,10 +58,6 @@ interface Props {
   onExportAssistants: () => void
   /** Open the community assistant library dialog. When omitted the add menu hides the library item. */
   onOpenAssistantLibrary?: () => void
-  onOpenSkillMarketplace: () => void
-  onOpenSystemSkills?: () => void
-  onCreateSkillWithAgent?: () => void
-  onLaunchSkill?: (resource: ResourceItem) => void
   groups: GroupItem[]
   activeGroupId: string | null
   onGroupFilter: (groupId: string | null) => void
@@ -167,56 +145,6 @@ function AssistantAddActions({ onNew, onImport, onExportAssistants, onOpenLibrar
   )
 }
 
-interface SkillAddActionsProps {
-  onCreateWithAgent?: () => void
-  onSearchMarketplace: () => void
-  onSearchSystem?: () => void
-  onImportLocal: () => void
-}
-
-function SkillAddActions({
-  onCreateWithAgent,
-  onSearchMarketplace,
-  onSearchSystem,
-  onImportLocal
-}: SkillAddActionsProps) {
-  const { t } = useTranslation()
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="default" size="sm" className="shrink-0">
-          <Plus size={12} className="lucide-custom" />
-          <span>{t('library.skill_add.add')}</span>
-          <ChevronDown size={12} className="text-primary-foreground" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-40">
-        {onCreateWithAgent ? (
-          <DropdownMenuItem onSelect={onCreateWithAgent} className="gap-2">
-            <Bot size={13} />
-            <span>{t('library.skill_add.create_with_agent')}</span>
-          </DropdownMenuItem>
-        ) : null}
-        <DropdownMenuItem onSelect={onSearchMarketplace} className="gap-2">
-          <Search size={13} />
-          <span>{t('library.skill_add.online_search')}</span>
-        </DropdownMenuItem>
-        {onSearchSystem ? (
-          <DropdownMenuItem onSelect={onSearchSystem} className="gap-2">
-            <FolderSearch size={13} />
-            <span>{t('library.skill_add.system_search')}</span>
-          </DropdownMenuItem>
-        ) : null}
-        <DropdownMenuItem onSelect={onImportLocal} className="gap-2">
-          <Import size={13} />
-          <span>{t('library.skill_add.local_import')}</span>
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
 export const ResourceGrid: FC<Props> = ({
   resources,
   hasHiddenResources = false,
@@ -232,10 +160,6 @@ export const ResourceGrid: FC<Props> = ({
   onImportAssistant,
   onExportAssistants,
   onOpenAssistantLibrary,
-  onOpenSkillMarketplace,
-  onOpenSystemSkills,
-  onCreateSkillWithAgent,
-  onLaunchSkill,
   groups,
   activeGroupId,
   onGroupFilter,
@@ -251,7 +175,6 @@ export const ResourceGrid: FC<Props> = ({
   const { t } = useTranslation()
   const hasNoMatches = Boolean(search) || hasHiddenResources
   const isSettings = variant === 'settings'
-  const isSkillSettings = isSettings && activeResourceType === 'skill'
   const { updateGroup, deleteGroup } = useGroupMutations('assistant', {
     refreshOnDelete: ['/assistants', '/assistants/*']
   })
@@ -359,13 +282,6 @@ export const ResourceGrid: FC<Props> = ({
         onExportAssistants={onExportAssistants}
         onOpenLibrary={onOpenAssistantLibrary}
       />
-    ) : activeResourceType === 'skill' ? (
-      <SkillAddActions
-        onCreateWithAgent={onCreateSkillWithAgent}
-        onSearchMarketplace={onOpenSkillMarketplace}
-        onSearchSystem={onOpenSystemSkills}
-        onImportLocal={() => onCreate('skill')}
-      />
     ) : (
       <Button
         variant="default"
@@ -393,8 +309,7 @@ export const ResourceGrid: FC<Props> = ({
       placeholder={t('library.toolbar.search_placeholder')}
       tooltip={t('common.search')}
       maxWidth={220}
-      collapsedSize={isSkillSettings ? 28 : 30}
-      icon={isSkillSettings ? <Search size={16} aria-hidden className="text-muted-foreground" /> : undefined}
+      collapsedSize={30}
       style={{ borderRadius: 8 }}
     />
   )
@@ -407,18 +322,13 @@ export const ResourceGrid: FC<Props> = ({
           isSettings ? 'mx-auto w-[calc(100%-3rem)] max-w-5xl' : 'border-b border-border-subtle'
         )}>
         {isSettings ? (
-          <div
-            className={cn(
-              'flex min-w-0 items-center justify-between gap-4',
-              isSkillSettings && 'border-b border-border-subtle pb-3'
-            )}>
+          <div className="flex min-w-0 items-center justify-between gap-4">
             <div className="min-w-0">
               <div className="flex min-w-0 items-center gap-1.5">
                 <SettingTitle className="shrink-0">
                   <span>{title}</span>
                 </SettingTitle>
-                {isSkillSettings && toolbarFooter ? <div className="ml-3 shrink-0">{toolbarFooter}</div> : null}
-                {!isSkillSettings ? settingsSearchInput : null}
+                {settingsSearchInput}
               </div>
               {description ? (
                 <SettingDescription className="mt-1 text-sm leading-5">{description}</SettingDescription>
@@ -426,8 +336,6 @@ export const ResourceGrid: FC<Props> = ({
             </div>
             <div className="flex min-w-0 shrink-0 items-center justify-end gap-2">
               {headerActions}
-              {isSkillSettings ? toolbarLeading : null}
-              {isSkillSettings ? settingsSearchInput : null}
               {addActions}
             </div>
           </div>
@@ -442,7 +350,7 @@ export const ResourceGrid: FC<Props> = ({
           </div>
         )}
 
-        {!isSkillSettings && (toolbarFooter || (isSettings && toolbarLeading)) ? (
+        {toolbarFooter || (isSettings && toolbarLeading) ? (
           <div className="mt-3 flex shrink-0 items-center justify-between gap-3 border-b border-border-subtle">
             {toolbarFooter}
             {isSettings && toolbarLeading ? (
@@ -577,7 +485,7 @@ export const ResourceGrid: FC<Props> = ({
         contentProps={{ className: isSettings ? 'px-6 pt-4 pb-6' : 'px-5 py-4' }}>
         <div ref={contentRef} className={cn(isSettings && 'mx-auto w-full max-w-5xl')}>
           {isLoading ? (
-            <ResourceGridLoadingState columnCount={columnCount} resourceType={activeResourceType} />
+            <ResourceGridLoadingState columnCount={columnCount} />
           ) : resources.length === 0 ? (
             <EmptyState
               title={hasNoMatches ? t('library.empty_state.no_match_title') : t('library.empty_state.title')}
@@ -597,7 +505,6 @@ export const ResourceGrid: FC<Props> = ({
               onDuplicate={onDuplicate}
               onEdit={onEdit}
               onExport={onExport}
-              onLaunchSkill={onLaunchSkill}
             />
           )}
         </div>
@@ -606,7 +513,7 @@ export const ResourceGrid: FC<Props> = ({
   )
 }
 
-function ResourceGridLoadingState({ columnCount, resourceType }: { columnCount: number; resourceType: ResourceType }) {
+function ResourceGridLoadingState({ columnCount }: { columnCount: number }) {
   const count = Math.max(columnCount, 1) * 4
 
   return (
@@ -615,12 +522,7 @@ function ResourceGridLoadingState({ columnCount, resourceType }: { columnCount: 
       data-testid="resource-grid-loading"
       style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))` }}>
       {Array.from({ length: count }, (_, index) => (
-        <div
-          key={index}
-          className="rounded-lg border border-border-subtle bg-card p-3.5"
-          style={
-            resourceType === 'skill' ? { backgroundColor: 'var(--settings-group-background, var(--card))' } : undefined
-          }>
+        <div key={index} className="rounded-lg border border-border-subtle bg-card p-3.5">
           <div className="flex items-center gap-3">
             <Skeleton className="size-10 rounded-lg" />
             <div className="min-w-0 flex-1 space-y-2">
@@ -644,7 +546,6 @@ interface VirtualizedResourceGridProps {
   onDuplicate: (r: ResourceItem) => void
   onEdit: (r: ResourceItem) => void
   onExport: (r: ResourceItem) => void
-  onLaunchSkill?: (r: ResourceItem) => void
 }
 
 function VirtualizedResourceGrid({
@@ -656,10 +557,8 @@ function VirtualizedResourceGrid({
   onDelete,
   onDuplicate,
   onEdit,
-  onExport,
-  onLaunchSkill
+  onExport
 }: VirtualizedResourceGridProps) {
-  const isSkillList = variant === 'settings' && columnCount === 1 && resources[0]?.type === 'skill'
   const rows = useMemo(() => {
     const nextRows: ResourceItem[][] = []
     for (let i = 0; i < resources.length; i += columnCount) {
@@ -671,14 +570,12 @@ function VirtualizedResourceGrid({
   const rowVirtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => (isSkillList ? 80 : RESOURCE_CARD_ROW_ESTIMATE_PX + GRID_GAP_PX),
+    estimateSize: () => RESOURCE_CARD_ROW_ESTIMATE_PX + GRID_GAP_PX,
     overscan: 4
   })
 
   return (
-    <div
-      className={cn(isSkillList && 'overflow-hidden rounded-lg border border-border')}
-      style={{ height: rowVirtualizer.getTotalSize(), position: 'relative' }}>
+    <div style={{ height: rowVirtualizer.getTotalSize(), position: 'relative' }}>
       {rowVirtualizer.getVirtualItems().map((virtualRow) => {
         const row = rows[virtualRow.index] ?? []
         return (
@@ -686,11 +583,7 @@ function VirtualizedResourceGrid({
             key={virtualRow.key}
             ref={rowVirtualizer.measureElement}
             data-index={virtualRow.index}
-            className={cn(
-              'grid gap-3 pb-3',
-              isSkillList && 'gap-0 border-b border-border-subtle pb-0',
-              isSkillList && virtualRow.index === rows.length - 1 && 'border-b-0'
-            )}
+            className="grid gap-3 pb-3"
             style={{
               position: 'absolute',
               top: 0,
@@ -709,7 +602,6 @@ function VirtualizedResourceGrid({
                 onDuplicate={onDuplicate}
                 onEdit={onEdit}
                 onExport={onExport}
-                onLaunchSkill={onLaunchSkill}
               />
             ))}
           </div>

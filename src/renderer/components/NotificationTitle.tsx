@@ -1,6 +1,5 @@
 import { EmojiIcon } from '@cherrystudio/ui'
 import { useQuery } from '@data/hooks/useDataApi'
-import { getAgentAvatarFromConfiguration } from '@renderer/utils/agent'
 import { DEFAULT_ASSISTANT_EMOJI } from '@shared/data/presets/defaultAssistant'
 import type { NotificationRecord } from '@shared/data/types/notification'
 
@@ -15,21 +14,6 @@ function NotificationIdentity({ name, emoji }: { name: string; emoji: string }) 
       <span className="truncate">{name}</span>
     </span>
   )
-}
-
-function AgentNotificationLabel({ sessionId }: { sessionId: string }) {
-  const { data: session, error: sessionError } = useQuery('/agent-sessions/:sessionId', {
-    params: { sessionId },
-    swrOptions: { shouldRetryOnError: false }
-  })
-  const { data: agent, error: agentError } = useQuery('/agents/:agentId', {
-    params: { agentId: session?.agentId ?? '' },
-    enabled: !!session?.agentId && !sessionError,
-    swrOptions: { shouldRetryOnError: false }
-  })
-  if (sessionError || agentError || !agent?.name) return null
-
-  return <NotificationIdentity name={agent.name} emoji={getAgentAvatarFromConfiguration(agent.configuration)} />
 }
 
 function AssistantNotificationLabel({ topicId }: { topicId: string }) {
@@ -61,9 +45,7 @@ export function NotificationTitle({ record }: { record: NotificationRecord }) {
       <span className="min-w-0 truncate">{notificationPreview(record.title, true)}</span>
       {result?.actor ? (
         <NotificationIdentity {...result.actor} />
-      ) : target?.conversationType === 'agent' ? (
-        <AgentNotificationLabel sessionId={target.conversationId} />
-      ) : target ? (
+      ) : target?.conversationType === 'assistant' ? (
         <AssistantNotificationLabel topicId={target.conversationId} />
       ) : null}
     </span>

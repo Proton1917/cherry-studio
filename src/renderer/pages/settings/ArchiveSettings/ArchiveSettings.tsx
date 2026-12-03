@@ -35,11 +35,9 @@ import type { FileRef } from '@shared/data/types/file'
 
 import AllArchiveSection from './AllArchiveSection'
 import {
-  AgentArchiveSection,
   AssistantArchiveSection,
   FileArchiveSection,
   PaintingArchiveSection,
-  SessionArchiveSection,
   TopicArchiveSection,
   type ArchiveDomainSectionProps
 } from './ArchiveDomainSections'
@@ -47,23 +45,19 @@ import type { PendingPermanentDelete } from './ArchiveSection'
 
 const logger = loggerService.withContext('ArchiveSettings')
 
-type ArchiveCategory = 'all' | 'topics' | 'agents' | 'sessions' | 'assistants' | 'paintings' | 'files'
+type ArchiveCategory = 'all' | ArchiveDomain
 
 const CATEGORIES: { id: ArchiveCategory; labelKey: string }[] = [
   { id: 'all', labelKey: 'common.all' },
   { id: 'assistants', labelKey: 'settings.data.trash.domain.assistants' },
-  { id: 'agents', labelKey: 'settings.data.trash.domain.agents' },
   { id: 'topics', labelKey: 'settings.data.trash.domain.topics' },
-  { id: 'sessions', labelKey: 'settings.data.trash.domain.sessions' },
   { id: 'paintings', labelKey: 'settings.data.trash.domain.paintings' },
   { id: 'files', labelKey: 'settings.data.trash.domain.files' }
 ]
 
 const DELETE_SCOPE_KEYS: Record<ArchiveDomain, string> = {
   topics: 'settings.data.trash.permanent_delete.scope.topics',
-  sessions: 'settings.data.trash.permanent_delete.scope.sessions',
   assistants: 'settings.data.trash.permanent_delete.scope.assistants',
-  agents: 'settings.data.trash.permanent_delete.scope.agents',
   paintings: 'settings.data.trash.permanent_delete.scope.paintings',
   files: 'settings.data.trash.permanent_delete.scope.files'
 }
@@ -86,8 +80,6 @@ const DeleteScope: FC<{ domains: readonly ArchiveDomain[] }> = ({ domains }) => 
 const SECTION_BY_CATEGORY: Record<ArchiveCategory, FC<ArchiveDomainSectionProps>> = {
   all: AllArchiveSection,
   topics: TopicArchiveSection,
-  agents: AgentArchiveSection,
-  sessions: SessionArchiveSection,
   assistants: AssistantArchiveSection,
   paintings: PaintingArchiveSection,
   files: FileArchiveSection
@@ -97,10 +89,6 @@ const PURGE_INVALIDATE_PATHS = [
   '/archives',
   '/topics',
   '/topics/*',
-  '/agents',
-  '/agents/*',
-  '/agent-sessions',
-  '/agent-sessions/*',
   '/assistants',
   '/assistants/*',
   '/paintings',

@@ -13,13 +13,10 @@ import {
   Package,
   Palette,
   PictureInPicture2,
-  Radio,
   ScanText,
   Search,
   Settings2,
   Terminal,
-  TextCursorInput,
-  ToolCase,
   UserRound,
   Zap
 } from 'lucide-react'
@@ -77,12 +74,6 @@ export const settingsMenu: readonly SettingsMenuEntry[] = [
     route: '/settings/mcp',
     titleKey: 'agent.settings.toolsMcp.mcp.tab',
     icon: createElement(McpLogo, { width: 16, height: 16, className: 'text-foreground' }),
-    groupKey: 'settings.menuGroups.capabilities'
-  },
-  {
-    route: '/settings/skills',
-    titleKey: 'settings.skills.title',
-    icon: createElement(ToolCase),
     groupKey: 'settings.menuGroups.capabilities'
   },
   {
@@ -152,12 +143,6 @@ export const settingsMenu: readonly SettingsMenuEntry[] = [
     groupKey: 'settings.menuGroups.personal'
   },
   {
-    route: '/settings/channels',
-    titleKey: 'settings.channels.title',
-    icon: createElement(Radio),
-    groupKey: 'settings.menuGroups.automation'
-  },
-  {
     route: '/settings/device-connections',
     titleKey: 'deviceConnections.title',
     icon: createElement(MonitorSmartphone),
@@ -173,12 +158,6 @@ export const settingsMenu: readonly SettingsMenuEntry[] = [
     route: '/settings/quick-assistant',
     titleKey: 'settings.quickAssistant.title',
     icon: createElement(PictureInPicture2),
-    groupKey: 'settings.menuGroups.automation'
-  },
-  {
-    route: '/settings/selection-assistant',
-    titleKey: 'selection.name',
-    icon: createElement(TextCursorInput),
     groupKey: 'settings.menuGroups.automation'
   },
   {

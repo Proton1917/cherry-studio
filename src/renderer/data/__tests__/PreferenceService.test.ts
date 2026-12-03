@@ -15,7 +15,7 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useDictationEnabled } from '@renderer/hooks/useDictationEnabled'
-import { APPLE_ASR_MODEL_ID } from '@shared/ai/localVoice'
+import { QWEN3_ASR_MODEL_ID } from '@shared/ai/localVoice'
 
 // Undo the global mock from renderer.setup.ts — we want the REAL PreferenceService
 vi.unmock('@data/PreferenceService')
@@ -288,7 +288,7 @@ describe('subscription alignment and admission truth', () => {
     const service = await createService()
     const ready = service.ensureFreshSubscription(key)
     await vi.waitFor(() => expect(get).toHaveBeenCalledOnce())
-    emitChanged?.(key, APPLE_ASR_MODEL_ID)
+    emitChanged?.(key, QWEN3_ASR_MODEL_ID)
     get.mockResolvedValue('off')
     resolve('')
     expect(await ready).toEqual({ ok: true, value: 'off' })

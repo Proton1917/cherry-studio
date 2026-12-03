@@ -23,30 +23,5 @@ export const entries: SettingsSearchEntry[] = [
   {
     anchorId: 'model-list',
     titleKey: 'settings.models.list_title'
-  },
-  {
-    anchorId: 'auth-claude-code',
-    titleKey: 'provider.claude-code',
-    providerId: 'claude-code',
-    aliases: ['claude code', 'cli', 'oauth', '登录']
-  },
-  {
-    anchorId: 'auth-openai-codex',
-    titleKey: 'provider.openai-codex',
-    descriptionKey: 'settings.provider.codex.description',
-    providerId: 'openai-codex',
-    aliases: ['codex', 'chatgpt', 'oauth', '登录']
-  },
-  {
-    anchorId: 'auth-copilot',
-    titleKey: 'provider.copilot',
-    providerId: 'copilot',
-    aliases: ['copilot', 'github copilot', 'oauth', '登录']
-  },
-  {
-    anchorId: 'auth-grok-cli',
-    titleKey: 'provider.grok-cli',
-    providerId: 'grok-cli',
-    aliases: ['grok', 'cli', 'oauth', '登录']
   }
 ]

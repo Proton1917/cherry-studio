@@ -26,7 +26,6 @@ export function buildHostEndpointPreviews(params: {
   if (primaryEndpoint === ENDPOINT_TYPE.ANTHROPIC_MESSAGES) {
     formattedHost = formatApiHost(anthropicApiHost || apiHost, appendVersion)
   } else if (
-    provider.id === 'copilot' ||
     isCherryAIProvider(provider) ||
     isPerplexityProvider(provider) ||
     isNewApiProvider(provider) ||

@@ -7,13 +7,11 @@ import { Activity, Profiler } from 'react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { cacheService } from '@data/CacheService'
-import { useMultiplePreferences } from '@data/hooks/usePreference'
 import { type SpeechPlaybackSnapshot, VoiceDomainError } from '@renderer/services/voice'
 import { SpeechPlaybackService } from '@renderer/services/voice/SpeechPlaybackService'
 import { VoiceService } from '@renderer/services/voice/VoiceService'
 import {
-  APPLE_ASR_MODEL_ID,
-  APPLE_TTS_MODEL_ID,
+  QWEN3_ASR_MODEL_ID,
   FUNASR_MODEL_ID,
   QWEN3_TTS_MODEL_ID,
   QWEN3_TTS_BUNDLE_ID,
@@ -111,12 +109,16 @@ import VoiceSettings from '../VoiceSettings'
 
 const models = [
   {
-    id: APPLE_ASR_MODEL_ID,
-    name: 'Apple System ASR',
-    localeSelection: { defaultLocale: 'en-US' },
-    resourceOperations: [VoiceResourceOperation.InstallLocale]
+    id: QWEN3_ASR_MODEL_ID,
+    name: 'Qwen3 ASR',
+    localeSelection: null,
+    resourceOperations: [
+      VoiceResourceOperation.Download,
+      VoiceResourceOperation.CancelDownload,
+      VoiceResourceOperation.Remove
+    ]
   },
-  { id: APPLE_TTS_MODEL_ID, name: 'Apple System TTS', localeSelection: null, resourceOperations: [] },
+  { id: KOKORO_TTS_MODEL_ID, name: 'Kokoro TTS', localeSelection: null, resourceOperations: [] },
   {
     id: FUNASR_MODEL_ID,
     name: 'FunASR Nano',
@@ -157,7 +159,7 @@ function recognitionStatus() {
 
 async function renderPreviewTest() {
   MockUsePreferenceUtils.setMultiplePreferenceValues({
-    'feature.voice.speech.model_id': APPLE_TTS_MODEL_ID,
+    'feature.voice.speech.model_id': KOKORO_TTS_MODEL_ID,
     'feature.voice.speech.voice_id': 'voice.exact',
     'feature.voice.speech.language': 'en-US'
   })
@@ -190,14 +192,14 @@ describe('VoiceSettings', () => {
     voice.install.mockReset()
     voice.listModels.mockResolvedValue({
       models,
-      defaultAsrModelId: APPLE_ASR_MODEL_ID,
-      defaultSpeechModelId: APPLE_TTS_MODEL_ID
+      defaultAsrModelId: QWEN3_ASR_MODEL_ID,
+      defaultSpeechModelId: KOKORO_TTS_MODEL_ID
     })
     voice.resolveTranscription
       .mockReset()
-      .mockResolvedValue({ modelId: APPLE_ASR_MODEL_ID, status: { status: 'ready' } })
+      .mockResolvedValue({ modelId: QWEN3_ASR_MODEL_ID, status: { status: 'ready' } })
     voice.resolveSpeech.mockReset().mockResolvedValue({
-      modelId: APPLE_TTS_MODEL_ID,
+      modelId: KOKORO_TTS_MODEL_ID,
       voice: 'voice.exact',
       language: 'en-US',
       speed: 1,
@@ -263,14 +265,14 @@ describe('VoiceSettings', () => {
     await user.click(model())
     await user.click(await screen.findByRole('option', { name: 'Apple System Speech Recognition' }))
     await waitFor(() =>
-      expect(MockUsePreferenceUtils.getPreferenceValue('feature.voice.recognition.model_id')).toBe(APPLE_ASR_MODEL_ID)
+      expect(MockUsePreferenceUtils.getPreferenceValue('feature.voice.recognition.model_id')).toBe(QWEN3_ASR_MODEL_ID)
     )
     view.rerender(<VoiceSettings />)
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Recognition language' })).toBeEnabled())
   })
 
   it('ignores a recognition query that finishes after Off and uses a fresh query on On', async () => {
-    MockUsePreferenceUtils.setPreferenceValue('feature.voice.recognition.model_id', APPLE_ASR_MODEL_ID)
+    MockUsePreferenceUtils.setPreferenceValue('feature.voice.recognition.model_id', QWEN3_ASR_MODEL_ID)
     const old = deferred<any>()
     const fresh = deferred<any>()
     voice.resolveTranscription.mockReturnValueOnce(old.promise).mockReturnValueOnce(fresh.promise)
@@ -278,23 +280,23 @@ describe('VoiceSettings', () => {
     await waitFor(() => expect(voice.resolveTranscription).toHaveBeenCalledOnce())
     MockUsePreferenceUtils.setPreferenceValue('feature.voice.recognition.model_id', 'off')
     view.rerender(<VoiceSettings />)
-    await act(async () => old.resolve({ modelId: APPLE_ASR_MODEL_ID, status: { status: 'ready' } }))
+    await act(async () => old.resolve({ modelId: QWEN3_ASR_MODEL_ID, status: { status: 'ready' } }))
     expect(document.getElementById('setting-voice-recognition-status')).toBeNull()
-    MockUsePreferenceUtils.setPreferenceValue('feature.voice.recognition.model_id', APPLE_ASR_MODEL_ID)
+    MockUsePreferenceUtils.setPreferenceValue('feature.voice.recognition.model_id', QWEN3_ASR_MODEL_ID)
     view.rerender(<VoiceSettings />)
     await waitFor(() => expect(voice.resolveTranscription).toHaveBeenCalledTimes(2))
     expect(recognitionStatus()).not.toHaveTextContent(/^ready$/i)
     await act(async () =>
-      fresh.resolve({ modelId: APPLE_ASR_MODEL_ID, status: { status: 'unsupported', reason: 'unsupported' } })
+      fresh.resolve({ modelId: QWEN3_ASR_MODEL_ID, status: { status: 'unsupported', reason: 'unsupported' } })
     )
     expect(recognitionStatus()).toHaveTextContent(i18n.t('settings.voice.status.unsupported'))
   })
 
   it('invalidates a completed recognition status before the first On commit', async () => {
-    MockUsePreferenceUtils.setPreferenceValue('feature.voice.recognition.model_id', APPLE_ASR_MODEL_ID)
+    MockUsePreferenceUtils.setPreferenceValue('feature.voice.recognition.model_id', QWEN3_ASR_MODEL_ID)
     const fresh = deferred<any>()
     voice.resolveTranscription
-      .mockResolvedValueOnce({ modelId: APPLE_ASR_MODEL_ID, status: { status: 'ready' } })
+      .mockResolvedValueOnce({ modelId: QWEN3_ASR_MODEL_ID, status: { status: 'ready' } })
       .mockReturnValueOnce(fresh.promise)
     const commits: string[] = []
     const content = () => (
@@ -312,13 +314,13 @@ describe('VoiceSettings', () => {
     view.rerender(content())
     expect(document.getElementById('setting-voice-recognition-status')).toBeNull()
     commits.length = 0
-    MockUsePreferenceUtils.setPreferenceValue('feature.voice.recognition.model_id', APPLE_ASR_MODEL_ID)
+    MockUsePreferenceUtils.setPreferenceValue('feature.voice.recognition.model_id', QWEN3_ASR_MODEL_ID)
     view.rerender(content())
     await waitFor(() => expect(voice.resolveTranscription).toHaveBeenCalledTimes(2))
     expect(commits.length).toBeGreaterThan(0)
     expect(commits.some((text) => /^ready$/i.test(text))).toBe(false)
     await act(async () =>
-      fresh.resolve({ modelId: APPLE_ASR_MODEL_ID, status: { status: 'unsupported', reason: 'unsupported' } })
+      fresh.resolve({ modelId: QWEN3_ASR_MODEL_ID, status: { status: 'unsupported', reason: 'unsupported' } })
     )
     expect(recognitionStatus()).toHaveTextContent(i18n.t('settings.voice.status.unsupported'))
   })
@@ -345,7 +347,7 @@ describe('VoiceSettings', () => {
       { id: 'eddy', name: 'Eddy', language: 'en-US' }
     ])
     voice.resolveSpeech.mockImplementation(async ({ voice: selected }) => ({
-      modelId: APPLE_TTS_MODEL_ID,
+      modelId: KOKORO_TTS_MODEL_ID,
       voice: selected ?? 'voice.exact',
       language: 'en-US',
       speed: 1,
@@ -398,11 +400,11 @@ describe('VoiceSettings', () => {
   it('loads an initially absent speech-language catalog without changing the interface language', async () => {
     expect(i18n.hasResourceBundle('de-DE', 'translation')).toBe(false)
     MockUsePreferenceUtils.setMultiplePreferenceValues({
-      'feature.voice.speech.model_id': APPLE_TTS_MODEL_ID,
+      'feature.voice.speech.model_id': KOKORO_TTS_MODEL_ID,
       'feature.voice.speech.language': 'de-DE'
     })
     voice.resolveSpeech.mockResolvedValue({
-      modelId: APPLE_TTS_MODEL_ID,
+      modelId: KOKORO_TTS_MODEL_ID,
       voice: 'german',
       language: 'de-DE',
       speed: 1,
@@ -430,12 +432,12 @@ describe('VoiceSettings', () => {
     'previews %s from the available same-language catalog without changing the selected voice',
     async (language, sample) => {
       MockUsePreferenceUtils.setMultiplePreferenceValues({
-        'feature.voice.speech.model_id': APPLE_TTS_MODEL_ID,
+        'feature.voice.speech.model_id': KOKORO_TTS_MODEL_ID,
         'feature.voice.speech.voice_id': 'voice.regional',
         'feature.voice.speech.language': language
       })
       voice.resolveSpeech.mockResolvedValue({
-        modelId: APPLE_TTS_MODEL_ID,
+        modelId: KOKORO_TTS_MODEL_ID,
         voice: 'voice.regional',
         language,
         speed: 1,
@@ -475,7 +477,7 @@ describe('VoiceSettings', () => {
   })
 
   it('opens model downloads from the recognition menu without changing the selected engine', async () => {
-    MockUsePreferenceUtils.setPreferenceValue('feature.voice.recognition.model_id', APPLE_ASR_MODEL_ID)
+    MockUsePreferenceUtils.setPreferenceValue('feature.voice.recognition.model_id', QWEN3_ASR_MODEL_ID)
     render(<VoiceSettings />)
     const user = userEvent.setup()
     await waitFor(() =>
@@ -487,12 +489,12 @@ describe('VoiceSettings', () => {
     await waitFor(() => expect(screen.getByRole('option', { name: /FunASR Nano.*Download/ })).toBeEnabled())
     await user.click(screen.getByRole('option', { name: /FunASR Nano.*Download/ }))
     expect(navigate).toHaveBeenCalledWith({ to: '/settings/local-models', hash: 'voice-resources' })
-    expect(MockUsePreferenceUtils.getPreferenceValue('feature.voice.recognition.model_id')).toBe(APPLE_ASR_MODEL_ID)
+    expect(MockUsePreferenceUtils.getPreferenceValue('feature.voice.recognition.model_id')).toBe(QWEN3_ASR_MODEL_ID)
     expect(voice.funAsrDownload).not.toHaveBeenCalled()
   })
 
   it('opens the Qwen3 ASR resource card without replacing the current recognition model', async () => {
-    MockUsePreferenceUtils.setPreferenceValue('feature.voice.recognition.model_id', APPLE_ASR_MODEL_ID)
+    MockUsePreferenceUtils.setPreferenceValue('feature.voice.recognition.model_id', QWEN3_ASR_MODEL_ID)
     voice.listModels.mockResolvedValue({
       models: [
         ...models,
@@ -503,8 +505,8 @@ describe('VoiceSettings', () => {
           resourceOperations: [VoiceResourceOperation.Download]
         }
       ],
-      defaultAsrModelId: APPLE_ASR_MODEL_ID,
-      defaultSpeechModelId: APPLE_TTS_MODEL_ID
+      defaultAsrModelId: QWEN3_ASR_MODEL_ID,
+      defaultSpeechModelId: KOKORO_TTS_MODEL_ID
     })
     voice.getModelStatus.mockImplementation(async ({ modelId }) =>
       modelId === 'local-voice::qwen3-asr-1.7b'
@@ -519,13 +521,13 @@ describe('VoiceSettings', () => {
     await user.click(screen.getByRole('combobox', { name: 'Recognition model' }))
     await user.click(await screen.findByRole('option', { name: /Qwen3-ASR.*Download/ }))
     expect(navigate).toHaveBeenCalledWith({ to: '/settings/local-models', hash: 'qwen3-asr-1.7b-8bit' })
-    expect(MockUsePreferenceUtils.getPreferenceValue('feature.voice.recognition.model_id')).toBe(APPLE_ASR_MODEL_ID)
+    expect(MockUsePreferenceUtils.getPreferenceValue('feature.voice.recognition.model_id')).toBe(QWEN3_ASR_MODEL_ID)
   })
 
   it('selects FunASR when its download completes while the recognition menu stays open', async () => {
     publishAsrInstallation({ status: 'downloading', percent: 25 })
     voice.resolveTranscription.mockImplementation(async ({ modelId }) => ({
-      modelId: modelId || APPLE_ASR_MODEL_ID,
+      modelId: modelId || QWEN3_ASR_MODEL_ID,
       status: { status: 'ready' }
     }))
     render(<VoiceSettings />)
@@ -699,35 +701,6 @@ describe('VoiceSettings', () => {
     expect(MockUsePreferenceUtils.getPreferenceValue('feature.voice.recognition.model_id')).toBe(FUNASR_MODEL_ID)
   })
 
-  it('installs the current interface language only when its download option is selected', async () => {
-    const user = userEvent.setup()
-    const installation = deferred<void>()
-    voice.install.mockReturnValue({ result: installation.promise })
-    voice.listTranscriptionLocales.mockResolvedValue({ supported: ['en-US', 'zh-CN'], installed: [] })
-    voice.resolveTranscription.mockResolvedValue({
-      modelId: APPLE_ASR_MODEL_ID,
-      status: { status: 'not_installed', reason: 'asset_required' }
-    })
-    render(<VoiceSettings />)
-    expect(await screen.findByText('Speech resources must be installed for this language.')).toBeInTheDocument()
-    expect(voice.install).not.toHaveBeenCalled()
-    const language = screen.getByRole('combobox', { name: 'Recognition language' })
-    await user.click(language)
-    await user.click(screen.getByRole('option', { name: /Follow interface.*Download/ }))
-    await waitFor(() =>
-      expect(voice.install).toHaveBeenCalledWith({ modelId: APPLE_ASR_MODEL_ID, language: 'en-US', source: 'settings' })
-    )
-    expect(language).toBeDisabled()
-    expect(MockUsePreferenceUtils.getPreferenceValue('feature.voice.recognition.language')).toBe('')
-    expect(screen.getByRole('combobox', { name: 'Recognition model' })).toBeDisabled()
-    voice.listTranscriptionLocales.mockResolvedValue({ supported: ['en-US', 'zh-CN'], installed: ['en-US'] })
-    voice.resolveTranscription.mockResolvedValue({ modelId: APPLE_ASR_MODEL_ID, status: { status: 'ready' } })
-    await act(async () => installation.resolve())
-    await waitFor(() => expect(language).toBeEnabled())
-    await user.click(language)
-    expect(screen.getByRole('option', { name: /Follow interface/ })).not.toHaveTextContent('Download')
-  })
-
   it.each(['hidden', 'visible'] as const)(
     'clears installation state when Settings is %s after switching tabs',
     async (completionVisibility) => {
@@ -745,7 +718,7 @@ describe('VoiceSettings', () => {
       await user.click(screen.getByRole('option', { name: /Chinese.*Download/ }))
       await waitFor(() =>
         expect(voice.install).toHaveBeenCalledWith({
-          modelId: APPLE_ASR_MODEL_ID,
+          modelId: QWEN3_ASR_MODEL_ID,
           language: 'zh-CN',
           source: 'settings'
         })
@@ -781,270 +754,6 @@ describe('VoiceSettings', () => {
     }
   )
 
-  it('waits for an in-flight recognition inspection before installing a newly selected locale', async () => {
-    const user = userEvent.setup()
-    const inspection = deferred<void>()
-    const persistence = deferred<void>()
-    const originalPreferences = vi.mocked(useMultiplePreferences).getMockImplementation()
-    vi.mocked(useMultiplePreferences).mockImplementation((keys, options) => {
-      const [values, setValues] = originalPreferences!(keys, options)
-      return [
-        values,
-        async (updates) => {
-          const write = setValues(updates)
-          await persistence.promise
-          await write
-        }
-      ]
-    })
-    voice.resolveTranscription.mockImplementation(() =>
-      inspection.promise.then(() => ({ modelId: APPLE_ASR_MODEL_ID, status: { status: 'ready' as const } }))
-    )
-
-    try {
-      render(<VoiceSettings />)
-      const language = screen.getByRole('combobox', { name: 'Recognition language' })
-      await waitFor(() => expect(language).toBeEnabled())
-      await waitFor(() => expect(voice.resolveTranscription).toHaveBeenCalled())
-      const inspectionsBeforeSelection = voice.resolveTranscription.mock.calls.length
-
-      await user.click(language)
-      const selecting = user.click(screen.getByRole('option', { name: /Chinese.*Download/ }))
-      await waitFor(() =>
-        expect(MockUsePreferenceUtils.getPreferenceValue('feature.voice.recognition.language')).toBe('zh-CN')
-      )
-      await act(async () => {
-        await Promise.resolve()
-      })
-
-      expect(voice.resolveTranscription).toHaveBeenCalledTimes(inspectionsBeforeSelection)
-      expect(voice.install).not.toHaveBeenCalled()
-
-      await act(async () => {
-        persistence.resolve()
-      })
-      await act(async () => {
-        await Promise.resolve()
-      })
-      expect(voice.resolveTranscription).toHaveBeenCalledTimes(inspectionsBeforeSelection)
-      expect(voice.install).not.toHaveBeenCalled()
-
-      await act(async () => {
-        inspection.resolve()
-      })
-      await selecting
-      await waitFor(() =>
-        expect(voice.install).toHaveBeenCalledWith({
-          modelId: APPLE_ASR_MODEL_ID,
-          language: 'zh-CN',
-          source: 'settings'
-        })
-      )
-      expect(voice.install).toHaveBeenCalledTimes(1)
-      await waitFor(() =>
-        expect(voice.resolveTranscription.mock.calls.length).toBeGreaterThan(inspectionsBeforeSelection)
-      )
-    } finally {
-      if (originalPreferences) vi.mocked(useMultiplePreferences).mockImplementation(originalPreferences)
-    }
-  })
-
-  it('downloads an Apple recognition locale only after pending speech resolution and voice listing finish', async () => {
-    const user = userEvent.setup()
-    const speechGate = deferred<void>()
-    const voicesGate = deferred<void>()
-    const installation = deferred<void>()
-    let releaseInspections = false
-    let inspectionsSettled = false
-    const readySpeech = {
-      modelId: APPLE_TTS_MODEL_ID,
-      voice: 'voice.exact',
-      language: 'en-US',
-      speed: 1,
-      status: { status: 'ready' as const }
-    }
-    voice.resolveSpeech.mockImplementation(() =>
-      releaseInspections ? Promise.resolve(readySpeech) : speechGate.promise.then(() => readySpeech)
-    )
-    voice.listVoices.mockImplementation(() =>
-      releaseInspections
-        ? Promise.resolve([{ id: 'voice.exact', name: 'Exact Voice', language: 'en-US' }])
-        : voicesGate.promise.then(() => [{ id: 'voice.exact', name: 'Exact Voice', language: 'en-US' }])
-    )
-    voice.install.mockImplementation(() => ({
-      result: inspectionsSettled ? installation.promise : Promise.reject(new VoiceDomainError('busy'))
-    }))
-    MockUsePreferenceUtils.setMultiplePreferenceValues({
-      'feature.voice.speech.model_id': APPLE_TTS_MODEL_ID,
-      'feature.voice.speech.voice_id': 'voice.exact',
-      'feature.voice.speech.language': 'en-US',
-      'feature.voice.speech.speed': 1
-    })
-
-    const { rerender } = render(<VoiceSettings />)
-    const language = screen.getByRole('combobox', { name: 'Recognition language' })
-    await waitFor(() => expect(language).toBeEnabled())
-    await waitFor(() => expect(voice.resolveSpeech).toHaveBeenCalled())
-    await waitFor(() => expect(voice.listVoices).toHaveBeenCalled())
-    MockUsePreferenceUtils.setPreferenceValue('feature.voice.speech.speed', 1.5)
-    rerender(<VoiceSettings />)
-
-    await user.click(language)
-    await user.click(screen.getByRole('option', { name: /Chinese.*Download/ }))
-    for (let attempt = 0; attempt < 8; attempt += 1) {
-      await act(async () => {
-        await Promise.resolve()
-      })
-    }
-    expect(voice.install).not.toHaveBeenCalled()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(MockUsePreferenceUtils.getPreferenceValue('feature.voice.recognition.language')).toBe('zh-CN')
-
-    releaseInspections = true
-    inspectionsSettled = true
-    await act(async () => {
-      speechGate.resolve()
-      voicesGate.resolve()
-    })
-    await waitFor(() =>
-      expect(voice.install).toHaveBeenCalledWith({
-        modelId: APPLE_ASR_MODEL_ID,
-        language: 'zh-CN',
-        source: 'settings'
-      })
-    )
-    voice.listTranscriptionLocales.mockResolvedValue({ supported: ['en-US', 'zh-CN', 'ja-JP'], installed: ['zh-CN'] })
-    await act(async () => {
-      installation.resolve()
-    })
-    const status = recognitionStatus()
-    await waitFor(() => expect(status).toHaveTextContent('Ready'))
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
-    expect(within(document.getElementById('setting-voice-speech-status')!).getByRole('status')).toHaveTextContent(
-      'Ready'
-    )
-    expect(MockUsePreferenceUtils.getPreferenceValue('feature.voice.speech.language')).toBe('en-US')
-    expect(MockUsePreferenceUtils.getPreferenceValue('feature.voice.speech.voice_id')).toBe('voice.exact')
-    expect(MockUsePreferenceUtils.getPreferenceValue('feature.voice.speech.speed')).toBe(1.5)
-    expect(voice.install).toHaveBeenCalledTimes(1)
-  })
-
-  it('restores the saved locale status after installation fails', async () => {
-    const user = userEvent.setup()
-    const refresh = deferred<void>()
-    let inspections = 0
-    let selected = false
-    voice.resolveTranscription.mockImplementation(() => {
-      inspections += 1
-      if (!selected) {
-        return Promise.resolve({ modelId: APPLE_ASR_MODEL_ID, status: { status: 'ready' as const } })
-      }
-      return refresh.promise.then(() => ({
-        modelId: APPLE_ASR_MODEL_ID,
-        status: { status: 'not_installed' as const, reason: 'asset_required' as const }
-      }))
-    })
-    voice.install.mockImplementation(() => ({ result: Promise.reject(new VoiceDomainError('download_failed')) }))
-    render(<VoiceSettings />)
-    const language = screen.getByRole('combobox', { name: 'Recognition language' })
-    await waitFor(() => expect(language).toBeEnabled())
-    await waitFor(() => expect(inspections).toBeGreaterThan(0))
-    const inspectionsBeforeSelection = inspections
-    selected = true
-
-    await user.click(language)
-    await user.click(screen.getByRole('option', { name: /Chinese.*Download/ }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/download/i))
-    await waitFor(() => expect(inspections).toBeGreaterThan(inspectionsBeforeSelection))
-    const status = recognitionStatus()
-    expect(status).toHaveTextContent('Loading')
-    await act(async () => {
-      refresh.resolve()
-    })
-    await waitFor(() => expect(status).toHaveTextContent('Speech resources must be installed for this language.'))
-    expect(language).toBeEnabled()
-    expect(language).toHaveTextContent('Chinese')
-    expect(MockUsePreferenceUtils.getPreferenceValue('feature.voice.recognition.language')).toBe('zh-CN')
-  })
-
-  it('keeps a failed language selection available for explicit retry without automatic downloads', async () => {
-    const user = userEvent.setup()
-    voice.install.mockImplementationOnce(() => ({ result: Promise.reject(new VoiceDomainError('download_failed')) }))
-    render(<VoiceSettings />)
-    const language = screen.getByRole('combobox', { name: 'Recognition language' })
-    await waitFor(() => expect(language).toBeEnabled())
-    await user.click(language)
-    await user.click(screen.getByRole('option', { name: /Chinese.*Download/ }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/download/i))
-    expect(MockUsePreferenceUtils.getPreferenceValue('feature.voice.recognition.language')).toBe('zh-CN')
-    await waitFor(() => expect(language).toHaveTextContent('Chinese'))
-    expect(voice.install).toHaveBeenCalledTimes(1)
-    await user.click(language)
-    await user.click(screen.getByRole('option', { name: /Chinese.*Download/ }))
-    await waitFor(() => expect(voice.install).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
-    await user.click(language)
-    await user.click(screen.getByRole('option', { name: 'English (United States)' }))
-    expect(MockUsePreferenceUtils.getPreferenceValue('feature.voice.recognition.language')).toBe('en-US')
-    expect(voice.install).toHaveBeenCalledTimes(2)
-  })
-
-  it('opens system-managed voice resources from the language menu and refreshes on return', async () => {
-    const user = userEvent.setup()
-    render(<VoiceSettings />)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Preview voice' })).toBeEnabled())
-    await user.click(screen.getByRole('combobox', { name: 'Speech language' }))
-    await user.click(screen.getByRole('option', { name: 'Open system voice settings' }))
-    expect(MockUsePreferenceUtils.getPreferenceValue('feature.voice.speech.language')).toBeNull()
-    expect(voice.openSystemVoiceSettings).toHaveBeenCalledOnce()
-    voice.listVoices.mockResolvedValue([
-      { id: 'voice.exact', name: 'Exact Voice', language: 'en-US' },
-      { id: 'japanese', name: 'Japanese Voice', language: 'ja-JP' }
-    ])
-    fireEvent.focus(window)
-    await user.click(screen.getByRole('combobox', { name: 'Speech language' }))
-    expect(await screen.findByRole('option', { name: 'Japanese (Japan)' })).toBeEnabled()
-  })
-
-  it('does not overwrite another language selection when an installation completes after leaving settings', async () => {
-    const user = userEvent.setup()
-    const installation = deferred<void>()
-    voice.install.mockReturnValue({ result: installation.promise })
-    const { unmount } = render(<VoiceSettings />)
-    const language = screen.getByRole('combobox', { name: 'Recognition language' })
-    await waitFor(() => expect(language).toBeEnabled())
-    await user.click(language)
-    await user.click(screen.getByRole('option', { name: /Chinese.*Download/ }))
-    await waitFor(() => expect(voice.install).toHaveBeenCalledTimes(1))
-    unmount()
-    MockUsePreferenceUtils.setPreferenceValue('feature.voice.recognition.language', 'ja-JP')
-    await act(async () => installation.resolve())
-    expect(MockUsePreferenceUtils.getPreferenceValue('feature.voice.recognition.language')).toBe('ja-JP')
-    render(<VoiceSettings />)
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Recognition language' })).toBeEnabled())
-    expect(screen.getByRole('combobox', { name: 'Recognition language' })).toHaveTextContent('Japanese')
-    expect(voice.install).toHaveBeenCalledTimes(1)
-  })
-
-  it('uses system settings for recognition engines without in-app language installation', async () => {
-    const user = userEvent.setup()
-    voice.listModels.mockResolvedValue({
-      models: models.map((model) => (model.id === APPLE_ASR_MODEL_ID ? { ...model, resourceOperations: [] } : model)),
-      defaultAsrModelId: APPLE_ASR_MODEL_ID,
-      defaultSpeechModelId: APPLE_TTS_MODEL_ID
-    })
-    render(<VoiceSettings />)
-    const language = screen.getByRole('combobox', { name: 'Recognition language' })
-    await waitFor(() => expect(language).toBeEnabled())
-    await user.click(language)
-    expect(screen.getByRole('option', { name: /Chinese/ })).not.toHaveTextContent('Download')
-    await user.click(screen.getByRole('option', { name: 'Open system voice settings' }))
-    expect(MockUsePreferenceUtils.getPreferenceValue('feature.voice.recognition.language')).toBeNull()
-    expect(voice.openSystemVoiceSettings).toHaveBeenCalledOnce()
-    expect(voice.install).not.toHaveBeenCalled()
-  })
-
   it('links downloadable recognition models to their own resource card', async () => {
     MockUsePreferenceUtils.setPreferenceValue('feature.voice.recognition.model_id', FUNASR_MODEL_ID)
     voice.resolveTranscription.mockResolvedValue({
@@ -1067,7 +776,7 @@ describe('VoiceSettings', () => {
   })
 
   it.each([
-    [APPLE_ASR_MODEL_ID, 'asset_required'],
+    [QWEN3_ASR_MODEL_ID, 'asset_required'],
     [FUNASR_MODEL_ID, 'model_required']
   ] as const)('starts an independent microphone test when recognition needs %s / %s', async (modelId, reason) => {
     const done = deferred<void>()
@@ -1129,7 +838,7 @@ describe('VoiceSettings', () => {
   it('preserves an unavailable explicit voice and blocks preview', async () => {
     MockUsePreferenceUtils.setPreferenceValue('feature.voice.speech.voice_id', 'removed')
     voice.resolveSpeech.mockResolvedValue({
-      modelId: APPLE_TTS_MODEL_ID,
+      modelId: KOKORO_TTS_MODEL_ID,
       voice: 'removed',
       status: { status: 'not_installed', reason: 'voice_unavailable' }
     })
@@ -1142,14 +851,14 @@ describe('VoiceSettings', () => {
   it('does not enable preview from a stale language resolution', async () => {
     const pending = deferred<any>()
     voice.resolveSpeech.mockReturnValueOnce(pending.promise).mockResolvedValue({
-      modelId: APPLE_TTS_MODEL_ID,
+      modelId: KOKORO_TTS_MODEL_ID,
       status: { status: 'not_installed', reason: 'voice_unavailable' }
     })
     const { rerender } = render(<VoiceSettings />)
     await waitFor(() => expect(voice.resolveSpeech).toHaveBeenCalled())
     MockUsePreferenceUtils.setPreferenceValue('feature.voice.speech.language', 'ja-JP')
     rerender(<VoiceSettings />)
-    await act(async () => pending.resolve({ modelId: APPLE_TTS_MODEL_ID, voice: 'old', status: { status: 'ready' } }))
+    await act(async () => pending.resolve({ modelId: KOKORO_TTS_MODEL_ID, voice: 'old', status: { status: 'ready' } }))
     await screen.findByText('The selected system voice is unavailable.')
     expect(screen.getByRole('button', { name: 'Preview voice' })).toBeDisabled()
   })
@@ -1237,7 +946,7 @@ describe('VoiceSettings', () => {
 
   it.each([
     {
-      modelId: APPLE_TTS_MODEL_ID,
+      modelId: KOKORO_TTS_MODEL_ID,
       id: 'japanese',
       name: 'Japanese Voice',
       language: 'ja-JP',
@@ -1313,7 +1022,7 @@ describe('VoiceSettings', () => {
       { id: 'japanese', name: 'Japanese Voice', language: 'ja-JP' }
     ])
     voice.resolveSpeech.mockImplementation(async (input) => ({
-      modelId: APPLE_TTS_MODEL_ID,
+      modelId: KOKORO_TTS_MODEL_ID,
       voice: input.voice ?? 'japanese',
       language: input.language,
       status:
@@ -1414,7 +1123,7 @@ describe('VoiceSettings', () => {
     const client = new VoiceService({
       ipc,
       ownerWindow: new EventTarget() as Window,
-      readSpeechPreferences: async () => ({ modelId: APPLE_TTS_MODEL_ID, voice: 'exact', language: 'en-US', speed: 1 })
+      readSpeechPreferences: async () => ({ modelId: KOKORO_TTS_MODEL_ID, voice: 'exact', language: 'en-US', speed: 1 })
     })
     const playback = new SpeechPlaybackService({ voice: client, ownerWindow: new EventTarget() as Window })
     const unsubscribe = playback.subscribe(() => {
@@ -1546,7 +1255,7 @@ describe('VoiceSettings', () => {
   it('keeps an unpublished preview failure beside its controls until the next preview action', async () => {
     const starting = deferred<{ status: 'started' }>()
     voice.speechStart.mockReturnValueOnce(starting.promise)
-    MockUsePreferenceUtils.setPreferenceValue('feature.voice.recognition.model_id', APPLE_ASR_MODEL_ID)
+    MockUsePreferenceUtils.setPreferenceValue('feature.voice.recognition.model_id', QWEN3_ASR_MODEL_ID)
     const { play, user } = await renderPreviewTest()
 
     await user.click(play)
@@ -1618,11 +1327,11 @@ describe('VoiceSettings', () => {
     { status: 'failed', reason: 'operation_failed' }
   ])('does not start a TTS preview unless exact status is ready: $status', async (status) => {
     MockUsePreferenceUtils.setMultiplePreferenceValues({
-      'feature.voice.speech.model_id': APPLE_TTS_MODEL_ID,
+      'feature.voice.speech.model_id': KOKORO_TTS_MODEL_ID,
       'feature.voice.speech.voice_id': 'voice.exact',
       'feature.voice.speech.language': 'en-US'
     })
-    voice.resolveSpeech.mockResolvedValue({ modelId: APPLE_TTS_MODEL_ID, voice: 'voice.exact', status })
+    voice.resolveSpeech.mockResolvedValue({ modelId: KOKORO_TTS_MODEL_ID, voice: 'voice.exact', status })
     render(<VoiceSettings />)
 
     await waitFor(() => expect(screen.getByRole('button', { name: /preview voice/i })).toBeDisabled())
@@ -1631,7 +1340,7 @@ describe('VoiceSettings', () => {
 
   it('reports a failure when opening microphone settings is rejected', async () => {
     const user = userEvent.setup()
-    MockUsePreferenceUtils.setPreferenceValue('feature.voice.recognition.model_id', APPLE_ASR_MODEL_ID)
+    MockUsePreferenceUtils.setPreferenceValue('feature.voice.recognition.model_id', QWEN3_ASR_MODEL_ID)
     voice.microphone.mockResolvedValue('denied')
     voice.openMicrophoneSettings.mockRejectedValueOnce(new Error('settings unavailable'))
     render(<VoiceSettings />)

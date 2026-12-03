@@ -8,10 +8,8 @@ import { expect, it, vi } from 'vitest'
 import { cacheService } from '@data/CacheService'
 import { createSWRTestWrapper, installCacheApiMock } from '@renderer/data/hooks/__tests__/testUtils'
 import type { TopicView } from '@renderer/utils/message/projectedReplies'
-import type { AgentSessionMessageEntity } from '@shared/data/types/agent'
 import type { Message } from '@shared/data/types/message'
 
-import { useAgentSessionParts } from '../useAgentSessionParts'
 import { useHistoryReplies } from '../useHistoryReplies'
 import { useTopicMessages } from '../useTopicMessages'
 
@@ -31,11 +29,10 @@ it.each([20, 20_000])('renders a saved reply without reading unrelated rows in a
         return Reflect.get(target, key, receiver)
       }
     })
-  const row = (id: string): Message & AgentSessionMessageEntity => ({
+  const row = (id: string): Message => ({
     id,
     role: 'assistant',
     topicId: 'topic',
-    sessionId: 'session',
     parentId: null,
     data: { parts: [] },
     searchableText: '',
@@ -44,7 +41,6 @@ it.each([20, 20_000])('renders a saved reply without reading unrelated rows in a
     modelId: null,
     messageSnapshot: null,
     stats: null,
-    runtimeResumeToken: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z'
   })
@@ -53,7 +49,6 @@ it.each([20, 20_000])('renders a saved reply without reading unrelated rows in a
     items: rows.slice(page * 50, (page + 1) * 50),
     nextCursor: page * 50 + 50 < count ? String(page + 1) : undefined
   }))
-  const agentPages = chunked
   const homePages = chunked.map((page) => ({
     ...page,
     activeNodeId: 'target',
@@ -71,7 +66,6 @@ it.each([20, 20_000])('renders a saved reply without reading unrelated rows in a
     pages.forEach((page, i) => cache.set(unstable_serialize(key(i)), { data: page }))
   }
   seed('/topics/topic/messages', { includeSiblings: true }, homePages)
-  seed('/agent-sessions/session/messages', { deferToolOutputs: true }, agentPages)
   const terminal: TopicView = {
     kind: 'topic',
     topicId: 'topic',
@@ -86,21 +80,6 @@ it.each([20, 20_000])('renders a saved reply without reading unrelated rows in a
     },
     { wrapper: Wrapper, initialProps: { done: false } }
   )
-  const agent = renderHook(
-    ({ done }) => {
-      const history = useAgentSessionParts('session', { fetchOnMount: false })
-      return {
-        history,
-        live: useHistoryReplies(
-          done ? { ...terminal, topicId: 'agent-session:session' } : null,
-          [],
-          history.replyHistory,
-          'done'
-        )
-      }
-    },
-    { wrapper: Wrapper, initialProps: { done: false } }
-  )
   const saved = { ...row('target'), data: { parts: [{ type: 'text', text: 'Saved body' }] }, status: 'success' }
   mockDataApiService.get.mockClear().mockResolvedValue(saved)
   reads = 0
@@ -109,16 +88,9 @@ it.each([20, 20_000])('renders a saved reply without reading unrelated rows in a
   expect(home.result.current.live).toEqual([])
   expect(home.result.current.history.uiMessages.find((m) => m.id === 'target')?.parts).toEqual(saved.data.parts)
   expect(reads).toBe(0)
-  await act(async () => agent.rerender({ done: true }))
-  expect(agent.result.current.live).toEqual([])
-  expect(agent.result.current.history.messages.at(-1)?.parts).toEqual(saved.data.parts)
-  expect(reads).toBe(0)
   expect(cacheReads).not.toHaveBeenCalled()
   cacheReads.mockRestore()
-  expect(mockDataApiService.get.mock.calls.map(([path]) => path)).toEqual([
-    '/messages/target',
-    '/agent-sessions/session/messages/target'
-  ])
+  expect(mockDataApiService.get.mock.calls.map(([path]) => path)).toEqual(['/messages/target'])
 })
 
 it('preserves a later edit when an older read of the same reply finishes last', async () => {
@@ -144,18 +116,15 @@ it('preserves a later edit when an older read of the same reply finishes last', 
   expect(hook.result.current.uiMessages[0].parts).toEqual(row('edited').data.parts)
 })
 
-it.each(
-  ['Agent', 'Home'].flatMap((kind) => ['selected', 'queued', 'sibling', 'partial'].map((branch) => ({ kind, branch })))
-)(
-  'resolves an observed $kind reply against the $branch branch after a failed reservation read',
-  async ({ kind, branch }) => {
+it.each(['selected', 'queued', 'sibling', 'partial'])(
+  'resolves an observed topic reply against the %s branch after a failed reservation read',
+  async (branch) => {
     installCacheApiMock()
     const { Wrapper } = createSWRTestWrapper()
     const sessionId = 'observed'
-    const agent = kind === 'Agent'
-    const path = agent ? '/agent-sessions/observed/messages' : '/topics/observed/messages'
-    const endpoint = agent ? '/agent-sessions/:sessionId/messages' : '/topics/:topicId/messages'
-    const routeParams = agent ? { sessionId } : { topicId: sessionId }
+    const path = '/topics/observed/messages'
+    const endpoint = '/topics/:topicId/messages'
+    const routeParams = { topicId: sessionId }
 
     const row = (id: string, role: 'user' | 'assistant', status: 'pending' | 'success', text: string) => ({
       id,
@@ -170,7 +139,7 @@ it.each(
     const user = row('input', 'user', 'success', 'new turn')
     const saved = row('answer', 'assistant', 'success', 'committed reply')
     const page = (rows: (typeof prefix)[], nextCursor?: string) => ({
-      items: agent ? rows : rows.toReversed().map((message) => ({ message })),
+      items: rows.toReversed().map((message) => ({ message })),
       ...(nextCursor && { nextCursor })
     })
     const reservation = Promise.withResolvers<ReturnType<typeof page>>()
@@ -180,19 +149,17 @@ it.each(
     mockDataApiService.get.mockResolvedValueOnce(page(initial))
     const terminal: TopicView = {
       kind: 'topic',
-      topicId: agent ? 'agent-session:observed' : sessionId,
+      topicId: sessionId,
       revision: 2,
       executions: [
         { executionId: 'p::m', attemptId: 1, messageId: 'answer', status: 'done', savedMessageId: 'answer' }
       ],
       messages: [{ id: 'answer', role: 'assistant', parts: [{ type: 'text', text: 'live reply' }] }]
     }
-    const useHistory = agent
-      ? () => useAgentSessionParts(sessionId)
-      : () => {
-          const value = useTopicMessages(sessionId)
-          return { messages: value.uiMessages, replyHistory: value.replyHistory }
-        }
+    const useHistory = () => {
+      const value = useTopicMessages(sessionId)
+      return { messages: value.uiMessages, replyHistory: value.replyHistory }
+    }
     const observer = renderHook(
       ({ done }) => {
         const history = useHistory()
@@ -207,7 +174,7 @@ it.each(
     )
     mockDataApiService.get.mockReturnValueOnce(reservation.promise).mockImplementation(async (url) => {
       if (url === path) return retry.promise
-      if (url === (agent ? path + '/answer' : '/messages/answer')) return committed.promise
+      if (url === '/messages/answer') return committed.promise
       throw new Error('Unexpected row ' + url)
     })
     const membership = () =>

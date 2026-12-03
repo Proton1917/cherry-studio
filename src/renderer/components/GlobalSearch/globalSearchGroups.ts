@@ -19,7 +19,7 @@ export const GLOBAL_MESSAGE_SEARCH_GROUP_COLLAPSED_LIMIT = 3
 export const GLOBAL_SEARCH_ENTITY_GROUP_COLLAPSED_LIMIT = 5
 export const GLOBAL_SEARCH_MESSAGE_PREVIEW_LIMIT = 5
 
-export type GlobalSearchFilter = 'all' | 'topic' | 'session' | 'assistant' | 'agent' | 'knowledge'
+export type GlobalSearchFilter = 'all' | 'topic' | 'assistant' | 'knowledge'
 export type GlobalMessageSearchSourceFilter = 'all' | 'topic' | 'session'
 type GlobalTopicMessageSearchResult = TopicMessageContentSearchItem & { sourceType: 'topic' }
 type GlobalSessionMessageSearchResult = SessionMessageContentSearchItem & { sourceType: 'session' }
@@ -90,12 +90,10 @@ export type GlobalSearchPanelGroup = {
   footer?: GlobalSearchPanelGroupFooter
 }
 
-const FILTER_TYPES: Record<GlobalSearchFilter, EntitySearchType[]> = {
+const FILTER_TYPES: Record<GlobalSearchFilter, Array<'topic' | 'assistant' | 'knowledge-base'>> = {
   all: ['topic', 'assistant', 'knowledge-base'],
   topic: ['topic'],
-  session: ['session'],
   assistant: ['assistant'],
-  agent: ['agent'],
   knowledge: ['knowledge-base']
 }
 
@@ -112,7 +110,7 @@ const LEGACY_ROUTE_PATHS = new Set([
   '/settings/local-agents'
 ])
 
-export function getGlobalSearchTypes(filter: GlobalSearchFilter): EntitySearchType[] {
+export function getGlobalSearchTypes(filter: GlobalSearchFilter) {
   return FILTER_TYPES[filter]
 }
 
@@ -162,7 +160,7 @@ function isLegacyRouteRecentEntry(entry: GlobalSearchRecentEntry) {
 export function sanitizeGlobalSearchRecentEntries(
   entries: readonly GlobalSearchRecentEntry[]
 ): GlobalSearchRecentEntry[] {
-  const next = entries.filter((entry) => !isLegacyRouteRecentEntry(entry))
+  const next = entries.filter((entry) => entry.kind !== 'session' && !isLegacyRouteRecentEntry(entry))
   return next.length === entries.length ? (entries as GlobalSearchRecentEntry[]) : next
 }
 
@@ -339,9 +337,7 @@ export function buildGlobalSearchGroups({
 
   const groups: GlobalSearchPanelGroup[] = []
   const includeTopic = filter === 'all' || filter === 'topic'
-  const includeSession = filter === 'all' || filter === 'session'
   const includeAssistant = filter === 'all' || filter === 'assistant'
-  const includeAgent = filter === 'all' || filter === 'agent'
   const includeKnowledge = filter === 'all' || filter === 'knowledge'
   const shouldCollapseEntityGroup = (groupId: GlobalSearchGroupId) =>
     filter === 'all' && (groupId === 'topic' || groupId === 'session') && !expandedGroupIds.has(groupId)
@@ -371,15 +367,6 @@ export function buildGlobalSearchGroups({
     if (topicItems.length > 0) groups.push(toPanelGroup('topic', topicItems))
   }
 
-  if (includeSession) {
-    const sessionItems = (itemsByType.get('session') ?? []).map((result) => ({
-      kind: 'result' as const,
-      id: `${result.type}:${result.id}`,
-      result
-    }))
-    if (sessionItems.length > 0) groups.push(toPanelGroup('session', sessionItems))
-  }
-
   if (filter === 'all' && messageItems.length > 0) {
     groups.push({
       id: 'message',
@@ -398,15 +385,6 @@ export function buildGlobalSearchGroups({
       result
     }))
     if (items.length > 0) groups.push({ id: 'assistant', items })
-  }
-
-  if (includeAgent) {
-    const items = (itemsByType.get('agent') ?? []).map((result) => ({
-      kind: 'result' as const,
-      id: `${result.type}:${result.id}`,
-      result
-    }))
-    if (items.length > 0) groups.push({ id: 'agent', items })
   }
 
   if (includeKnowledge) {
