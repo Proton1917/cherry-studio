@@ -8,17 +8,11 @@ import { usePreference } from '@renderer/data/hooks/usePreference'
 import { toast } from '@renderer/services/toast'
 import { getDefaultValue } from '@shared/data/preference/preferenceUtils'
 
-type ComposerToolbarPinnedToolsKey = 'chat.input.toolbar.pinned_tools' | 'agent.input.toolbar.pinned_tools'
+const defaultPinnedIds = getDefaultValue('chat.input.toolbar.pinned_tools')
 
-/**
- * Single entry point for a composer variant's pinned toolbar tools preference:
- * the ordered launcher/custom-tool ids rendered as persistent shortcut buttons.
- * Also owns the customize-popover open state, opened via the "+" panel's
- * root-panel footer action.
- */
-export function useComposerToolbarPinnedTools(prefKey: ComposerToolbarPinnedToolsKey) {
+export function useComposerToolbarPinnedTools() {
   const { t } = useTranslation()
-  const [pinnedIds, persistPinnedIds] = usePreference(prefKey)
+  const [pinnedIds, persistPinnedIds] = usePreference('chat.input.toolbar.pinned_tools')
   const [customizeOpen, setCustomizeOpen] = useState(false)
 
   const setPinnedIds = useCallback(
@@ -30,12 +24,11 @@ export function useComposerToolbarPinnedTools(prefKey: ComposerToolbarPinnedTool
     [persistPinnedIds, t]
   )
 
-  const defaultPinnedIds = useMemo(() => getDefaultValue(prefKey), [prefKey])
   const isDefault = useMemo(
     () => pinnedIds.length === defaultPinnedIds.length && pinnedIds.every((id, i) => id === defaultPinnedIds[i]),
-    [defaultPinnedIds, pinnedIds]
+    [pinnedIds]
   )
-  const resetPinnedIds = useCallback(() => setPinnedIds([...defaultPinnedIds]), [defaultPinnedIds, setPinnedIds])
+  const resetPinnedIds = useCallback(() => setPinnedIds([...defaultPinnedIds]), [setPinnedIds])
 
   const customizeFooterAction = useMemo<ComposerToolFooterAction>(() => {
     const label = t('chat.input.toolbar.customize')

@@ -5,7 +5,6 @@ import { application } from '@application'
 import { BaseService, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
 import { isPortable } from '@main/core/platform'
 import { DataApiErrorFactory, isDataApiNotFoundError } from '@shared/data/api/errors'
-import { createUniqueModelId } from '@shared/data/types/model'
 import {
   DOCTOR_CHECK_CATALOG,
   type DoctorConfirmResult,
@@ -29,11 +28,7 @@ import {
   type DoctorSubjectRef,
   type DoctorTier
 } from '@shared/types/doctor'
-import {
-  DOCTOR_CONNECTIVITY_CHECK_IDS,
-  type DoctorConnectivityResult,
-  type DoctorConnectivitySubject
-} from '@shared/types/doctorConnectivity'
+import { DOCTOR_CONNECTIVITY_CHECK_IDS, type DoctorConnectivitySubject } from '@shared/types/doctorConnectivity'
 import { doctorScopeKey, doctorStateCacheKey } from '@shared/utils/doctor'
 
 import { collectDiagnosticSystemInfo } from '../systemInfo'
@@ -140,42 +135,6 @@ export class DoctorService extends BaseService {
     return this.subjects.get(scope)!
   }
 
-  async checkConnectivity(input: {
-    subject: DoctorConnectivitySubject
-    runId: string
-  }): Promise<DoctorConnectivityResult> {
-    if (!this.allReady) throw new Error('Doctor is not ready')
-    const scope = doctorScopeKey(input.subject)
-    const active = this.connectivityRuns.get(scope) ?? this.activeRuns.get(scope)
-    if (active) return { status: 'busy', runId: active.runId }
-    const subject = this.resolveSubject(input.subject)
-    if (!subject?.providerId || !subject.modelId) throw new Error('No model is configured for this subject')
-    const ids = this.selectChecks([...DOCTOR_CONNECTIVITY_CHECK_IDS], 'live', subject)
-    const record = this.createExecution(scope, input.runId, input.subject, ids)
-    const controller = new AbortController()
-    this.connectivityRuns.set(scope, { runId: input.runId, controller })
-    try {
-      const snapshot = await record.execution.execute(controller.signal)
-      controller.signal.throwIfAborted()
-      return {
-        status: 'completed',
-        runId: input.runId,
-        scope,
-        report: {
-          uniqueModelId: createUniqueModelId(subject.providerId, subject.modelId),
-          expiresAt: new Date(record.expiresAt).toISOString(),
-          ...snapshot
-        }
-      }
-    } catch (error) {
-      this.subjects.delete(scope)
-      if (controller.signal.aborted) return { status: 'canceled', runId: input.runId }
-      throw error
-    } finally {
-      this.connectivityRuns.delete(scope)
-    }
-  }
-
   async confirmCheck(input: { scope: DoctorScopeKey; runId: string; requestId: string }): Promise<DoctorConfirmResult> {
     if (!this.allReady) throw new Error('Doctor is not ready')
     const { scope, runId, requestId } = input
@@ -194,18 +153,6 @@ export class DoctorService extends BaseService {
     } finally {
       this.connectivityRuns.delete(scope)
     }
-  }
-
-  cancelConnectivity(scope: DoctorScopeKey, runId: string): DoctorCancelResult {
-    const active = this.connectivityRuns.get(scope)
-    const record = this.subjects.get(scope)
-    if (record?.runId === runId && (active?.runId === runId || record.execution.snapshot().pendingChecks.length > 0)) {
-      record.onResults?.({ ...record.execution.snapshot(), pendingChecks: [] })
-      this.subjects.delete(scope)
-      if (active?.runId === runId) active.controller.abort()
-      return { status: 'canceled' }
-    }
-    return { status: 'not_running' }
   }
 
   private defaultCheckIds(tier: DoctorRunTier, subject: DoctorSubject | null): DoctorCheckId[] {
@@ -338,12 +285,10 @@ export class DoctorService extends BaseService {
   }
 
   cancel(scope: DoctorScopeKey, runId: string): DoctorCancelResult {
-    const active = this.activeRuns.get(scope)
-    if (!active || active.runId !== runId) {
-      return this.connectivityRuns.get(scope)?.runId === runId
-        ? this.cancelConnectivity(scope, runId)
-        : { status: 'not_running' }
-    }
+    const active = this.activeRuns.get(scope) ?? this.connectivityRuns.get(scope)
+    if (!active || active.runId !== runId) return { status: 'not_running' }
+    const record = this.subjects.get(scope)
+    if (this.connectivityRuns.has(scope)) record?.onResults?.({ ...record.execution.snapshot(), pendingChecks: [] })
     active.controller.abort()
     this.subjects.delete(scope)
     return { status: 'canceled' }

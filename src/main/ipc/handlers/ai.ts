@@ -29,7 +29,7 @@ async function exposeAiStreamAdmission<T>(op: () => Promise<T>): Promise<T> {
  * The caller window's `WebContents`, resolved from its WindowId — the stream listener
  * needs the raw `WebContents` for its directed `send` + liveness, which IpcApi hides
  * behind `senderId`. `undefined` when the sender is not a managed window (null senderId
- * or window already gone); stream open/attach reject on that, detach treats it as a no-op.
+ * or window already gone).
  */
 function senderWebContents(senderId: WindowId | null): Electron.WebContents | undefined {
   if (senderId == null) return undefined
@@ -102,16 +102,6 @@ export const aiHandlers: IpcHandlersFor<typeof aiRequestSchemas> = {
     if (!wc) throw new Error('ai.stream.open requires a managed window')
     const dispatchRequest: MainDispatchRequest = { ...request, interactionWindowId: senderId }
     return exposeAiStreamAdmission(() => application.get('AiStreamManager').dispatchCommand(dispatchRequest))
-  },
-  'ai.stream.attach': async (request, { senderId }) => {
-    const wc = senderWebContents(senderId)
-    if (!wc) throw new Error('ai.stream.attach requires a managed window')
-    return application.get('AiStreamManager').attach(wc, request)
-  },
-  'ai.stream.detach': async (request, { senderId }) => {
-    // Best-effort: a gone window has no listener to remove, so a missing WebContents is a no-op.
-    const wc = senderWebContents(senderId)
-    if (wc) application.get('AiStreamManager').detach(wc, request)
   },
   'ai.stream.abort': async ({ topicId }) => {
     await application.get('AiStreamManager').abortAndDrain(topicId, 'user-requested')

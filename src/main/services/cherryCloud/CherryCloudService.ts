@@ -7,16 +7,7 @@ import { modelService } from '@data/services/ModelService'
 import { providerRegistryService } from '@data/services/ProviderRegistryService'
 import { loggerService } from '@logger'
 import { SignatureClient, type SignatureHeaders, type SignatureOptions } from '@main/ai/provider/cherryai'
-import {
-  BaseService,
-  DependsOn,
-  Emitter,
-  type Event,
-  Injectable,
-  Phase,
-  ServicePhase,
-  Signal
-} from '@main/core/lifecycle'
+import { BaseService, DependsOn, Injectable, Phase, ServicePhase, Signal } from '@main/core/lifecycle'
 import { t } from '@main/i18n'
 import { CHERRY_CLOUD_MODEL_GROUP, CHERRY_CLOUD_PROVIDER_ID } from '@shared/data/presets/cherryai'
 import {
@@ -225,8 +216,6 @@ function abortable<T>(promise: Promise<T>, signal?: AbortSignal | null): Promise
 @ServicePhase(Phase.WhenReady)
 @DependsOn(['PowerService', 'DesktopRegionService'])
 export class CherryCloudService extends BaseService {
-  private readonly _onStatusChanged = new Emitter<CherryCloudStatus>()
-  public readonly onStatusChanged: Event<CherryCloudStatus> = this._onStatusChanged.event
   private cloudState = emptyState()
   private machineCode: string | null = null
   private lifecycleGeneration = 0
@@ -309,7 +298,6 @@ export class CherryCloudService extends BaseService {
 
   protected async onDestroy(): Promise<void> {
     this.settleActiveAuthorization('stopped')
-    this._onStatusChanged.dispose()
   }
 
   public async getStatus(): Promise<CherryCloudStatus> {
@@ -734,8 +722,6 @@ export class CherryCloudService extends BaseService {
 
   private emitStatus(): void {
     this.revision += 1
-    const status = this.currentStatus()
-    this._onStatusChanged.fire(status)
     application.get('IpcApiService').broadcast('cherry_cloud.account_changed', this.getAccountReceipt())
   }
 
@@ -773,20 +759,14 @@ export class CherryCloudService extends BaseService {
 
   public async refreshAccount({
     scopeId,
-    reason,
-    signal
+    reason
   }: {
     scopeId: string
     reason: Exclude<CherryCloudRefreshReason, 'models'>
-    signal?: AbortSignal
   }): Promise<CherryCloudAccountRefreshResult> {
     const controller = new AbortController()
     this.accountRefreshes.add(controller)
-    const deadline = AbortSignal.any([
-      controller.signal,
-      AbortSignal.timeout(CLOUD_CONTROL_REQUEST_TIMEOUT_MS),
-      ...(signal ? [signal] : [])
-    ])
+    const deadline = AbortSignal.any([controller.signal, AbortSignal.timeout(CLOUD_CONTROL_REQUEST_TIMEOUT_MS)])
     const interrupted = (): CherryCloudAccountRefreshResult => ({
       outcome: !this.isCurrentScope(scopeId) ? 'superseded' : 'aborted',
       status: this.currentStatus()

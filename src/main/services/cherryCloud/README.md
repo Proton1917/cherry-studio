@@ -16,9 +16,7 @@ These independent endpoint observations have no common server transaction versio
 One `Sequencer` orders lightweight account/model synchronization and full
 account/model/plan refreshes. Provider authorization keeps the lightweight path;
 token refresh remains independent. Full refresh callers receive their own result,
-and account changes or shutdown prevent old work from publishing. Notifications
-commit refresh-dependent cursors and reset reconnect backoff only after the
-corresponding full refresh succeeds in the same connection and account scope.
+and account changes or shutdown prevent old work from publishing.
 
 `CherryCloudService` also owns one in-flight Subscribe operation. Renderers send
 one command; concurrent clicks across windows share its login and portal opening.

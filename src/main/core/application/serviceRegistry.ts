@@ -33,7 +33,6 @@ import { ArtifactBackfillService } from '@main/services/ArtifactBackfillService'
 import { AutoBackupService } from '@main/services/AutoBackupService'
 import { AutomationReplService } from '@main/services/automation'
 import { BinaryManager } from '@main/services/binaryManager'
-import { CherryCloudNotificationService } from '@main/services/cherryCloud/CherryCloudNotificationService'
 import { CherryCloudService } from '@main/services/cherryCloud/CherryCloudService'
 import { CitationPreviewService } from '@main/services/CitationPreviewService'
 import { CommandService } from '@main/services/CommandService'
@@ -120,7 +119,6 @@ export const services = {
   CitationPreviewService,
   DesktopRegionService,
   CherryCloudService,
-  CherryCloudNotificationService,
   FileManager,
   FileEditService,
   FileIntakeService,

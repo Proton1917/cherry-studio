@@ -61,7 +61,7 @@ function splitUtf8(value: string, maxBytes: number): Utf8Segment[] {
   return segments
 }
 
-/** Split a single oversized incoming delta before it enters the replay ring. */
+/** 写入流缓冲区前按 UTF-8 字节数分割增量。 */
 export function splitDeltaPayload(payload: StreamChunkPayload, maxDeltaBytes: number): StreamChunkPayload[] {
   const chunk = payload.chunk
   if (chunk.type !== 'text-delta' && chunk.type !== 'reasoning-delta' && chunk.type !== 'tool-input-delta') {
@@ -100,10 +100,6 @@ export function splitDeltaPayload(payload: StreamChunkPayload, maxDeltaBytes: nu
  * reader can't tell the difference — but the buffer no longer holds the
  * original chunks; the authoritative copy comes from persistence via the
  * independent accumulator tee.
- *
- * Shared by `AiStreamManager.onChunk` (ingestion-time merge, so the ring
- * buffer's cap counts protocol units instead of raw deltas) and the
- * attach-time compaction below.
  */
 export function mergeDeltaPayload(
   tail: StreamChunkPayload,
@@ -154,85 +150,4 @@ export function mergeDeltaPayload(
     return merged
   }
   return undefined
-}
-
-/**
- * Compact an execution's buffered chunks for replay. Contiguous delta runs
- * are merged, and a missing `text-start` / `reasoning-start` is synthesized
- * when ring eviction leaves a surviving delta run. A bare end with no
- * surviving content is dropped instead of creating an empty part.
- */
-export function buildCompactReplay(
-  buffer: readonly StreamChunkPayload[],
-  maxDeltaBytes?: number
-): StreamChunkPayload[] {
-  const compact: StreamChunkPayload[] = []
-  let pending: StreamChunkPayload | undefined
-  const openParts = new Set<string>()
-
-  const scopedKey = (payload: StreamChunkPayload, id: string): string =>
-    JSON.stringify([payload.executionId ?? null, payload.anchorMessageId ?? null, id])
-  const openPartKey = (payload: StreamChunkPayload, kind: 'text' | 'reasoning', id: string): string =>
-    scopedKey(payload, `${kind}:${id}`)
-
-  const flushPending = () => {
-    if (!pending) return
-    compact.push(pending)
-    pending = undefined
-  }
-
-  for (const payload of buffer) {
-    if (pending) {
-      const merged = mergeDeltaPayload(pending, payload, maxDeltaBytes)
-      if (merged) {
-        pending = merged
-        continue
-      }
-    }
-
-    const chunk = payload.chunk
-    switch (chunk.type) {
-      case 'text-start':
-      case 'reasoning-start': {
-        flushPending()
-        openParts.add(openPartKey(payload, chunk.type === 'text-start' ? 'text' : 'reasoning', chunk.id))
-        compact.push(payload)
-        break
-      }
-
-      case 'text-delta':
-      case 'reasoning-delta': {
-        flushPending()
-        const kind = chunk.type === 'text-delta' ? ('text' as const) : ('reasoning' as const)
-        const key = openPartKey(payload, kind, chunk.id)
-        if (!openParts.has(key)) {
-          openParts.add(key)
-          compact.push({ ...payload, chunk: { type: `${kind}-start`, id: chunk.id } })
-        }
-        pending = payload
-        break
-      }
-
-      case 'text-end':
-      case 'reasoning-end': {
-        flushPending()
-        if (!openParts.has(openPartKey(payload, chunk.type === 'text-end' ? 'text' : 'reasoning', chunk.id))) break
-        compact.push(payload)
-        break
-      }
-
-      case 'tool-input-delta':
-        flushPending()
-        pending = payload
-        break
-
-      default:
-        flushPending()
-        compact.push(payload)
-        break
-    }
-  }
-
-  flushPending()
-  return compact
 }

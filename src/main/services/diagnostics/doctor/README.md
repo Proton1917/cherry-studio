@@ -8,7 +8,7 @@ Runs health checks in main and publishes progress + terminal state on the shared
 | File | Role |
 |------|------|
 | `@shared/types/doctor.ts` | **Source of truth.** `DOCTOR_CHECK_CATALOG` declares every check (domain, tier, scope, execution policy, fixes, detail variants, prerequisites); all other types derive from it |
-| `@shared/ipc/schemas/doctor.ts` | Routes `diagnostics.doctor.run` / `.run_contextual` / `.cancel` / `.fix` / `.connectivity` / `.confirm_check` |
+| `@shared/ipc/schemas/doctor.ts` | Routes `diagnostics.doctor.run` / `.run_contextual` / `.cancel` / `.fix` / `.confirm_check` |
 | `types.ts` | `DoctorCheckDefinition<Id>` — what a check implementation must provide |
 | `checks/<domain>.ts` | One file per domain, `defineDoctorCheck({...})` per check |
 | `registry.ts` | `{ [Id in DoctorCheckId]: DoctorCheckDefinition<Id> }` — exhaustive and closed |
@@ -67,7 +67,7 @@ Paths and hostnames are `local_only`; raw error bodies are `consent_required`.
 ## Consuming from the renderer
 
 ```ts
-const subject = { kind: 'chat', providerId, modelId } as const // or { kind: 'global' } / { kind: 'agent', agentId }
+const subject = { kind: 'chat', providerId, modelId } as const
 const scope = doctorScopeKey(subject)
 const state = useSharedCacheValue(doctorStateCacheKey(scope))
 await ipcApi.request('diagnostics.doctor.run', { tier: 'quick', subject })
@@ -88,18 +88,11 @@ re-probing; only the original report is updated. Expired reports require another
 
 ## Ownership
 
-Business adapters provide the subject: Chat uses the producing message's saved model identity;
-Agent uses its Agent ID. Error components never infer a subject from optional exception fields.
-A missing target leaves diagnostics unavailable; only an explicit global subject runs system checks.
+Chat supplies the model identity saved with the message. System checks use an explicit global subject.
 Opening report/export panels does not start health checks. The explicit full-system action opens
 its own global Doctor, preserving the contextual report.
 
-DoctorService resolves Agents through AgentService, captures the default model once per execution,
-and owns runs and report validity. Contextual DNS/TLS/proxy checks share the selected provider's
-endpoint diagnosis; global checks use the built-in endpoints. CacheService transports reports and
-does not select their subject. Run metadata is retained with its run ID and expired scopes are
-pruned on subsequent runs. Fixes revalidate Agent existence and MCP membership before acting.
-MCP connection ownership and resource-level operation coordination remain with McpRuntimeService.
+DoctorService owns the run and its report. Contextual network checks share the selected provider’s endpoint diagnosis. Global checks use the built-in endpoints. CacheService distributes reports across windows. McpRuntimeService owns MCP connections.
 
 ## Execution confirmation
 
@@ -120,18 +113,12 @@ The report's optional `pendingChecks` is separate from health outcomes. Each pro
 ID, a Main-generated request UUID, a check-specific i18n key and interpolation values. Prompts and
 request IDs are display-only; copy/export/upload projections omit them even with sensitive-data consent.
 
-`diagnostics.doctor.confirm_check` takes `{ scope, runId, requestId }`. Main validates the run and its
-expiry, claims the request before awaiting, then calls the registered check's `run`. Duplicate calls
-return `busy` during execution and `stale` after consumption; failure never renews consent. A changed
-Agent model, provider configuration or global default invalidates the original target. A new run,
-cancellation or service shutdown invalidates pending decisions. Existing cancel routes also cancel
-confirmed work. Normal reports are patched under the same run; connectivity results are returned directly.
+`diagnostics.doctor.confirm_check` takes `{ scope, runId, requestId }`. Main checks the report expiry, claims the request, and runs the selected check. An active confirmation returns `busy` to duplicate callers. A consumed request returns `stale`. A provider configuration or default model change invalidates its captured target. Cancellation stops active work. Results update the report under its original run ID.
 Fix pre/post-checks use the same admission policy and refuse to proceed if explicit confirmation is needed.
 
 ## Contextual model connectivity (backend API)
 
-`diagnostics.doctor.connectivity` accepts a Chat or Agent `subject` and a caller-generated UUID `runId`.
-Its report contains `uniqueModelId`, `expiresAt`, `results` and `pendingChecks`. These are catalog checks:
+`diagnostics.doctor.run_contextual` selects the following checks for the resolved model. The report includes the run ID, results and any pending confirmations.
 
 - `network-model-endpoint`: automatically measures the selected model's Base URL; HTTP 404 still proves reachability.
 - `provider-model-list`: automatically reads the remote list without merging the registry; skips unsupported or
@@ -150,40 +137,3 @@ chat request; non-chat models skip without prompting. NetworkService retains own
 The contextual API does not replace the existing Doctor report cache. Error Details uses the contextual run route,
 renders the three connectivity steps, supports confirmation, cancellation and in-place retry, and can open the
 separate global full-system Doctor without replacing the contextual report.
-
-## AI analysis (Doctor Agent)
-
-`DoctorAgentService` runs the `doctor` built-in Agent (bundle `resources/builtin-agents/cherry-doctor`) over a
-completed report: one headless turn in a hidden `background` session, published on
-`doctorAgentStateCacheKey(key)` as streamed text, tool calls, proposals and a change ledger. The key is the scope,
-or `scope#messageId` when the dialog was opened from a failed message (`DoctorAgentIncident`): each failure gets its
-own analysis, and its redacted error parts go into the prompt. Routes:
-`diagnostics.doctor.agent.{start,cancel,apply,undo}`. The renderer entry is the footer button "AI consultation"
-(`DoctorAgentDialog`: model picker → consultation with proposals/ledger) in the Doctor panel and the Error Details
-dialog; a completed analysis also shows as the `DoctorAgentAccordionItem` row above the checks.
-
-Diagnosis is open-ended: the Agent mounts the `assistant` server (`diagnose`, `product_info`) and the `doctor`
-server (`session`, `read_file`, `report`, `data_api`, `preference`, `probe_endpoint`, `doctor_fix`; see `ai/agents/doctor/doctorTools.ts`).
-`session` reads only the incident's conversation (`ai/agents/doctor/doctorIncident.ts`): `overview`, `messages`,
-`logs` (JSONL lines naming its topic/session id, including the API gateway's `agentSessionId`) and `request`
-(endpoint now vs at error time, request-body shape without message text), plus `transcript` for Agent sessions via
-the runtime driver's optional `readTranscriptEvidence` (Claude Code only so far). It takes no conversation id argument.
-`read_file` is the only filesystem reach: the log dir plus an allowlist of userData app state (`logs/`, `config.json`, `Toolchain/`, `Crashpad/`), tail-first, secrets redacted.
-Files are opened without following symlinks and checked by inode before reading. Directory listing uses a stable
-file-descriptor alias on Linux and is refused on platforms that cannot provide one —
-the core Read/Glob/Grep tools stay disabled because the workspace-escape guard does not hold under bypassPermissions.
-Reads pass through `redactForModel`. Writes are bounded by `doctorWrites.ts`, not by the catalog:
-
-| Write | Path it reuses | Runs |
-|-------|----------------|------|
-| `doctor_fix` | `DoctorService.fix` (runId-bound, re-probed) | immediately when the fix is `reversible` and needs no relaunch, otherwise as a proposal |
-| `data_api_patch` | DataApi `PATCH` on providers / mcp-servers / assistants / agents | proposal |
-| `preference_set` | `PreferenceService.set`, keys in `PREFERENCE_WRITE_ALLOWLIST` | proposal |
-
-A proposal runs only when the user applies it from the panel, only while the report it was reasoned from is still
-current, and writes for one scope are serialized so a double click cannot apply twice. Every executed write lands in
-the ledger with the snapshot `undoWrite` restores; undo refuses once the field changed again, and catalog fixes are
-not undoable. Credential fields at any depth, fields whose stored value carries a credential, credential-bearing proxy
-URLs, POST/DELETE, API-key routes and the core Bash/Edit/Write tools are never reachable. Preference writes are
-validated against a per-key schema. The doctor Agent row is excluded from Agent lists and search. The Agent runs with `bypassPermissions` because the headless
-turn has no responder; that is why every `doctor` tool policy is `auto` and the gate lives in the proposal model.

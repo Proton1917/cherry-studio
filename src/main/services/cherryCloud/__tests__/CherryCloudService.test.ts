@@ -1838,7 +1838,7 @@ describe('CherryCloudService', () => {
 
     mockModelSync()
     mockCloudRoute('/api/v1/account/plans', accountPlansWith([]))
-    const refresh = service.refreshAccount({ scopeId: service.getCurrentScopeId(), reason: 'notification' })
+    const refresh = service.refreshAccount({ scopeId: service.getCurrentScopeId(), reason: 'quota_refusal' })
     accountRequest.resolve(jsonResponse(accountSnapshot))
     catalogRequest.resolve(jsonResponse(cloudModelCatalog))
 
@@ -1874,7 +1874,7 @@ describe('CherryCloudService', () => {
       mockCloudRoute('/api/v1/account/plans', firstPlans.promise, accountPlansWith([entitlementId]))
       const first = service.refreshAccount({ scopeId, reason: 'focus_refresh' })
       await vi.waitFor(() => expect(requestCalls('/api/v1/account/plans')).toHaveLength(1))
-      const second = service.refreshAccount({ scopeId, reason: 'notification' })
+      const second = service.refreshAccount({ scopeId, reason: 'quota_refusal' })
 
       firstPlans.resolve(cloudErrorResponse(503, 'SERVICE_UNAVAILABLE'))
       const [failed, succeeded] = await Promise.all([first, second])
@@ -1891,7 +1891,7 @@ describe('CherryCloudService', () => {
       })
       expect(succeeded.receipt).toMatchObject({
         status: { scopeId, accountId },
-        reason: 'notification',
+        reason: 'quota_refusal',
         account: { freshness: 'fresh' },
         models: { freshness: 'fresh' },
         plans: { freshness: 'fresh', value: { entitlements: [{ id: entitlementId }] } }
@@ -1913,7 +1913,7 @@ describe('CherryCloudService', () => {
       mockCloudRoute('/api/v1/account/plans', oldPlans.promise)
       const first = service.refreshAccount({ scopeId: oldScope, reason: 'focus_refresh' })
       await vi.waitFor(() => expect(requestCalls('/api/v1/account/plans')).toHaveLength(1))
-      const queued = service.refreshAccount({ scopeId: oldScope, reason: 'notification' })
+      const queued = service.refreshAccount({ scopeId: oldScope, reason: 'quota_refusal' })
 
       mockCloudRoute('/api/v1/product-sessions/current', new Response(null, { status: 204 }))
       await service.revokeCurrentSession()
@@ -1966,7 +1966,7 @@ describe('CherryCloudService', () => {
     mocks.modelCreate.mockImplementationOnce(() => {
       throw new Error('database is read-only')
     })
-    const result = await service.refreshAccount({ scopeId: service.getCurrentScopeId(), reason: 'notification' })
+    const result = await service.refreshAccount({ scopeId: service.getCurrentScopeId(), reason: 'quota_refusal' })
     expect(result.outcome).toBe('failed')
     if (!('receipt' in result)) throw new Error('Expected failed receipt')
     expect(result.receipt.models).toMatchObject({ freshness: 'stale', error: 'database is read-only' })
@@ -1978,7 +1978,7 @@ describe('CherryCloudService', () => {
     mockCloudRoute('/api/v1/account', new Promise<Response>(() => undefined))
     mockCloudRoute('/v1/models?limit=1000&catalog=full', new Promise<Response>(() => undefined))
     mockCloudRoute('/api/v1/account/plans', new Promise<Response>(() => undefined))
-    const pending = service.refreshAccount({ scopeId: service.getCurrentScopeId(), reason: 'notification' })
+    const pending = service.refreshAccount({ scopeId: service.getCurrentScopeId(), reason: 'quota_refusal' })
     await vi.waitFor(() => expect(requestCalls('/api/v1/account/plans')).toHaveLength(1))
     await service._doStop()
     await expect(pending).resolves.toHaveProperty('outcome', 'superseded')

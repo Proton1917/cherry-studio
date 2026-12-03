@@ -4,15 +4,9 @@ import { setupTestDatabase } from '@test-helpers/db'
 import { MockApplicationUtils } from '@test-mocks/main/application'
 import { MockMainCacheServiceUtils } from '@test-mocks/main/CacheService'
 import { MockMainPreferenceServiceUtils } from '@test-mocks/main/PreferenceService'
-import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { application } from '@application'
-import { agentTable } from '@data/db/schemas/agent'
-import { agentMcpServerTable } from '@data/db/schemas/assistantRelations'
-import { mcpServerTable } from '@data/db/schemas/mcpServer'
-import { userModelTable } from '@data/db/schemas/userModel'
-import { userProviderTable } from '@data/db/schemas/userProvider'
 import { BaseService } from '@main/core/lifecycle'
 import type { DoctorScopeKey } from '@shared/types/doctor'
 import { doctorStateCacheKey } from '@shared/utils/doctor'
@@ -297,7 +291,7 @@ describe('DoctorService.run', () => {
 })
 
 describe('DoctorService scopes', () => {
-  const dbh = setupTestDatabase()
+  setupTestDatabase()
   const chat = { kind: 'chat', providerId: 'openai', modelId: 'gpt-4o' } as const
 
   it('keeps a contextual run in its own scope, leaving the global report untouched', async () => {
@@ -360,117 +354,6 @@ describe('DoctorService scopes', () => {
     expect(registryMocks.modelConversationRun).not.toHaveBeenCalled()
     expect(started.report.pendingChecks).toEqual([expect.objectContaining({ checkId: 'provider-model-conversation' })])
     expect(started.report.selectedCheckIds).toEqual(expect.arrayContaining(ids))
-  })
-
-  it('diagnoses the real Agent model and MCP membership, and refuses a removed association', async () => {
-    dbh.db.insert(userProviderTable).values({ providerId: 'openai', name: 'OpenAI', orderKey: 'a0' }).run()
-    dbh.db
-      .insert(userModelTable)
-      .values({
-        id: 'openai::gpt-4o',
-        providerId: 'openai',
-        modelId: 'gpt-4o',
-        name: 'GPT-4o',
-        capabilities: [],
-        supportsStreaming: true,
-        orderKey: 'a0'
-      })
-      .run()
-    dbh.db
-      .insert(agentTable)
-      .values({
-        id: 'a1',
-        name: 'Agent',
-        instructions: '',
-        type: 'claude-code',
-        model: 'openai::gpt-4o',
-        orderKey: 'a0'
-      })
-      .run()
-    dbh.db.insert(mcpServerTable).values({ id: 'srv-1', name: 'MCP', isActive: true }).run()
-    dbh.db.insert(agentMcpServerTable).values({ agentId: 'a1', mcpServerId: 'srv-1' }).run()
-    registryMocks.mcpConnectedRun.mockImplementation(async ({ subject }: DoctorContext) => ({
-      status: 'warn',
-      attribution: 'user-fixable',
-      detail: { variant: 'server_errors', params: { count: 1 } },
-      actions: [{ kind: 'fix', fixId: 'restart', target: subject?.mcpServerIds?.[0] }],
-      evidence: [{ key: 'model', value: `${subject?.providerId}/${subject?.modelId}`, dataClass: 'local_only' }]
-    }))
-    const service = createReadyService()
-    const run = await service.run({
-      tier: 'quick',
-      subject: { kind: 'agent', agentId: 'a1' },
-      checkIds: ['mcp-servers-connected']
-    })
-    if (run.status !== 'completed') throw new Error('Expected report')
-    expect(run.report.results[0]).toMatchObject({
-      actions: [{ kind: 'fix', fixId: 'restart', target: 'srv-1' }],
-      evidence: [{ key: 'model', value: 'openai/gpt-4o' }]
-    })
-    dbh.db.delete(agentMcpServerTable).where(eq(agentMcpServerTable.agentId, 'a1')).run()
-    await expect(
-      service.fix({
-        scope: 'agent:a1',
-        runId: run.report.runId,
-        checkId: 'mcp-servers-connected',
-        fixId: 'restart',
-        target: 'srv-1'
-      })
-    ).resolves.toEqual({ status: 'stale', reason: 'finding_changed' })
-    expect(registryMocks.mcpRestart).not.toHaveBeenCalled()
-  })
-
-  it('pins an Agent conversation model so a later model switch does not reuse the first report', async () => {
-    dbh.db.insert(userProviderTable).values({ providerId: 'openai', name: 'OpenAI', orderKey: 'a0' }).run()
-    dbh.db
-      .insert(userModelTable)
-      .values({
-        id: 'openai::gpt-4o',
-        providerId: 'openai',
-        modelId: 'gpt-4o',
-        name: 'GPT-4o',
-        capabilities: [],
-        supportsStreaming: true,
-        orderKey: 'a0'
-      })
-      .run()
-    dbh.db
-      .insert(agentTable)
-      .values({
-        id: 'a-pin',
-        name: 'Pinned',
-        instructions: '',
-        type: 'claude-code',
-        model: 'openai::gpt-4o',
-        orderKey: 'a0'
-      })
-      .run()
-    dbh.db.insert(mcpServerTable).values({ id: 'srv-pin', name: 'MCP', isActive: true }).run()
-    dbh.db.insert(agentMcpServerTable).values({ agentId: 'a-pin', mcpServerId: 'srv-pin' }).run()
-    registryMocks.mcpConnectedRun.mockImplementation(async ({ subject }: DoctorContext) => ({
-      status: 'pass',
-      evidence: [{ key: 'model', value: `${subject?.providerId}/${subject?.modelId}`, dataClass: 'local_only' }]
-    }))
-    const service = createReadyService()
-    const first = await service.run({
-      tier: 'quick',
-      subject: { kind: 'agent', agentId: 'a-pin', providerId: 'deepseek', modelId: 'deepseek-v4-flash' },
-      checkIds: ['mcp-servers-connected']
-    })
-    const second = await service.run({
-      tier: 'quick',
-      subject: { kind: 'agent', agentId: 'a-pin', providerId: 'deepseek', modelId: 'deepseek-reasoner' },
-      checkIds: ['mcp-servers-connected']
-    })
-    if (first.status !== 'completed' || second.status !== 'completed') throw new Error('Expected reports')
-    expect(first.report.scope).toBe('agent:a-pin:deepseek/deepseek-v4-flash')
-    expect(second.report.scope).toBe('agent:a-pin:deepseek/deepseek-reasoner')
-    expect(first.report.results[0].evidence).toEqual([
-      { key: 'model', value: 'deepseek/deepseek-v4-flash', dataClass: 'local_only' }
-    ])
-    expect(second.report.results[0].evidence).toEqual([
-      { key: 'model', value: 'deepseek/deepseek-reasoner', dataClass: 'local_only' }
-    ])
   })
 
   it('gives a global run no subject, so parameterised checks fall back to defaults', async () => {
@@ -625,32 +508,29 @@ describe('DoctorService.fix', () => {
     expect(registryMocks.mcpRestart).not.toHaveBeenCalled()
   })
 
-  it.each(['cancel', 'cancelConnectivity'] as const)(
-    'preserves a completed report and its fix after a delayed %s',
-    async (cancel) => {
-      registryMocks.bootConfigRun.mockResolvedValueOnce(warnWithRepair).mockResolvedValueOnce(warnWithRepair)
-      registryMocks.bootConfigRepair.mockResolvedValue({ status: 'requires_relaunch' })
-      const service = createReadyService()
-      const run = await service.run({ subject: { kind: 'global' }, tier: 'quick', checkIds: MOCKED })
-      if (run.status !== 'completed') throw new Error('expected a report')
+  it('preserves a completed report and its fix after a delayed cancellation', async () => {
+    registryMocks.bootConfigRun.mockResolvedValueOnce(warnWithRepair).mockResolvedValueOnce(warnWithRepair)
+    registryMocks.bootConfigRepair.mockResolvedValue({ status: 'requires_relaunch' })
+    const service = createReadyService()
+    const run = await service.run({ subject: { kind: 'global' }, tier: 'quick', checkIds: MOCKED })
+    if (run.status !== 'completed') throw new Error('expected a report')
 
-      expect(service[cancel]('global', run.report.runId)).toEqual({ status: 'not_running' })
-      expect(state()).toEqual({ status: 'completed', report: run.report })
+    expect(service.cancel('global', run.report.runId)).toEqual({ status: 'not_running' })
+    expect(state()).toEqual({ status: 'completed', report: run.report })
 
-      const fixed = await service.fix({
-        scope: 'global',
-        runId: run.report.runId,
-        checkId: 'config-boot-config-valid',
-        fixId: 'repair'
-      })
+    const fixed = await service.fix({
+      scope: 'global',
+      runId: run.report.runId,
+      checkId: 'config-boot-config-valid',
+      fixId: 'repair'
+    })
 
-      expect(fixed).toMatchObject({
-        status: 'requires_relaunch',
-        result: { id: 'config-boot-config-valid', status: 'pass' }
-      })
-      expect(state()).toMatchObject({ status: 'completed', report: { summary: { pass: 2, warn: 0 } } })
-    }
-  )
+    expect(fixed).toMatchObject({
+      status: 'requires_relaunch',
+      result: { id: 'config-boot-config-valid', status: 'pass' }
+    })
+    expect(state()).toMatchObject({ status: 'completed', report: { summary: { pass: 2, warn: 0 } } })
+  })
 
   it('preserves pending confirmation and repair after a delayed run cancellation', async () => {
     registryMocks.bootConfigRun.mockResolvedValueOnce(warnWithRepair).mockResolvedValueOnce(warnWithRepair)

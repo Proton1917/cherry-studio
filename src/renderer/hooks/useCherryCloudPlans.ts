@@ -1,7 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import useSWR from 'swr'
 
-import { useAppEdition } from '@renderer/hooks/useAppEdition'
 import { useCherryAccountSession } from '@renderer/hooks/useCherryAccountSession'
 import { useCherryCloudReceipt } from '@renderer/hooks/useCherryCloudReceipt'
 
@@ -40,12 +39,4 @@ export function useCherryCloudPlans(enabled = true) {
     mutate
   }
   return { session, plansQuery, activePaid, upcomingPaid, isPlansReady, plansFreshness }
-}
-
-/** China-edition Subscribe offer for a user without a paid plan, quiet while current-account plans are unknown. */
-export function useCherryCloudSubscriptionOffer(enabled: boolean): boolean {
-  const edition = useAppEdition()
-  const offer = enabled && edition === 'cn'
-  const { session, isPlansReady, activePaid, upcomingPaid } = useCherryCloudPlans(offer)
-  return offer && (session.status?.phase === 'signed-out' || (isPlansReady && !activePaid && !upcomingPaid))
 }

@@ -8,7 +8,6 @@ import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { application } from '@application'
-import { agentTable } from '@data/db/schemas/agent'
 import { userModelTable } from '@data/db/schemas/userModel'
 import { userProviderTable } from '@data/db/schemas/userProvider'
 import { makeProvider } from '@main/ai/__tests__/fixtures/provider'
@@ -18,7 +17,7 @@ import { BaseService } from '@main/core/lifecycle'
 import { httpReach } from '@main/services/network/probes'
 import { ENDPOINT_TYPE, MODEL_CAPABILITY } from '@shared/data/types/model'
 import { DOCTOR_REPORT_TTL_MS, type DoctorCheckId, type DoctorExecutionSnapshot } from '@shared/types/doctor'
-import type { DoctorConnectivitySubject } from '@shared/types/doctorConnectivity'
+import { DOCTOR_CONNECTIVITY_CHECK_IDS, type DoctorConnectivitySubject } from '@shared/types/doctorConnectivity'
 import { doctorStateCacheKey } from '@shared/utils/doctor'
 
 import { DoctorService } from '../DoctorService'
@@ -181,10 +180,15 @@ describe('model connectivity against an HTTP provider', () => {
   const subject = { kind: 'chat', providerId: 'connectivity', modelId: 'wire-model' } as const
   const result = (snapshot: DoctorExecutionSnapshot, id: DoctorCheckId) =>
     snapshot.results.find((entry) => entry.id === id)
-  const start = async (ref: DoctorConnectivitySubject = subject, runId = 'run') => {
-    const started = await doctor.checkConnectivity({ subject: ref, runId })
+  const start = async (ref: DoctorConnectivitySubject = subject) => {
+    const started = await doctor.run({ subject: ref, tier: 'live', checkIds: DOCTOR_CONNECTIVITY_CHECK_IDS })
     if (started.status !== 'completed') throw new Error(`Unexpected result: ${started.status}`)
-    return started
+    const { report } = started
+    return {
+      scope: report.scope,
+      runId: report.runId,
+      report: { ...report, pendingChecks: report.pendingChecks ?? [] }
+    }
   }
   const confirm = async (started: Awaited<ReturnType<typeof start>>) => {
     const response = await doctor.confirmCheck({
@@ -296,18 +300,7 @@ describe('model connectivity against an HTTP provider', () => {
     expect(result(await confirm(started), 'provider-model-conversation')?.status).toBe('pass')
   })
 
-  it('skips registry-only listings without requesting models', async () => {
-    dbh.db.update(userProviderTable).set({ presetProviderId: 'claude-code' }).run()
-    const started = await start()
-    expect(result(started.report, 'provider-model-list')).toMatchObject({
-      status: 'skip',
-      detail: { variant: 'unsupported' }
-    })
-    expect(paths).not.toContain('GET /v1/models')
-    expect(requests).toEqual([])
-  })
-
-  it('skips Cherry Cloud listings, whose availability is the account entitlement', async () => {
+  it('keeps a retired Cherry Cloud provider out of model checks', async () => {
     dbh.db
       .insert(userProviderTable)
       .values({ providerId: 'cherryai-subscription', presetProviderId: 'cherryai', name: 'CherryAI', orderKey: 'a1' })
@@ -325,22 +318,15 @@ describe('model connectivity against an HTTP provider', () => {
       })
       .run()
     const started = await start({ kind: 'chat', providerId: 'cherryai-subscription', modelId: 'wire-model' })
-    expect(result(started.report, 'provider-model-list')).toMatchObject({
-      status: 'skip',
-      detail: { variant: 'unsupported' }
-    })
+    expect(result(started.report, 'provider-model-list')?.status).toBe('error')
     expect(paths).not.toContain('GET /v1/models')
   })
 
-  it('skips API conversation checks for providers using external CLI authentication', async () => {
+  it('keeps a historical coding CLI out of model checks', async () => {
     dbh.db.update(userProviderTable).set({ presetProviderId: 'claude-code' }).run()
     const started = await start()
     expect(started.report.pendingChecks).toEqual([])
-    expect(result(started.report, 'provider-model-conversation')).toMatchObject({
-      status: 'skip',
-      detail: { variant: 'external_cli' }
-    })
-    expect(requests).toEqual([])
+    expect(paths).toEqual([])
   })
 
   it('does not ask for confirmation or generate for an image-only model', async () => {
@@ -444,42 +430,35 @@ describe('model connectivity against an HTTP provider', () => {
   })
 
   it('rejects expired, superseded, and wrong-scope confirmations without requests', async () => {
-    const first = await start(subject, 'first')
-    const second = await start(subject, 'second')
+    const first = await start()
+    const second = await start()
     const input = { scope: second.scope, runId: second.runId, requestId: second.report.pendingChecks[0].requestId }
     expect(
       await doctor.confirmCheck({ ...input, runId: first.runId, requestId: first.report.pendingChecks[0].requestId })
     ).toEqual({ status: 'stale' })
-    expect(await doctor.confirmCheck({ ...input, scope: 'agent:other' })).toEqual({ status: 'stale' })
+    expect(await doctor.confirmCheck({ ...input, scope: 'chat:connectivity/other' })).toEqual({ status: 'stale' })
     vi.spyOn(Date, 'now').mockReturnValue(Date.now() + DOCTOR_REPORT_TTL_MS + 1)
     expect(await doctor.confirmCheck(input)).toEqual({ status: 'stale' })
     expect(requests).toEqual([])
   })
 
-  it.each(['cancel', 'cancelConnectivity'] as const)(
-    'consumes confirmation once and cancels an in-flight request via %s',
-    async (cancel) => {
-      const started = await start()
-      const input = { scope: started.scope, runId: started.runId, requestId: started.report.pendingChecks[0].requestId }
-      holdConversation = true
-      const pending = doctor.confirmCheck(input)
-      await vi.waitFor(() => expect(requests).toHaveLength(1))
-      expect(await doctor.confirmCheck(input)).toEqual({ status: 'busy' })
-      expect(await doctor.run({ subject, tier: 'quick', checkIds: ['network-online'] })).toEqual({
-        status: 'busy',
-        runId: started.runId
-      })
-      expect(await doctor.checkConnectivity({ subject, runId: 'new' })).toEqual({
-        status: 'busy',
-        runId: started.runId
-      })
-      expect(doctor[cancel](started.scope, 'wrong-run')).toEqual({ status: 'not_running' })
-      expect(doctor[cancel](started.scope, started.runId)).toEqual({ status: 'canceled' })
-      expect(await pending).toEqual({ status: 'canceled' })
-      expect(await doctor.confirmCheck(input)).toEqual({ status: 'stale' })
-      expect(requests).toHaveLength(1)
-    }
-  )
+  it('consumes confirmation once and cancels an in-flight request', async () => {
+    const started = await start()
+    const input = { scope: started.scope, runId: started.runId, requestId: started.report.pendingChecks[0].requestId }
+    holdConversation = true
+    const pending = doctor.confirmCheck(input)
+    await vi.waitFor(() => expect(requests).toHaveLength(1))
+    expect(await doctor.confirmCheck(input)).toEqual({ status: 'busy' })
+    expect(await doctor.run({ subject, tier: 'quick', checkIds: ['network-online'] })).toEqual({
+      status: 'busy',
+      runId: started.runId
+    })
+    expect(doctor.cancel(started.scope, 'wrong-run')).toEqual({ status: 'not_running' })
+    expect(doctor.cancel(started.scope, started.runId)).toEqual({ status: 'canceled' })
+    expect(await pending).toEqual({ status: 'canceled' })
+    expect(await doctor.confirmCheck(input)).toEqual({ status: 'stale' })
+    expect(requests).toHaveLength(1)
+  })
 
   it('supersedes a pending connectivity decision with an ordinary run in the same scope', async () => {
     const started = await start()
@@ -495,31 +474,7 @@ describe('model connectivity against an HTTP provider', () => {
     expect(requests).toEqual([])
   })
 
-  it('invalidates a pending confirmation when canceled before execution', async () => {
-    const started = await start()
-    expect(doctor.cancelConnectivity(started.scope, started.runId)).toEqual({ status: 'canceled' })
-    expect(
-      await doctor.confirmCheck({
-        scope: started.scope,
-        runId: started.runId,
-        requestId: started.report.pendingChecks[0].requestId
-      })
-    ).toEqual({ status: 'stale' })
-    expect(requests).toEqual([])
-  })
-
-  it('resolves Agent ownership, detects model reassignment, and preserves another scope report', async () => {
-    dbh.db
-      .insert(agentTable)
-      .values({
-        id: 'agent',
-        name: 'Agent',
-        instructions: '',
-        type: 'claude-code',
-        model: 'connectivity::wire-model',
-        orderKey: 'a0'
-      })
-      .run()
+  it('preserves the global report while confirming a chat model diagnosis', async () => {
     const global = await doctor.run({
       subject: { kind: 'global' },
       tier: 'quick',
@@ -529,15 +484,6 @@ describe('model connectivity against an HTTP provider', () => {
     // oxlint-disable-next-line no-restricted-globals -- Isolate synthetic fixture data from later test mutations.
     const before = structuredClone(application.get('CacheService').getShared(doctorStateCacheKey('global')))
     const chat = await start()
-    const agent = await start({ kind: 'agent', agentId: 'agent' }, 'agent-run')
-    dbh.db.update(agentTable).set({ model: null }).run()
-    expect(
-      await doctor.confirmCheck({
-        scope: agent.scope,
-        runId: agent.runId,
-        requestId: agent.report.pendingChecks[0].requestId
-      })
-    ).toEqual({ status: 'stale' })
     expect(result(await confirm(chat), 'provider-model-conversation')?.status).toBe('pass')
     expect(application.get('CacheService').getShared(doctorStateCacheKey('global'))).toEqual(before)
     expect(requests).toHaveLength(1)
@@ -587,13 +533,6 @@ describe('model connectivity against an HTTP provider', () => {
       })
     ).toEqual({ status: 'stale' })
     expect(requests).toEqual([])
-  })
-
-  it('refuses missing Agent targets instead of falling back to the default model', async () => {
-    await expect(
-      doctor.checkConnectivity({ subject: { kind: 'agent', agentId: 'missing' }, runId: 'run' })
-    ).rejects.toThrow()
-    expect(paths).toEqual([])
   })
 
   it('aborts confirmed HTTP work on shutdown and refuses pending decisions', async () => {

@@ -425,7 +425,7 @@ const ChatComposerInner = ({
     customizeOpen: customizeToolbarOpen,
     setCustomizeOpen: setCustomizeToolbarOpen,
     customizeFooterAction
-  } = useComposerToolbarPinnedTools('chat.input.toolbar.pinned_tools')
+  } = useComposerToolbarPinnedTools()
   const [fontSize] = usePreference('chat.message.font_size')
   const [renderInputMessageAsMarkdown] = usePreference('chat.message.render_as_markdown')
   const [narrowMode] = usePreference('chat.narrow_mode')
@@ -925,7 +925,6 @@ const ChatComposerInner = ({
   }, [scopeKey])
 
   const loading = isPending || isSending || awaitingApproval
-  // Once the user has moved to a Cherry Cloud model, the subscription suggestion has served its purpose.
   const showProviderQuotaNotice =
     providerQuotaExhausted &&
     !loading &&

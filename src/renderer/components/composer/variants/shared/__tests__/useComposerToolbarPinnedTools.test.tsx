@@ -26,7 +26,7 @@ describe('useComposerToolbarPinnedTools', () => {
     const setPreference = vi.fn().mockResolvedValue(undefined)
     MockUsePreferenceUtils.mockPreferenceReturn('chat.input.toolbar.pinned_tools', ['web-search'], setPreference)
 
-    const { result } = renderHook(() => useComposerToolbarPinnedTools('chat.input.toolbar.pinned_tools'))
+    const { result } = renderHook(() => useComposerToolbarPinnedTools())
 
     expect(result.current.pinnedIds).toEqual(['web-search'])
 
@@ -42,7 +42,7 @@ describe('useComposerToolbarPinnedTools', () => {
     // getDefaultValue includes the persistent new-conversation action first.
     MockUsePreferenceUtils.mockPreferenceReturn('chat.input.toolbar.pinned_tools', [], setPreference)
 
-    const { result } = renderHook(() => useComposerToolbarPinnedTools('chat.input.toolbar.pinned_tools'))
+    const { result } = renderHook(() => useComposerToolbarPinnedTools())
 
     expect(result.current.isDefault).toBe(false)
 
@@ -58,16 +58,16 @@ describe('useComposerToolbarPinnedTools', () => {
       'web-search'
     ])
 
-    const { result } = renderHook(() => useComposerToolbarPinnedTools('chat.input.toolbar.pinned_tools'))
+    const { result } = renderHook(() => useComposerToolbarPinnedTools())
 
     expect(result.current.isDefault).toBe(true)
   })
 
   it('surfaces a toast when persisting fails', async () => {
     const setPreference = vi.fn().mockRejectedValue(new Error('persist failed'))
-    MockUsePreferenceUtils.mockPreferenceReturn('agent.input.toolbar.pinned_tools', ['skills'], setPreference)
+    MockUsePreferenceUtils.mockPreferenceReturn('chat.input.toolbar.pinned_tools', ['web-search'], setPreference)
 
-    const { result } = renderHook(() => useComposerToolbarPinnedTools('agent.input.toolbar.pinned_tools'))
+    const { result } = renderHook(() => useComposerToolbarPinnedTools())
 
     act(() => {
       result.current.setPinnedIds([])
@@ -81,7 +81,7 @@ describe('useComposerToolbarPinnedTools', () => {
   it('opens the customize popover from the panel item action', () => {
     MockUsePreferenceUtils.mockPreferenceReturn('chat.input.toolbar.pinned_tools', [])
 
-    const { result } = renderHook(() => useComposerToolbarPinnedTools('chat.input.toolbar.pinned_tools'))
+    const { result } = renderHook(() => useComposerToolbarPinnedTools())
 
     expect(result.current.customizeOpen).toBe(false)
 

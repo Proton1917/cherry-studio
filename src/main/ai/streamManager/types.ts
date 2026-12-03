@@ -19,9 +19,6 @@ import type { PersistedAssistant } from './persistence/PersistenceBackend'
 export type { CherryUIMessage }
 export type {
   AiStreamAbortRequest,
-  AiStreamAttachRequest,
-  AiStreamAttachResponse,
-  AiStreamDetachRequest,
   AiStreamOpenRequest,
   AiStreamOpenResponse,
   StreamChunkPayload,
@@ -103,7 +100,6 @@ export type AgentPartChange =
 export type AiStreamSource = { kind: 'chunks'; stream: ReadableStream<UIMessageChunk> }
 
 export interface StreamListener {
-  readonly windowId?: string
   /** Stable id used for dedup, detach-by-match, and logging. */
   readonly id: string
   /** Orders terminal persistence before notifications and cleanup work after them. */
@@ -247,11 +243,7 @@ export interface AiStreamManagerConfig {
   readonly backgroundMode: 'continue' | 'abort'
   /** Per-execution buffer cap; exceeding stops buffering, not streaming. */
   readonly maxBufferChunks: number
-  /**
-   * Maximum UTF-8 bytes in one buffered or replayed delta entry. Oversized
-   * incoming deltas are split before ingestion, and attach-time compaction
-   * observes the same ceiling.
-   */
+  /** 流缓冲区中每个增量片段的 UTF-8 字节上限。 */
   readonly maxDeltaBytes: number
   /**
    * Idle bound while a tool is awaiting human approval. The normal idle timeout is far too short for

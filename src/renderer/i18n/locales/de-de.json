@@ -291,7 +291,6 @@
   "chat.input.prefill.replace": "Ersetzen",
   "chat.input.prefill.replace_content": "Der Text, den Sie eingegeben haben, wird ersetzt.",
   "chat.input.prefill.replace_title": "Entwurf ersetzen?",
-  "chat.input.quota_notice.provider_quota": "Kontingent nicht ausreichend. Bitte lade Guthaben auf oder wechsle den Anbieter, oder abonniere Cherry AI, um fortzufahren",
   "chat.input.quota_notice.sign_in_required": "Melde dich bei Cherry AI an, um dieses Modell zu nutzen",
   "chat.input.quota_notice.switch_model": "Modell wechseln",
   "chat.input.reference_panel.load_failed": "Fehler beim Laden der referenzierten Konversation",

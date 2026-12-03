@@ -119,8 +119,6 @@ export class AppMenuService extends BaseService {
       {
         type: 'submenu',
         label: t('appMenu.file'),
-        // The bare Command+W accelerator belongs to the tab bar (tab.close); Shift keeps a
-        // keyboard path to the window, declared on app.window.close for conflict detection.
         children: [
           {
             type: 'role',
