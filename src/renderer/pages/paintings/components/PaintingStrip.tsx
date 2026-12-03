@@ -46,7 +46,7 @@ const PaintingStripItem: FC<{
         onClick={() => onSelect(painting)}>
         <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-[12px]">
           {previewUrl ? (
-            <img src={previewUrl} alt="" className="h-full w-full object-cover" />
+            <img key={previewUrl} data-src={previewUrl} alt="" className="h-full w-full object-cover" />
           ) : loading ? (
             <div className="size-full bg-background">
               <PaintingSkeletonSurface />
@@ -97,6 +97,26 @@ const PaintingStrip: FC<PaintingStripProps> = ({
 }) => {
   const { t } = useTranslation()
   const stripRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const strip = stripRef.current
+    const images = strip?.querySelectorAll('img[data-src]:not([src])')
+    if (!images?.length) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const { target, isIntersecting } of entries) {
+          if (isIntersecting) {
+            const image = target as HTMLImageElement
+            image.src = image.dataset.src!
+            observer.unobserve(image)
+          }
+        }
+      },
+      { root: strip, rootMargin: '52px 0px' }
+    )
+    for (const image of images) observer.observe(image)
+    return () => observer.disconnect()
+  }, [items])
+
   const handleScroll: UIEventHandler<HTMLDivElement> = (event) => {
     const target = event.currentTarget
     if (target.scrollTop + target.clientHeight >= target.scrollHeight - 120) {
