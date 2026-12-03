@@ -264,15 +264,6 @@ export function buildPathRegistry() {
     // Feature-owned temp dirs (all under app.temp)
     'feature.browser.import.temp': path.join(appTemp, 'browser-import'),
     'feature.backup.temp': path.join(appTemp, 'backup'),
-    'feature.sandbox.temp': path.join(appTemp, 'sandbox'),
-    'feature.sandbox.native.builtin': path.join(
-      app.getAppPath().replace(/\.asar$/, '.asar.unpacked'),
-      'node_modules',
-      '@microsoft',
-      'mxc-sdk',
-      'bin',
-      process.arch
-    ),
     'feature.dxt.uploads.temp': path.join(appTemp, 'dxt_uploads'),
     'feature.file_processing.temp': path.join(appTemp, 'file-processing'),
     'feature.mcp.resource_results.temp': path.join(appTemp, 'mcp-resource-results'),
@@ -410,7 +401,6 @@ const NO_ENSURE = [
   'feature.pdfjs.standard_fonts',
   'feature.webview.preload_file',
   'feature.mcp.app_preload_file',
-  'feature.sandbox.native.builtin',
   'feature.binary.data.cache',
   'feature.binary.data.npm_cache',
   'feature.binary.data.aube_metadata_cache',

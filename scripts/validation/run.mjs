@@ -76,7 +76,7 @@ const tasks = plan.tasks.filter(
 )
 const projects =
   values.group === 'platform' && plan.platform
-    ? ['main', 'shared', 'sandbox']
+    ? ['main', 'shared']
     : plan.projects.filter((project) => {
         if (!values.group || values.group === 'tests') return true
         if (values.group === 'main') return ['main', 'preload'].includes(project)
@@ -104,18 +104,15 @@ for (const task of tasks) run(checkTasks[task].args)
 if (projects.length) {
   const files =
     values.group === 'platform'
-      ? execFileSync('git', ['ls-files', '-z', '--', 'src/main', 'src/shared', 'packages/sandbox/tests'], {
+      ? execFileSync('git', ['ls-files', '-z', '--', 'src/main', 'src/shared'], {
           cwd: root,
           encoding: 'utf8'
         })
           .split('\0')
-          .filter((file) => {
-            if (!/\.(test|spec)\.tsx?$/.test(file) || file.startsWith('packages/sandbox/tests/acceptance/'))
-              return false
-            if (file.startsWith('packages/sandbox/tests/'))
-              return process.platform !== 'win32' || file.startsWith('packages/sandbox/tests/contracts/')
-            return readFileSync(join(root, file), 'utf8').includes('process.platform')
-          })
+          .filter(
+            (file) =>
+              /\.(test|spec)\.tsx?$/.test(file) && readFileSync(join(root, file), 'utf8').includes('process.platform')
+          )
       : []
   if (values.group === 'platform' && !files.length) throw new Error('No platform-gated tests found')
   run([

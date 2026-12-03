@@ -91,8 +91,8 @@ describe('Nightly CI repair', () => {
   })
 })
 
-describe('eleven-runner full validation', () => {
-  it('uses eight Linux runners, macOS, Windows Server contracts and Windows 11 acceptance', () => {
+describe('nine-runner full validation', () => {
+  it('uses seven Linux runners, macOS and Windows Server contracts', () => {
     const jobs = Object.values<{
       'runs-on': string
       steps: { uses?: string }[]
@@ -114,8 +114,6 @@ describe('eleven-runner full validation', () => {
       'ubuntu-latest',
       'ubuntu-latest',
       'ubuntu-latest',
-      'ubuntu-latest',
-      'windows-11-arm',
       'windows-2025'
     ])
   })
@@ -223,48 +221,19 @@ describe('CI preparation and preflight', () => {
 })
 
 describe('CI validation planning', () => {
-  it('requires Linux namespace preflight and native sandbox acceptance', () => {
+  it('runs platform contracts on macOS and Windows Server without native host preparation', () => {
     const job = workflow.jobs['platform-test']
-    expect(job.strategy.matrix.os).toContain('ubuntu-latest')
-    const steps = job.steps.filter(
-      (step: { if?: string }) =>
-        !step.if || new Function('matrix', 'runner', `return (${step.if})`)({ os: 'ubuntu-latest' }, { os: 'Linux' })
-    )
-    const commands = steps.map((step: { run?: string }) => step.run ?? '').join('\n')
-    expect(commands).toContain('bwrap --unshare-user --unshare-pid --unshare-net')
-    expect(commands).toContain('tests/acceptance/linux.test.ts')
-    expect(commands).toContain('tests/acceptance/cli.test.ts')
-    expect(
-      steps.find((step: { name?: string }) => step.name === 'Linux sandbox contracts and RPC').env.SANDBOX_LINUX_TESTS
-    ).toBe('1')
+    expect(job.strategy.matrix.os).toEqual(['macos-latest', 'windows-2025'])
     expect(workflow.jobs['general-test'].needs).toContain('platform-test')
-  })
-
-  it('keeps Windows native acceptance required on Windows 11 and off the Server contract runner', () => {
-    const job = workflow.jobs['platform-test']
-    expect(job.strategy.matrix.os).toEqual(expect.arrayContaining(['windows-2025', 'windows-11-arm']))
-    expect(workflow.jobs['general-test'].needs).toContain('platform-test')
-    const commands = (os: string) =>
-      job.steps
-        .filter(
-          (step: { if?: string }) =>
-            !step.if || new Function('matrix', 'runner', `return (${step.if})`)({ os }, { os: 'Windows' })
-        )
-        .map((step: { run?: string }) => step.run ?? '')
-        .join('\n')
-    const server = commands('windows-2025')
-    expect(server).toContain('pnpm check --group platform')
-    expect(server).not.toMatch(/setup:windows|host-prep|tests\/acceptance|tests\/windows\.test/)
-    const native = commands('windows-11-arm')
-    for (const file of [
-      'tests/cli.test.ts',
-      'tests/rpc.test.ts',
-      'tests/windows.test.ts',
-      'tests/acceptance/cli.test.ts',
-      'tests/acceptance/windowsHost.test.ts'
-    ])
-      expect(native).toContain(file)
-    expect(native).not.toMatch(/setup:windows|host-prep/)
+    const commands = job.steps
+      .filter(
+        (step: { if?: string }) =>
+          !step.if || new Function('matrix', 'runner', `return (${step.if})`)({ os: 'windows-2025' }, { os: 'Windows' })
+      )
+      .map((step: { run?: string }) => step.run ?? '')
+      .join('\n')
+    expect(commands).toContain('pnpm check --group platform')
+    expect(commands).not.toMatch(/setup:windows|host-prep/)
     expect(job['continue-on-error']).toBeUndefined()
     expect(job.steps.some((step: Record<string, unknown>) => step['continue-on-error'])).toBe(false)
   })

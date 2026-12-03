@@ -107,7 +107,6 @@ describe('validation selection', () => {
     ['packages/ai-sdk-provider/src/model.ts', ['ai-sdk-provider', 'aiCore', 'main', 'renderer']],
     ['packages/remote-protocol/src/agent.ts', ['remote-protocol', 'remote-transport', 'main', 'renderer']],
     ['packages/remote-transport/src/socket.ts', ['remote-transport', 'main', 'renderer']],
-    ['packages/sandbox/src/host/SandboxManager.ts', ['sandbox', 'main', 'preload']],
     ['packages/ui/src/button.tsx', ['ui', 'file-preview', 'renderer']],
     ['packages/file-preview/src/Preview.tsx', ['file-preview', 'renderer']],
     ['packages/web-search/src/providers/tavily.ts', ['web-search', 'shared', 'main', 'preload', 'renderer']],
@@ -122,15 +121,6 @@ describe('validation selection', () => {
     const plan = createPlan(['packages/web-search/src/providers/tavily.ts'])
     expect(plan.tasks).toEqual(expect.arrayContaining(['types-web-search', 'types-node', 'types-web']))
     expect(selectedGroups(plan).packages).toBe(true)
-  })
-  it('keeps sandbox typechecks and platform tests in the merged validation pipeline', () => {
-    for (const file of ['packages/sandbox/src/host/SandboxManager.ts', 'pnpm-lock.yaml']) {
-      const plan = createPlan([file])
-      expect(plan.tasks).toContain('types-sandbox')
-      expect(plan.projects).toContain('sandbox')
-      expect(selectedGroups(plan).packages).toBe(true)
-      expect(selectedGroups(plan).platform).toBe(true)
-    }
   })
   it('checks portable previews after their browser setup changes without depending on the desktop setup', () => {
     expect(createPlan(['tests/file-preview.setup.ts']).projects).toContain('file-preview')
@@ -272,8 +262,8 @@ describe('working tree changes', () => {
 
 // A docs-only plan must never start compilers, native rebuilds, lint fixes, or tests.
 describe('validation execution', () => {
-  it.each(['win32', 'darwin'])('routes sandbox platform coverage on %s without Tier 3 setup', (platform) => {
-    const cwd = mkdtempSync(join(tmpdir(), 'cherry-validation-sandbox-'))
+  it.each(['win32', 'darwin'])('runs only platform-gated main and shared tests on %s', (platform) => {
+    const cwd = mkdtempSync(join(tmpdir(), 'cherry-validation-platform-'))
     directories.push(cwd)
     const log = join(cwd, 'commands.jsonl')
     const pnpm = join(cwd, 'pnpm.cjs')
@@ -296,7 +286,7 @@ describe('validation execution', () => {
           ...process.env,
           npm_execpath: pnpm,
           COMMAND_LOG: log,
-          VALIDATION_PLAN: JSON.stringify(createPlan(['packages/sandbox/src/host/SandboxManager.ts']))
+          VALIDATION_PLAN: JSON.stringify(createPlan(['src/main/main.ts']))
         },
         encoding: 'utf8'
       }
@@ -307,13 +297,12 @@ describe('validation execution', () => {
       .split('\n')
       .map((line) => JSON.parse(line))
     const test = commands.find((command) => command[0] === 'exec' && command[1] === 'vitest')!
-    if (platform === 'win32') {
-      for (const name of ['instance', 'lease', 'manager', 'peer', 'windowsHost'])
-        expect(test).toContain(`packages/sandbox/tests/contracts/${name}.test.ts`)
-      expect(test.some((file) => /^packages\/sandbox\/tests\/(cli|rpc|windows)\.test\.ts$/.test(file))).toBe(false)
-    } else {
-      expect(test).toContain('packages/sandbox/tests/cli.test.ts')
-      expect(test).toContain('packages/sandbox/tests/rpc.test.ts')
+    const files = test.filter((arg) => /\.(test|spec)\.tsx?$/.test(arg))
+    expect(test).toEqual(expect.arrayContaining(['--project', 'main', '--project', 'shared']))
+    expect(files.length).toBeGreaterThan(0)
+    for (const file of files) {
+      expect(file).toMatch(/^src\/(main|shared)\//)
+      expect(readFileSync(file, 'utf8')).toContain('process.platform')
     }
   })
 

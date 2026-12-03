@@ -100,7 +100,6 @@
     "test:remote-protocol": "vitest run --project remote-protocol",
     "test:remote-transport": "vitest run --project remote-transport",
     "test:renderer": "vitest run --project renderer",
-    "test:sandbox": "pnpm --filter @cherrystudio/sandbox test",
     "test:scripts": "vitest run --project scripts",
     "test:shared": "vitest run --project shared",
     "test:ui": "vitest --ui",
@@ -121,7 +120,6 @@
   "dependencies": {
     "@cherrystudio/mlx-asr": "github:CherryHQ/mlx-node#ad3bf3ec3a141ec06fb8f73933685b1420ed09ac&path:distribution/asr",
     "@cherrystudio/mlx-tts": "github:CherryHQ/mlx-node#f4c21043f557965345b527bc04179ad26d08378f&path:distribution/tts",
-    "@cherrystudio/sandbox": "workspace:*",
     "@firecrawl/anydoc": "0.2.5",
     "@huggingface/transformers": "4.2.0",
     "@modelcontextprotocol/sdk": "1.32.2",

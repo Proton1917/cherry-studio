@@ -64,7 +64,6 @@ import { PythonService } from '@main/services/PythonService'
 import { QuickAssistantService } from '@main/services/QuickAssistantService'
 import { RemoteAccessService } from '@main/services/remoteAccess'
 import { RuntimeQuitConfirmationService } from '@main/services/RuntimeQuitConfirmationService'
-import { SandboxService } from '@main/services/SandboxService'
 import { ScreenshotOverlayService } from '@main/services/screenshot'
 import { ScreenshotChatService } from '@main/services/ScreenshotChatService'
 import { ShortcutService } from '@main/services/ShortcutService'
@@ -146,7 +145,6 @@ export const services = {
   DoctorService,
   LogRetentionService,
   PythonService,
-  SandboxService,
   WebSearchService,
   WebviewService,
   BrowserSessionService,
