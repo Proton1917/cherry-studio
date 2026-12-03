@@ -291,7 +291,6 @@
   "chat.input.prefill.replace": "Değiştir",
   "chat.input.prefill.replace_content": "Yazdığınız metin değiştirilecek.",
   "chat.input.prefill.replace_title": "Taslak değiştirilsin mi?",
-  "chat.input.quota_notice.provider_quota": "Hesap kotası yetersiz. Devam etmek için bakiye yükleyin veya sağlayıcı değiştirin ya da Cherry AI aboneliği alın",
   "chat.input.quota_notice.sign_in_required": "Bu modeli kullanmak için Cherry AI'da oturum açın",
   "chat.input.quota_notice.switch_model": "Modeli değiştir",
   "chat.input.reference_panel.load_failed": "Başvurulan konuşma yüklenemedi",

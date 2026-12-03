@@ -291,7 +291,6 @@
   "chat.input.prefill.replace": "Thay thế",
   "chat.input.prefill.replace_content": "Nội dung bạn đã nhập sẽ bị thay thế.",
   "chat.input.prefill.replace_title": "Thay thế bản nháp?",
-  "chat.input.quota_notice.provider_quota": "Hạn mức tài khoản không đủ. Vui lòng nạp thêm hoặc đổi nhà cung cấp, hoặc đăng ký Cherry AI để tiếp tục",
   "chat.input.quota_notice.sign_in_required": "Đăng nhập Cherry AI để dùng mô hình này",
   "chat.input.quota_notice.switch_model": "Đổi mô hình",
   "chat.input.reference_panel.load_failed": "Không thể tải cuộc trò chuyện được tham chiếu",

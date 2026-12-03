@@ -5,7 +5,6 @@ import { imageParamsSchema } from '@cherrystudio/provider-registry'
 import type { ProjectionNotification, MessageProjectionView, ProjectionTarget } from '@shared/ai/messageProjection'
 import { ProfileStarterModeSchema, ProfileStartersSchema } from '@shared/ai/profileStarters'
 import type {
-  AiStreamAttachResponse,
   AiStreamOpenResponse,
   AiToolApprovalRespondRequest,
   AiToolApprovalRespondResponse,
@@ -44,7 +43,7 @@ import { ImageBytesSchema } from './entityImage'
 /**
  * AI IPC schemas — `AiService`'s non-streaming model operations (text/embedding/image
  * generation, model probe, model listing) plus the `AiStreamManager` streaming-chat
- * link (open/attach/detach/abort requests + chunk/done/error events). Each route
+ * link (open/abort requests + chunk/done/error events). Each route
  * delegates to a stateful service method in main.
  *
  * Routes are namespaced `ai.<subdomain>[.<resource>].<verb>` — the subtree groups by
@@ -340,14 +339,6 @@ export const aiRequestSchemas = {
       ])
     ),
     output: z.custom<AiStreamOpenResponse>()
-  }),
-  'ai.stream.attach': defineRoute({
-    input: z.strictObject({ topicId: z.string().min(1) }),
-    output: z.custom<AiStreamAttachResponse>()
-  }),
-  'ai.stream.detach': defineRoute({
-    input: z.strictObject({ topicId: z.string().min(1) }),
-    output: z.void()
   }),
   'ai.stream.abort': defineRoute({
     input: z.strictObject({ topicId: z.string().min(1) }),

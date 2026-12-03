@@ -164,7 +164,6 @@ export type CherryCloudEndpointFact<T> = z.infer<ReturnType<typeof endpointFactS
 export const cherryCloudRefreshReasonSchema = z.enum([
   'initial',
   'focus_refresh',
-  'notification',
   'models',
   'quota_refusal'
 ])

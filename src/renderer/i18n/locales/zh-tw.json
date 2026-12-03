@@ -291,7 +291,6 @@
   "chat.input.prefill.replace": "取代",
   "chat.input.prefill.replace_content": "輸入框中已輸入的內容將被取代。",
   "chat.input.prefill.replace_title": "取代輸入框中的內容？",
-  "chat.input.quota_notice.provider_quota": "帳戶額度不足，請儲值、更換服務商，或者訂閱 CherryAI 繼續使用",
   "chat.input.quota_notice.sign_in_required": "登入 CherryAI 後才能使用此模型",
   "chat.input.quota_notice.switch_model": "切換模型",
   "chat.input.reference_panel.load_failed": "無法載入引用的對話",
