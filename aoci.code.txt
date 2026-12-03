@@ -1335,7 +1335,7 @@ backport-release-fixes.yml[OV6L]: F:识别发布热修复并自动回移到活�
 ci-cancel-closed-pr.yml[OQ4T]: F:在拉取请求关闭时申请取消相关 CI 运行 | R:- | A:pull_request_target.closed | S:取消任务仅在上游仓库运行。
 ci-metrics.yml[OQ4T]: F:在 CI 完成后收集 GitHub Actions 性能指标 | R:code:scripts/validation/collectMetrics.mjs | A:从默认分支执行收集器并输出运行信息 | S:运行测量脚本使用可信默认分支的检出
 ci-rerun-on-base-change.yml[OQ4T]: F:在拉取请求修改目标分支时重跑该请求最近一次 CI | R:- | A:pull_request.edited | S:只监听目标为 main、develop 或 v2 的拉取请求。
-ci.yml[OQ7L]: F:执行 Cherry Studio 的持续集成分类、分片与结果门禁 | R:code:scripts/validation/run.mjs,code:scripts/validation/verify.mjs | A:按事件与变更计划运行基础、主进程、包、渲染及原生平台检查 | S:主进程测试分两片，渲染测试分三片，发布分支、手动和夜间运行使用完整计划
+ci.yml[OQ7M]: F:执行 Cherry Studio 的持续集成分类、分片与结果门禁 | R:code:scripts/validation/run.mjs,code:scripts/validation/verify.mjs,code:scripts/validation/plan.mjs | A:按事件与变更计划运行基础检查、主进程、包、渲染及 macOS 与 Windows Server 平台测试 | S:主进程测试分两片，渲染测试分三片；平台测试只在 macOS 与 Windows Server 上执行；发布分支、手动和夜间运行使用完整计划
 claude.yml[OQ5S]: F:将拉取请求审查和来自议题或评论的交互请求分派到 Claude 工作流 | R:- | A:workflow_dispatch | S:手工审查要求提供 PR 编号，常规代码审查采用建议性质的报告。
 deploy-release-sync-scf.yml[OV5T]: F:手动部署发布同步云函数 | R:- | A:在上游仓库主分支检出并准备 Python 部署环境 | S:同一部署并发组串行执行
 e2e-regression-test.yml[OQ6L]: F:构建桌面应用并按平台、套件和任务调度回归与冒烟测试 | R:code:scripts/e2e/regression/cases.ts | A:ref,suite,task,smoke_specs,op_id | S:控制器与应用分别检出。分支测试复用构建产物；发布标签使用已发布版本。选中 Everything MCP 用例时准备其服务包。
@@ -1570,13 +1570,6 @@ window-manager-overview.md[SU6S]: F:说明窗口管理器的类型关系、模�
 window-manager-platform.md[SU5S]: F:说明窗口构造参数、声明式行为与平台特殊处理三层配置 | R:code:src/main/core/window/behavior.ts,code:src/main/core/window/quirks.ts | A:platformOverrides | S:仅一平台生效的字段带 mac、win 或 linux 前缀。
 window-manager-usage.md[SU5M]: F:说明注册、打开窗口及整合业务服务的步骤 | R:code:src/renderer/hooks/useWindowInitData.ts | A:声明窗口类型并配置打开参数，接入服务事件和渲染进程初始化数据 | S:-
 window-manager-warmup-mechanics.md[SR5S]: F:说明窗口池与单例的预热、空闲队列、回收及重用通知 | R:code:src/main/core/window/WindowManager.ts | A:window.reused | S:提前和按需预热适用于单例与池化，待机及回收容量参数仅适用于池。
-
-===/<repository>/docs/sandbox/===
-api.md[SS6L]: F:记录沙盒宿主控制、权限、后端及双向 RPC 的接口草案 | R:code:docs/sandbox/architecture.md | A:按启动描述、宿主控制、Node/Python 消息及功能错误组织提案 | S:现行实现由架构参考维护，草案包含历史设计与未来目标
-architecture.md[SS6S]: F:说明 MXC 沙盒文档记录的进程边界、宿主管理、双向 RPC 与退出责任 | R:code:packages/sandbox/src/host/SandboxManager.ts,code:packages/sandbox/src/backends/mxc/lease.ts | A:SandboxManager | S:文档标注 2026-10-22 的实现范围。
-backend-options.md[SS6M]: F:记录三平台沙盒原生后端候选与 MXC 演示选型 | R:code:docs/sandbox/architecture.md | A:比较候选的宿主契约、Windows 隔离与验证门槛，保留当前演示选择及历史研究 | S:演示完成状态中的 tree: unverified 仅反映尚缺整树终止证据
-design.md[SS6M]: F:记录三平台沙盒的进程协议、受控通信、权限执行和生命周期设计草案 | R:code:docs/sandbox/architecture.md | A:- | S:草案与已实现的 MXC 架构参考分别维护。
-proposal.md[SS6M]: F:记录智能体及未来插件宿主的进程沙盒总体提案 | R:code:docs/sandbox/architecture.md | A:分解安全目标、研发职责、授权模型及分阶段验收 | S:当前 MXC 适配与可用能力见架构参考
 
 ===/<repository>/docs/website/===
 AGENTS.md[SW5T]: F:说明公开文档的编辑范围、双语同步、资源链接及冲突处理 | R:code:scripts/websiteDocs/README.md | A:pnpm website-docs:check,pnpm website-docs:build | S:内容和明确列出的配置参与同步；生成页面和隔离渲染目录由工具维护。
@@ -2827,56 +2820,6 @@ index.ts[LN5T]: F:汇总远程安全通道、设备身份、套接字、RPC 和�
 records.ts[KN5T]: F:编解码远程传输记录 | R:- | A:按记录类型处理 JSON 或上传二进制帧，并验证大小及分块头 | S:-
 rpc.ts[IN6T]: F:校验流上收到的 JSON-RPC 消息并按注册方法和宿主上下文分派 | R:code:packages/remote-transport/src/channel.ts | A:RemoteRpcError,RemoteRpcServer | S:-
 socket.ts[IN6S]: F:将远程 WebSocket 接入双向消息流 | R:- | A:处理套接字事件、发送缓冲及关闭，将协议及上传限制应用于帧传输 | S:-
-
-===/<repository>/packages/sandbox/===
-README.md[SS6M]: F:说明沙盒包的宿主接口、隔离后端和验证范围 | R:- | A:说明跨平台 MXC 接入、标准流双向 RPC、网络代理与后端语义 | S:-
-package.json[FV5T]: F:声明当前私有沙盒包的构建和公开入口 | R:- | A:配置 MXC 宿主 API、RPC 及打包诊断任务入口 | S:-
-tsconfig.json[FV4T]: F:配置沙盒包的 NodeNext 模块、ES2022 目标及严格检查 | R:- | A:- | S:-
-tsdown.config.ts[FV4T]: F:配置沙盒宿主、RPC、诊断和 CLI 构建入口 | R:- | A:分别构建公共宿主入口及隔离诊断任务 | S:-
-vitest.acceptance.config.ts[FQ4T]: F:配置沙盒原生验收测试目录、Node 环境及单项超时 | R:- | A:- | S:测试超时为 30 秒。
-vitest.config.ts[FQ4T]: F:配置沙盒包的一般 Node 测试 | R:- | A:发现包内用例，单独排除验收套件并设置运行超时 | S:-
-
-===/<repository>/packages/sandbox/examples/===
-host.mjs[TH4T]: F:演示由宿主创建文件夹、启动沙盒实例并验证运行或来宾 RPC | R:code:packages/sandbox/examples/runtime.mjs | A:- | S:-
-rpcGuest.mjs[TN4T]: F:演示沙盒任务内的双向 JSON-RPC | R:- | A:注册计算、授权拒绝和取消示例，展示如何从任务调用宿主方法 | S:-
-rpcGuest.py[TN4T]: F:演示 Python 来宾通过 Content-Length 帧参与 JSON-RPC | R:code:packages/sandbox/examples/host.mjs | A:- | S:-
-rpcHost.mjs[TN4T]: F:演示宿主如何启动沙盒任务并验证双向 RPC | R:- | A:选择 Node 或 Python 示例，准备运行环境，经 SandboxManager 启动和连接 | S:-
-runtime.mjs[TH4T]: F:为沙盒示例准备 Node 或 Python 运行位置及 RPC 文件 | R:code:packages/sandbox/examples/host.mjs | A:runtime,prepareRpc | S:-
-
-===/<repository>/packages/sandbox/scripts/===
-prepareWindows.ps1[OH5T]: F:准备 Windows 上 MXC 所需的系统盘元数据 ACL 与 Null 设备 | R:- | A:NoSacl | S:需要管理员 PowerShell。
-
-===/<repository>/packages/sandbox/src/backends/mxc/===
-MxcBackend.ts[IS6S]: F:适配沙盒管理器到 MXC 隔离后端 | R:- | A:按系统选择隔离机制，结合探测、策略编译与租约创建执行流程 | S:-
-lease.ts[IR6S]: F:管理 MXC 实例启动、输出队列、停止及完成结果 | R:code:packages/sandbox/src/backends/types.ts | A:createLease | S:-
-policy.ts[IS6S]: F:将业务沙盒配置编译为 MXC 请求与有效策略 | R:- | A:检查文件路径和目录约束，并按平台能力处理文件及网络策略 | S:-
-proxy.ts[IS6T]: F:设置 MXC 网络代理，按目标主机与端口授权受控连接 | R:code:packages/sandbox/src/backends/mxc/lease.ts | A:normalizeHost,createProxy | S:-
-
-===/<repository>/packages/sandbox/src/backends/===
-resolveBackend.ts[AS4T]: F:构造应用采用的沙盒后端 | R:- | A:统一返回 MXC 后端实例 | S:-
-types.ts[LH5T]: F:声明沙盒后端的探测、启动租约、错误和执行结果接口 | R:code:packages/sandbox/src/backends/mxc/lease.ts | A:BackendLease,SandboxBackend | S:-
-
-===/<repository>/packages/sandbox/src/cli/===
-completionExitCode.ts[ER5T]: F:映射沙盒完成、清理及中断结果为 CLI 退出码 | R:- | A:依据执行结果及操作系统信号码产生进程退出状态 | S:-
-lab.ts[XH5S]: F:提供沙盒试验命令的参数解析、工作目录和执行输出 | R:code:packages/sandbox/src/backends/types.ts | A:- | S:-
-
-===/<repository>/packages/sandbox/src/diagnostics/===
-guest.ts[TQ5S]: F:执行沙盒诊断中的隔离任务与 RPC 请求 | R:- | A:通过宿主协议驱动文件及网络检查，返回实际请求观测 | S:-
-run.ts[TH6M]: F:运行文件访问、来宾 RPC、独立实例及网络边界的沙盒诊断 | R:code:packages/sandbox/src/host/SandboxError.ts | A:runDiagnostics,DiagnosticGroup,DiagnosticResult | S:-
-
-===/<repository>/packages/sandbox/src/host/===
-ByteQueue.ts[RP5T]: F:在沙盒宿主提供可异步消费的字节队列 | R:- | A:维护字节数量和终态，唤醒读取方并在排空时通知 | S:-
-SandboxError.ts[CR4T]: F:定义沙盒规范、后端、准备与执行异常的类型化错误 | R:- | A:SandboxError | S:-
-SandboxManager.ts[AS6S]: F:启动受控沙盒实例，选择平台后端并建立原始流或双向 RPC | R:code:packages/sandbox/src/host/instance.ts | A:SandboxManager | S:-
-deferred.ts[CR4T]: F:提供沙盒宿主的可主动完成 Promise 和定时等待 | R:- | A:内部接收提前失败但保留原 Promise 拒绝，within 在超过预算时给出结果 | S:-
-instance.ts[RR6S]: F:构造主机侧沙盒实例并协调启动、停止、错误及租约完成 | R:code:packages/sandbox/src/host/SandboxManager.ts | A:createInstance,rejectedInstance | S:-
-validateSpec.ts[DS6S]: F:验证沙盒启动规格、资源限制和路径 | R:- | A:检查输入类型和系统路径，规范化有效配置并报告 INVALID_SPEC | S:-
-
-===/<repository>/packages/sandbox/src/rpc/===
-peer.ts[IN6S]: F:在调用方持有的双向流上建立 JSON-RPC 消息连接及取消传递 | R:code:packages/sandbox/src/host/SandboxManager.ts | A:createRpcPeer | S:使用 Content-Length 消息分帧。
-
-===/<repository>/packages/sandbox/src/===
-types.ts[LS6S]: F:定义沙盒隔离策略、实例与宿主双向 RPC | R:- | A:声明限额、有效策略、探测、流输入、完成状态以及不同通道能力 | S:-
 
 ===/<repository>/packages/ui/===
 .gitignore[FC3T]: F:忽略 UI 包依赖、构建输出、Storybook 导出和本地日志 | R:- | A:- | S:-
@@ -6006,8 +5949,8 @@ README.md[SQ5S]: F:说明本地和持续集成的验证计划工具 | R:- | A:�
 collectMetrics.mjs[XO4T]: F:采集验证运行数据、比较历史并生成耗时报告 | R:- | A:- | S:-
 metrics.mjs[KQ5S]: F:汇总并比较 CI 运行的时间与任务指标 | R:- | A:按有效时间戳计算持续时间及分位点，渲染当前和基准报告 | S:-
 plan.mjs[XQ6M]: F:根据改动路径确定测试项目、平台覆盖和静态任务 | R:- | A:createPlan,changedFiles,selectedGroups,verifyResults | S:公共运行时契约的消费者包括主进程；远程协议还影响传输和渲染进程。
-postinstall.mjs[XV5T]: F:安装后构建消息运行时契约、远程协议与传输及沙箱包 | R:code:package.json | A:VALIDATION_SKIP_WORKSPACE_BUILD | S:环境变量值为 true 时复用已准备的工作区构建。
-run.mjs[XQ5S]: F:读取验证计划并按选定分组运行 pnpm 命令和测试 | R:code:scripts/validation/plan.mjs | A:VALIDATION_PLAN,VALIDATION_WORKSPACE_PREPARED | S:-
+postinstall.mjs[XV5T]: F:安装后构建智能体运行时、远程协议与远程传输工作区包 | R:code:package.json | A:VALIDATION_SKIP_WORKSPACE_BUILD | S:环境变量值为 true 时复用已准备的工作区构建。
+run.mjs[XQ5S]: F:读取验证计划并按选定分组运行 pnpm 命令和测试 | R:code:scripts/validation/plan.mjs | A:VALIDATION_PLAN,VALIDATION_WORKSPACE_PREPARED | S:平台分组只运行主进程与共享层中引用 process.platform 的测试文件。
 verify.mjs[XQ5T]: F:根据变更分类计划核对 CI 任务结果 | R:- | A:从环境读取任务记录，按基础、主进程或渲染组校验结果 | S:-
 
 ===/<repository>/scripts/voice-runtime-smoke/===
@@ -6196,7 +6139,6 @@ AcceptedToolResults.ts[AM5T]: F:缓存已接纳的工具输出并构造供渲染
 MessageProjection.ts[AM6M]: F:发布主进程的规范化消息及片段变化 | R:- | A:比较消息视图并合并待发送的部件补丁和投影状态 | S:-
 ProjectionSubscriptions.ts[CM5T]: F:为消息投影提供快照源、订阅回调和解绑接口 | R:- | A:ProjectionSubscriptions,ProjectionSource | S:-
 anthropicThinking.ts[DN5T]: F:识别 Anthropic Messages 路径及推理凭据，清理压缩历史的相关推理项 | R:- | A:usesAnthropicMessagesSdk,hasAnthropicThinkingCredential,omitCompactedAnthropicThinking | S:-
-assistantFileAttachments.ts[AD5T]: F:从助手消息识别当前有效的托管文件附件 | R:- | A:从输入标记和文件部件提取附件，并派生供工具引用的不透明标识 | S:-
 attachmentBudget.ts[DP6T]: F:按整体请求预算计算内嵌附件文本和工具集合的令牌占用 | R:- | A:resolveAttachmentBudget,countToolSetTokens | S:-
 attachmentInlineBudget.ts[KP5T]: F:在附件正文之间分配所需内联额度 | R:- | A:以 UTF-8 字节估算用量并按每个正文的份额确定可截取位置 | S:-
 attachmentRouting.ts[AD7M]: F:按模型端点能力将对话附件保留为原生文件或转换为有限文本 | R:code:src/main/ai/messages/attachmentBudget.ts | A:collectFileAttachments,prepareChatMessages | S:只转换当前消息所关联的应用受管文件，较长文本可留供文件工具读取的句柄。
@@ -6481,7 +6423,6 @@ textTokenizer.ts[IP5T]: F:为文本令牌估算提供计数器 | R:- | A:提供�
 
 ===/<repository>/src/main/ai/toolApproval/===
 ToolApprovalRegistry.ts[AI6S]: F:登记与结算工具审批请求，协调等待、取消与事件通知 | R:- | A:toolApprovalRegistry | S:-
-sandboxPolicy.ts[DS7T]: F:解析智能体沙箱的访问策略 | R:- | A:合并域名和可写目录配置并过滤受保护的写入位置 | S:-
 
 ===/<repository>/src/main/ai/tools/adapters/aiSdk/builtin/===
 AutomationReplTools.ts[IE5T]: F:构造自动化执行工具的 AI SDK 定义并映射其模型输出 | R:- | A:createAutomationReplToolEntries | S:-
@@ -6516,33 +6457,20 @@ resolveAssistantMcpTools.ts[AI6S]: F:解析助手可访问的 MCP 服务器、�
 scopedResources.ts[IS7S]: F:读取指定 MCP 服务范围内的资源 | R:- | A:列出范围内资源，按请求读取内容并保存二进制数据 | S:-
 utils.ts[IE5S]: F:将含文本及多模态内容的 MCP 工具结果转换为 SDK 模型工具输出 | R:- | A:hasMultimodalContent,mcpResultToTextSummary,mcpResultToModelOutput | S:-
 
-===/<repository>/src/main/ai/tools/adapters/aiSdk/meta/exec/===
-runtime.ts[IW5T]: F:将 AI SDK 元工具执行上下文接入代码执行器并应用审批判断 | R:- | A:runExec,ExecRuntimeContext | S:-
-
 ===/<repository>/src/main/ai/tools/adapters/aiSdk/meta/===
 formatJsDoc.ts[IE6S]: F:将工具参数模式转换为 JSDoc 描述 | R:- | A:遍历模式属性，生成参数名称、类型与说明 | S:-
 schemaStub.ts[DE5T]: F:把注册工具参数 schema 转换成元工具显示的简短 JSDoc 说明 | R:- | A:serializeToolSchema,buildToolStub | S:-
-toolExec.ts[IE6T]: F:注册执行型工具调用入口 | R:- | A:以工具注册表为输入创建 AI SDK 工具定义 | S:-
 toolInspect.ts[DE5T]: F:为模型提供检查注册工具描述和参数声明的元工具 | R:- | A:createToolInspectTool,TOOL_INSPECT_TOOL_NAME | S:-
 toolInvoke.ts[IE7S]: F:按名称调用工具注册表中的工具 | R:- | A:查找受当前范围约束的条目并校验参数后执行 | S:-
 toolSearch.ts[AE5S]: F:按请求命名空间构建用于检索延迟工具目录的元工具 | R:- | A:createToolSearchTool,TOOL_SEARCH_TOOL_NAME | S:-
 
 ===/<repository>/src/main/ai/tools/===
-assistantFileSafety.ts[MS6M]: F:限制助手文件访问与路径替换，校验工作区文件身份和可读大小 | R:- | A:assertWorkspacePathUnchanged,readBoundedRegularFile,relativeWorkspacePath | S:-
 automationRepl.ts[FE6T]: F:定义自动化 JavaScript 工具的能力说明、脚本输入和重置参数 | R:code:src/main/ai/tools/adapters/aiSdk/builtin/AutomationReplTools.ts | A:buildAutomationReplDescription,automationReplInput,automationReplResetInput | S:按请求所启用的浏览器或计算机能力生成说明。文案规定单次执行期限和空闲回收，并说明取消清除会话状态、普通脚本错误保留状态。
-computerUse.ts[FE5T]: F:声明电脑操作工具的目标会话、观察及坐标参数结构 | R:- | A:computerUseToolDefinitions | S:-
 generateImageTool.ts[FE7S]: F:构建图像生成工具的参数模式 | R:- | A:结合模型支持的生成和编辑模式约束参数及输入图片数量 | S:-
 knowledgeLookup.ts[DE7L]: F:提供跨运行时共享的知识库搜索、列举、正文读取和管理逻辑 | R:- | A:KNOWLEDGE_SEARCH_DESCRIPTION,KNOWLEDGE_LIST_DESCRIPTION,KNOWLEDGE_READ_DESCRIPTION,KNOWLEDGE_MANAGE_DESCRIPTION | S:调用范围由许可的知识库集合限定。
-moveToTrash.ts[DS8M]: F:将工作区内获准的项目移至废纸篓 | R:- | A:检查目标与工作区和受保护路径的关系，并校验文件身份 | S:-
 outputCodec.ts[CD5T]: F:为工具结果提供按结构拆分内容与标识的裁剪编解码器 | R:- | A:makeEntitiesCodec,makeTextFieldCodec | S:裁剪正文时保留引用所需的标识。
 painting.ts[AE7M]: F:调用已配置的图像模型生成或编辑图片 | R:- | A:解析模型、参数和输入图片并转换生成结果 | S:-
-saveAttachment.ts[AD6S]: F:把当前输入的附件解析并保存至获准的工作区位置 | R:- | A:saveAttachmentToWorkspace,saveAttachmentInputSchema,SAVE_ATTACHMENT_TOOL_NAME | S:-
 webLookup.ts[IN7M]: F:提供网页搜索和正文读取操作 | R:- | A:调用已配置的网页工具并统一转换查询结果和错误 | S:-
-
-===/<repository>/src/main/ai/tools/codeMode/===
-runtime.ts[RW6M]: F:在工作线程中执行已提交代码并协调工具结果、超时和回收 | R:- | A:runExecCode,ExecCodeContext,ExecResult | S:-
-schemaToTypeScript.ts[KE5S]: F:将工具的 JSON Schema 和说明转换为代码执行环境的 TypeScript 声明 | R:- | A:jsonSchemaToTypeScript,toolsToTypeScript,toolToTypeScript | S:生成限制递归深度，并处理本地 schema 引用。
-worker.ts[RE7S]: F:提供代码模式工具的工作线程程序 | R:- | A:定义工作线程入口并在执行环境中接收任务和返回结果 | S:-
 
 ===/<repository>/src/main/ai/types/===
 approval.ts[LI4T]: F:定义包含话题、审批 ID 和发出时间的审批事件 | R:- | A:ApprovalRequestedEvent | S:-
@@ -6852,14 +6780,12 @@ hashObject.ts[PD4T]: F:把可 JSON 序列化对象的 SHA-256 十六进制摘要
 seederRegistry.ts[AD6T]: F:登记数据库启动播种与数据修正的执行顺序，包括供应商、默认助手、旧快捷入口和内置 MCP | R:code:src/main/data/db/seeding/SeedRunner.ts,code:src/main/data/db/seeding/seeders/sidebarShortcutMigrationSeeder.ts | A:seeders | S:数组顺序就是播种器执行顺序。供应商预设先于默认助手，旧偏好修正先于默认偏好播种。
 
 ===/<repository>/src/main/data/db/seeding/seeders/===
-CherryAssistantInstructionsUpgradeSeeder.ts[PR5T]: F:清空命中旧版出厂文本的 Cherry Assistant 指令字段，使其恢复读取随附指令 | R:code:src/main/data/db/schemas/agent.ts | A:CherryAssistantInstructionsUpgradeSeeder | S:按原始 UTF-8 文本的摘要精确匹配旧指令并保留用户编辑
 LocalModelSeeder.ts[PD7S]: F:初始化内置本地模型目录 | R:- | A:构造本地嵌入模型和提供方的数据库记录 | S:-
 MessageNavigationUpgradeSeeder.ts[PR5T]: F:将旧版按钮式消息导航偏好迁移为会话锚点导航 | R:code:src/main/data/db/schemas/preference.ts | A:MessageNavigationUpgradeSeeder | S:-
 PoeChatEndpointUpgradeSeeder.ts[PC6T]: F:修正历史 Poe 聊天模型的端点配置 | R:- | A:对预定义的历史纠正范围应用继承路由修复 | S:-
 WebSearchPreferenceUpgradeSeeder.ts[PC6T]: F:升级网页工具优先级偏好 | R:- | A:将旧偏好值迁移为模型原生网页工具优先的配置 | S:-
 browserCapabilityUpgradeSeeder.ts[PR5T]: F:把助手和 Agent 对旧内置浏览器 MCP 的绑定迁移到会话浏览器能力，删除旧关联并停用旧服务 | R:code:src/main/data/db/schemas/assistantRelations.ts,code:src/main/data/db/schemas/mcpServer.ts | A:BrowserCapabilityUpgradeSeeder | S:-
 builtinMcpServerSeeder.ts[PE6T]: F:升级旧版内置 MCP 服务配置 | R:- | A:识别已安装且仍引用旧传输方式的内置服务并迁移连接配置 | S:-
-cherryaiDefaultModelSeeder.ts[PD6S]: F:初始化 CherryAI 与 Cherry Cloud 供应商，补齐 CherryAI 默认模型和默认模型偏好 | R:code:src/main/data/db/schemas/preference.ts,code:src/main/data/services/ProviderService.ts | A:DEFAULT_MODEL_PREFERENCE_KEYS,ensureCherryAiDefaultProviderAndModelTx,CherryAiDefaultModelSeeder | S:保留已有模型与偏好；模型缺失时通过排序键辅助接口插入
 conversationListSortSeeder.ts[PD5T]: F:初始化独立的会话列表顺序 | R:- | A:用原有会话顺序填充新排序数据 | S:-
 defaultAssistantSeeder.ts[PD5T]: F:为新用户数据库按系统语言添加默认助手和空话题 | R:code:src/main/data/db/schemas/assistant.ts,code:src/main/data/db/schemas/topic.ts | A:DefaultAssistantSeeder | S:-
 knowledgeBaseOrderSeeder.ts[PD5T]: F:初始化知识库列表顺序 | R:- | A:根据已有知识库记录填充独立排序数据 | S:-
@@ -6867,7 +6793,6 @@ legacyFileCleanupPolicySeeder.ts[PR5T]: F:为一次性旧库导入生成的文�
 longTextPastePreferenceUpgradeSeeder.ts[PR5T]: F:为既有 v2 安装补充长文本粘贴配置，保留原有长文本转文件行为 | R:code:src/main/data/db/schemas/preference.ts | A:LongTextPastePreferenceUpgradeSeeder | S:-
 preferenceSeeder.ts[PD5T]: F:依据默认偏好定义初始化数据库偏好记录 | R:code:src/main/data/db/schemas/preference.ts | A:PreferenceSeeder | S:-
 presetProviderSeeder.ts[PC7S]: F:初始化预设模型提供方 | R:- | A:将提供方定义和认证配置转换为数据库行 | S:-
-scheduledTasksShortcutSeeder.ts[PD5T]: F:向侧栏快捷方式加入计划任务入口并保留已有排列顺序 | R:code:src/main/data/db/schemas/preference.ts | A:ScheduledTasksShortcutSeeder | S:-
 sidebarShortcutMigrationSeeder.ts[PR5S]: F:将旧侧栏收藏迁往资源快捷方式偏好，清理已保存的小程序快捷入口并保留其他记录 | R:code:src/main/data/db/schemas/preference.ts,code:src/shared/data/preference/preferenceTypes.ts,code:src/main/data/db/seeding/seederRegistry.ts | A:SidebarShortcutMigrationSeeder,ui.sidebar.favorites,ui.sidebar_shortcut | S:已有当前偏好时只过滤退役入口，不从旧收藏覆盖。首次迁移根据资源身份去重，并从助手或历史智能体补充显示名称。
 translateLanguageSeeder.ts[PL5T]: F:初始化内置翻译语言 | R:- | A:将预设语言写入数据库 | S:-
 
@@ -6907,16 +6832,13 @@ PromptService.ts[PD8L]: F:维护提示词及其绑定关系 | R:- | A:提供提�
 ProviderRegistryService.ts[ID7L]: F:协调供应商注册表、目录及 SQLite 配置，解析模型能力、推理设置、服务层级和供应商端点 | R:code:src/main/data/services/ModelService.ts | A:providerRegistryService,mergePresetModel,createCustomModel,applyCapabilityOverride,resolveReasoningProfileFromRegistry,projectRuntimeReasoning | S:resolveModel 接受调用方提供的供应商上下文执行解析；lookupModel 先查询运行时供应商
 ProviderService.ts[PD9L]: F:按供应商身份读取和修改用户配置、密钥与目录元数据 | R:code:src/main/data/retiredProviders.ts | A:ProviderService,isProviderIdentityAvailable,getByProviderId,create | S:退役标识同时匹配实例名和预设来源，已有配置行和凭据保留。
 README.md[SD4T]: F:说明 DataApi 主进程服务的职责、直接导入单例约定和消息上下文窗口，并链接开发参考 | R:code:docs/dev/references/data/data-api-in-main.md | A:- | S:-
-RemoteCommandService.ts[PI8S]: F:记录远程命令的准入、执行和结算 | R:- | A:按命令键查询处理记录，预留执行并为未结算操作记录中断 | S:-
 TagService.ts[PD6L]: F:管理标签及实体关联，支持批量读取、同步标签、按标签设置实体和事务内清理 | R:code:src/main/data/db/schemas/tagging.ts | A:TagService,tagService,getTagsByEntitiesTx,syncEntityTagsTx,setEntities,purgeForEntitiesTx | S:实体写操作可以在同一事务内同步标签关联
 TemporaryChatService.ts[AD7M]: F:在内存中管理临时聊天 | R:- | A:维护主题和消息，并在主题删除时释放保留的头像引用 | S:-
 TopicService.ts[PD7L]: F:管理话题创建、复用、复制、迁移、排序、搜索及回收，维护消息树的活动节点 | R:code:src/main/data/db/schemas/topic.ts,code:src/main/data/services/MessageService.ts | A:TopicService,reuseOrCreatePlaceholder,duplicate,deleteByIds,setActiveNodeTx,listByCursor | S:活动节点由话题归属校验约束，已在事务中验证的调用方可显式传入 assumeValid
 TranslateHistoryService.ts[PD7M]: F:维护翻译历史记录 | R:- | A:查询及更新历史，支持文件翻译入账和清空记录 | S:-
 TranslateLanguageService.ts[PD5S]: F:管理自定义翻译语言及语言代码查询 | R:code:src/main/data/db/schemas/translateLanguage.ts | A:TranslateLanguageService,translateLanguageService,getByLangCode,create,update,delete | S:语言代码是创建后固定的主键
 archive.ts[PD6T]: F:分页合并已归档话题、助手、绘画与内部文件 | R:code:src/main/data/services/utils/keysetCursor.ts | A:listArchives | S:删除时间降序，同时间按带领域前缀的标识升序，恢复游标所在行仍可继续翻页。
-builtinAgentDefaults.ts[DD4T]: F:解析内置 Agent 默认名称、类型与配置，并调用共享配置清理接口 | R:- | A:BuiltinAgentDefaults,parseBuiltinAgentDefaults | S:-
 dataServiceRegistry.ts[CD6T]: F:按类型化的服务名登记和取得桌面数据服务 | R:- | A:registerDataService,getDataService | S:-
-importedHistoryText.ts[IM7S]: F:转换导入的 Claude 历史消息用于展示 | R:- | A:识别本地命令与历史工具文本并转换显示内容 | S:-
 modelDeletionEffects.ts[AD5T]: F:在一批模型删除后通知模型列表刷新成员 | R:code:src/main/data/dataApiDataChange.ts | A:notifyModelsDeleted | S:-
 
 ===/<repository>/src/main/data/services/utils/===
@@ -7009,7 +6931,6 @@ wireToolDefs.ts[IN6T]: F:生成请求中的工具定义 | R:- | A:将 AI SDK 工
 
 ===/<repository>/src/main/features/apiGateway/utils/===
 anthropicBillingHeader.ts[IN6T]: F:清理 Anthropic 请求中的计费标头文本 | R:- | A:从系统指令及消息块开头移除计费标记 | S:-
-anthropicToolHistory.ts[DN5S]: F:检查并规范化 Anthropic 工具调用及结果历史，识别可去重的内容并返回冲突位置 | R:- | A:AnthropicToolBlockLocation,AnthropicToolHistoryNormalizationResult,normalizeAnthropicToolHistory | S:-
 inlineSystemMessages.ts[IN7S]: F:确定对话中间系统消息的处理方式 | R:- | A:根据协议和协商标头决定保留原位、提到开头或返回错误 | S:-
 models.ts[DN6M]: F:解析网关模型地址，并将已启用的供应商模型转换为可分页的 OpenAI 模型目录 | R:code:src/main/data/services/ModelService.ts,code:src/main/data/services/ProviderService.ts,code:src/shared/utils/model.ts | A:resolveGatewayModelAddress,getGatewayModelCatalog,getModels,ResolvedGatewayModelAddress | S:精确标识优先，查找失败时再去除 Claude 客户端上下文标记或尾部空白。公开目录按网关地址去重，Cherry Cloud 条目以当前权益为准。
 
@@ -7296,24 +7217,24 @@ index.ts[LL4T]: F:导出主进程语言解析、语言列表及翻译函数 | R:
 resolver.ts[CL5S]: F:解析主进程语言偏好及系统语言，读取本地化文案并插入参数 | R:code:src/main/i18n/locales/zh-cn.json,code:src/main/i18n/locales/en-us.json | A:SUPPORTED_LANGUAGES,resolveSystemLanguage,getAppLanguage,t | S:中文系统语言按脚本区分简体和繁体；带待翻译标记的值按缺失处理
 
 ===/<repository>/src/main/i18n/locales/===
-cs-cz.json[FL4M]: F:提供 Czechia 捷克语的应用菜单、迁移对话框、备份通知和统一网关说明 | R:code:src/main/i18n/resolver.ts | A:- | S:-
-de-de.json[FL4M]: F:提供主进程德语资源，涵盖应用菜单、数据迁移提示、备份通知与网关接口说明 | R:code:src/main/i18n/resolver.ts | A:- | S:-
-el-gr.json[FL4M]: F:提供主进程希腊语翻译，包括升级迁移、备份提示、系统菜单与统一网关 | R:code:src/main/i18n/resolver.ts | A:- | S:-
-en-us.json[FL6M]: F:提供主进程美式英语文案的基准目录，覆盖应用菜单、数据迁移、通知与网关文档 | R:code:src/main/i18n/resolver.ts | A:- | S:解析器在目标语言缺少文案时读取此目录，点分键按完整字符串查找。
-es-es.json[FL4M]: F:提供主进程西班牙语文案，涵盖系统菜单、升级迁移、备份通知和统一网关 | R:code:src/main/i18n/resolver.ts | A:- | S:-
-fr-fr.json[FL4M]: F:提供主进程法语文案，涵盖应用菜单、迁移提示、备份通知和网关文档 | R:code:src/main/i18n/resolver.ts | A:- | S:-
-it-it.json[FL4M]: F:提供应用菜单、升级迁移、备份通知和网关接口说明的意大利语资源 | R:code:src/main/i18n/resolver.ts | A:- | S:-
-ja-jp.json[FL4M]: F:提供主进程日语资源，涵盖应用菜单、备份通知、数据迁移提示与统一网关文档 | R:code:src/main/i18n/resolver.ts | A:- | S:-
-ko-kr.json[FL4M]: F:提供主进程韩语文案，涵盖系统菜单、迁移对话框、备份通知和网关说明 | R:code:src/main/i18n/resolver.ts | A:- | S:-
-pl-pl.json[FL4M]: F:提供主进程波兰语资源，涵盖菜单、数据迁移、备份通知和网关文档 | R:code:src/main/i18n/resolver.ts | A:- | S:-
-pt-pt.json[FL4M]: F:提供葡萄牙葡语的应用菜单、升级迁移、备份通知和网关文档 | R:code:src/main/i18n/resolver.ts | A:- | S:-
-ro-ro.json[FL4M]: F:提供主进程罗马尼亚语资源，涵盖系统菜单、迁移提示、备份通知和网关接口说明 | R:code:src/main/i18n/resolver.ts | A:- | S:-
-ru-ru.json[FL4M]: F:提供主进程俄语资源，涵盖应用菜单、数据迁移、备份通知和统一网关说明 | R:code:src/main/i18n/resolver.ts | A:- | S:-
-th-th.json[FL4M]: F:提供主进程泰语翻译，包括应用菜单、备份提醒、数据迁移对话框和网关文档 | R:code:src/main/i18n/resolver.ts | A:- | S:-
-tr-tr.json[FL4M]: F:提供主进程土耳其语资源，涵盖菜单、升级迁移提示、备份通知与网关接口说明 | R:code:src/main/i18n/resolver.ts | A:- | S:-
-vi-vn.json[FL4M]: F:提供主进程越南语文案，包括应用菜单、数据迁移提示、备份通知和统一网关文档 | R:code:src/main/i18n/resolver.ts | A:- | S:-
-zh-cn.json[FL4M]: F:提供主进程简体中文文案，涵盖系统提示、通知、备份与 MCP 授权 | R:code:src/main/i18n/resolver.ts | A:- | S:-
-zh-tw.json[FL6M]: F:提供主进程台湾繁体中文文案，涵盖系统提示、通知、备份与 MCP 授权 | R:code:src/main/i18n/resolver.ts | A:- | S:-
+cs-cz.json[FL4S]: F:提供 Czechia 捷克语的应用菜单、迁移对话框、备份通知和统一网关说明 | R:code:src/main/i18n/resolver.ts | A:- | S:-
+de-de.json[FL4S]: F:提供主进程德语资源，涵盖应用菜单、数据迁移提示、备份通知与网关接口说明 | R:code:src/main/i18n/resolver.ts | A:- | S:-
+el-gr.json[FL4S]: F:提供主进程希腊语翻译，包括升级迁移、备份提示、系统菜单与统一网关 | R:code:src/main/i18n/resolver.ts | A:- | S:-
+en-us.json[FL6S]: F:提供主进程美式英语文案的基准目录，覆盖应用菜单、数据迁移、通知与网关文档 | R:code:src/main/i18n/resolver.ts | A:- | S:解析器在目标语言缺少文案时读取此目录，点分键按完整字符串查找。
+es-es.json[FL4S]: F:提供主进程西班牙语文案，涵盖系统菜单、升级迁移、备份通知和统一网关 | R:code:src/main/i18n/resolver.ts | A:- | S:-
+fr-fr.json[FL4S]: F:提供主进程法语文案，涵盖应用菜单、迁移提示、备份通知和网关文档 | R:code:src/main/i18n/resolver.ts | A:- | S:-
+it-it.json[FL4S]: F:提供应用菜单、升级迁移、备份通知和网关接口说明的意大利语资源 | R:code:src/main/i18n/resolver.ts | A:- | S:-
+ja-jp.json[FL4S]: F:提供主进程日语资源，涵盖应用菜单、备份通知、数据迁移提示与统一网关文档 | R:code:src/main/i18n/resolver.ts | A:- | S:-
+ko-kr.json[FL4S]: F:提供主进程韩语文案，涵盖系统菜单、迁移对话框、备份通知和网关说明 | R:code:src/main/i18n/resolver.ts | A:- | S:-
+pl-pl.json[FL4S]: F:提供主进程波兰语资源，涵盖菜单、数据迁移、备份通知和网关文档 | R:code:src/main/i18n/resolver.ts | A:- | S:-
+pt-pt.json[FL4S]: F:提供葡萄牙葡语的应用菜单、升级迁移、备份通知和网关文档 | R:code:src/main/i18n/resolver.ts | A:- | S:-
+ro-ro.json[FL4S]: F:提供主进程罗马尼亚语资源，涵盖系统菜单、迁移提示、备份通知和网关接口说明 | R:code:src/main/i18n/resolver.ts | A:- | S:-
+ru-ru.json[FL4S]: F:提供主进程俄语资源，涵盖应用菜单、数据迁移、备份通知和统一网关说明 | R:code:src/main/i18n/resolver.ts | A:- | S:-
+th-th.json[FL4S]: F:提供主进程泰语翻译，包括应用菜单、备份提醒、数据迁移对话框和网关文档 | R:code:src/main/i18n/resolver.ts | A:- | S:-
+tr-tr.json[FL4S]: F:提供主进程土耳其语资源，涵盖菜单、升级迁移提示、备份通知与网关接口说明 | R:code:src/main/i18n/resolver.ts | A:- | S:-
+vi-vn.json[FL4S]: F:提供主进程越南语文案，包括应用菜单、数据迁移提示、备份通知和统一网关文档 | R:code:src/main/i18n/resolver.ts | A:- | S:-
+zh-cn.json[FL4S]: F:提供主进程简体中文文案，涵盖系统提示、通知、备份与 MCP 授权 | R:code:src/main/i18n/resolver.ts | A:- | S:-
+zh-tw.json[FL6S]: F:提供主进程台湾繁体中文文案，涵盖系统提示、通知、备份与 MCP 授权 | R:code:src/main/i18n/resolver.ts | A:- | S:-
 
 ===/<repository>/src/main/ipc/===
 IpcApiService.ts[EG7S]: F:注册主进程 IPC 请求入口，验证发送方并分派调用，将结果或错误序列化返回 | R:- | A:IpcApiService | S:先校验发送来源，再处理请求入参；错误通过结构化结果返回，以保留 Electron 拒绝传递时会丢失的代码及数据
@@ -7327,11 +7248,11 @@ assistant.ts[EU4T]: F:把助手头像设置请求交给主进程头像服务 | R
 backup.ts[ER7T]: F:提供备份相关操作的 IPC 处理器 | R:- | A:将匹配备份请求模式的操作转交主进程服务 | S:-
 binary.ts[EE5T]: F:将工具安装、删除、自定义、注册表查询、快照和版本查询转交 BinaryManager | R:code:src/main/services/binaryManager/BinaryManager.ts,code:src/shared/ipc/schemas/binary.ts | A:binaryHandlers | S:路由模式负责解析输入形状，安装规格的进一步校验由 BinaryManager 执行。
 browser.ts[EU7T]: F:接入话题浏览窗格、输入焦点、光标及浏览数据管理请求 | R:code:src/main/features/browser/BrowserSessionService.ts,code:src/shared/ipc/schemas/browser.ts | A:browserHandlers,browser.pane.attach,browser.pane.detach,browser.import.run,browser.data.clear | S:导入文件由受管理窗口发起的选择流程取得，窗格与光标操作携带 IPC 发送者身份。
-cherryCloud.ts[EN7T]: F:提供 Cherry Cloud 功能的 IPC 处理器 | R:- | A:通过云服务命令包装执行请求 | S:-
+cherryCloud.ts[EN7T]: F:提供 Cherry Cloud 登录、订阅、账户、模型同步与套餐查询的 IPC 处理器 | R:code:src/main/services/cherryCloud/CherryCloudService.ts | A:cherryCloudHandlers | S:-
 citation.ts[EU5T]: F:提供引用链接预览请求与取消操作，并按调用窗口关联请求 | R:- | A:citationHandlers | S:-
-computerUse.ts[ES5T]: F:提供电脑操作授权管理、应用信息及停止控制和系统权限请求的 IPC 接口 | R:- | A:computerUseHandlers | S:-
+computerUse.ts[ES5T]: F:提供电脑操作授权管理、调用应用、应用图标与系统权限请求的 IPC 接口 | R:code:src/main/services/ComputerUseService.ts | A:computerUseHandlers | S:-
 diagnostics.ts[EO5T]: F:提供诊断包检查、导出、上传和重试接口，以及报告状态刷新与上传结果处理 | R:- | A:diagnosticsHandlers | S:-
-doctor.ts[EO7T]: F:处理应用诊断操作 | R:- | A:转发连接检查、诊断执行、取消和修复请求 | S:-
+doctor.ts[EO7T]: F:处理应用诊断操作 | R:code:src/main/services/diagnostics/doctor/DoctorService.ts | A:转发确认检查、诊断执行、上下文诊断、取消和修复请求 | S:-
 export.ts[ED6T]: F:提供 Word 导出和 Obsidian 查询 | R:- | A:转换 Markdown 文档，并按知识库名称列出 Obsidian 文件 | S:-
 exposeAiError.ts[MO5T]: F:记录 AI 请求失败，把异常序列化为 IPC 可传递的错误结构 | R:- | A:exposeAiError | S:-
 externalApp.ts[EU5T]: F:查询与调用外部文件打开程序 | R:- | A:根据目标路径和类型列出可用程序或打开目标 | S:-
@@ -7352,18 +7273,17 @@ profile.ts[EU5T]: F:提供用户头像设置的 IPC 入口 | R:- | A:将头像�
 provider.ts[ED4T]: F:把设置供应商标志图像的请求交给图像绑定服务 | R:- | A:providerHandlers | S:-
 proxy.ts[EN5T]: F:提供代理连接测试的 IPC 入口 | R:- | A:将请求参数交给代理服务进行连通性检查 | S:-
 quickAssistant.ts[EU5T]: F:把快捷助手的隐藏、关闭和置顶操作分派给窗口生命周期服务 | R:- | A:quickAssistantHandlers | S:-
-sandbox.ts[ES7T]: F:提供沙箱运行和诊断的 IPC 入口 | R:- | A:按发送方处理运行、检查、请求和停止操作 | S:-
 screenshot.ts[EU5T]: F:桥接截图发起、结果提交、复制、保存、取消、覆盖窗口状态和文字识别 | R:code:src/main/services/screenshot/ScreenshotOverlayService.ts,code:src/shared/ipc/schemas/screenshot.ts | A:screenshotHandlers | S:结果操作同时验证当前覆盖窗和媒体 ID；任一会话覆盖窗可取消当前截图。
 screenshotChat.ts[EU6T]: F:提供聊天截图采集和投递操作 | R:- | A:处理截图捕获、目标查询及接收确认 | S:-
-system.ts[EH5T]: F:提供设备类型、主题、字体、地区、系统授权及文件路径打开等主进程接口 | R:- | A:systemHandlers | S:-
-tab.ts[EU6T]: F:提供跨窗口标签页操作的 IPC 入口 | R:- | A:转发标签附着、脱离和拖动结束操作 | S:-
+system.ts[EH5T]: F:提供设备类型、主题、字体、开发者工具、屏幕录制权限及路径与网址打开等主进程接口 | R:- | A:systemHandlers | S:-
+tab.ts[EU6T]: F:提供跨窗口标签页操作的 IPC 入口 | R:code:src/main/services/SubWindowService.ts | A:转发标签附着和脱离操作 | S:-
 toolResult.ts[EU5T]: F:读取工具结果中的远程图像，校验响应类型并封装为预览数据地址 | R:- | A:toolResultHandlers | S:-
 translate.ts[EB7T]: F:提供翻译窗口和 PDF 翻译作业接口 | R:- | A:按来源窗口打开翻译功能或开始和取消 PDF 翻译 | S:-
 trash.ts[ED5T]: F:提供助手与话题归档、永久删除及立即清理接口，并映射归档操作错误 | R:- | A:trashHandlers | S:-
 voice.ts[EB8T]: F:提供录音、转写、朗读、流控制、模型资源及麦克风权限的 IPC 入口 | R:code:src/main/ai/voice/VoiceSessionService.ts,code:src/main/ai/voice/VoiceRuntimeError.ts,code:src/shared/ipc/schemas/voice.ts | A:voiceHandlers,ai.voice.stream.attach,ai.voice.stream.acknowledge,ai.voice.recording.start | S:调用方须对应存活的受管理窗口，主进程从发送者构造语音所有者，并统一转换语音异常。
 webSearch.ts[EN5T]: F:提供网页关键字搜索与网址读取的 IPC 入口，并映射网页搜索错误 | R:- | A:webSearchHandlers | S:-
-webview.ts[EU7T]: F:桥接网页视图调试状态、拼写检查、可见性和注解导出 IPC | R:code:src/main/services/webview/WebviewService.ts,code:src/shared/ipc/schemas/webview.ts | A:webviewHandlers | S:路由将发送窗口交给服务作所有权核验，注解导出在异步捕获后复核目标归属。
-window.ts[EU5T]: F:提供窗口关闭、最小化、最大化、全屏、初始数据及置顶操作 | R:- | A:windowHandlers | S:子窗口置顶要求发送方属于子窗口，主窗口命令经主窗口服务处理
+webview.ts[EU7T]: F:桥接网页视图拼写检查、可见性和注解导出 IPC | R:code:src/main/services/webview/WebviewService.ts,code:src/shared/ipc/schemas/webview.ts | A:webviewHandlers | S:路由将发送窗口交给服务作所有权核验，注解导出在异步捕获后复核目标归属。
+window.ts[EU5T]: F:提供窗口关闭、最小化、全屏、初始数据、主窗口最小尺寸与重载及子窗口置顶操作 | R:- | A:windowHandlers | S:子窗口置顶要求发送方属于子窗口，主窗口命令经主窗口服务处理
 
 ===/<repository>/src/main/services/===
 AppMenuService.ts[AU7M]: F:创建和维护 Electron 应用菜单 | R:- | A:按应用状态、平台和语言更新菜单及其操作 | S:-
@@ -7397,7 +7317,6 @@ QuickAssistantService.ts[AU6L]: F:管理快捷助手的显示、隐藏、快捷�
 RegionService.ts[AN6S]: F:判断当前网络所处国家或地区 | R:- | A:从地区查询结果推断是否位于中国并响应取消 | S:-
 RuntimeQuitConfirmationService.ts[AU5T]: F:在退出时检查活跃任务，并用确认对话框决定是否中断任务并退出 | R:- | A:RuntimeQuitConfirmationService | S:-
 S3Storage.ts[IN7M]: F:提供 S3 备份文件存储操作 | R:- | A:支持上传、流式读取、删除、列表与连接测试 | S:-
-SandboxService.ts[RS6S]: F:封装沙箱能力探测、命令执行、诊断交互与按调用者停止运行 | R:- | A:SandboxService,probe,run,diagnose,request,stopRun | S:-
 ScreenshotChatService.ts[AU5S]: F:将截图会话与目标聊天窗口关联，发送截图并处理接收确认和资源释放 | R:- | A:ScreenshotChatService,setTarget,startCapture,receiveResult | S:接收方取得 Blob 后才确认，随后释放原截图资源不会使草稿失效
 ShortcutService.ts[AU7M]: F:管理应用快捷键 | R:- | A:在主进程生命周期内维护快捷键注册和动作分派 | S:-
 StorageMonitorService.ts[RO5S]: F:查询文件系统可用空间，按剩余容量决定检查频率并更新存储健康状态 | R:- | A:STORAGE_LOW_THRESHOLD_BYTES,intervalForFree,StorageMonitorService,refreshHealth | S:-
@@ -7438,12 +7357,10 @@ automationRepl.ts[EE6T]: F:启动自动化 REPL 实用进程 | R:- | A:将内核
 
 ===/<repository>/src/main/services/binaryManager/===
 BinaryManager.ts[RV9L]: F:管理桌面应用固定与自定义命令行工具的发现、安装、更新、移除及 mise 后端状态 | R:code:src/shared/data/presets/binaryTools.ts,code:src/main/utils/binaryResolver.ts,code:src/main/services/binaryManager/pythonRuntime.ts,code:src/main/services/diagnostics/doctor/checks/runtime.ts | A:getToolInventory,installByName,addCustomTool,removeTool,searchRegistry,getLatestVersions | S:可运行路径按 mise、随包分发、系统程序依次选择。安装状态须有后端及活动配方证据，同名 shim 必须解析到该配方的安装，后端不可查询时状态为 unknown。工具变更按名称合并等价请求，后端变更串行。
-claudeNpm.ts[IV5T]: F:从 npm 注册表解析 Windows ARM64 Claude Code 包版本，生成对应 mise 工具规格 | R:- | A:claudeNpmRegistries,resolveClaudeNpmPackage | S:-
 commandError.ts[RO5T]: F:生成命令执行失败的诊断文本 | R:- | A:清理命令错误中的敏感内容后供状态报告使用 | S:-
 index.ts[LE4T]: F:导出主进程的二进制工具管理服务 | R:code:src/main/services/binaryManager/BinaryManager.ts | A:BinaryManager | S:-
 pipDependencies.ts[IE5T]: F:定位已安装工具的 Python 环境，并通过 uv 安装或修复依赖 | R:- | A:findToolEnvironment,installToolDependencies | S:-
 pythonRuntime.ts[RV7S]: F:为应用提供指定版本的受管 Python | R:- | A:查询现有安装并通过 uv 获取所需运行时 | S:-
-systemToolLocations.ts[FE4T]: F:登记系统工具可执行文件对应的应用路径键 | R:- | A:SYSTEM_TOOL_LOCATIONS | S:-
 toolInstalledSize.ts[RP5T]: F:测量已安装工具的磁盘占用 | R:- | A:根据工具的安装信息统计相关文件占用 | S:-
 
 ===/<repository>/src/main/services/cacheCleanup/===
@@ -7532,7 +7449,7 @@ index.ts[LD5T]: F:导出文件管理、目录树、编辑会话、路径操作�
 intakeTypes.ts[FD6T]: F:定义文件接收流程的限制与数据类型 | R:- | A:描述上传元数据、状态快照、分块写入和恢复标识 | S:-
 nativeWatcher.ts[RD5S]: F:通过 Chokidar 监视目录，按内置规则和目标过滤事件并释放监视资源 | R:- | A:NativeWatcher,close | S:-
 pathMutationLock.ts[RD6T]: F:串行执行文件路径变更 | R:- | A:以互斥入口运行路径修改操作 | S:-
-system.ts[IH5S]: F:通过系统程序打开或定位文件，查询剪贴板复制条件并处理文件复制请求 | R:code:src/main/services/file/internal/system/shell.ts,code:src/main/services/file/internal/system/clipboard.ts | A:DefaultOpenContext,safeOpen,showInFolder,ClipboardCopyStatus,getClipboardCopyStatus,copyFileToClipboard | S:-
+system.ts[IH5T]: F:通过系统程序打开文件或在文件管理器中定位文件 | R:code:src/main/services/file/internal/system/shell.ts,code:src/main/services/file/internal/system/openGuard.ts | A:DefaultOpenContext,safeOpen,showInFolder | S:-
 toFileInfo.ts[PD5T]: F:将管理文件条目转换为文件信息 | R:- | A:为调用方生成与文件记录对应的信息对象 | S:-
 versionCache.ts[PD5T]: F:创建按 FileManager 实例隔离的 LRU 文件版本缓存 | R:code:src/main/services/file/FileManager.ts | A:VersionCache,createVersionCacheImpl | S:-
 watcher.ts[RM7M]: F:管理目录监听并分发文件变化 | R:- | A:建立监听宿主，向订阅者转发文件系统事件 | S:-
@@ -7560,7 +7477,6 @@ publishIntake.ts[PD7T]: F:将接收完成的文件发布为管理条目 | R:- | 
 rename.ts[PD6S]: F:更新文件条目的显示名称，并同步调整外部文件的物理名称和存储路径 | R:code:src/main/services/file/internal/deps.ts | A:rename | S:内部条目物理路径按标识分配，改名只更新数据库；外部改名须协调文件系统与数据库
 
 ===/<repository>/src/main/services/file/internal/system/===
-clipboard.ts[IH4T]: F:将文件路径作为 URI 列表写入系统剪贴板 | R:- | A:writeFileToClipboard | S:-
 openGuard.ts[DS6T]: F:检查文件是否适合交由系统默认应用打开 | R:- | A:核对路径扩展名和实际打开目标 | S:-
 shell.ts[IH4T]: F:使用系统默认程序打开文件或在文件管理器中显示目标 | R:- | A:open,showInFolder | S:-
 tempCopy.ts[PP5T]: F:为文件操作提供临时副本 | R:- | A:在回调范围内提供副本并管理清理 | S:-
@@ -7631,7 +7547,6 @@ providersImport.ts[ED5T]: F:解析供应商导入深链接的数据并打开对�
 NodeProxyBackend.ts[IN6M]: F:为 Node 请求配置直接或代理调度器，管理 HTTP 与 SOCKS 代理及连接资源 | R:code:src/main/services/proxy/bypassRules.ts | A:NodeProxyBackend,configure | S:-
 NodeProxyController.ts[IN6T]: F:为主进程 Node 网络调用配置代理 | R:- | A:按代理配置更新进程中的传输设置 | S:-
 ProxyService.ts[AN6M]: F:解析系统或应用代理偏好，协调 Node 与 Electron 会话配置并提供实际快照和连接测试 | R:code:src/main/services/proxy/NodeProxyBackend.ts,code:src/shared/utils/webviewSecurity.ts | A:ProxyService,resolveProxyConfig,ProxyAppliedSnapshot,ProxyConnectionTestResult,getAppliedSnapshot,testConnection | S:供应商网页沿用原持久分区并参加代理更新。一次更新等待全部会话代理写入结算后才允许后续写入。连接测试串行使用独立无缓存会话。
-agentProxyEnvironment.ts[IC7M]: F:构建本地智能体使用的代理环境 | R:- | A:筛选代理变量，合并回环直连设置并识别旧环境标记 | S:-
 bypassRules.ts[DN6L]: F:编译代理例外规则，按目标 URL 的主机、地址和端口判断是否直连 | R:- | A:ProxyBypassMatcher,createProxyBypassMatcher,ProxyBypassRuleMatcher | S:-
 pinnedDispatcher.ts[IN6T]: F:为远程获取创建固定目标的请求分派器 | R:- | A:使用已解析的目标构造连接传输 | S:-
 proxyEnv.ts[FN5S]: F:读取和构造 Node 代理环境变量，规范化例外规则并识别代理协议及凭据 | R:- | A:NodeProxyConfig,normalizeProxyBypassRules,getProxyEnvironment,proxyUrlHasCredentials,getProxyProtocol,buildNodeProxyEnvironment | S:-
@@ -7731,7 +7646,7 @@ provider.ts[IC6T]: F:解析网页工具提供方的连接设置 | R:- | A:按能
 AnnotationSession.ts[RU5S]: F:管理网页批注的文档会话与命令队列，拒绝过期文档会话并支持等待队列结束 | R:- | A:AnnotationSession,isCurrent,isFor,announce,dispose,waitForIdle | S:-
 HiddenGuestFreezer.ts[RP6T]: F:在网页访客长时间隐藏后冻结活动 | R:- | A:以隐藏时限控制网页资源消耗 | S:-
 RemoteDebuggingMonitor.ts[RO5S]: F:观测远程调试目标及调试器附加状态，提供监视启停和目标查询 | R:- | A:RemoteDebuggingMonitor,start,stop,isAttached,getAttachedTargetIds | S:-
-WebviewService.ts[AU8M]: F:在主进程管理保留网页视图的标注导出、隐藏页面冻结、调试监测与供应商请求标识 | R:code:src/main/services/webview/AnnotationSession.ts,code:src/main/services/webview/annotationExport.ts,code:src/main/services/MainWindowService.ts,code:src/shared/utils/webviewSecurity.ts | A:WebviewService,exportAnnotations,setGuestVisible,setSpellCheckerEnabled,getDebuggingState | S:标注导出要求调用方拥有目标浏览器窗格与当前文档会话，异步采集完成后复核归属。供应商登录沿用持久分区，Google 登录请求保留原生标识。隐藏页面的调试连接影响冻结。
+WebviewService.ts[AU8M]: F:在主进程管理保留网页视图的标注导出、隐藏页面冻结、调试监测与供应商请求标识 | R:code:src/main/services/webview/AnnotationSession.ts,code:src/main/services/webview/annotationExport.ts,code:src/main/services/MainWindowService.ts,code:src/shared/utils/webviewSecurity.ts | A:WebviewService,exportAnnotations,setGuestVisible,setSpellCheckerEnabled | S:标注导出要求调用方拥有目标浏览器窗格与当前文档会话，异步采集完成后复核归属。供应商登录沿用持久分区，Google 登录请求保留原生标识。隐藏页面的调试连接影响冻结。
 annotationExport.ts[AU5S]: F:为网页批注采集限时无障碍上下文、解析批注目标并生成可复制文本 | R:code:src/main/services/webview/annotationTypes.ts | A:exportAnnotationDocument | S:-
 annotationMarkdown.ts[AU6S]: F:将网页标注整理为 Markdown | R:- | A:清理来源网址并格式化标注内容 | S:-
 annotationTypes.ts[DU4T]: F:定义网页批注页面、文档和解析结果，并重导出无障碍上下文类型 | R:- | A:AnnotationPage,AnnotationDocument,ResolvedAnnotation,ResolvedAnnotationDocument | S:-
@@ -7740,7 +7655,6 @@ index.ts[CU4T]: F:公开网页视图的主进程服务 | R:- | A:导出网页视
 ===/<repository>/src/main/utils/===
 IdleTimeoutController.ts[RR5T]: F:提供可重置的空闲计时器，到期时通过 AbortSignal 通知 TimeoutError | R:- | A:IdleTimeoutController,IdleTimeoutHandle | S:-
 aes.ts[CS6T]: F:加密和解密字符串 | R:- | A:使用调用方提供的密钥与初始化向量转换内容 | S:-
-agentTimelineOrder.ts[DD4T]: F:按时间线位置排列 Agent 消息组成项，恢复缺失位置的历史项顺序 | R:- | A:orderAgentTimelineParts | S:缺失位置的恢复项紧随前一个已有位置的组成项，按原有顺序排列
 agentWebviewRequest.ts[DS8M]: F:限制智能体开发预览和 HTML 产物的加载请求 | R:- | A:按网页内容及本地文件规范路径判断资源是否在允许范围内 | S:-
 appEdition.ts[FC4T]: F:返回软件包的全局发行版本类型和应用标识 | R:- | A:getPackageEdition,getApplicationId | S:-
 asar.ts[RV5T]: F:计算 ASAR 解包资源的路径 | R:- | A:将打包路径转换为对应解包目录位置 | S:-
@@ -7749,34 +7663,28 @@ binaryResolver.ts[RV6T]: F:解析应用使用的二进制程序路径 | R:- | A:
 bundledGit.ts[RV5T]: F:查找应用随附的 Git | R:- | A:返回打包 Git 目录及可执行文件路径 | S:-
 commandResolver.ts[RH6L]: F:在系统环境、登录 Shell 和 mise 中定位命令，并验证和自动发现 Windows Git Bash | R:code:src/main/utils/binaryEnv.ts | A:findCommandInShellEnv,findExecutable,findViaMise,findExecutableInEnv,findGitBash,validateGitBashPath | S:-
 downloadAsBase64.ts[IN7M]: F:下载图片和文件并转换为 Base64 附件 | R:- | A:识别文件名与可信图片类型，限制输入大小并接入提供方下载 | S:-
-env.ts[RH4T]: F:按平台读取及合并环境变量，允许较后的来源覆盖较早的来源 | R:- | A:getEnvironmentValue,mergeEnvironment | S:Windows 上环境变量名按大小写等价处理
 error.ts[CR4T]: F:判断异常是否由取消引起 | R:- | A:提供主进程通用的取消错误判断 | S:-
 externalUrlSafety.ts[CS4T]: F:复用共享的外部链接许可规则，检查主进程可交给系统打开的地址 | R:code:src/shared/utils/externalUrlSafety.ts | A:isSafeExternalUrl | S:-
-fileOperations.ts[LD5M]: F:按允许的路径范围复制和删除目录，并递归统计目录占用 | R:- | A:copyDirectoryRecursive,deleteDirectoryRecursive,getDirectorySize | S:-
 fullChromeWindows.ts[AU5T]: F:查找具有完整应用界面的窗口 | R:- | A:返回符合窗口条件的窗口信息 | S:-
 htmlArtifactRequest.ts[MS4T]: F:判断 HTML 产物发出的请求地址是否符合协议及远程地址规则 | R:code:src/main/utils/remoteUrlSafety.ts | A:isAllowedHtmlArtifactRequest | S:-
 htmlToMarkdown.ts[KB7M]: F:为 HTML 表格生成 Markdown 表示 | R:- | A:计算跨行跨列布局并转义单元格内容 | S:-
 http.ts[CN4T]: F:生成 Cherry Studio 默认 HTTP 请求头，并统一合并多个请求头来源 | R:- | A:defaultAppHeaders,mergeHeaders | S:-
 image.ts[KB6T]: F:将头像和标志缩裁为 128 像素见方的 WebP，提供 PNG 转换、模型输入等比例缩图及 OCR 区域裁剪 | R:code:src/main/services/entityImageBinding.ts | A:transcodeToEntityWebp,transcodeToPng,clampImageForModel,cropPng | S:头像解码设有输入像素上限，动画只使用首帧。符合模型尺寸的图片返回空结果，调用方继续使用原字节。
-jsonc.ts[LC4T]: F:解析带注释的 JSON 配置并筛选功能性键 | R:- | A:NON_FUNCTIONAL_KEYS,parseJSONC,getFunctionalKeys | S:-
 knowledge.ts[DB5T]: F:提供知识库默认值和路径分配工具 | R:- | A:声明检索默认参数并寻找尚未使用的材料相对路径 | S:-
 legacyDoc.ts[ID5T]: F:从旧版二进制 Word 文件中提取正文、文本框、脚注和尾注 | R:- | A:extractLegacyDocText | S:-
 legacyFile.ts[PD6M]: F:处理旧版文件和目录操作 | R:- | A:提供路径检查、文件类型识别、编码检测和带锁写入 | S:-
 listOrdering.ts[PD5T]: F:解析列表排序游标中的 JSON 值，并用语言区域比较器分批选择名称排序页 | R:- | A:parseJsonSortKey,selectNamePage | S:-
-markdownParser.ts[IE8L]: F:发现并解析技能和插件的 Markdown 元数据 | R:- | A:查找描述文件并读取前置字段，兼容部分非标准输入 | S:-
 messageOutputProjection.ts[MD6M]: F:将持久和流式工具输出转换为渲染器可接收的消息内容，按大小延迟发送完整输出 | R:- | A:DEFER_TOOL_OUTPUT_BYTES,PublishedPartPatch,isAgentToolResult,projectAgentNonTextPart,projectMessagePartsForRenderer,projectStreamChunkForRenderer | S:超限的完整值仍可通过 ai.tool.get_result 读取
 mobileAppDownload.ts[AV5T]: F:解析 Android 应用下载地址 | R:- | A:按国家或地区选择下载位置 | S:-
 nodeMacPermissions.d.ts[IH4T]: F:为 macOS 可选系统权限依赖声明类型，供跨平台类型检查使用 | R:- | A:- | S:-
 packageRegistry.ts[FV5T]: F:提供 npm 和 Python 包源地址 | R:- | A:登记中国地区镜像与官方 Python 索引 | S:-
 pdf.ts[ID5T]: F:创建支持 Electron 主进程的 PDF 解析器，读取页数并从路径或字节提取文本 | R:- | A:getPdfPageCount,extractPdfText,createPdfParser | S:-
 pdfText.ts[IB6T]: F:检查并提取 PDF 文档的文本层 | R:- | A:报告页数与无文本页，并区分扫描件和格式错误 | S:-
-plugin.ts[DE5T]: F:定义插件条目的来源、文件名、展示信息及配置等元数据模式 | R:- | A:PluginMetadataSchema,PluginMetadata | S:-
 processRunner.ts[RW8M]: F:运行并终止跨平台子进程 | R:- | A:提供启动、进程树终止、退出等待及受限命令输出 | S:-
 prompt.ts[CA4T]: F:为共享提示词变量替换接口提供主进程的设备和语言上下文 | R:- | A:replacePromptVariables | S:-
 providerEndpoint.ts[IN5T]: F:解析模型提供方的聊天接口基址 | R:- | A:从提供方设置取得用于对话请求的地址 | S:-
 remoteFetch.ts[IN6M]: F:按远程地址校验、超时和大小限制获取文本、字节或文件，支持返回最终响应地址 | R:code:src/main/utils/remoteUrlSafety.ts | A:DEFAULT_REMOTE_FETCH_TIMEOUT_MS,DEFAULT_REMOTE_FETCH_MAX_BYTES,FetchRemoteTextOptions,fetchRemoteText,fetchRemoteBytesWithUrl,fetchRemoteFile | S:-
 remoteUrlSafety.ts[DS8M]: F:检查远程网址及解析后的连接地址 | R:- | A:规范化主机名和地址，根据目标网络范围及配置作访问判定 | S:-
-rtk.ts[IE5S]: F:检查 RTK 运行能力并在限定时间内生成可用的命令改写 | R:code:src/main/utils/binaryEnv.ts | A:rtkRewrite | S:-
 screenCapturePermission.ts[IS6T]: F:管理桌面截图的系统权限 | R:- | A:查询和请求权限，并打开对应系统设置 | S:-
 searchSnippet.ts[DU5S]: F:清理 Markdown 格式，从关键词匹配行及其相邻上下文生成受限长度的搜索摘要 | R:- | A:stripMarkdownFormatting,buildSearchSnippet | S:-
 shellEnv.ts[RC8L]: F:读取并缓存用户的 Shell 环境 | R:- | A:按系统读取登录或交互环境，处理 Windows 环境变量和刷新 | S:-
@@ -7823,13 +7731,10 @@ katex.css[IU4T]: F:将 KaTeX 样式导入应用层以纳入全局样式优先级
 xyflow.css[FU4T]: F:将 XYFlow 样式纳入应用样式层 | R:- | A:在应用级联层中引入依赖库样式 | S:-
 
 ===/<repository>/src/renderer/components/===
-AccountSignOutButton.tsx[DU4T]: F:在账户已登录时显示退出登录按钮并通过确认对话框提交登出 | R:- | A:AccountSignOutButton | S:-
 ActionIconButton.tsx[EU5T]: F:渲染图标操作按钮 | R:- | A:根据激活状态和自定义类名呈现传入图标 | S:-
 ApiGatewayPanel.tsx[EU8L]: F:呈现 API 网关设置与连接信息 | R:- | A:提供监听控制、端点、模型清单和凭据展示 | S:-
 BinaryInstallErrorDialog.tsx[DU5S]: F:渲染命令行工具安装状态、失败提示和错误详情复制对话框 | R:- | A:BinaryInstallFailureRow,BinaryInstallingHint,BinaryOperationError,BinaryInstallErrorDialog | S:-
 BrowserChrome.tsx[EU5T]: F:渲染浏览器的外层界面 | R:- | A:组合导航区、提示条和页面内容 | S:-
-BrowserCursorAnimation.ts[DU5M]: F:用带阻尼的弹簧更新浏览器指针位置并绘制移动轨迹，支持隐藏和释放动画 | R:- | A:BrowserCursorAnimation,move,hide,dispose | S:-
-BrowserCursorOverlay.tsx[EU6S]: F:呈现在浏览器页面上的自动化指针反馈 | R:- | A:依据指针状态显示网页位置和操作效果 | S:-
 BrowserImportDialog.tsx[DU5M]: F:展示浏览器配置及可导入项目，处理选择、文件导入和结果状态 | R:- | A:BrowserImportDialog | S:-
 BrowserOverlays.tsx[EU6T]: F:显示浏览器页面的加载与错误浮层 | R:- | A:根据网页视图状态选择对应覆盖内容 | S:-
 CodeStyleProvider.tsx[DU5S]: F:根据外观和偏好解析代码样式与 CodeMirror 主题，更新语法高亮样式并提供主题上下文 | R:- | A:CodeStyleProvider | S:-
@@ -7879,7 +7784,6 @@ NutstorePathSelector.tsx[EU7S]: F:提供坚果云目录选择界面 | R:- | A:�
 ObsidianExportDialog.tsx[EU7L]: F:提供导出到 Obsidian 的操作窗口 | R:- | A:组织导出选项、表单和处理方式 | S:-
 ObsidianExportPopup.tsx[DU4T]: F:封装 Obsidian 导出弹窗，并向导出容器传入话题与消息选项 | R:- | A:ObsidianExportPopup | S:-
 OgCard.tsx[EU5T]: F:显示链接的 Open Graph 预览卡片 | R:- | A:根据链接加载元数据并呈现预览或加载占位 | S:-
-PermissionModeOption.tsx[DU6M]: F:呈现 Agent 或渠道的权限模式、说明与风险提示，提供完整访问确认对话框 | R:- | A:PermissionModeIcon,PermissionModeWarning,PermissionModeSelectItem,FullAccessConfirmDialog,PermissionModeSelect,PermissionModeOptionLabel | S:-
 PromptEditorField.tsx[EU7M]: F:提供应用提示词编辑字段 | R:- | A:组合编辑器、图标按钮和供调用方使用的编辑控制接口 | S:-
 ProviderAvatar.tsx[DU5S]: F:将供应商预设图标、上传图像或名称首字呈现为头像，并按列表、侧栏和工具栏调整图案 | R:code:src/renderer/components/icons/iconDisplayConfig.ts | A:ProviderAvatarDisplayContext,ProviderAvatarPrimitive | S:icon: 标识在图标目录中解析，未知标识显示名称首字。较紧凑位置根据图标源的画布比例和目标尺寸调整。
 ProviderLogoPicker.tsx[EU5T]: F:从提供方图标中选择标识 | R:- | A:显示提供方选项并调用选择回调 | S:-
@@ -7909,7 +7813,6 @@ WebviewHost.tsx[AU6M]: F:托管 Electron 网页嵌入元素，将页面加载、
 WebviewImportBanner.tsx[EU5T]: F:显示外部浏览器数据的导入提示 | R:- | A:按需打开数据导入对话框 | S:-
 WebviewNavigation.tsx[DU6L]: F:提供网页地址输入、导航、刷新、外部打开及地址候选，管理键盘与焦点 | R:- | A:WebviewNavigation | S:-
 WebviewSearch.tsx[EU7M]: F:为运行中的嵌入网页提供页内查找浮层、匹配计数、上下结果和清除选中状态 | R:code:src/renderer/components/WebviewHost.tsx,code:src/renderer/components/WebviewBrowser.tsx | A:WebviewSearch,findInPage,stopFindInPage | S:来自嵌入页面的快捷键仅由对应窗格处理。宿主按键按窗格授权和浮层焦点决定归属，防止多个已挂载窗格同时打开或关闭查找。
-WebviewSurface.tsx[DU5S]: F:通过 Portal 把访客页面和覆盖层定位到锚点，并协调指针输入归属 | R:- | A:WebviewSurface | S:-
 WindowFatalFallback.tsx[EU6T]: F:显示窗口级错误界面 | R:- | A:接收错误边界异常并呈现回退内容 | S:-
 modelSettingsStyles.ts[DU4T]: F:定义模型设置列表和详情页的间距、宽度及布局样式 | R:- | A:modelSettingsDetailClasses,modelSettingsListClasses | S:-
 notificationPresentation.tsx[EU5T]: F:生成通知分类和预览内容 | R:- | A:按通知类别提供图标，并格式化标题与正文预览 | S:-
@@ -7927,7 +7830,6 @@ useToolManager.ts[DU4T]: F:注册或移除操作工具，同标识重新注册�
 ===/<repository>/src/renderer/components/Avatar/===
 AssistantAvatarImage.tsx[DU4T]: F:渲染助手头像，图片加载失败时显示替代内容 | R:- | A:AssistantAvatarImage | S:-
 AvatarCropPopup.tsx[EU6S]: F:提供头像裁剪弹窗 | R:- | A:管理缩放范围并返回选定裁剪区域 | S:-
-CliModelAvatar.tsx[DU3T]: F:以终端图标显示命令行模型头像 | R:- | A:CliModelAvatar | S:-
 ModelAvatar.tsx[EU5T]: F:渲染模型头像 | R:- | A:根据模型、尺寸及备用图标组织展示 | S:-
 
 ===/<repository>/src/renderer/components/Chart/===
@@ -8181,18 +8083,12 @@ HtmlArtifactView.tsx[DU6L]: F:显示消息内 HTML 产物的静态或交互预�
 
 ===/<repository>/src/renderer/components/chat/actions/===
 ActionConfirmDialog.tsx[EU6T]: F:显示资源操作的确认对话框 | R:- | A:按照传入操作配置呈现确认和取消按钮 | S:-
-ActionMenu.tsx[DU5S]: F:将已解析的聊天操作分组渲染为上下文菜单，处理点击和确认交互 | R:code:src/renderer/components/chat/actions/actionTypes.ts | A:ActionMenu,ActionMenuProps | S:-
 ResourceListActionContextMenu.tsx[EU6T]: F:为资源列表项提供操作菜单 | R:- | A:组合已解析操作和附加菜单项 | S:-
 actionMenuItems.ts[DU4T]: F:将可见的聊天操作树转换为命令菜单条目，并以分隔符表达分组边界 | R:code:src/renderer/components/chat/actions/actionTypes.ts | A:actionsToCommandMenuExtraItems | S:-
 actionRegistry.ts[AU8M]: F:登记、解析并执行界面操作 | R:- | A:根据上下文与界面位置计算可用性、确认信息和顺序 | S:-
 actionTypes.ts[DU5S]: F:定义聊天操作的展示位置、可用性、描述、确认与消息上下文类型 | R:- | A:ActionSurface,ActionAvailability,ActionConfirm,ActionDescriptor,ResolvedAction,MessageActionContext | S:-
-sessionItemActions.tsx[AU8L]: F:提供智能体会话菜单操作 | R:- | A:按会话上下文解析菜单并分派选定的操作 | S:-
 topicContextMenuActions.tsx[AU6L]: F:解析并执行话题菜单的重命名、移动、导出、保存与归档等操作 | R:code:src/renderer/components/chat/actions/actionTypes.ts | A:TopicExportMenuOptions,TopicMoveAssistantTarget,TopicActionContext,resolveTopicMenuActions,executeTopicMenuAction | S:-
-useSessionMenuActions.ts[AU6T]: F:将会话菜单操作连接到 React 界面 | R:- | A:构造操作上下文、覆盖项和菜单预设 | S:-
 useTopicMenuActions.ts[AU5M]: F:为话题操作组装导出、改名、移动和其他执行上下文，提供菜单解析及调用 Hook | R:code:src/renderer/components/chat/actions/topicContextMenuActions.tsx | A:TopicMenuActionOptions,createTopicActionContext,getTopicMenuActions,runTopicMenuAction,useTopicMenuPreset,useTopicMenuActions | S:-
-
-===/<repository>/src/renderer/components/chat/agent/===
-AgentContextUsageSummary.tsx[EU8M]: F:展示智能体上下文的使用情况 | R:- | A:按资源类别展示用量、预留空间和剩余容量 | S:-
 
 ===/<repository>/src/renderer/components/chat/citations/===
 CitationsPanel.tsx[EU6T]: F:显示消息引用面板 | R:- | A:呈现引用条目及打开链接等操作 | S:-
@@ -8275,7 +8171,6 @@ livePartRanges.ts[KM6T]: F:合并实时消息片段的连续分段 | R:- | A:按
 messagePartLayouts.ts[DU6M]: F:将实时与完成消息的组成项分成过程和行内结果，以原有顺序交给渲染 | R:code:src/renderer/components/chat/messages/tools/painting/generateImageTool.ts,code:src/renderer/components/chat/messages/blocks/messagePartPresentation.ts | A:PartEntry,MessagePartLayoutItem,projectLiveMessageParts,projectCompletedMessageParts,findOpenTextTailIndex,isProcessToolPart | S:生成图片结果单独放在行内，报告产物另成列表。工具前的单独省略号可作为过程标记隐藏，结尾正文省略号在完成投影中保留。
 messagePartPresentation.ts[AU5T]: F:判断消息片段在界面中的展示类别 | R:- | A:识别时间线标记和隐藏片段 | S:-
 reasoningEditing.ts[DU5T]: F:识别带供应商签名元数据的推理组成项，并生成替换后的推理文本记录 | R:- | A:hasSignedReasoningMetadata,replaceReasoningPartText | S:-
-thinkingPreview.ts[KM6T]: F:提取流式推理内容的简短预览 | R:- | A:规范化空白并按中英文句末标点增量扫描 | S:-
 useMinimumDisplayDuration.ts[DU4T]: F:为指定状态维持最短显示时间，支持按条件立即切换并清理计时器 | R:- | A:useMinimumDisplayDuration | S:-
 useScrollAnchor.ts[AU6S]: F:跟踪消息区滚动锚点 | R:- | A:为内容变化提供锚定状态和容器引用 | S:-
 
@@ -8444,7 +8339,6 @@ ArgsTable.tsx[EU6T]: F:显示工具参数与响应区 | R:- | A:格式化参数�
 ClickableFilePath.tsx[DU5M]: F:渲染可点击文件路径，为预览、打开、复制和保存提供上下文菜单 | R:- | A:ClickableFilePath | S:-
 DeferredToolDetails.tsx[EU6T]: F:显示延迟读取的工具详情 | R:- | A:根据结果引用请求并呈现详情内容 | S:-
 GenericTools.tsx[DU5M]: F:提供工具输入输出的公共视图、流式上下文、占位和状态及截断提示 | R:- | A:StreamingContext,useIsStreaming,SkeletonValue,StringInputTool,StringOutputTool,ToolStatusIndicator | S:-
-ResultCard.tsx[EU6S]: F:显示通用工具结果卡片 | R:- | A:组织状态、内容和卡片操作 | S:-
 ToolApprovalOutcome.tsx[DU4T]: F:展示工具授权被拒后的用户反馈，沿用传给模型的反馈内容 | R:- | A:ToolApprovalOutcome | S:-
 ToolDisclosure.tsx[EU7S]: F:显示可展开的工具执行详情 | R:- | A:根据工具条目呈现标题、内容与延迟加载区 | S:-
 ToolResultLink.tsx[DU4T]: F:展示工具结果的链接，并在图像可预览时提供图片浏览 | R:- | A:ToolResultLink | S:-
@@ -8460,7 +8354,6 @@ MessageWebSearch.tsx[DU5S]: F:展示网页搜索请求、进度、搜索结果�
 ===/<repository>/src/renderer/components/chat/messages/utils/===
 dispatchLocateMessage.ts[AU5T]: F:向目标消息分发定位事件，并为虚拟列表挂载目标保留有限等待帧 | R:- | A:dispatchLocateMessage | S:-
 messageDeleteAvailability.ts[AU5T]: F:为消息删除的受限状态提供说明 | R:- | A:根据消息操作条件选择提示文案 | S:-
-messageDiagnosis.ts[DU4T]: F:解析消息组成项标识，并将诊断结果附到目标错误组成项的元数据 | R:- | A:parseMessagePartId,withMessagePartDiagnosis | S:-
 messageGroupKey.ts[AM7T]: F:计算消息分组及最近的助手组 | R:- | A:处理并列消息和历史处理分组并生成分组键 | S:-
 messageGroupLayout.ts[DU4T]: F:识别多模型回复组并计算有效布局模式与宽布局条件 | R:- | A:isAssistantMultiModelGroup,getEffectiveMultiModelMessageStyle,shouldUseWideLayoutForMessageGroup | S:-
 messageImageRuntimeActions.ts[AU7T]: F:运行消息图像生成相关操作 | R:- | A:连接捕获运行接口并处理尚待执行的图像操作 | S:-
@@ -8473,13 +8366,7 @@ stableGroupedMessages.ts[KM6T]: F:更新消息分组并保留可复用数据 | R
 composerDockMotion.ts[DU4T]: F:识别聊天输入器从首页移动到底部的过渡，为动画提供状态和属性 | R:- | A:ComposerDockMotionTransition,useComposerDockMotionTransition,getComposerDockMotionAttributes | S:-
 
 ===/<repository>/src/renderer/components/chat/panes/===
-ArtifactPane.tsx[EU9L]: F:显示会话产物和输入文件面板 | R:- | A:组织目录树、文件预览和编辑，按格式及大小决定复制方式 | S:-
-ArtifactPaneBreadcrumb.tsx[DU5S]: F:渲染产物文件路径面包屑，并按目录段显示相关文件选择 | R:- | A:ArtifactPaneBreadcrumb | S:面包屑弹层的展开状态独立于主面板目录树
-ArtifactPaneRefreshButton.tsx[EU5T]: F:提供产物面板刷新按钮 | R:- | A:展示刷新状态并触发面板更新 | S:-
-ArtifactPaneSettingsMenu.tsx[DU5S]: F:读取文件面板设置并提供可连续操作的偏好切换菜单 | R:- | A:FILE_PANE_SETTING_KEYS,useFilePaneSettings,ArtifactPaneSettingsMenu | S:-
 artifactPanePath.ts[AU7S]: F:解析产物面板选中项和文件路径 | R:- | A:归一化路径与复制文本，处理工作区根和路径越界判断 | S:-
-useArtifactFileTreeModel.ts[AU8L]: F:维护会话产物的文件树和搜索状态 | R:- | A:将工作区目录投影成列表节点，合并延迟加载内容并限制查询结果 | S:-
-useArtifactPanePreviewNavigation.ts[AU6M]: F:管理产物面板的文件预览跳转、路径解析、元数据请求与返回记录 | R:- | A:useArtifactPanePreviewNavigation | S:工作区变更使进行中的元数据查询失效，并保留已有返回记录
 
 ===/<repository>/src/renderer/components/chat/panes/Shell/===
 ResourcePaneCountButton.tsx[EU5T]: F:显示带数量的资源面板按钮 | R:- | A:将资源标签和数量呈现在同一入口 | S:-
@@ -8517,9 +8404,7 @@ AssistantResourceList.tsx[EU8L]: F:显示助手资源列表并提供操作 | R:-
 ResourceEntityRail.tsx[DU6L]: F:渲染助手或 Agent 的侧边资源列表，支持置顶分区、分组折叠、排序和操作菜单 | R:- | A:ResourceEntityRailItem,ResourceEntityRailProps,ResourceEntityRail | S:置顶和普通实体分属不同拖放分组，避免排序跨越分区边界
 ResourceRefreshErrorBanner.tsx[DU4T]: F:在保留上次资源列表的同时提示后台刷新失败并提供重试操作 | R:- | A:ResourceRefreshErrorBanner | S:-
 SessionHoverPreview.tsx[EU7S]: F:在指针悬停时预览会话 | R:- | A:管理同组预览及上下文菜单与预览之间的交互 | S:-
-SessionResourceList.tsx[DU4T]: F:复用通用资源列表构建会话列表，并配置会话分组和渲染方式 | R:code:src/renderer/components/chat/resourceList/base/ResourceList.tsx | A:SessionResourceList | S:-
 TopicResourceList.tsx[EU6T]: F:显示聊天主题资源列表 | R:- | A:将主题条目和操作配置交给共用资源列表 | S:-
-resourceEntitySort.ts[KU5T]: F:按固定状态和活动时间排序资源条目 | R:- | A:应用时间分组优先级及最后活动时间 | S:-
 useConversationListShortcuts.ts[AU5T]: F:为当前会话列表的前几项注册数字快捷命令，并显示相应快捷提示 | R:- | A:useConversationListShortcuts | S:-
 useOwnerResourceActivation.ts[AU6T]: F:激活资源所属对象及资源本身 | R:- | A:协调所有者和资源的选中过程 | S:-
 useResourceEntityRail.ts[AU5S]: F:组织侧边资源的展示顺序、置顶分区与排序请求，处理乐观变更和失败同步 | R:code:src/renderer/components/chat/resourceList/ResourceEntityRail.tsx | A:ResourceEntityRailReorderAnchor,useResourceEntityRail | S:-
@@ -8555,7 +8440,6 @@ ChatNarrowWidthHandles.tsx[DU5M]: F:在可调整的窄聊天布局显示拖动�
 ConversationBackButton.tsx[EU4T]: F:显示会话返回按钮 | R:- | A:将点击事件连接到返回动作 | S:-
 ConversationCenterState.tsx[DU4T]: F:渲染会话中央区域的初次加载或空白状态 | R:- | A:ConversationCenterState | S:-
 ConversationGreeting.tsx[EU5T]: F:显示会话初始问候 | R:- | A:组合标题、头像或缺省表情 | S:-
-ConversationNavigationPane.tsx[DU3T]: F:提供会话导航面板的统一布局容器 | R:- | A:ConversationNavigationPane | S:-
 ConversationShell.tsx[EU7S]: F:组合会话的主体区域与工具栏 | R:- | A:组织顶部工具、主内容及右侧面板显示条件 | S:-
 ConversationSidebarToggleButton.tsx[DU4T]: F:显示会话侧栏的展开或折叠按钮，绑定命令提示与布局偏好 | R:- | A:ConversationSidebarToggleButton | S:-
 ConversationStageCenter.tsx[EU5T]: F:在会话中央挂载输入阶段组件 | R:- | A:转发会话编写区所需属性 | S:-
@@ -8599,7 +8483,6 @@ index.ts[CU5T]: F:公开界面的命令与焦点控制组件 | R:- | A:汇总命
 ComposerContext.ts[AU7T]: F:向聊天输入组件提供当前覆盖配置 | R:- | A:通过上下文公开输入状态并选择生效的覆盖项 | S:-
 ComposerCore.tsx[AU5T]: F:在活动的聊天输入覆盖层与默认输入组件之间切换，并管理激活状态 | R:- | A:ComposerCore | S:-
 ComposerDockTransitionFrame.tsx[DU5M]: F:为输入器从首页移至底部的过渡计算布局和留白，并同步快捷面板可用高度 | R:code:src/renderer/components/chat/layout/ChatViewportInsetContext.tsx | A:ComposerDockTransitionFrame,ComposerDockPlacement | S:-
-ComposerFloatingCapsule.tsx[EU5T]: F:提供聊天输入区的浮动胶囊容器 | R:- | A:将布局样式和 DOM 引用交给容器 | S:-
 ComposerFocusShortcut.tsx[DU4T]: F:在当前活动标签的输入器可编辑时注册聚焦快捷命令 | R:- | A:ComposerFocusShortcut | S:-
 ComposerPromptSuggestion.tsx[EU6T]: F:为输入区展示提示词建议 | R:- | A:在聊天编写区呈现建议内容及交互 | S:-
 ComposerSurface.tsx[AU6L]: F:按需加载输入编辑器运行组件，协调焦点、草稿、键盘、拖放和发送操作 | R:code:src/renderer/components/composer/composerDraft.ts,code:src/renderer/components/composer/composerPaste.ts | A:DeferredComposerSurface | S:运行模块加载失败时释放缓存的 Promise，使下次交互能够重新加载
@@ -8691,7 +8574,6 @@ quickPhrasesTool.tsx[DU4T]: F:登记快捷短语工具及工具栏规格，并�
 webSearchTool.tsx[DU4T]: F:登记网页搜索工具及工具栏规格，将搜索运行组件接入输入器 | R:- | A:webSearchTool | S:-
 
 ===/<repository>/src/renderer/components/composer/variants/===
-AgentConfigChangePreview.tsx[DU5S]: F:展示 Agent 配置变更预览，按资源身份和变化内容组织概要与详情 | R:- | A:AgentConfigChangePreview | S:-
 AskUserQuestionComposer.tsx[EU8L]: F:在输入区收集智能体提问的用户回答 | R:- | A:建立优先显示的输入界面并将回答转发给会话 | S:-
 ChatComposer.tsx[AU7L]: F:协调话题输入草稿、附件、模型和工具选择及发送操作 | R:code:src/renderer/components/composer/ComposerSurface.tsx,code:src/renderer/components/composer/composerDraft.ts | A:ChatComposer,ChatComposerProps | S:恢复草稿时一并恢复附件和令牌；MCP 工具栏取当前普通助手的绑定。
 ComputerUseApprovalComposer.tsx[EU7S]: F:在输入区显示桌面自动化的授权请求 | R:- | A:根据聊天主题取得当前授权请求并呈现审批界面 | S:-
@@ -8740,7 +8622,6 @@ DiagnosticBundlePanel.tsx[DU5M]: F:展示诊断包保存和上传流程，管理
 DiagnosticHistoryDialog.tsx[EU7M]: F:显示历史诊断记录 | R:- | A:通过分页列表管理诊断历史弹窗 | S:-
 DiagnosticSourceSelector.tsx[DU5S]: F:检查诊断资料来源，展示时间范围和可纳入日志及会话记录的选择 | R:- | A:diagnosticRangeLabelKey,useDiagnosticSourceSelection,DiagnosticSourceSelector | S:-
 DiagnosticUploadPanel.tsx[EU8L]: F:提供诊断资料上传面板 | R:- | A:管理描述、上传状态、结果和关闭时的待上传资料清理 | S:-
-FeedbackDialog.tsx[DU5S]: F:呈现 GitHub、邮件及诊断包相关的反馈操作 | R:- | A:FeedbackDialog,FEEDBACK_GITHUB_URL | S:-
 diagnosticStatusLabels.ts[FL5T]: F:选择诊断处理状态的翻译标识 | R:- | A:将诊断状态映射为对应文案键 | S:-
 
 ===/<repository>/src/renderer/components/history/===
@@ -8769,7 +8650,6 @@ FileIcons.tsx[EU5T]: F:显示文件类型图标 | R:- | A:复用基础图形并�
 FileProcessorIcon.tsx[DU4T]: F:根据文件处理器标识显示系统、供应商品牌或通用文件图标 | R:- | A:FileProcessorIcon | S:-
 GatewayIcon.tsx[EU4T]: F:显示 API 网关图标 | R:- | A:提供可接受标准 SVG 属性的图形组件 | S:-
 LoadingIcon.tsx[DU3T]: F:绘制支持尺寸属性的加载动画图标 | R:- | A:LoadingIcon | S:-
-LogoAvatar.tsx[DU4T]: F:把图像地址或复合品牌图标渲染为头像，支持尺寸和形状 | R:- | A:LogoAvatar | S:-
 NewConversationIcon.tsx[EU4T]: F:显示新建会话图标 | R:- | A:以可配置尺寸的 SVG 表示会话入口 | S:-
 NutstoreIcons.tsx[DU3T]: F:绘制坚果云标志和目录图标 | R:- | A:NutstoreIcon,FolderIcon | S:-
 RefreshIcon.tsx[EU4T]: F:提供统一的刷新图标 | R:- | A:为旋转箭头图标设置默认尺寸并转发属性 | S:-
@@ -8788,7 +8668,6 @@ KnowledgeModelSelect.tsx[DU5T]: F:为知识库任务装配模型选择器，按�
 
 ===/<repository>/src/renderer/components/layout/===
 AppShell.tsx[EU8M]: F:提供桌面应用的外层布局 | R:- | A:组合导航、内容和其他应用级界面区域 | S:-
-AppearanceMenu.tsx[DU4T]: F:展示外观主题选择菜单并标注当前明暗或系统主题 | R:- | A:AppearanceMenu | S:-
 MainWindowTitleBar.tsx[EU7S]: F:显示桌面主窗口的标题栏 | R:- | A:组合标题区与窗口相关的控制界面 | S:-
 PinnedTabFeedbackService.ts[AU5T]: F:记录置顶标签同步回合及剩余修订次数，识别超限反馈循环 | R:- | A:PinnedTabFeedbackEpisode,pinnedTabFeedbackService | S:只跟踪 TabsProvider 的置顶标签偏好；组件卸载或重挂载保留当前回合预算
 RouteErrorFallback.tsx[DU4T]: F:显示路由错误及详情，提供复制、重置或重新加载等恢复操作 | R:code:src/renderer/components/ErrorFallbackDetails.tsx | A:RouteErrorFallback | S:-
@@ -8873,12 +8752,10 @@ AgentLanguageField.tsx[EU6S]: F:提供智能体语言选择字段 | R:- | A:支�
 AssistantAvatarPicker.tsx[EU6T]: F:提供聊天助手头像选择控件 | R:- | A:根据当前头像呈现选择与更换操作 | S:-
 AvatarPicker.tsx[DU5S]: F:提供资源头像选择器，支持上传图片、选表情、随机表情和恢复默认 | R:- | A:AvatarPicker,pickRandomAvatarEmoji | S:-
 CapabilityList.tsx[DU5M]: F:构建资源能力列表及图标行，提供筛选、展开和添加能力入口 | R:- | A:CapabilityItem,CapabilityAddAction,CapabilityIconTile,CapabilityRow,CapabilityList | S:-
-CatalogPicker.tsx[EU6S]: F:提供在配置表单中添加目录条目的选择器 | R:- | A:显示候选条目和标记，并在目录为空时呈现占位 | S:-
 DialogFormFields.tsx[DU4T]: F:提供资源对话框的模型字段外框、当前模型名称和选择触发器 | R:- | A:DialogModelFrame,DialogModelTrigger | S:-
 EditDialogPages.tsx[EU7M]: F:提供资源编辑页共用布局和设置控件 | R:- | A:定义表单页面、身份标题、设置分区及链接按钮 | S:-
 EditDialogShared.tsx[DU6L]: F:提供资源编辑对话框共用布局、模型选择值转换、批量表单更新和防抖保存 | R:- | A:EditDialogBaseProps,ModelLabelKey,ModelLabels,getSelectedModelId,setFormValues,useDebouncedAutoSave | S:-
 GroupSelector.tsx[EU6S]: F:选择或新建资源所属分组 | R:- | A:使用专用选择值区分已存在的分组和创建操作 | S:-
-HeartbeatCard.tsx[DU5T]: F:呈现 Agent 心跳启用开关与周期输入，应用间隔范围 | R:- | A:HeartbeatCard | S:-
 KnowledgeCapabilityList.tsx[EU6T]: F:显示资源配置中的知识库能力列表 | R:- | A:根据传入能力数据组织可选条目 | S:-
 McpCapabilityList.tsx[DU5S]: F:维护资源绑定的 MCP 服务选择并提供快速创建或配置导入入口 | R:code:src/renderer/components/mcp/QuickCreateMcpServerDialog.tsx,code:src/renderer/components/mcp/AddMcpServerModal.tsx | A:McpCapabilityList | S:安装完成后基于最新选择追加绑定，保留安装期间的其他变更
 PromptPolishActions.tsx[AU7M]: F:通过模型润色资源提示词 | R:- | A:限制请求持续时间并检查润色后保留提示词占位符 | S:-
@@ -8925,10 +8802,6 @@ AssistantSelector.tsx[EU7M]: F:提供助手资源选择控件 | R:- | A:支持�
 ConversationPickerDialog.tsx[DU5M]: F:提供会话搜索选择对话框，处理键盘高亮与新建会话行 | R:- | A:ConversationPickerDialog,ConversationPickerItem,ConversationPickerLabels,ConversationPickerCreateRow,ConversationPickerCreateAction | S:-
 ResourceSelectorShell.tsx[EU8L]: F:提供资源选择器的共用外层 | R:- | A:处理单选多选值、分组显示和列表布局 | S:-
 index.ts[LU4T]: F:公开助手选择器、对话选择对话框和通用资源选择外壳 | R:code:src/renderer/components/resourceCatalog/selectors/AssistantSelector.tsx | A:AssistantSelector,AssistantSelectorItem,AssistantSelectorProps,ConversationPickerDialog,ConversationPickerItem,ResourceSelectorShell | S:-
-
-===/<repository>/src/renderer/components/sandbox/===
-SandboxDialog.tsx[EU8L]: F:显示沙箱运行和诊断对话框 | R:- | A:提供探测、执行、诊断请求及停止控制 | S:-
-sandboxExamples.ts[FO5S]: F:登记用于沙箱诊断界面的内置示例、预期结果、执行脚本和超时 | R:- | A:sandboxExamples | S:-
 
 ===/<repository>/src/renderer/components/tags/===
 CustomTag.tsx[EU5T]: F:提供自定义标签组件 | R:- | A:公开标签的属性类型和默认组件 | S:-
@@ -8984,7 +8857,6 @@ routeTree.gen.ts[FU8L]: F:汇聚桌面渲染器的 TanStack 文件路由，生�
 SiblingsContext.ts[AU6T]: F:提供消息并列分支的上下文查询 | R:- | A:按消息标识向消费组件返回并列消息信息 | S:-
 historyPageLayout.ts[AU6T]: F:保留历史记录分页的界面布局 | R:- | A:在投影数据更新时延续上次页面布局 | S:-
 resourceViewSources.ts[AD7T]: F:为同一窗口的助手话题侧栏共享原始分页读数与渲染投影，并提供最近话题和复用占位话题入口 | R:code:src/renderer/components/ResourceViewSourceProvider.tsx,code:src/renderer/hooks/useTopic.ts,code:src/shared/data/api/schemas/topics.ts | A:useRawAssistantTopicsSource,deriveAssistantTopicsView,AssistantTopicsSourceContext,useAssistantTopicsSource | S:窗口共用一个加载全部分页的来源，启动时可展示逐页结果，后台刷新期间使用最近完整快照，并单独暴露刷新失败。
-useAccountSubmenu.ts[DU4T]: F:管理账户子菜单的展开状态、初始焦点和延迟关闭 | R:- | A:useAccountSubmenu | S:-
 useApiGateway.ts[AU7S]: F:将 API 网关控制接入渲染界面 | R:- | A:读取网关偏好并提供状态与操作 | S:-
 useAppEdition.ts[AC5T]: F:向渲染组件提供当前发行版 | R:- | A:返回当前应用发行版标识 | S:-
 useAssistant.ts[AU6M]: F:提供助手列表、单项查询和变更 Hook，组装默认模型并刷新查询缓存 | R:- | A:useAssistantsApi,useAssistantApiById,useAssistantMutations,useAssistants,useAssistant | S:-
@@ -9027,17 +8899,13 @@ useExternalOpenTargets.ts[AU5T]: F:查询可打开当前路径的外部程序，
 useFileEditSession.ts[AD7S]: F:为界面提供文件编辑会话 | R:- | A:连接会话管理器，并公开文件编辑限制和内容状态 | S:-
 useFileObservation.ts[AU5T]: F:订阅路径的文件观测覆盖和版本状态，提供就绪等待与刷新操作 | R:- | A:useFileObservation | S:-
 useFileProcessingTask.ts[AW6T]: F:读取文件处理作业的状态 | R:- | A:按任务标识返回界面需要的处理结果 | S:-
-useFileSize.ts[AU4T]: F:读取文件或目录的大小并报告加载、成功及失败状态 | R:- | A:FileSizeState,useFileSize | S:同一路径刷新时保留上次结果，切换路径立即进入等待状态
 useFiles.ts[AD6T]: F:提供文件相关的界面操作 | R:- | A:按组件参数连接文件查询及处理功能 | S:-
-useFunAsrModel.ts[AU4T]: F:为听写界面提供 FunASR 本地模型资产状态与操作 | R:- | A:useFunAsrModel | S:-
 useGlobalSearchEntryContext.ts[AU6T]: F:根据全局搜索的消息话题查找所属助手名称 | R:code:src/renderer/hooks/useTopic.ts,code:src/renderer/hooks/useAssistant.ts | A:useGlobalSearchTopicContext | S:先读取话题，再按其助手 ID 查询；话题尚无可用助手时返回可空名称。
 useGroups.ts[AU5T]: F:按实体类型查询分组，提供分组重排及增删改操作 | R:- | A:useGroups,useGroupReorder,UseGroupMutationsOptions,useGroupMutations | S:-
 useHistoryReplies.ts[AM7S]: F:从会话历史中整理回复 | R:- | A:按历史归属判断需要展示的回复 | S:-
 useHistoryRowUpdates.ts[AU5S]: F:按历史页位置与变更通知刷新单行记录，在需要时重新读取分页结果 | R:- | A:HistorySlot,ReplyHistory,PageRows,useHistoryRowUpdates | S:-
 useImageCaptureTargets.ts[AU6T]: F:管理界面图像捕获目标 | R:- | A:按照调用方提供的目标数据组织捕获入口 | S:-
 useInPlaceEdit.ts[DU5M]: F:维护原位名称编辑的值、焦点、保存和取消状态，并报告保存错误 | R:- | A:UseInPlaceEditOptions,UseInPlaceEditReturn,useInPlaceEdit | S:-
-useIsTextFile.ts[AD6T]: F:判断文件是否为文本格式 | R:- | A:按检测过程返回等待、文本或二进制状态 | S:-
-useJob.ts[AU5T]: F:订阅主进程作业的实时状态和进度，并在共享状态缺席时查询持久记录 | R:- | A:UseJobResult,useJob,useJobProgress | S:-
 useJsonCodeFolds.ts[KU6T]: F:计算 JSON 代码的折叠范围 | R:- | A:根据行缩进和内容规模生成折叠信息 | S:-
 useKnowledgeBase.ts[AU6M]: F:提供知识库的分页、排序、创建、恢复、启用嵌入和配置变更 Hook | R:- | A:useKnowledgeBases,useKnowledgeBaseReorder,useCreateKnowledgeBase,useRestoreKnowledgeBase,useEnableKnowledgeBaseEmbedding,useDeleteKnowledgeBase | S:-
 useKnowledgeItems.ts[AD8M]: F:查询和维护知识库条目 | R:- | A:提供分页和处理状态轮询，并支持添加、删除与重新索引 | S:-
@@ -9084,7 +8952,6 @@ useTopicStreamStatus.ts[AU5T]: F:读取单话题的消息流与授权等待状�
 useUserTheme.ts[AU6T]: F:读取用户的主题设置 | R:- | A:为渲染组件提供当前用户主题 | S:-
 useWebSearch.ts[AU6M]: F:解析网页搜索供应商与设置，管理配置覆盖、能力选择及认证变更 | R:- | A:WebSearchBasicAuthPatch,useWebSearchProviders,useWebSearchSettings | S:-
 useWebSearchFallbackNotice.ts[AU6T]: F:显示网页搜索切换提示 | R:- | A:根据网页搜索状态触发相关界面通知 | S:-
-useWebviewDebugging.ts[AU4T]: F:查询当前 WebView 的调试器附加状态并同步后续变化 | R:- | A:useWebviewDebugging | S:-
 useWebviewNavigation.ts[AU7S]: F:管理网页视图导航状态 | R:- | A:结合页面引用、目标、修订和网址处理导航 | S:-
 useWheelZoom.ts[AU4T]: F:处理渲染器滚轮缩放手势并展示缩放反馈 | R:- | A:useWheelZoom | S:-
 useWindowFrame.ts[AU5T]: F:提供当前窗口框架的布局信息 | R:- | A:通过上下文区分嵌入界面和独立窗口 | S:-
@@ -9215,9 +9082,6 @@ HomePage.tsx[EU9L]: F:组织普通聊天主页及其资源区 | R:- | A:维护�
 routeSearch.ts[AU5T]: F:解析普通聊天页面的路由查询参数 | R:- | A:提取会话界面使用的搜索字段 | S:-
 types.ts[LU3T]: F:为首页模块转发输入器的新建话题载荷类型 | R:- | A:AddNewTopicPayload | S:-
 useChatRuntimeState.ts[AU7L]: F:合并话题的持久、实时和预留消息，协调流执行、完成、语音与会话界面状态 | R:- | A:ChatTurnInput,useChatRuntimeState | S:-
-
-===/<repository>/src/renderer/pages/home/Tabs/===
-HomeTabs.tsx[AU5T]: F:组装首页导航面板的助手与话题列表，按话题栏位置展示并传递定位请求 | R:- | A:HomeTabs | S:-
 
 ===/<repository>/src/renderer/pages/home/Tabs/components/topics/===
 AssistantGroupMoreMenu.tsx[EU6S]: F:显示助手分组的更多操作 | R:- | A:为聊天主题列表的助手分组呈现操作菜单 | S:-
@@ -9476,7 +9340,6 @@ useArchiveActions.ts[AU6M]: F:提供归档话题、助手、绘图和文件的�
 ===/<repository>/src/renderer/pages/settings/===
 BrowserSettings.tsx[EU7M]: F:显示应用内浏览器的设置页面 | R:- | A:为浏览器配置和附属操作提供界面 | S:-
 ComputerUseSettings.tsx[EU7M]: F:显示桌面自动化的权限与设置 | R:- | A:读取系统授权状态并提供管理操作 | S:-
-FeedbackDialog.tsx[CU4T]: F:为设置页面公开反馈对话框与 GitHub 反馈地址 | R:code:src/renderer/components/feedback/FeedbackDialog.tsx | A:FeedbackDialog,FEEDBACK_GITHUB_URL | S:-
 NumberShortcutSettings.tsx[EU6T]: F:显示数字快捷键的配置界面 | R:- | A:为可分配数字键的操作提供设置入口 | S:-
 ProfileSettings.tsx[AU3T]: F:在个人资料设置页挂载用户资料编辑器 | R:code:src/renderer/components/UserProfileEditor.tsx | A:ProfileSettings | S:-
 PromptSettings.tsx[EU8L]: F:管理提示词的列表、搜索、排序和编辑，并展示受限提示词绑定的助手 | R:code:src/renderer/hooks/resourceCatalog/promptAdapter.ts,code:src/renderer/hooks/resourceCatalog/assistantAdapter.ts,code:src/shared/data/api/schemas/prompts.ts | A:PromptSettings | S:受限提示词改为全局前先重新读取绑定，有绑定时先确认并提交预期绑定快照；并发冲突后以新绑定重新展示确认。删除查看当前提示词的绑定数。
@@ -9932,7 +9795,6 @@ PlantUmlRenderService.ts[AU5T]: F:串行调度 PlantUML 工作线程的渲染请
 PyodideService.ts[IR7M]: F:在渲染环境中运行 Pyodide | R:- | A:维护运行配置并提供 Python 执行结果与输出 | S:-
 SidebarShortcutService.ts[AU5T]: F:串行更新侧栏快捷方式偏好，提供规范化、置顶、移除和排序 | R:code:src/renderer/data/PreferenceService.ts | A:SidebarShortcutService,sidebarShortcutService,normalize,setPinned,remove,reorder | S:-
 TabLruManager.ts[RP6S]: F:按最近使用顺序管理保留的标签页 | R:- | A:根据标签保留上限选择需要释放的页面 | S:-
-WebviewRuntimeService.ts[RU6S]: F:管理 WebView 资源的需求同步、容量、绑定、加载状态、重启与释放 | R:- | A:WebviewRuntimeService,webviewRuntimeService,WebviewSource,WebviewRequest,WebviewResource,sync | S:保留资源插入顺序，避免移动已挂载的 Electron WebView 时重建访客内容
 agentDraftHandoff.ts[AU6T]: F:在智能体界面间传递会话草稿 | R:- | A:按会话收集草稿并支持领取与订阅 | S:-
 browserStartPage.ts[AD5T]: F:读写浏览器的起始页面地址 | R:- | A:按浏览器上下文保存和查询上次页面 | S:-
 cherryCloudSubscription.ts[AI6T]: F:启动 Cherry Cloud 订阅流程 | R:- | A:调用服务以开始订阅相关操作 | S:-
@@ -10126,7 +9988,6 @@ reasoning.ts[DU4T]: F:把推理强度选项和原生强度名称映射为本地�
 remarkLatexMath.ts[IU8L]: F:在 Markdown 中识别 LaTeX 数学表达 | R:- | A:处理数学分隔符、转义和环境并提供对应 Markdown 转换 | S:-
 resourceEntity.ts[DU5S]: F:判断资源是否刚创建未改动，计算删除后的相邻项、乐观排序和最近活动项 | R:- | A:isUntouchedSinceCreation,pickNeighbourAfterRemoval,applyOptimisticOrder,findLatestUpdated,findLatestActive | S:创建与更新时间独立生成，未改动判断允许两者有极短采样差
 routeTitle.ts[AU6T]: F:从应用路由解析本地化默认标题、顶级页面归属和由页面掌管标题的会话路由 | R:code:src/renderer/utils/appRouteUrl.ts,code:src/renderer/components/layout/TabsProvider.tsx | A:getDefaultRouteTitle,getRouteTitleKey,isTopLevelRoute,isPageTitledRoute | S:标题先匹配完整路径再匹配基础路径，最后采用末段。查询或片段地址不会被认作顶级页面。
-selectionAction.ts[DU5T]: F:解析选区操作配置，展开选中文本模板并判断操作所用 Agent 的可用状态 | R:- | A:parseSelectionActions,expandSelectionPrompt,SelectionActionAgentIssue,getSelectionAgentIssue,SelectionActionAgent,getSelectionActionAgent | S:-
 sidebar.ts[AU8M]: F:描述应用侧栏的路由匹配、会话定位与快捷方式的规范化、去重及顺序操作 | R:code:src/shared/data/preference/preferenceTypes.ts,code:src/shared/utils/conversationRoute.ts | A:getSidebarApp,tabBelongsToApp,resolveSidebarActiveItem,normalizeSidebarShortcutItems,getVisibleSidebarShortcutItems,reorderSidebarShortcuts | S:恢复旧侧栏偏好时转换仍可识别的旧记录，排除退役小程序来源，并保留可识别身份的未知新格式项。重排只改变可见快捷方式在原有槽位中的次序。
 softWrap.ts[AU5T]: F:判断文本能否安全启用自动换行 | R:- | A:按最大行长度检查过长行 | S:-
 style.ts[DU5M]: F:组合样式类，生成字符颜色并计算合适的前景颜色 | R:- | A:classNames,generateColorFromChar,getForegroundColor,cn | S:-
@@ -10148,7 +10009,6 @@ resourceListFixtures.ts[TU4T]: F:构造资源列表条目和分组重排的默�
 ===/<repository>/src/renderer/utils/chat/===
 conversationListSort.ts[KU6T]: F:生成会话列表查询排序并比较条目 | R:- | A:使用当前语言环境和所选规则计算列表顺序 | S:-
 resourceListBase.ts[DU6M]: F:提供资源分组、时间分桶、置顶顺序、排序比较和拖放锚点计算 | R:- | A:ResourceListGroup,ResourceListItemReorderPayload,getResourceTimeBucket,composeResourceListGroupResolvers,sortRankedResourceItems,buildResourceListItemDropAnchor | S:-
-sessionListHelpers.ts[AU8L]: F:整理智能体会话列表的展示结构 | R:- | A:按工作目录、智能体或时间构造分组，处理排序和固定分区 | S:-
 topicsHelpers.ts[DU6M]: F:计算话题的置顶、时间和助手分组，处理拖放锚点及乐观列表顺序 | R:code:src/renderer/utils/chat/resourceListBase.ts | A:TopicDisplayMode,TopicListGroupKind,TopicListItem,moveTopicAfterDrop,applyOptimisticTopicDisplayMove,buildTopicDropAnchor | S:-
 
 ===/<repository>/src/renderer/utils/doctor/===
@@ -10168,7 +10028,6 @@ composerAttachment.ts[DU4T]: F:定义输入器附件结构，将文件元数据�
 composerClipboard.ts[AU8L]: F:将聊天输入内容转换为富剪贴板数据 | R:- | A:编码输入片段与行内令牌，并以限时句柄传递文件引用 | S:-
 composerFileTokenSource.ts[DU5T]: F:创建和补齐附件令牌来源标识，并在令牌标识与来源标识间转换 | R:- | A:ComposerFileMetadata,createComposerFileTokenSourceId,withComposerFileTokenSourceId,ensureComposerFileTokenSourceIds,composerFileTokenIdFromSourceId,readComposerFileTokenSourceIdFromTokenId | S:-
 composerTokens.ts[AM7S]: F:解析消息中保存的输入令牌 | R:- | A:按原位置整理技能、知识库等令牌，提取显示与剪贴板文本 | S:-
-create.ts[DU5M]: F:创建与重置渲染器旧版消息对象及文本、图像、推理、文件和工具等消息块 | R:code:src/renderer/types/newMessage.ts | A:createBaseMessageBlock,createMainTextBlock,createImageBlock,createMessage,createAssistantMessage,resetMessage | S:-
 exportView.ts[AM6T]: F:转换消息导出与界面展示数据 | R:- | A:构造消息片段映射，并为导出保留此前出现的引用 | S:-
 find.ts[DU5S]: F:从消息组成项提取主文本、命名文本、推理内容及引用导出信息 | R:code:src/renderer/utils/message/citations.ts | A:getRenderableTextContent,getMainTextContent,getNamingTextContent,getThinkingContent,getCitationContent,getToolCitationExport | S:-
 getTopicMessages.ts[AD7S]: F:读取可用于导出的聊天主题消息 | R:- | A:分页请求数据，筛选可呈现消息并转换为导出视图 | S:-
@@ -10316,13 +10175,9 @@ README.md[SU4T]: F:记录内置 C4-PlantUML 的上游版本、许可证与离线
 IpcChannel.ts[RG6S]: F:登记 Electron 兼容通道与 Preference、Cache、DataApi 和 IpcApi 底层消息通道 | R:code:src/main/ipc.ts,code:src/preload/preload.ts,code:src/main/ipc/IpcApiService.ts | A:IpcChannel | S:DataApi 数据变化及 IpcApi 请求和事件各使用固定通道，具体业务路由由对应消息负载表达。
 
 ===/<repository>/src/shared/ai/===
-agentChildProjection.ts[FM5T]: F:定义子智能体的消息投影类型 | R:- | A:以子投影状态参数化消息视图及更新 | S:-
 agentConfigToolKind.ts[DE4T]: F:将 Agent 和助手配置工具名称映射到创建、更新或自更新操作类别 | R:- | A:AgentConfigToolKind,getAgentConfigToolKind | S:-
-agentConfigToolOutput.ts[FE6T]: F:定义智能体配置工具的输出契约 | R:- | A:声明配置结果、助手创建结果和变更预览模式 | S:-
 agentForm.ts[AC8M]: F:转换智能体配置和表单状态 | R:- | A:生成初始值、处理环境变量和语言选项，并计算配置变更 | S:-
 agentHeartbeat.ts[DW5T]: F:定义 Agent 心跳的默认状态、间隔与超时界限，并规范化表单和调度输入 | R:- | A:DEFAULT_HEARTBEAT_INTERVAL_MINUTES,DEFAULT_HEARTBEAT_TIMEOUT_MINUTES,DEFAULT_HEARTBEAT_ENABLED,normalizeHeartbeatTimeoutMinutes,clampHeartbeatIntervalMinutes,hasHeartbeatTasks | S:-
-agentImport.ts[FD5T]: F:定义智能体快照的导入格式 | R:- | A:通过模式声明可读取的导入数据 | S:-
-agentMemory.ts[DB3T]: F:声明 Agent 记忆编辑单次写入的字符上限 | R:- | A:AGENT_MEMORY_MAX_WRITE_CHARS | S:-
 agentPermissionMode.ts[CS6T]: F:归一化智能体权限模式 | R:- | A:提供默认模式和全权限模式判断 | S:-
 agentPromptSections.ts[DB5T]: F:定义 Agent 可编辑的系统提示词分段、覆盖及补丁模式和指令插槽 | R:- | A:EDITABLE_PROMPT_SECTIONS,EditablePromptSection,AgentPromptOverridesSchema,AgentPromptOverridesPatchSchema,isEditablePromptSection,AGENT_INSTRUCTIONS_SLOT | S:-
 agentSessionApiRetry.ts[FR6T]: F:定义智能体会话的 API 重试状态 | R:- | A:声明重试信息及按会话保存状态的缓存键 | S:-
@@ -10345,9 +10200,7 @@ assistantCreateDto.ts[AD6T]: F:构建新建聊天助手的请求 | R:- | A:整�
 browserTools.ts[FE3T]: F:声明内置浏览器 MCP 工具分组名称 | R:- | A:BROWSER_TOOL_GROUP | S:-
 builtinAgent.ts[FS7T]: F:定义内置智能体角色及保护状态 | R:- | A:声明 Cherry Support 标识并判断角色是否受保护 | S:-
 builtinTools.ts[DE7L]: F:定义内置 Agent 工具的协议标识及 Zod 输入输出模式，覆盖知识检索、网页和其他工具结果 | R:- | A:CITATION_SNIPPET_MAX_CHARS,KB_LIST_TOOL_NAME,kbListInputSchema,kbListOutputSchema,kbSearchInputSchema,kbSearchOutputSchema | S:-
-claudeCodeBinary.ts[FR5T]: F:定义 Claude Code 可执行程序的状态 | R:- | A:声明程序发现和管理流程使用的状态结构 | S:-
 compaction.ts[FM6T]: F:定义上下文压缩阶段及消息锚点 | R:- | A:声明触发方式、锚点数据和输出接口 | S:-
-computerUseTools.ts[FE3T]: F:声明内置电脑操作 MCP 工具分组名称 | R:- | A:COMPUTER_USE_TOOL_GROUP | S:-
 elicitation.ts[FE7S]: F:定义和校验工具发起的用户信息收集 | R:- | A:声明表单字段，读取选项并依据数据模式校验提交内容 | S:-
 executionFailure.ts[DM5T]: F:将序列化 AI 错误转换为远程执行失败格式，限制展示文本并保留失败分类 | R:- | A:toExecutionFailure | S:-
 executionIdentity.ts[FB6T]: F:区分提供方模型和运行时执行标识 | R:- | A:声明统一执行标识并提取其中的提供方模型 | S:-
@@ -10360,24 +10213,16 @@ messageProjection.ts[DM7M]: F:描述话题消息投影、执行状态和实时�
 nativeInteraction.ts[FM6T]: F:定义运行时原生交互的数据模式 | R:- | A:描述原生请求、访谈操作和问题回答结构 | S:-
 paintingGenerateError.ts[DB5T]: F:定义主进程和渲染器共用的图像生成错误代码、构造及归一化接口 | R:- | A:PaintingGenerateErrorCode,PaintingGenerateErrorOptions,PaintingGenerateError,createPaintingGenerateError,normalizePaintingGenerateError | S:-
 piBuiltinTools.ts[FE7T]: F:登记 Pi 的内置工具和权限分类 | R:- | A:列出原生工具及检索等工具，并归一化禁用标识 | S:-
-piModelCompatibility.ts[DE5T]: F:把供应商端点映射到 Pi 模型协议，并判断模型能否经内部网关运行 | R:- | A:PiApi,mapEndpointToPiApi,isPiCompatibleModel | S:-
 profileStarters.ts[AB6T]: F:解析智能体或助手的对话开场建议 | R:- | A:校验建议类别、数量及响应格式 | S:-
-promptSuggestion.ts[DS5T]: F:校验运行时提供的建议文本是否可显示，排除控制字符、命令前缀和凭据形态 | R:- | A:promptSuggestionForDisplay | S:-
 promptVariables.ts[CB7T]: F:查找并替换提示词中支持的变量 | R:- | A:声明时间变量和数据来源，并按需取得替换值 | S:-
 prompts.ts[FA4T]: F:声明 Agent 提示词生成、翻译和语言检测使用的公共提示文本 | R:- | A:AGENT_PROMPT,TRANSLATE_PROMPT,LANG_DETECT_PROMPT | S:-
 providerError.ts[IN8M]: F:整理模型提供方返回的错误信息 | R:- | A:限制输入及解析深度，识别空响应和无效格式并提取有用说明 | S:-
 reasoning.ts[DA6S]: F:按模型支持的词汇选择推理强度，计算和匹配推理令牌预算 | R:- | A:deriveThinkingOptions,nearestThinkingOption,resolveReasoningEffortForModel,computeBudgetTokens,resolveBudgetTokens,getThinkingBudget | S:-
-retiredAgentRuntime.ts[FB4T]: F:标记旧版 DeepSeek Harness 工具 | R:- | A:提供历史记录使用的旧工具前缀 | S:-
 seedreamImageContract.ts[DB5T]: F:为指定 Seedream 模型校验并清理尺寸与背景格式相关的图像参数 | R:- | A:SEEDREAM_5X_TARGET_IDS,isSeedream5xTargetModel,SeedreamParamIssue,validateSeedreamImageParams,sanitizeSeedreamImageParams | S:-
 slashCommands.ts[FE5T]: F:定义斜杠命令的公共数据结构 | R:- | A:声明命令对象的严格验证模式和类型 | S:-
 tool.ts[DE5T]: F:以 Zod 定义工具名称、来源、权限审批和展示字段的共享结构 | R:- | A:ToolSchema,ToolApprovalSchema,ToolOriginSchema,Tool,ToolApproval,ToolOrigin | S:-
 toolDenialFeedback.ts[AM5T]: F:生成工具调用被拒绝的回馈文本 | R:- | A:将用户给出的拒绝原因合并到工具回复 | S:-
 voice.ts[FB7T]: F:定义语音合成和转写的公共接口 | R:- | A:描述文本或音频输入、PCM 格式和流事件身份 | S:-
-
-===/<repository>/src/shared/ai/claudecode/===
-builtinTools.ts[FE5T]: F:登记 Claude Code 内置工具的名称、说明及默认提示配置 | R:- | A:claudeCodeBuiltinTools | S:-
-toolRegistry.ts[FE8L]: F:登记 Claude Code 工具的共享元数据 | R:- | A:记录类别、公开范围和 MCP 归属，并识别需用户参与的工具 | S:-
-toolRules.ts[DS6T]: F:规范化 Claude 内置和 MCP 工具名，匹配访问规则并解析工具授权决定 | R:- | A:ClaudeToolDescriptor,ClaudeToolDecision,ClaudeToolPolicy,normalizeClaudeBuiltinName,matchesClaudeToolRule,resolveClaudeToolAccess | S:-
 
 ===/<repository>/src/shared/ai/tools/===
 mcpSourcePolicy.ts[DS5T]: F:把 MCP 服务的禁用与逐次审批规则应用于具体工具 | R:code:src/shared/ai/tools/mcpToolName.ts,code:src/shared/data/types/mcpServer.ts,code:src/renderer/hooks/useMcpServer.ts | A:buildMcpWireToolId,buildMcpWireWildcard,matchesMcpSourceToolRule,isMcpToolDisabledBySource,isMcpToolForcePromptBySource,resolveMcpSourceToolAccess | S:规则匹配工具名、内部 ID、协议名称或服务器通配符。禁用优先，其次强制提示，其余默认允许自动审批。
@@ -10506,12 +10351,10 @@ types.ts[EG6T]: F:从命令路由和事件模式派生请求、结果及处理�
 ===/<repository>/src/shared/ipc/errors/===
 IpcError.ts[FN7T]: F:定义 IPC 的结构化异常和结果 | R:- | A:规定错误代码、序列化数据和成功或失败的返回格式 | S:-
 ai.ts[EO5T]: F:登记 AI IPC 错误代码，并提取错误详情、流接纳原因及会话常见失败 | R:- | A:aiErrorCodes,agentSessionForkFailureReason,aiErrorDetail,aiStreamAdmissionReason,isAgentSessionNotFoundError,isAgentSessionArchiveBusyError | S:-
-channel.ts[FN5T]: F:登记频道功能的 IPC 错误代码 | R:- | A:为主进程和界面提供共同错误标识 | S:-
 cherryCloud.ts[EI4T]: F:登记 Cherry Cloud 登录、升级、门户和 AMD 入口失败的 IPC 错误代码 | R:- | A:cherryCloudErrorCodes | S:-
 diagnostics.ts[FO5T]: F:登记诊断功能的 IPC 错误代码 | R:- | A:为诊断请求提供共同错误标识 | S:-
 file.ts[ED4T]: F:登记文件编辑、读取及资源相关的主进程 IPC 错误代码 | R:- | A:fileErrorCodes | S:-
 knowledge.ts[ED4T]: F:登记知识条目无效来源网址和预览路径不可用的 IPC 错误代码 | R:- | A:knowledgeErrorCodes | S:-
-oauth.ts[FI5T]: F:登记 OAuth 流程的 IPC 错误代码 | R:- | A:为授权操作提供共享错误标识 | S:-
 ovms.ts[EE4T]: F:登记 OVMS 服务不可用及运行失败的 IPC 错误代码 | R:- | A:ovmsErrorCodes | S:-
 translate.ts[EB4T]: F:登记 PDF 翻译的依赖、OCR 及结果持久化错误代码 | R:- | A:translateErrorCodes | S:-
 trash.ts[FD6T]: F:登记并识别回收站操作的 IPC 错误 | R:- | A:区分目标缺失、主题占用与固定状态 | S:-
@@ -10519,8 +10362,7 @@ voice.ts[EU5T]: F:定义语音操作的稳定 IPC 错误代码和错误原因类
 webSearch.ts[FN5T]: F:登记网页搜索的 IPC 错误代码 | R:- | A:为网页工具操作共享错误标识 | S:-
 
 ===/<repository>/src/shared/ipc/schemas/===
-agent.ts[EB6S]: F:定义 Agent 头像、记忆文件和系统提示词预览请求及响应模式 | R:code:src/shared/ai/agentMemory.ts | A:agentRequestSchemas,AgentMemoryFileKeySchema,AgentMemoryFileSchema,AgentMemorySnapshotSchema,AgentSystemPromptDraftSchema,AgentSystemPromptPreviewSchema | S:-
-ai.ts[FB9L]: F:定义主进程与渲染端的模型生成、聊天流、话题投影、工具结果与审批、临时话题请求及 AI 事件 | R:code:src/main/ipc/handlers/ai.ts,code:src/shared/ipc/schemas/ipcSchemas.ts,code:src/shared/ai/messageProjection.ts,code:src/shared/ai/transport.ts | A:aiRequestSchemas,AiEventSchemas,ai.projection.attach,ai.stream.open,ai.tool.get_result,ai.tool.respond_approval | S:投影订阅只接受话题目标和 UUID 订阅号。流式请求区分提交、重试与向现有回复组追加，模式专用的标识分支互斥。历史 Agent 类型及事件声明与当前 IPC 请求表独立。
+ai.ts[FB9L]: F:定义主进程与渲染端的模型生成、聊天流、话题投影、工具结果与审批、临时话题请求及 AI 事件 | R:code:src/main/ipc/handlers/ai.ts,code:src/shared/ipc/schemas/ipcSchemas.ts,code:src/shared/ai/messageProjection.ts,code:src/shared/ai/transport.ts | A:aiRequestSchemas,AiEventSchemas,ai.projection.attach,ai.stream.open,ai.tool.get_result,ai.tool.respond_approval | S:投影订阅只接受话题目标和 UUID 订阅号。流式请求区分提交、重试与向现有回复组追加，模式专用的标识分支互斥。
 apiGateway.ts[EN5T]: F:定义 API 网关运行、局域网、模型列表和远程配对相关 IPC 接口 | R:- | A:apiGatewayRequestSchemas,ApiGatewayEventSchemas | S:-
 app.ts[FG7T]: F:定义应用级 IPC 请求和事件 | R:- | A:为主进程与界面规定应用操作的参数和事件类型 | S:-
 assistant.ts[EU4T]: F:声明助手头像更新命令的输入和结果模式 | R:code:src/shared/ipc/schemas/entityImage.ts | A:assistantRequestSchemas | S:-
@@ -10528,15 +10370,12 @@ backup.ts[FR7T]: F:定义数据备份的 IPC 请求和事件 | R:- | A:声明备
 binary.ts[EE6S]: F:定义二进制工具安装、移除、查询及可用性变化的 IPC 模式 | R:code:src/shared/data/presets/binaryTools.ts | A:binaryRequestSchemas,BinaryEventSchemas | S:-
 browser.ts[FU7T]: F:定义应用内浏览器的 IPC 请求和事件 | R:- | A:声明浏览器界面与主进程之间的消息契约 | S:-
 browserImport.ts[EU5T]: F:定义浏览器数据的导入来源、选项、失败原因和导入结果 | R:- | A:BrowserImportSourceSchema,BrowserImportOptionsSchema,BrowserImportReasonSchema,BrowserImportResultSchema,BrowserImportSource,BrowserImportResult | S:-
-channel.ts[FE7T]: F:定义智能体频道的 IPC 请求和事件 | R:- | A:声明端点及扫码授权阶段状态 | S:-
 cherryCloud.ts[EI6M]: F:定义 Cherry Cloud 登录、账户、套餐、模型权益和 AMD 入口等 IPC 模式 | R:- | A:cherryCloudStatusSchema,CherryCloudStatus,cherryCloudModelFeatureSchema,cherryCloudAccountPlansSchema,cherryCloudPublicPlanCatalogSchema,cherryCloudAmdStatusSchema | S:-
 citation.ts[FM5T]: F:定义引用功能的 IPC 请求 | R:- | A:为引用资料读取提供输入输出契约 | S:-
 common.ts[FG6T]: F:定义 IPC 请求共用的数据模式 | R:- | A:校验字节数组并声明操作成功或失败的结果 | S:-
 computerUse.ts[ES5T]: F:定义电脑操作的应用信息、控制状态、权限范围和 IPC 请求事件 | R:- | A:computerUseAppSchema,computerUseAppIconSchema,computerUseApprovalScopeSchema,ComputerUseControl,ComputerUseEventSchemas,computerUseRequestSchemas | S:-
-conversationImport.ts[FD7T]: F:定义会话历史导入的 IPC 数据 | R:- | A:描述诊断、跳过原因、候选会话和导入预览 | S:-
 diagnostics.ts[FO7S]: F:定义诊断资料操作的 IPC 请求 | R:- | A:声明收集时间范围和上传失败原因 | S:-
 doctor.ts[EO5T]: F:定义系统诊断检查、取消、确认与修复的 IPC 请求结果 | R:- | A:doctorRequestSchemas | S:-
-doctorAgent.ts[FO6T]: F:定义系统诊断智能体的 IPC 请求 | R:- | A:声明诊断智能体交互的参数和返回契约 | S:-
 entityImage.ts[EU5T]: F:提供图像字节校验和供应商图标的上传、预设键及恢复默认选项 | R:code:src/shared/ipc/schemas/profile.ts,code:src/shared/ipc/schemas/provider.ts | A:MAX_ENTITY_IMAGE_BYTES,ImageBytesSchema,LogoImageIntentSchema,LogoImageIntent | S:图像参数接收 1 至 1048576 字节的 Uint8Array。
 export.ts[ED4T]: F:定义 Markdown 导出 Word、枚举 Obsidian 库及列出库内文件的 IPC 接口 | R:- | A:exportRequestSchemas | S:-
 externalApp.ts[FU5T]: F:定义外部应用打开请求的 IPC 契约 | R:- | A:声明可用目标查询和打开操作的数据 | S:-
@@ -10544,15 +10383,13 @@ file.ts[ED7M]: F:定义文件读取、编辑、批量元数据、创建和回收
 fileEdit.ts[FD7T]: F:定义文件编辑会话的 IPC 数据 | R:- | A:声明内容摘要与版本基线、编辑资源、读取和写入结果 | S:-
 fileObservation.ts[ED5T]: F:定义文件观测订阅打开、激活、关闭及资源变化的 IPC 模式 | R:- | A:FileObservationResource,FileObservationCoverage,FileObservationEventSchemas,fileObservationRequestSchemas | S:-
 fileProcessing.ts[FW6T]: F:定义文件处理任务的 IPC 请求 | R:- | A:提供任务操作所用参数和结果模式 | S:-
-hermesDashboard.ts[EE5T]: F:声明 Hermes Dashboard 启动与停止请求、运行状态及启动失败原因 | R:- | A:HERMES_DASHBOARD_STATUSES,HERMES_DASHBOARD_START_FAILURE_REASONS,HermesDashboardStatus,hermesDashboardRequestSchemas | S:-
 ipcSchemas.ts[FN8S]: F:汇集各模块的 IPC 请求解析结构和主进程事件类型 | R:code:src/main/ipc/IpcApiService.ts,code:src/shared/ipc/define.ts | A:ipcRequestSchemas,IpcRequestSchemas,IpcRoute,IpcEventSchemas,IpcEventName | S:主进程用 Zod 实例解析请求，渲染端仅导入请求和事件的类型。事件内容由主进程构造。
 knowledge.ts[ED6T]: F:定义知识库创建、恢复和删除，以及条目导入、重建索引和搜索等 IPC 操作 | R:- | A:knowledgeRequestSchemas | S:-
 localModel.ts[FB5T]: F:定义本地模型管理的 IPC 请求 | R:- | A:声明本地模型操作的输入与输出 | S:-
 mcp.ts[EE6S]: F:定义 MCP 服务生命周期、工具、提示、资源和事件的 IPC 契约 | R:- | A:mcpRequestSchemas,McpEventSchemas | S:带窗口归属的可取消请求使用请求标识。
 navigation.ts[FU7S]: F:定义应用导航的 IPC 请求和事件 | R:- | A:规定渲染界面与主进程之间的导航数据契约 | S:-
-notification.ts[EM5T]: F:定义通知发送、激活和渲染器接收、点击及声音事件的 IPC 类型 | R:- | A:notificationRequestSchemas,NotificationEventSchemas | S:-
+notification.ts[EM5T]: F:定义通知发送、激活，以及会话通知、呈现、打开和完成提示音事件的 IPC 类型 | R:- | A:notificationRequestSchemas,NotificationEventSchemas | S:-
 oauth.ts[FI5T]: F:定义 TokenDance API 密钥授权操作的 IPC 契约 | R:- | A:oauthRequestSchemas,oauth.tokendance.authorize_api_key | S:授权返回非空字符串。
-openclaw.ts[EE5T]: F:定义 OpenClaw 网关启停、状态、仪表盘地址与配置同步 IPC 请求 | R:- | A:openclawRequestSchemas | S:-
 ovms.ts[FB5T]: F:定义 OVMS 模型服务的 IPC 请求 | R:- | A:声明前后端调用 OVMS 相关操作的数据模式 | S:-
 pdfjs.ts[ES5T]: F:定义 PDF.js 运行资源读取的 IPC 请求并限制资源文件名称 | R:- | A:pdfjsRequestSchemas | S:-
 print.ts[FD5T]: F:定义打印文档的 IPC 数据 | R:- | A:校验可打印文档载荷并声明打印请求 | S:-
@@ -10560,7 +10397,6 @@ profile.ts[EU4T]: F:定义用户头像 IPC 的图像上传、表情和默认值�
 provider.ts[FB6T]: F:定义模型提供方操作的 IPC 请求 | R:- | A:声明提供方相关命令的数据契约 | S:-
 proxy.ts[EN4T]: F:定义代理连通测试的 IPC 请求及实际连接路线等结果字段 | R:- | A:proxyRequestSchemas | S:-
 quickAssistant.ts[FU6T]: F:定义快捷助手的 IPC 请求和事件 | R:- | A:声明独立助手窗口的操作与消息契约 | S:-
-sandbox.ts[ES5T]: F:定义沙箱探测、运行、诊断、交互和停止的 IPC 请求模式 | R:- | A:sandboxRequestSchemas | S:-
 screenshot.ts[FU7S]: F:定义桌面截图的 IPC 请求和事件 | R:- | A:声明截图采集及文字识别的返回数据与大小约束 | S:-
 screenshotChat.ts[EU5T]: F:定义聊天截图创建、目标登记、接收确认和附件投递的 IPC 模式 | R:- | A:screenshotChatRequestSchemas,ScreenshotChatEventSchemas | S:-
 system.ts[FG6T]: F:定义系统操作的 IPC 请求和事件 | R:- | A:为渲染端调用系统功能规定参数与通知 | S:-
@@ -10570,7 +10406,7 @@ translate.ts[EB5T]: F:定义文本及 PDF 翻译的 IPC 请求、阶段进度和
 trash.ts[FD6T]: F:定义回收站操作的 IPC 契约 | R:- | A:声明回收站请求的参数和结果 | S:-
 voice.ts[EU6M]: F:声明语音会话、录制、识别、合成和播放控制的 IPC 请求及事件 | R:- | A:voiceRequestSchemas,VoiceSessionEvent,VOICE_SESSION_PHASES | S:-
 webSearch.ts[FB7T]: F:定义网页搜索的 IPC 请求与事件 | R:- | A:提供搜索相关操作和状态通知契约 | S:-
-webview.ts[EU5T]: F:定义嵌入网页的调试状态、拼写检查、可见性、批注导出请求与调试状态事件 | R:code:src/shared/types/webviewAnnotation.ts,code:src/main/ipc/handlers/webview.ts | A:webviewRequestSchemas,WebviewEventSchemas | S:批注导出同时携带网页实例、文档会话和批注目标，项目数量与 Markdown 结果长度受共享上限约束。
+webview.ts[EU5T]: F:定义嵌入网页的拼写检查、可见性和批注导出 IPC 请求 | R:code:src/shared/types/webviewAnnotation.ts,code:src/main/ipc/handlers/webview.ts | A:webviewRequestSchemas | S:批注导出同时携带网页实例、文档会话和批注目标，项目数量与 Markdown 结果长度受共享上限约束。
 window.ts[FU7T]: F:定义应用窗口的 IPC 请求与事件 | R:- | A:描述窗口操作及主进程状态通知的数据 | S:-
 
 ===/<repository>/src/shared/types/===
@@ -10582,7 +10418,6 @@ binary.ts[FR6T]: F:定义受管命令行程序的数据类型 | R:- | A:描述�
 browserCursor.ts[DU4T]: F:定义浏览器指针所属会话及标签、位置状态和到达事件 | R:- | A:BrowserCursorIdentity,BrowserCursorState,BrowserCursorArrival | S:-
 cacheCleanup.ts[FD6T]: F:定义缓存清理范围和结果 | R:- | A:声明缓存组、用量准确性、完整程度和处理状态 | S:-
 cacheCleanupIpc.ts[DR4T]: F:从 IPC 输出类型派生缓存清理检查、占用和执行结果 | R:- | A:CacheCleanupInspection,CacheCleanupGroupInspection,CacheCleanupSizeSnapshot,CacheCleanupRunResult,CacheCleanupGroupResult | S:-
-codeTools.ts[DE3T]: F:定义代码工具操作的成功或失败结果 | R:- | A:OperationResult | S:-
 command.ts[FU7S]: F:定义应用命令及键位配置 | R:- | A:描述执行范围、上下文表达式和平台默认快捷键 | S:-
 doctor.ts[DO7L]: F:为主进程和渲染进程定义系统诊断检查、证据、修复及报告类型 | R:- | A:DOCTOR_CHECK_IDS,DOCTOR_CHECK_CATALOG,DoctorFixId | S:每种检查的详情与操作由其目录声明约束。
 doctorAgent.ts[FO7T]: F:定义系统诊断智能体的数据结构 | R:- | A:声明诊断事件、写入建议、变更记录和运行状态 | S:-
