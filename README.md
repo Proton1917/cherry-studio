@@ -86,7 +86,7 @@ Cherry Studio is an AI workstation for Windows, macOS, and Linux. Chat with mult
 
 - 📚 Build local knowledge bases from files, folders, and web pages, then use them in conversations and agents.
 - 📄 Process PDF, Office documents, images, and text, with OCR and document processing options.
-- ✍️ Organize ideas in Markdown notes and manage attachments and generated files in the file library.
+- Manage attachments and generated files in the file library.
 
 ## Creative & Everyday Tools
 

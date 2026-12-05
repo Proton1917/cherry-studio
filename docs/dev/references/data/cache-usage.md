@@ -44,7 +44,7 @@ const EMPTY_JOB_PROGRESS: JobProgress = { progress: 0 }
 const progress = useSharedCacheValue(`jobs.progress.${jobId}`) ?? EMPTY_JOB_PROGRESS
 
 // Persist — survives restart via localStorage
-const [pinned, setPinned] = usePersistCache('ui.tab.pinned_tabs')
+const [recent, setRecent] = usePersistCache('ui.global_search.recent_items')
 
 // Template key (schema: 'scroll.position.${topicId}': number)
 const [scrollPos, setScrollPos] = useCache(`scroll.position.${topicId}`)
@@ -104,7 +104,7 @@ Before the initial sync from Main completes, `getShared()` returns `undefined`. 
 cacheService.setPersist('ui.sidebar.width', 300)
 // Updater form — `prev` is the latest persisted value, resolved at write time.
 // This is how write-only call sites write correctly without subscribing.
-cacheService.setPersist('ui.tab.pinned_tabs', (prev) => [tab, ...prev.filter((t) => t.id !== tab.id)].slice(0, 10))
+cacheService.setPersist('ui.global_search.recent_items', (prev) => [entry, ...prev].slice(0, 10))
 cacheService.getPersist('ui.sidebar.width')
 cacheService.hasPersist('ui.sidebar.width') // "is overridden", not "is stored" — every key is seeded
 cacheService.deletePersist('ui.sidebar.width') // resets to the schema default; keys are fixed and never removed
@@ -265,11 +265,9 @@ pin. See the hook's JSDoc in `useCache.ts` for the full consumer discipline.
 ### Bounded recent list (Persist)
 
 ```typescript
-const [pinned, setPinned] = usePersistCache('ui.tab.pinned_tabs')
-// Functional updater derives from the latest stored value — correct even if
-// pin() races another write (e.g. fires after an await).
-const pin = (tab: Tab) =>
-  setPinned((prev) => [tab, ...prev.filter((t) => t.id !== tab.id)].slice(0, 10))
+const [recent, setRecent] = usePersistCache('ui.global_search.recent_items')
+const remember = (entry: GlobalSearchRecentEntry) =>
+  setRecent((prev) => [entry, ...prev].slice(0, 10))
 ```
 
 ### Observe every instance of a template key (Main only)

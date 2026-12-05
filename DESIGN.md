@@ -163,6 +163,18 @@ containers use larger ones, and `rounded-full` is limited to pills, avatars, and
 
 ## 6. Interaction and accessibility
 
+### macOS controls
+
+Compact, mutually exclusive choices use the shared `SegmentedControl` or the pill variant of `Tabs`.
+The macOS theme supplies the moving selection through `GlassSelection`. Numeric ranges use `Slider`,
+binary settings use `Switch`, and navigable resource rows use the list's selected-row styling. Keep
+focus, hover and the stored selection visually distinct. Searchable pickers keep their search UI.
+Action-only context menus can use the macOS menu with the existing command and window ownership.
+
+Changes to these controls belong in their shared components and material tokens. Check their actual
+callers in both themes. Under Reduce Transparency and Increase Contrast, pair an opaque selection
+fill with its matching foreground. Chat text and formulas use the user's reading typography.
+
 ### Action hierarchy
 
 - Use shared Button variants to express primary, secondary, low-emphasis, and destructive actions.

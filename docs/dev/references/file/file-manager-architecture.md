@@ -204,8 +204,7 @@ prepares the replacement, then re-stats the target before committing. A mismatch
 `StaleVersionError` (mapped to a file-domain IpcError by the adapter).
 
 A caller can also supply the expected content hash. When supplied, it is checked regardless of
-timestamp precision or size equality. The [editing protocol](./file-editing.md) requires this hash
-and coordinates entry writes, rename/delete/cleanup, and path mutations through the path mutex.
+timestamp precision or size equality.
 
 ### 4.4 LRU Version Cache
 

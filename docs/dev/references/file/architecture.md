@@ -15,7 +15,6 @@ The file domain separates these runtime capabilities:
 - `FileManager` manages persistent `FileEntry` records and entry-owned file operations.
 - `DirectoryTreeManager` manages live, in-memory directory mirrors for renderer consumers.
 - `FileObservationService` owns native observation scopes shared by directory projections and file consumers.
-- `FileEditService` owns pinned editing leases and conditional writes; the renderer owns drafts through its [file editing session manager](./file-editing.md).
 
 File observation forwards file-presence changes into the existing dangling cache. A directory tree does not create
 `FileEntry` rows and a `FileEntry` does not join a directory tree automatically.
@@ -70,7 +69,7 @@ tables.
 ### 1.3 Out of Scope
 
 FileManager is not a registry for every path the application touches. Examples that stay with
-their owning domain include notes and agent workspace trees, logs, caches, backup archives,
+their owning domain include agent workspace trees, logs, caches, backup archives,
 configuration files, OCR intermediates, and other temporary artifacts. Such modules may use
 `src/main/utils/file/`, their own lifecycle service, or `DirectoryTreeManager` without creating a
 `FileEntry`.
@@ -157,11 +156,6 @@ protocol.
 `file.select_folder` opens the native directory picker with an optional absolute starting path.
 It returns the selected absolute path or `null` when the user cancels.
 
-`file.validate_notes_directory` is a transport adapter for the existing Notes-directory selection
-policy in `src/main/services/notesDirectory.ts`, shared with legacy `FileStorage`. This stateless
-Notes-owned module belongs to the business tier, outside foundation helpers and the generic
-file-service module; Notes path resolution retains its default-directory fallback.
-
 The adapter uses `dispatchHandle` for routes that support both handle kinds:
 
 ```text
@@ -243,7 +237,7 @@ identified by `FileEntryId`.
 
 ## 6. Lifecycle
 
-`FileManager`, `FileEditService`, `FileObservationService`, and `DirectoryTreeManager` are registered in
+`FileManager`, `FileObservationService`, and `DirectoryTreeManager` are registered in
 `src/main/core/application/serviceRegistry.ts` at `Phase.WhenReady`.
 
 - FileManager initializes the external-entry reverse index, registers remaining legacy handlers,

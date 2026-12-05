@@ -56,7 +56,9 @@ The durable history file is written by the stream terminal path:
 - `AgentSessionRuntimeService` attaches the same listener to
   `agent-session:${sessionId}` turns, including queued follow-up turns.
 - On the topic-level terminal event (`done`, `paused`, or `error`),
-  `TraceFlushListener` calls `TraceStorageService.saveSpans(topicId)`.
+  `TraceFlushListener` saves the spans. For a persisted chat, storage checks the
+  topic row after entering its write queue. An existing topic row authorizes
+  the write, including saves triggered by a late terminal event.
 - Flush errors are logged as warnings and do not affect message completion.
 
 Collection and persistence are main-process only. Spans live in
@@ -65,6 +67,9 @@ on the terminal event. The renderer trace viewer (`TracePage`) reads the persist
 spans on demand through the `trace.getData` IPC — it never collects spans itself.
 
 Trace history is stored under `{userData}/Runtime/trace/<topicId>/<traceId>`.
+Permanent topic deletion clears that topic's traces and waits for any active file
+write before removing its directory. Moving a topic to the Recycle Bin retains
+its trace history for restoration.
 The previous `~/.cherrystudio/trace` location is no longer written; it remains a
 cleanup-only target of the `normal_cache` (App cache) option.
 
