@@ -28,7 +28,6 @@ const baseProps = () => ({
   translating: false,
   copied: false,
   onCopy: vi.fn(),
-  onExportToNotes: vi.fn(),
   onScroll: vi.fn()
 })
 
@@ -126,17 +125,6 @@ describe('TranslateOutputPane', () => {
     expect(screen.getByText('partial output')).toBeInTheDocument()
     expect(screen.getByText('14')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'common.copy' })).toBeEnabled()
-  })
-
-  it('calls onExportToNotes from the footer button', () => {
-    const props = baseProps()
-    props.translatedContent = 'translated output'
-
-    render(<TranslateOutputPane {...props} />)
-
-    fireEvent.click(screen.getByRole('button', { name: 'notes.save' }))
-
-    expect(props.onExportToNotes).toHaveBeenCalledTimes(1)
   })
 
   it('plays only a completed, nonempty result after a manual click', async () => {

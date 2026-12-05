@@ -98,7 +98,7 @@ export function AssistantGroupMoreMenu({
   ])
 
   return (
-    <CommandPopupMenu location="webcontents.context" getExtraItems={getExtraItems} align="end" side="bottom">
+    <CommandPopupMenu location="webcontents.context" nativeOnMac getExtraItems={getExtraItems} align="end" side="bottom">
       <ResourceList.GroupHeaderActionButton
         type="button"
         aria-label={t('common.more')}

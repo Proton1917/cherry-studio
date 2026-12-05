@@ -1,10 +1,7 @@
-import { mockRendererLoggerService } from '@test-mocks/RendererLoggerService'
 import * as htmlToImage from 'html-to-image'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { preferenceService } from '@data/PreferenceService'
-import { OPEN_MAIN_ROUTE_EVENT, type OpenMainRouteEvent } from '@renderer/services/mainWindowNavigation'
-import { addNote } from '@renderer/services/NotesService'
 import { toast } from '@renderer/services/toast'
 import type { MessageExportView } from '@renderer/types/messageExport'
 import type { Message, MessageBlock } from '@renderer/types/newMessage'
@@ -145,10 +142,6 @@ vi.mock('@renderer/utils/message/getTopicMessages', () => ({
   getTopicMessages: vi.fn()
 }))
 
-vi.mock('@renderer/services/NotesService', () => ({
-  addNote: vi.fn()
-}))
-
 // PreferenceService is now mocked globally in tests/renderer.setup.ts
 
 vi.mock('@renderer/utils/markdown', async (importOriginal) => {
@@ -168,11 +161,7 @@ import {
   exportMarkdownToObsidian,
   exportMessagesToNotion,
   exportMessageToNotion,
-  exportNote,
   ExportService,
-  exportService,
-  exportContentToNotes,
-  exportTopicToNotes,
   messagesToMarkdown,
   messageToMarkdown,
   messageToMarkdownWithReasoning,
@@ -922,61 +911,6 @@ describe('ExportService', () => {
     })
   })
 
-  describe('exportTopicToNotes', () => {
-    beforeEach(() => {
-      vi.clearAllMocks()
-      vi.mocked(addNote).mockResolvedValue({ path: '/notes/Topic (1).md', name: 'Topic (1)' })
-    })
-
-    it('offers to open the actual saved note without navigating before the user clicks', async () => {
-      const navigations: string[] = []
-      const handleRoute = (event: Event) => {
-        event.preventDefault()
-        navigations.push((event as OpenMainRouteEvent).detail.path)
-      }
-      window.addEventListener(OPEN_MAIN_ROUTE_EVENT, handleRoute)
-      try {
-        await exportContentToNotes('Topic', 'Synthetic note content', '/notes')
-        expect(navigations).toEqual([])
-        const notification = vi.mocked(toast.success).mock.calls[0][0]
-        expect(notification).toMatchObject({
-          title: 'message.success.notes.export',
-          action: { label: 'notes.open' }
-        })
-        if (typeof notification !== 'object' || !notification.action) throw new Error('Missing open-note action')
-        await notification.action.onClick()
-        expect(navigations).toEqual(['/app/notes?notePath=%2Fnotes%2FTopic+%281%29.md'])
-      } finally {
-        window.removeEventListener(OPEN_MAIN_ROUTE_EVENT, handleRoute)
-      }
-    })
-
-    it('does not offer an open-note action when writing the note fails', async () => {
-      vi.mocked(addNote).mockRejectedValueOnce(new Error('Write failed'))
-      await expect(exportContentToNotes('Topic', 'Synthetic content', '/notes')).rejects.toThrow('Write failed')
-      expect(toast.success).not.toHaveBeenCalled()
-      expect(toast.error).toHaveBeenCalledWith('message.error.notes.export')
-    })
-
-    it('logs and toasts when topic markdown generation fails', async () => {
-      const exportError = new Error('markdown failed')
-      const loggerErrorSpy = vi.spyOn(mockRendererLoggerService, 'error').mockImplementation(() => {})
-      const testTopic = createTopic({
-        id: 'topic_markdown_failure',
-        name: 'Topic Markdown Failure',
-        assistantId: 'asst_test'
-      })
-      ;(getTopicMessages as any).mockRejectedValue(exportError)
-
-      await expect(exportTopicToNotes(testTopic, '/notes')).rejects.toThrow(exportError)
-
-      expect(addNote).not.toHaveBeenCalled()
-      expect(toast.error).toHaveBeenCalledWith('message.error.notes.export')
-
-      loggerErrorSpy.mockRestore()
-    })
-  })
-
   describe('exportMarkdownToObsidian', () => {
     beforeEach(() => {
       vi.clearAllMocks()
@@ -1423,16 +1357,6 @@ describe('Notion export alert callout wiring', () => {
 describe('ExportService image capture serialization', () => {
   let captureService: ExportService
 
-  const createNoteSurface = (noteId: string) => {
-    const editor = document.createElement('div')
-    editor.dataset.noteId = noteId
-    const scrollable = document.createElement('div')
-    scrollable.style.overflowY = 'auto'
-    scrollable.appendChild(Object.assign(document.createElement('div'), { className: 'ProseMirror' }))
-    editor.appendChild(scrollable)
-    return { editor, scrollable }
-  }
-
   const deferred = <T>() => {
     let resolve!: (value: T | PromiseLike<T>) => void
     let reject!: (reason?: unknown) => void
@@ -1572,133 +1496,6 @@ describe('ExportService image capture serialization', () => {
     await expect(firstCapture).rejects.toThrow('rasterization failed')
     await expect(secondCapture).resolves.toBe('data:image/png;base64,c2Vjb25k')
     expect(canvasCalls).toBe(3)
-  })
-
-  it('resolves a queued note surface after a same-note rerender', async () => {
-    const blocker = document.createElement('div')
-    document.body.appendChild(blocker)
-
-    const notesPage = document.createElement('div')
-    notesPage.id = 'notes-page'
-    const originalNote = createNoteSurface('note-a')
-    notesPage.appendChild(originalNote.editor)
-    document.body.appendChild(notesPage)
-
-    const readExternal = vi.fn().mockResolvedValue('')
-    const saveImage = vi.fn().mockResolvedValue(true)
-    Object.defineProperty(window, 'api', {
-      value: {
-        ...window.api,
-        file: { ...window.api.file, readExternal, saveImage }
-      },
-      configurable: true
-    })
-
-    const firstCanvasStarted = deferred<void>()
-    const releaseFirstCanvas = deferred<void>()
-    let canvasCalls = 0
-    let capturedNoteSurface: HTMLElement | undefined
-    vi.mocked(htmlToImage.toCanvas).mockImplementation(async (element) => {
-      canvasCalls += 1
-      if (canvasCalls === 1) {
-        firstCanvasStarted.resolve()
-        await releaseFirstCanvas.promise
-      } else {
-        capturedNoteSurface = element
-      }
-      return canvasStub('data:image/png;base64,note')
-    })
-
-    try {
-      const firstCapture = exportService.captureScrollableAsDataUrl({ current: blocker })
-      await firstCanvasStarted.promise
-
-      const noteCapture = exportNote({
-        node: { id: 'note-a', name: 'Note', externalPath: '/notes/note.md' },
-        platform: 'exportImage'
-      })
-      await flushMicrotasks()
-
-      // The note capture stays queued behind the in-flight blocker capture
-      expect(canvasCalls).toBe(1)
-
-      const replacementNote = createNoteSurface('note-a')
-      originalNote.editor.replaceWith(replacementNote.editor)
-
-      releaseFirstCanvas.resolve()
-      await firstCapture
-      await noteCapture
-
-      // The queued capture resolved its ref after the rerender, so it
-      // rasterized the replacement surface, not the detached original
-      expect(capturedNoteSurface).toBe(replacementNote.scrollable)
-      expect(capturedNoteSurface).not.toBe(originalNote.scrollable)
-      expect(saveImage).toHaveBeenCalledWith('Note', 'data:image/png;base64,note')
-    } finally {
-      releaseFirstCanvas.resolve()
-      blocker.remove()
-      notesPage.remove()
-    }
-  })
-
-  it('does not capture a different note when the requested note changes while queued', async () => {
-    const blocker = document.createElement('div')
-    document.body.appendChild(blocker)
-
-    const notesPage = document.createElement('div')
-    notesPage.id = 'notes-page'
-    const requestedNote = createNoteSurface('note-a')
-    notesPage.appendChild(requestedNote.editor)
-    document.body.appendChild(notesPage)
-
-    const readExternal = vi.fn().mockResolvedValue('')
-    const saveImage = vi.fn().mockResolvedValue(true)
-    Object.defineProperty(window, 'api', {
-      value: {
-        ...window.api,
-        file: { ...window.api.file, readExternal, saveImage }
-      },
-      configurable: true
-    })
-
-    const firstCanvasStarted = deferred<void>()
-    const releaseFirstCanvas = deferred<void>()
-    let canvasCalls = 0
-    vi.mocked(htmlToImage.toCanvas).mockImplementation(async () => {
-      canvasCalls += 1
-      if (canvasCalls === 1) {
-        firstCanvasStarted.resolve()
-        await releaseFirstCanvas.promise
-      }
-      return canvasStub('data:image/png;base64,YmxvY2tlcg==')
-    })
-
-    try {
-      const firstCapture = exportService.captureScrollableAsDataUrl({ current: blocker })
-      await firstCanvasStarted.promise
-
-      const noteCapture = exportNote({
-        node: { id: 'note-a', name: 'Note A', externalPath: '/notes/a.md' },
-        platform: 'exportImage'
-      })
-      await flushMicrotasks()
-
-      const activeNote = createNoteSurface('note-b')
-      requestedNote.editor.replaceWith(activeNote.editor)
-
-      releaseFirstCanvas.resolve()
-      await firstCapture
-      await noteCapture
-
-      // Only the blocker capture rasterized; the queued note capture found
-      // its note gone and skipped rasterization and saving entirely
-      expect(canvasCalls).toBe(2)
-      expect(saveImage).not.toHaveBeenCalled()
-    } finally {
-      releaseFirstCanvas.resolve()
-      blocker.remove()
-      notesPage.remove()
-    }
   })
 })
 

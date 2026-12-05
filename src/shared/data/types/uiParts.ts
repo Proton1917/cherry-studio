@@ -174,6 +174,8 @@ export interface CherryReasoningMeta {
   thinkingMs?: number
   /** Thinking start timestamp in epoch ms. */
   startedAt?: number
+  /** Marks synthesized public summaries that must not replay as model reasoning_content. */
+  reasoningKind?: 'summary'
 }
 
 /** Cherry metadata on a ToolUIPart / DynamicToolUIPart. */
@@ -313,7 +315,8 @@ export const CherryTextMetaSchema: z.ZodType<CherryTextMeta> = z.object({
 
 export const CherryReasoningMetaSchema: z.ZodType<CherryReasoningMeta> = z.object({
   thinkingMs: z.number().optional(),
-  startedAt: z.number().optional()
+  startedAt: z.number().optional(),
+  reasoningKind: z.literal('summary').optional()
 })
 
 export const CherryToolMetaSchema: z.ZodType<CherryToolMeta> = z.object({

@@ -97,11 +97,11 @@ describe('command shortcut preferences', () => {
   })
 
   it('lets a user shortcut override the platform-specific default', () => {
-    expect(resolveCommandShortcutPreference('tab.next', { binding: ['Alt', 'J'], enabled: true }, 'darwin')).toEqual({
+    expect(resolveCommandShortcutPreference('topic.next', { binding: ['Alt', 'J'], enabled: true }, 'darwin')).toEqual({
       binding: ['Alt', 'J'],
       enabled: true
     })
-    expect(resolveCommandShortcutPreference('tab.next', { binding: [], enabled: true })?.binding).toEqual([])
+    expect(resolveCommandShortcutPreference('topic.next', { binding: [], enabled: true })?.binding).toEqual([])
   })
 })
 
@@ -297,7 +297,7 @@ describe('findKeybindingConflicts', () => {
     expect(
       findKeybindingConflicts({
         command: 'topic.create',
-        preference: { binding: ['CommandOrControl', 'Shift', 'W'], enabled: true },
+        preference: { binding: ['CommandOrControl', 'W'], enabled: true },
         platform: 'darwin'
       })
     ).toEqual([

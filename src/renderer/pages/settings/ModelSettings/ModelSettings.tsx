@@ -3,12 +3,13 @@ import type { FC, ReactNode, Ref } from 'react'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Button, PageSidePanel, Tooltip, HelpTooltip } from '@cherrystudio/ui'
+import { Button, InfoTooltip, PageSidePanel, Tooltip } from '@cherrystudio/ui'
 import { usePreference } from '@data/hooks/usePreference'
 import { loggerService } from '@logger'
 import { DefaultModelSelector } from '@renderer/components/DefaultModelSelector'
 import {
   SettingContainer,
+  SettingDescription,
   SettingDivider,
   SettingGroup,
   SettingRow,
@@ -20,7 +21,6 @@ import { useDefaultModel } from '@renderer/hooks/useModel'
 import { useProviders } from '@renderer/hooks/useProvider'
 import { useTheme } from '@renderer/hooks/useTheme'
 import { useTimer } from '@renderer/hooks/useTimer'
-import { settingsControlClasses } from '@renderer/pages/settings/settingsStyles'
 import { toast } from '@renderer/services/toast'
 import { scrollIntoView } from '@renderer/utils/dom'
 import { cn } from '@renderer/utils/style'
@@ -57,7 +57,6 @@ interface ModelSettingRowProps {
   title: ReactNode
   description?: ReactNode
   compact?: boolean
-  inlineWhenCompact?: boolean
   children: ReactNode
   rowRef?: Ref<HTMLDivElement>
   showFocusGuide?: boolean
@@ -70,33 +69,23 @@ const ModelSettingRow: FC<ModelSettingRowProps> = ({
   title,
   description,
   compact,
-  inlineWhenCompact,
   children,
   rowRef,
   showFocusGuide,
   id
 }) => (
   <div ref={rowRef} id={id} className={id ? 'scroll-mt-6' : undefined}>
-    <SettingRow
-      className={cn(
-        compact
-          ? inlineWhenCompact
-            ? 'items-center gap-3 py-1'
-            : 'flex-col items-stretch gap-3 py-1'
-          : 'items-center gap-6 py-1.5'
-      )}>
+    <SettingRow className={compact ? 'flex-col items-stretch gap-3 py-1' : 'items-start gap-6 py-1.5'}>
       <div className="min-w-0 flex-1">
         <SettingRowTitle className="gap-2">
           {icon}
           {title}
-          {description && <HelpTooltip content={description} />}
         </SettingRowTitle>
+        {description && <SettingDescription className="mt-1.5 leading-5">{description}</SettingDescription>}
       </div>
       <div
-        className={cn(
-          'relative flex items-center gap-2',
-          compact ? (inlineWhenCompact ? 'shrink-0' : 'w-full') : settingsControlClasses.model
-        )}>
+        data-settings-model-controls
+        className={cn('relative flex items-center gap-2', compact ? 'w-full' : 'w-[340px] max-w-full shrink-0')}>
         {showFocusGuide && (
           <span
             aria-hidden="true"
@@ -231,7 +220,9 @@ const ModelSettings: FC<ModelSettingsProps> = ({
   const groupStyle = compact ? { padding: 0, border: 'none', background: 'transparent' } : undefined
 
   const ContainerComponent = compact ? SettingContainer : SettingsContentColumn
-  const containerProps = compact ? { style: { padding: 0, background: 'transparent' } } : {}
+  const containerProps = compact
+    ? { style: { padding: 0, background: 'transparent' } }
+    : { innerClassName: 'max-w-3xl' }
 
   return (
     <div className={cn('relative flex min-h-0 flex-1', className)}>
@@ -265,13 +256,13 @@ const ModelSettings: FC<ModelSettingsProps> = ({
             compact={compact}
             id={compact ? undefined : 'setting-model-quick-model'}
             icon={<Rocket size={16} className="lucide-custom shrink-0 text-foreground" />}
-            title={t('settings.models.quick_model.label')}
-            description={
-              <div className="space-y-2">
-                {showDescription && <p>{t('settings.models.quick_model.description')}</p>}
-                <p>{t('settings.models.quick_model.tooltip')}</p>
-              </div>
-            }>
+            title={
+              <>
+                {t('settings.models.quick_model.label')}
+                <InfoTooltip content={t('settings.models.quick_model.tooltip')} />
+              </>
+            }
+            description={showDescription ? t('settings.models.quick_model.description') : undefined}>
             <DefaultModelSelector
               model={selectableQuickModel}
               providers={providers}

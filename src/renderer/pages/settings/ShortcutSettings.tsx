@@ -466,7 +466,6 @@ const ShortcutSettings: FC = () => {
   const numberSearchText = [
     t('settings.shortcuts.number_keys.title'),
     t('settings.shortcuts.number_keys.conversations'),
-    t('settings.shortcuts.number_keys.tabs'),
     '1–9',
     '1-9'
   ]

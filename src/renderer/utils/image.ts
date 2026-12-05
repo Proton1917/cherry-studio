@@ -31,6 +31,7 @@ export class ImageCaptureEvent extends Event {
 
 async function prepareCaptureContents(root: HTMLElement): Promise<() => Promise<void>> {
   const event = new ImageCaptureEvent()
+  for (const group of root.querySelectorAll('[data-image-capture-group]')) group.dispatchEvent(event)
   for (const element of [root, ...root.querySelectorAll('[data-image-capture-content]')]) {
     element.dispatchEvent(event)
   }

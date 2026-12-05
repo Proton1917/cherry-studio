@@ -1,12 +1,10 @@
 import type { FC } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import useSWR from 'swr'
 
 import { MessageEditingProvider } from '@renderer/components/chat/editing/MessageEditingContext'
 import type { TopicMessageFlowLiveState } from '@renderer/components/chat/flow'
 import type { MessageListActions, MessageListSelectAllPagination } from '@renderer/components/chat/messages/types'
-import { ConversationGreeting } from '@renderer/components/chat/shell/ConversationGreeting'
 import ConversationStageCenter from '@renderer/components/chat/shell/ConversationStageCenter'
 import type {
   ChatComposerResolvedContext,
@@ -172,7 +170,6 @@ const ChatContentInner: FC<InnerProps> = ({
   selectAllPagination,
   messagesCacheMutate
 }) => {
-  const { t } = useTranslation()
   const [supportsImageInput, setSupportsImageInput] = useState(false)
   const { reserveBranch } = useTopicBranchActions(topic.id)
   const assistant = assistantContext?.assistant
@@ -315,18 +312,8 @@ const ChatContentInner: FC<InnerProps> = ({
     uiMessages
   ])
 
-  const isEmptyConversation = !isHistoryLoading && runtime.messages.length === 0
   const main = (
     <div className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-      {isEmptyConversation && (
-        <div className="pointer-events-none absolute inset-0 z-10">
-          <ConversationGreeting
-            avatar={assistant?.avatarSrc ?? assistant?.emoji}
-            fallbackEmoji={assistant?.emoji}
-            title={t('chat.home.welcome_title')}
-          />
-        </div>
-      )}
       <ChatMain
         key={topic.id}
         topic={topic}

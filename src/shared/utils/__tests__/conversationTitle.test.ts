@@ -20,6 +20,13 @@ describe('conversationTitle', () => {
     expect(normalizeConversationTitle('  Mixed\n\tCASE   Title  ')).toBe('mixed case title')
   })
 
+  it('shows the words of a Markdown heading in an automatic topic name', () => {
+    expect(buildFirstUserMessageTitle('### 1．质心系中的振动频率 **解：**设弹簧原长')).toBe(
+      '1．质心系中的振动频率 解：设弹簧原长'
+    )
+    expect(buildFirstUserMessageTitle('**C#** 中的 `a < b` 和 #123')).toBe('C# 中的 a < b 和 #123')
+  })
+
   it('does not leave a lone surrogate when the 50-char cut lands inside an emoji', () => {
     // 49 CJK chars fill indices 0-48; the emoji's high/low surrogate halves sit at
     // 49 and 50, so a plain slice(0, 50) keeps the high half without its low partner.

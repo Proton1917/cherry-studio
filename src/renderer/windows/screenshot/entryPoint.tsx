@@ -1,4 +1,4 @@
-import '@renderer/assets/styles/tailwind.css'
+import './screenshot.css'
 import { createRoot } from 'react-dom/client'
 
 import { prepareWindow } from '@renderer/windows/prepareWindow'

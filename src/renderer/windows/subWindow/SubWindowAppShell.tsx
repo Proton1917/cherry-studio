@@ -1,7 +1,7 @@
 import { type CSSProperties, useCallback, useEffect, useRef } from 'react'
 
 import { WindowFrameProvider } from '@renderer/components/chat/shell/WindowFrameContext'
-import { TabRouter } from '@renderer/components/layout/TabRouter'
+import { WindowPageRouter } from '@renderer/components/layout/WindowPageRouter'
 import { ResourceViewSourceProvider } from '@renderer/components/ResourceViewSourceProvider'
 import { WINDOW_CONTROLS_OVERLAY_WIDTH } from '@renderer/components/WindowControls'
 import { useCommandHandler } from '@renderer/hooks/command'
@@ -11,7 +11,6 @@ import type { WindowFrame } from '@renderer/hooks/useWindowFrame'
 import { useWindowInitData } from '@renderer/hooks/useWindowInitData'
 import { ipcApi } from '@renderer/ipc'
 import { isLinux, isWin } from '@renderer/utils/platform'
-import { getDefaultRouteTitle, isPageTitledRoute } from '@renderer/utils/routeTitle'
 import type { SubWindowInitData } from '@shared/types/subWindow'
 
 import { SubWindowTitleBar } from './SubWindowTitleBar'
@@ -19,7 +18,7 @@ import { SubWindowTitleBar } from './SubWindowTitleBar'
 const WINDOW_FRAME: WindowFrame = { mode: 'window' }
 
 export const SubWindowAppShell = () => {
-  const { tabs, activeTabId, updateTab, attachTab } = useTabs()
+  const { activeTab, attachTab } = useTabs()
   const initialized = useRef(false)
   const init = useWindowInitData<SubWindowInitData>()
   const isFullscreen = useNativeFullscreen()
@@ -46,20 +45,6 @@ export const SubWindowAppShell = () => {
     })
   }, [init, attachTab])
 
-  const handleUrlChange = (tabId: string, url: string) => {
-    // Chat / agent tabs are page-titled (topic / session name + emoji), so navigation keeps them.
-    if (isPageTitledRoute(url)) {
-      updateTab(tabId, { url })
-      return
-    }
-    updateTab(tabId, {
-      url,
-      title: getDefaultRouteTitle(url),
-      icon: undefined,
-      metadata: undefined
-    })
-  }
-
   return (
     // The window frame keeps detached-page behavior scoped to this window. The standalone
     // title bar stays outside every route so hosted pages can keep their normal page chrome.
@@ -73,20 +58,9 @@ export const SubWindowAppShell = () => {
           } as CSSProperties
         }>
         <SubWindowTitleBar isFullscreen={isFullscreen} />
-        {/* Content Area - Multi MemoryRouter Architecture */}
         <main className="relative flex-1 overflow-hidden bg-background">
-          {/* Route Tabs: Only render non-dormant tabs */}
           <ResourceViewSourceProvider>
-            {tabs
-              .filter((t) => !t.isDormant)
-              .map((tab) => (
-                <TabRouter
-                  key={tab.id}
-                  tab={tab}
-                  isActive={tab.id === activeTabId}
-                  onUrlChange={(url) => handleUrlChange(tab.id, url)}
-                />
-              ))}
+            {activeTab && <WindowPageRouter pageId={activeTab.id} />}
           </ResourceViewSourceProvider>
         </main>
       </div>

@@ -29,7 +29,10 @@ function reservedUIMessageToBranchMessage(topicId: string, message: CherryUIMess
       role: message.role,
       data: {
         parts: message.parts ?? [],
-        modelSelection: metadata.modelSelection
+        modelSelection: metadata.modelSelection,
+        turnOptions: metadata.turnOptions,
+        proMode: metadata.proMode,
+        thinkingTokens: metadata.thinkingTokens
       },
       searchableText: '',
       status:

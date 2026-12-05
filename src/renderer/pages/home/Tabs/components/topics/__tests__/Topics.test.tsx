@@ -87,12 +87,6 @@ vi.mock('@tanstack/react-virtual', () => ({
   )
 }))
 
-const notesSettingsMocks = vi.hoisted(() => ({
-  useNotesSettings: vi.fn(() => ({ notesPath: '/notes' }))
-}))
-
-vi.mock('@renderer/hooks/useNotesSettings', () => notesSettingsMocks)
-
 const groupReorderMocks = vi.hoisted(() => ({
   reorderGroup: vi.fn().mockResolvedValue(undefined)
 }))
@@ -126,7 +120,6 @@ vi.mock('@renderer/hooks/useImageCaptureTargets', async () => {
 })
 
 const tabsContextMocks = vi.hoisted(() => ({
-  closeConversationTabs: vi.fn(),
   openTab: vi.fn(),
   setActiveTab: vi.fn(),
   tabs: [] as Array<{ id: string; type: string; url: string }>
@@ -136,7 +129,6 @@ const resourceEditDialogMocks = vi.hoisted(() => ({ renderHost: vi.fn() }))
 
 vi.mock('@renderer/hooks/tab', async (importOriginal) => ({
   ...(await importOriginal<typeof TabHooks>()),
-  useCloseConversationTabs: () => tabsContextMocks.closeConversationTabs,
   useOptionalTabsContext: () => tabsContextMocks
 }))
 
@@ -167,7 +159,7 @@ vi.mock('@renderer/components/Avatar/ModelAvatar', () => ({
 const topicDataMocks = vi.hoisted(() => ({
   clearTopicMessagesTrigger: vi.fn().mockResolvedValue({ deletedIds: ['message-c'] }),
   deleteTopicsByAssistantId: vi.fn().mockResolvedValue({ deletedIds: [] as string[], deletedCount: 0 }),
-  deleteTopic: vi.fn().mockResolvedValue(undefined),
+  deleteTopic: vi.fn(async (id: string) => ({ deletedIds: [id], deletedCount: 1 })),
   moveTopic: vi.fn().mockResolvedValue(undefined),
   refreshTopics: vi.fn().mockResolvedValue(undefined),
   restoreTopic: vi.fn().mockResolvedValue(undefined),
@@ -408,7 +400,6 @@ vi.mock('react-i18next', () => ({
         if (key === 'assistants.presets.manage.title') return 'Manage Assistants'
         if (key === 'chat.topics.clear.title') return 'Clear messages'
         if (key === 'chat.input.clear.title') return 'Clear all messages?'
-        if (key === 'notes.save') return 'Save to notes'
         if (key === 'chat.save.topic.knowledge.menu_title') return 'Save to knowledge base'
         if (key === 'chat.save.topic.knowledge.title') return 'Save to knowledge base'
         if (key === 'chat.topics.copy.title') return 'Copy'
@@ -440,7 +431,7 @@ vi.mock('react-i18next', () => ({
         if (key === 'common.cancel') return 'Cancel'
         if (key === 'recycle_bin.move.confirm_action') return 'Move to Recycle Bin'
         if (key === 'recycle_bin.move.confirm_title') return 'Move to Recycle Bin?'
-        if (key === 'recycle_bin.already_moved') return 'Already in Recycle Bin'
+        if (key === 'recycle_bin.already_moved') return 'Already in Archive'
         if (key === 'recycle_bin.delete.busy') return 'Stop generation before permanently deleting this conversation.'
         if (key === 'recycle_bin.delete.pinned') return 'Unpin this conversation before permanently deleting it.'
         if (key === 'recycle_bin.delete.stale')
@@ -689,7 +680,7 @@ function renderTopicList({
   onNewTopic = vi.fn(),
   onManageAssistants,
   onOpenHistoryRecords = vi.fn(),
-  onLocalPermanentDeletePendingChange,
+  onLocalTopicArchivePendingChange,
   onSetPanePosition,
   panePosition,
   presentation,
@@ -707,7 +698,7 @@ function renderTopicList({
   onNewTopic?: OnNewTopicMock
   onManageAssistants?: ComponentProps<typeof Topics>['onManageAssistants']
   onOpenHistoryRecords?: Mock<() => void>
-  onLocalPermanentDeletePendingChange?: (id: string | null) => void
+  onLocalTopicArchivePendingChange?: (id: string | null) => void
   onSetPanePosition?: ComponentProps<typeof Topics>['onSetPanePosition']
   panePosition?: ComponentProps<typeof Topics>['panePosition']
   presentation?: ComponentProps<typeof Topics>['presentation']
@@ -732,7 +723,7 @@ function renderTopicList({
       onNewTopic={onNewTopic}
       onManageAssistants={onManageAssistants}
       onOpenHistoryRecords={onOpenHistoryRecords}
-      onLocalPermanentDeletePendingChange={onLocalPermanentDeletePendingChange}
+      onLocalTopicArchivePendingChange={onLocalTopicArchivePendingChange}
       onSetPanePosition={onSetPanePosition}
       panePosition={panePosition}
       presentation={presentation}
@@ -884,7 +875,7 @@ describe('Topics', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    topicDataMocks.deleteTopic.mockReset().mockResolvedValue(undefined)
+    topicDataMocks.deleteTopic.mockReset().mockImplementation(async (id) => ({ deletedIds: [id], deletedCount: 1 }))
     topicDataMocks.updateTopic.mockReset().mockResolvedValue(undefined)
     topicRenameMocks.getTopicMessages.mockReset().mockResolvedValue([])
     clearPendingTopicImageActionsForTest()
@@ -917,7 +908,7 @@ describe('Topics', () => {
     })
     pinMutationMocks.createPin.mockResolvedValue(createTopicPin())
     pinMutationMocks.deletePin.mockResolvedValue(undefined)
-    assistantMutationMocks.deleteAssistant.mockResolvedValue({ deleted: true, deletedTopicIds: [] })
+    assistantMutationMocks.deleteAssistant.mockReset().mockResolvedValue({ deleted: true, deletedTopicIds: [] })
     assistantMutationMocks.restoreAssistant.mockResolvedValue(undefined)
     assistantQueryMocks.refetchAssistants.mockResolvedValue(undefined)
     topicDataMocks.clearTopicMessagesTrigger.mockResolvedValue({ deletedIds: ['message-c'] })
@@ -1102,7 +1093,27 @@ describe('Topics', () => {
     expect(getTopicRow('Beta pinned').querySelector('[aria-label="Unpin Conversation"]')).toBeNull()
 
     fireEvent.click(getByRowText('Gamma topic'))
-    expect(setActiveTopic).toHaveBeenCalledWith(expect.objectContaining({ id: 'topic-c' }))
+    expect(setActiveTopic).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 'topic-c' }))
+  })
+
+  it('activates the topic focused with ArrowDown when Enter is pressed', () => {
+    MockUsePreferenceUtils.setPreferenceValue('topic.tab.display_mode' as never, 'time')
+    const { setActiveTopic } = renderTopicList({
+      activeTopic: createRendererTopic({ id: 'keyboard-a' }),
+      assistantTopicsSource: createAssistantTopicsSource([
+        createApiTopic({ id: 'keyboard-a', name: 'First topic', orderKey: 'a' }),
+        createApiTopic({ id: 'keyboard-b', name: 'Second topic', orderKey: 'b' })
+      ])
+    })
+
+    const listbox = screen.getByRole('listbox')
+    act(() => listbox.focus())
+    fireEvent.keyDown(listbox, { key: 'ArrowDown' })
+    expect(listbox).toHaveAttribute('aria-activedescendant', getTopicRow('Second topic').id)
+    expect(setActiveTopic).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(listbox, { key: 'Enter' })
+    expect(setActiveTopic).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 'keyboard-b' }))
   })
 
   it('shows a new conversation placeholder for empty topic names', () => {
@@ -1544,9 +1555,13 @@ describe('Topics', () => {
     const row = getTopicRow('Alpha topic')
     fireEvent.contextMenu(row)
     expect(getTopicArchiveAction(row)).toBeInTheDocument()
+    const menuContent = row
+      .closest('[data-testid="context-menu"]')
+      ?.querySelector('[data-testid="context-menu-content"]')
+    expect(within(menuContent as HTMLElement).queryByRole('button', { name: /Delete Permanently/ })).toBeNull()
   })
 
-  it('keeps same-assistant neighbor B when NOT_FOUND would otherwise activate globally latest C', async () => {
+  it('keeps the same-assistant neighbor when the active topic becomes unavailable during archive', async () => {
     const topicC = createApiTopic({
       id: 'topic-c',
       name: 'Latest topic',
@@ -1569,14 +1584,10 @@ describe('Topics', () => {
       updatedAt: '2026-05-01T00:00:00.000Z'
     })
     const pending: Array<string | null> = []
-    permanentDeletePopupMocks.show.mockImplementation(async ({ action }: { action: () => Promise<void> }) => {
-      await action()
-      return true
-    })
     const { setActiveTopic, rerenderTopicList } = renderTopicList({
       activeTopic: createRendererTopic({ id: 'topic-a', assistantId: 'assistant-1', name: 'Alpha topic' }),
       assistantTopicsSource: createAssistantTopicsSource([topicC, topicA, topicB]),
-      onLocalPermanentDeletePendingChange: (id) => {
+      onLocalTopicArchivePendingChange: (id) => {
         pending.push(id)
       }
     })
@@ -1597,7 +1608,7 @@ describe('Topics', () => {
     const menuContent = topicRow
       .closest('[data-testid="context-menu"]')
       ?.querySelector('[data-testid="context-menu-content"]')
-    fireEvent.click(within(menuContent as HTMLElement).getByRole('button', { name: /Delete Permanently/ }))
+    fireEvent.click(within(menuContent as HTMLElement).getByRole('button', { name: 'Archive' }))
 
     await vi.waitFor(() => expect(setActiveTopic).toHaveBeenCalledWith(expect.objectContaining({ id: 'topic-b' })))
     expect(setActiveTopic).not.toHaveBeenCalledWith(expect.objectContaining({ id: 'topic-c' }))
@@ -1910,7 +1921,7 @@ describe('Topics', () => {
     expect(setActiveTopic).not.toHaveBeenCalled()
     expect(clearActiveTopic).not.toHaveBeenCalled()
     expect(recycleBinFeedbackMocks.showRecycleBinUndo).not.toHaveBeenCalled()
-    expect(toast.info).toHaveBeenCalledWith('Already in Recycle Bin')
+    await vi.waitFor(() => expect(toast.info).toHaveBeenCalledWith('Already in Archive'))
   })
 
   it('offers one-click archiving in the topic row', () => {
@@ -2053,8 +2064,8 @@ describe('Topics', () => {
     let resolveDelete: (() => void) | undefined
     topicDataMocks.deleteTopic.mockImplementationOnce(
       () =>
-        new Promise<void>((resolve) => {
-          resolveDelete = resolve
+        new Promise<{ deletedIds: string[]; deletedCount: number }>((resolve) => {
+          resolveDelete = () => resolve({ deletedIds: ['topic-a1-second'], deletedCount: 1 })
         })
     )
     const { onNewTopic, rerenderTopicList, setActiveTopic } = renderTopicList({
@@ -2106,8 +2117,8 @@ describe('Topics', () => {
     let resolveDelete: (() => void) | undefined
     topicDataMocks.deleteTopic.mockImplementationOnce(
       () =>
-        new Promise<void>((resolve) => {
-          resolveDelete = resolve
+        new Promise<{ deletedIds: string[]; deletedCount: number }>((resolve) => {
+          resolveDelete = () => resolve({ deletedIds: ['topic-a1-second'], deletedCount: 1 })
         })
     )
     const { rerenderTopicList, setActiveTopic } = renderTopicList({
@@ -3211,7 +3222,7 @@ describe('Topics', () => {
     await userEvent.setup().click(within(assistantHeader as HTMLElement).getByRole('button', { name: 'More' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete all assistant conversations' }))
 
-    await vi.waitFor(() => expect(toast.info).toHaveBeenCalledExactlyOnceWith('Already in Recycle Bin'))
+    await vi.waitFor(() => expect(toast.info).toHaveBeenCalledExactlyOnceWith('Already in Archive'))
     expect(topicDataMocks.refreshTopics).toHaveBeenCalledOnce()
     expect(recycleBinFeedbackMocks.showRecycleBinBatchUndo).not.toHaveBeenCalled()
     expect(toast.error).not.toHaveBeenCalled()
@@ -3284,7 +3295,6 @@ describe('Topics', () => {
       })
     )
     expect(onActiveAssistantDeleted).not.toHaveBeenCalled()
-    expect(tabsContextMocks.closeConversationTabs).not.toHaveBeenCalled()
     await vi.waitFor(() => expect(topicDataMocks.refreshTopics).toHaveBeenCalled())
     expect(recycleBinFeedbackMocks.showRecycleBinUndo).toHaveBeenCalledWith({
       itemName: 'Alpha Assistant',
@@ -3333,9 +3343,6 @@ describe('Topics', () => {
         assistantId: 'assistant-1',
         deleteTopics: true
       })
-    )
-    await vi.waitFor(() =>
-      expect(tabsContextMocks.closeConversationTabs).toHaveBeenCalledWith('assistants', ['topic-a', 'topic-not-loaded'])
     )
     await vi.waitFor(() => expect(onActiveAssistantDeleted).toHaveBeenCalledWith('assistant-1'))
 
@@ -3397,7 +3404,6 @@ describe('Topics', () => {
       })
     )
     expect(onActiveAssistantDeleted).not.toHaveBeenCalled()
-    expect(tabsContextMocks.closeConversationTabs).not.toHaveBeenCalled()
     expect(recycleBinFeedbackMocks.showRecycleBinUndo).not.toHaveBeenCalled()
   })
 
@@ -3438,10 +3444,7 @@ describe('Topics', () => {
         deleteTopics: true
       })
     )
-    await vi.waitFor(() =>
-      expect(tabsContextMocks.closeConversationTabs).toHaveBeenCalledWith('assistants', ['topic-a'])
-    )
-    expect(onActiveAssistantDeleted).toHaveBeenCalledWith('assistant-1')
+    await vi.waitFor(() => expect(onActiveAssistantDeleted).toHaveBeenCalledWith('assistant-1'))
     expect(recycleBinFeedbackMocks.showRecycleBinUndo).not.toHaveBeenCalled()
   })
 
@@ -3479,7 +3482,6 @@ describe('Topics', () => {
         })
       )
     )
-    expect(tabsContextMocks.closeConversationTabs).not.toHaveBeenCalled()
     expect(onActiveAssistantDeleted).not.toHaveBeenCalled()
     expect(assistantQueryMocks.refetchAssistants).toHaveBeenCalled()
     expect(recycleBinFeedbackMocks.showRecycleBinUndo).not.toHaveBeenCalled()
@@ -3498,6 +3500,7 @@ describe('Topics', () => {
       }
     )
     await openPermanentDelete()
+    await vi.waitFor(() => expect(assistantMutationMocks.deleteAssistant).toHaveBeenCalledTimes(2))
     await vi.waitFor(() =>
       expect(ipcMocks.request).toHaveBeenCalledWith('trash.assistant.delete_permanently', {
         assistantId: 'assistant-1',
@@ -3510,10 +3513,7 @@ describe('Topics', () => {
         createRendererTopic({ id: 'topic-c', assistantId: 'assistant-2', name: 'Gamma topic' })
       )
     })
-    resolveDelete({ deleted: true, deletedTopicIds: ['topic-a'] })
-    await vi.waitFor(() =>
-      expect(tabsContextMocks.closeConversationTabs).toHaveBeenCalledWith('assistants', ['topic-a'])
-    )
+    await act(async () => resolveDelete({ deleted: true, deletedTopicIds: ['topic-a'] }))
     expect(onActiveAssistantDeleted).not.toHaveBeenCalled()
     expect(recycleBinFeedbackMocks.showRecycleBinUndo).not.toHaveBeenCalled()
   })
@@ -3538,9 +3538,8 @@ describe('Topics', () => {
     await userEvent.setup().click(within(assistantHeader as HTMLElement).getByRole('button', { name: 'More' }))
     fireEvent.click(screen.getByRole('menuitem', { name: /Delete Permanently/ }))
 
-    await vi.waitFor(() =>
-      expect(tabsContextMocks.closeConversationTabs).toHaveBeenCalledWith('assistants', ['topic-a'])
-    )
+    await vi.waitFor(() => expect(assistantQueryMocks.refetchAssistants).toHaveBeenCalled())
+    expect(topicDataMocks.refreshTopics).toHaveBeenCalled()
     expect(recycleBinFeedbackMocks.showRecycleBinUndo).not.toHaveBeenCalled()
     expect(toast.error).not.toHaveBeenCalled()
   })
@@ -3577,7 +3576,6 @@ describe('Topics', () => {
         deleteTopics: true
       })
     )
-    expect(tabsContextMocks.closeConversationTabs).toHaveBeenCalledWith('assistants', ['topic-a', 'topic-b'])
     expect(recycleBinFeedbackMocks.showRecycleBinUndo).not.toHaveBeenCalled()
   })
 
@@ -3592,7 +3590,7 @@ describe('Topics', () => {
     await userEvent.setup().click(within(assistantHeader as HTMLElement).getByRole('button', { name: 'More' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Archive' }))
 
-    await vi.waitFor(() => expect(toast.info).toHaveBeenCalledExactlyOnceWith('Already in Recycle Bin'))
+    await vi.waitFor(() => expect(toast.info).toHaveBeenCalledExactlyOnceWith('Already in Archive'))
     expect(assistantQueryMocks.refetchAssistants).toHaveBeenCalledOnce()
     expect(topicDataMocks.refreshTopics).toHaveBeenCalledOnce()
     expect(recycleBinFeedbackMocks.showRecycleBinUndo).not.toHaveBeenCalled()

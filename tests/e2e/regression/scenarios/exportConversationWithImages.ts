@@ -15,17 +15,11 @@ import { selectSidebarApp } from '../helpers/navigation'
 import { revealVirtualized } from '../helpers/virtualList'
 import type { RegressionApp } from '../RegressionApp'
 
-export async function notesAndExport(app: RegressionApp, initialPage: Page, testInfo: TestInfo): Promise<void> {
-  let page = initialPage
+export async function exportConversationWithImages(app: RegressionApp, page: Page, testInfo: TestInfo): Promise<void> {
   const directory = join(app.paths.evidence, 'MP-11')
-  const notesDirectory = join(directory, 'notes')
-  // Leftover notes and timestamped exports from an earlier phase run would break the rerun.
+  // 时间戳命名的导出文件须与本轮验收结果对应。
   await rm(directory, { recursive: true, force: true })
-  await mkdir(notesDirectory, { recursive: true })
   const original = await page.evaluate(async () => ({
-    path: await window.api.preference.get('feature.notes.path'),
-    view: await window.api.preference.get('feature.notes.default_view_mode'),
-    edit: await window.api.preference.get('feature.notes.default_edit_mode'),
     exportPath: await window.api.preference.get('data.export.markdown.path'),
     naming: await window.api.preference.get('topic.naming.enabled'),
     menu: await window.api.preference.get('menu.presentation_mode')
@@ -42,63 +36,20 @@ export async function notesAndExport(app: RegressionApp, initialPage: Page, test
       'Loopback mock chat replies; real Electron UI, IPC and persisted data. Does not validate external model quality.'
   })
   const providerId = `mp11-${Date.now()}`
-  const title = app.resourceName('MP11 language note')
   const topicName = app.resourceName('MP11 export conversation')
   const assistantName = app.resourceName('MP11 mock assistant')
   const code = 'print("MP11 persistent code")'
-  const body = 'MP11 note body remains complete.'
   const png =
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADUlEQVQImWNQTX79HwAElwJzdIqk6AAAAABJRU5ErkJggg=='
   const answer = `MP11 completed answer\n\n\`\`\`python\n${code}\n\`\`\``
   let assistantId: string | undefined
-  const notes = () => page.locator('[data-ui~="notes.view"]')
-  const editor = () => page.locator('[data-ui~="notes.editor"][data-file-edit]')
-  const openNote = async () => {
-    await selectSidebarApp(page, 'Notes')
-    await notes().getByText(title, { exact: true }).click()
-    await expect(editor().locator('pre')).toHaveText(code)
-    await expect(editor()).toContainText(body)
-    await expect(editor().getByRole('button', { name: 'Language', exact: true })).toHaveText('python')
-  }
   try {
-    await page.evaluate(async (path) => {
+    await page.evaluate(async () => {
       await window.api.preference.setMultiple({
-        'feature.notes.path': path,
-        'feature.notes.default_view_mode': 'edit',
-        'feature.notes.default_edit_mode': 'source',
         'topic.naming.enabled': false,
         'menu.presentation_mode': 'cherry'
       })
-    }, notesDirectory)
-    await page.reload()
-    await selectSidebarApp(page, 'Notes')
-    await notes().getByRole('button', { name: 'Create a new note', exact: true }).first().click()
-    const createdNote = notes().getByRole('treeitem', { selected: true })
-    await createdNote.click({ button: 'right' })
-    await page.getByRole('menuitem', { name: 'Rename', exact: true }).click()
-    const nameInput = createdNote.getByRole('textbox')
-    await nameInput.fill(title)
-    await nameInput.press('Enter')
-    await editor().locator('.cm-content').fill(`${body}\n\n\`\`\`text\n${code}\n\`\`\``)
-    const modeSelector = notes().locator('[data-ui~="notes.editor-footer"]').getByRole('combobox')
-    await modeSelector.click()
-    await page.getByRole('option', { name: 'Source code mode', exact: true }).click()
-    await expect(modeSelector).toHaveAccessibleName('Source code mode')
-    await modeSelector.click()
-    await page.getByRole('option', { name: 'Live preview', exact: true }).click()
-    await expect(modeSelector).toHaveAccessibleName('Live preview')
-    await editor().getByRole('button', { name: 'Language', exact: true }).click()
-    const language = page.getByRole('dialog')
-    await language.getByRole('combobox').fill('pyth')
-    await expect(language.getByRole('option', { name: 'python', exact: true })).toBeVisible()
-    await expect(language.getByRole('option', { name: 'javascript', exact: true })).toHaveCount(0)
-    await screenshot('MP-11 filtered code language')
-    await language.getByRole('option', { name: 'python', exact: true }).click()
-    await expect.poll(() => readFile(join(notesDirectory, `${title}.md`), 'utf8')).toContain('```python')
-    await page.evaluate(() => window.api.preference.set('feature.notes.default_edit_mode', 'preview'))
-    await selectSidebarApp(page, 'Chat')
-    await openNote()
-    await screenshot('MP-11 saved note reopened')
+    })
 
     // Mock supplies deterministic content; the real UI, persistence and exporter remain under test.
     const setup = await page.evaluate(
@@ -195,22 +146,6 @@ export async function notesAndExport(app: RegressionApp, initialPage: Page, test
     ])
     const message = chat.locator(`[data-ui~="chat.message"][data-message-id="${messageId}"]`)
     await expect(message.locator('pre')).toContainText(code)
-    const before = await readdir(notesDirectory)
-    await message.hover()
-    await message.getByRole('button', { name: 'More actions', exact: true }).click()
-    await page.getByRole('menuitem', { name: 'Save', exact: true }).hover()
-    await page.getByRole('menuitem', { name: 'Save to Notes', exact: true }).click()
-    await expect
-      .poll(async () => (await readdir(notesDirectory)).filter((name) => !before.includes(name)).length)
-      .toBe(1)
-    const savedName = (await readdir(notesDirectory)).find((name) => !before.includes(name))!
-    const savedContent = await readFile(join(notesDirectory, savedName), 'utf8')
-    expect(savedContent.trim()).toContain(answer)
-    await selectSidebarApp(page, 'Notes')
-    await notes().getByText(savedName.replace(/\.md$/, ''), { exact: true }).click()
-    await expect(editor()).toContainText('MP11 completed answer')
-    await expect(editor().locator('pre')).toHaveText(code)
-    await screenshot('MP-11 completed message saved to Notes')
 
     for (const [mode, label] of [
       ['embed', 'Embed in file (default)'],
@@ -222,7 +157,6 @@ export async function notesAndExport(app: RegressionApp, initialPage: Page, test
       await rm(exportDirectory, { recursive: true, force: true })
       await mkdir(exportDirectory, { recursive: true })
       await page.evaluate((path) => window.api.preference.set('data.export.markdown.path', path), exportDirectory)
-      await selectSidebarApp(page, 'Chat')
       await topicRow.click({ button: 'right' })
       await page.getByRole('menuitem', { name: 'Export', exact: true }).hover()
       await page.getByRole('menuitem', { name: 'Export as Markdown', exact: true }).click()
@@ -249,57 +183,12 @@ export async function notesAndExport(app: RegressionApp, initialPage: Page, test
           .toBe(png)
       }
       await testInfo.attach(`MP-11 ${mode} exported Markdown`, { path, contentType: 'text/markdown' })
-      await page.evaluate((path) => window.api.preference.set('feature.notes.path', path), exportDirectory)
-      await page.reload()
-      await selectSidebarApp(page, 'Notes')
-      await notes().getByText(file.replace(/\.md$/, ''), { exact: true }).click()
-      await expect(editor()).toContainText('MP11 completed answer')
-      await expect(editor().locator('pre')).toHaveText(code)
-      if (mode !== 'none') {
-        const images = await editor()
-          .locator('img')
-          .evaluateAll((nodes) =>
-            nodes.map((node) => {
-              const image = node as HTMLImageElement
-              return `${image.getAttribute('src') ?? ''} complete=${image.complete} width=${image.naturalWidth}`
-            })
-          )
-        await testInfo.attach(`MP-11 ${mode} image elements in the reopened note`, {
-          body: images.join('\n') || '(none)',
-          contentType: 'text/plain'
-        })
-        // The embedded export carries the pixels inline, so the editor paints them from the data URI.
-        // A folder export keeps them in a file next to the note and leaves the relative reference in
-        // the Markdown; that file is compared with the original image above.
-        expect(images).toHaveLength(1)
-        if (mode === 'embed') {
-          expect(images[0]).toContain('data:image/png;base64')
-          expect(images[0]).not.toContain('width=0')
-        }
-      } else await expect(editor().locator('img')).toHaveCount(0)
-      await screenshot(`MP-11 opened ${mode} export`)
     }
-    await page.evaluate((path) => window.api.preference.set('feature.notes.path', path), notesDirectory)
-    page = await app.restart()
-    await openNote()
-    await editor().locator('[contenteditable="true"]').press('ControlOrMeta+End')
-    await page.keyboard.press('ArrowDown')
-    await page.keyboard.press('Enter')
-    await page.keyboard.insertText('MP11 editable after restart')
-    await expect(editor()).toContainText('MP11 editable after restart')
-    await expect
-      .poll(() => readFile(join(notesDirectory, `${title}.md`), 'utf8'))
-      .toContain('MP11 editable after restart')
-    await expect(editor().locator('pre')).toContainText(code)
-    await screenshot('MP-11 persisted and editable after restart')
   } finally {
     await server.close()
     await page.evaluate(
       async ({ original, assistantId, providerId }) => {
         await window.api.preference.setMultiple({
-          'feature.notes.path': original.path,
-          'feature.notes.default_view_mode': original.view,
-          'feature.notes.default_edit_mode': original.edit,
           'data.export.markdown.path': original.exportPath,
           'topic.naming.enabled': original.naming,
           'menu.presentation_mode': original.menu

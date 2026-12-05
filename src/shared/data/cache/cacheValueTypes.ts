@@ -167,6 +167,7 @@ export interface CacheChatComposerDraft extends CacheComposerDraftBase {
   mentionedModelIds: UniqueModelId[]
   /** Selection behavior cannot be inferred when zero or one models remain selected. */
   modelMultiSelectMode: boolean
+  proModeModelId?: UniqueModelId
 }
 
 export interface CacheAgentComposerDraft extends CacheComposerDraftBase {

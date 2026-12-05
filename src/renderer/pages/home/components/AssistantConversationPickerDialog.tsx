@@ -1,9 +1,10 @@
-import { Bot, Check, Filter, Plus } from 'lucide-react'
+import { Check, Filter, Plus } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmojiIcon, MenuItem, MenuList, Popover, PopoverContent, PopoverTrigger } from '@cherrystudio/ui'
 import { loggerService } from '@logger'
+import { AssistantAvatarGlyph } from '@renderer/components/Avatar/AssistantAvatarGlyph'
 import { AssistantAvatarImage } from '@renderer/components/Avatar/AssistantAvatarImage'
 import {
   getResourceCreateDefaultAvatar,
@@ -71,15 +72,7 @@ export function AssistantConversationPickerDialog({
             src={assistant.avatarSrc}
             alt={assistant.name}
             className="size-6 rounded-full object-cover"
-            fallback={
-              assistant.emoji ? (
-                <EmojiIcon emoji={assistant.emoji} size={24} />
-              ) : (
-                <span className="flex size-6 items-center justify-center rounded-full bg-sidebar-accent">
-                  <Bot size={14} />
-                </span>
-              )
-            }
+            fallback={<AssistantAvatarGlyph emoji={assistant.emoji} size={24} />}
           />
         ),
         searchText: assistant.description,
@@ -222,7 +215,7 @@ export function AssistantConversationPickerDialog({
                 row: (query) =>
                   query
                     ? {
-                        icon: <EmojiIcon emoji={getResourceCreateDefaultAvatar()} size={24} />,
+                        icon: <AssistantAvatarGlyph emoji={getResourceCreateDefaultAvatar()} size={24} />,
                         title: query,
                         tag: t('selector.assistant.create_tag')
                       }

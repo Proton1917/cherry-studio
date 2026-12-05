@@ -30,9 +30,9 @@ import { EMBEDDING_PROVIDER, ensureEmbeddingProvider, ensureKnowledgeBase, knowl
 import { ensureCustomChatProvider, selectVisibleModel } from '../helpers/models'
 import { dismissOnboarding, selectSidebarApp } from '../helpers/navigation'
 import { closeSettings } from '../helpers/settings'
-import { knowledgeNotes } from '../scenarios/knowledgeNotes'
 import { knowledgeSourceConflicts } from '../scenarios/knowledgeSourceConflicts'
 import { knowledgeSourceOperations } from '../scenarios/knowledgeSourceOperations'
+import { knowledgeTextSources } from '../scenarios/knowledgeTextSources'
 import { renameMoveDeleteKnowledge } from '../scenarios/renameMoveDeleteKnowledge'
 
 test(...caseDefinition('K-01'), async ({ app, mainWindow }) => {
@@ -797,7 +797,7 @@ test(...caseDefinition('MP-62'), async ({ app, mainWindow: page }, testInfo) => 
 })
 
 test(...caseDefinition('MP-63'), async ({ app, mainWindow }, testInfo) => {
-  await knowledgeNotes(app, mainWindow, testInfo)
+  await knowledgeTextSources(app, mainWindow, testInfo)
 })
 
 test(...caseDefinition('MP-64'), async ({ app, mainWindow }, testInfo) => {

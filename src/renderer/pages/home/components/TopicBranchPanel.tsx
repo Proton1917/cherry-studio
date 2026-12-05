@@ -368,6 +368,7 @@ const TopicBranchPanel: FC<Props> = ({
         ) : (
           <CommandContextMenu
             location="webcontents.context"
+            nativeOnMac
             getExtraItems={getNodeContextMenuItems}
             onOpenChange={handleContextMenuOpenChange}>
             <div className="h-full min-h-0">

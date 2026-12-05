@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { buildParamsSchema } from '@cherrystudio/provider-registry'
@@ -89,6 +90,38 @@ describe('PaintingFieldRenderer slider input', () => {
 })
 
 describe('PaintingFieldRenderer dynamic value boundary', () => {
+  it('writes a selected resolution without changing the separately stored aspect ratio', async () => {
+    const user = userEvent.setup()
+
+    function PaintingSettings() {
+      const [painting, setPainting] = useState<Record<string, unknown>>({
+        imageResolution: '1K',
+        aspectRatio: '16:9'
+      })
+      return (
+        <>
+          <PaintingFieldRenderer
+            item={{
+              type: 'sizeChips',
+              key: 'imageResolution',
+              options: [{ value: '1K' }, { value: '2K' }, { value: '4K' }],
+              initialValue: '1K'
+            }}
+            painting={painting}
+            onChange={(updates) => setPainting((current) => ({ ...current, ...updates }))}
+          />
+          <output>{`${painting.imageResolution} · ${painting.aspectRatio}`}</output>
+        </>
+      )
+    }
+
+    render(<PaintingSettings />)
+    expect(screen.getByRole('radio', { name: '1K' })).toBeChecked()
+    await user.click(screen.getByRole('radio', { name: '2K' }))
+    expect(screen.getByRole('radio', { name: '2K' })).toBeChecked()
+    expect(screen.getByRole('status')).toHaveTextContent('2K · 16:9')
+  })
+
   it('falls back to the typed slider default for a non-numeric param', () => {
     render(
       <PaintingFieldRenderer

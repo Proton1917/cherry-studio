@@ -119,8 +119,7 @@ function BrowserHistoryContent({ onOpenPage }: { onOpenPage: () => void }) {
   const openVisit = (visit: BrowserVisit) =>
     void run(async () => {
       openTab(`/app/browser?${new URLSearchParams({ url: visit.url })}`, {
-        title: visit.title || visit.url,
-        forceNew: true
+        title: visit.title || visit.url
       })
       onOpenPage()
     })

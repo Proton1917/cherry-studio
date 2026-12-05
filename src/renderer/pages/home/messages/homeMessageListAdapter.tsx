@@ -145,6 +145,7 @@ export function useHomeMessageListProviderValue({
       CherryUIMessage,
       {
         assistantId?: string
+        parent?: CherryUIMessage
         item: MessageListItem
         topicId: string
       }
@@ -152,18 +153,28 @@ export function useHomeMessageListProviderValue({
   )
 
   const messageItems = useMemo(() => {
+    const messagesById = new Map(messages.map((message) => [message.id, message]))
     return messages.map((message) => {
+      const parentId = message.metadata?.parentId
+      const parent = parentId ? messagesById.get(parentId) : undefined
       const cached = messageItemCacheRef.current.get(message)
-      if (cached && cached.assistantId === resolvedAssistantId && cached.topicId === topicId) {
+      if (
+        cached &&
+        cached.assistantId === resolvedAssistantId &&
+        cached.topicId === topicId &&
+        cached.parent === parent
+      ) {
         return cached.item
       }
 
       const item = toMessageListItem(message, {
         assistantId: resolvedAssistantId,
+        parent,
         topicId
       })
       messageItemCacheRef.current.set(message, {
         assistantId: resolvedAssistantId,
+        parent,
         item,
         topicId
       })
@@ -958,7 +969,7 @@ export function useHomeMessageListProviderValue({
       selectionLayer: true,
       userProfile: headerCapabilities.userProfile,
       assistantProfile: assistant
-        ? { name: assistant.name, avatar: assistant.avatarSrc ?? assistant.emoji }
+        ? { id: assistant.id, name: assistant.name, avatar: assistant.avatarSrc ?? assistant.emoji }
         : undefined,
       assistantAvatarSources,
       imageExportFileName: topic.name

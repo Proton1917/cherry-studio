@@ -90,17 +90,14 @@ export async function selectSidebarApp(page: Page, name: string): Promise<void> 
     Chat: 'chat.view',
     Files: 'files.view',
     'Knowledge Base': 'knowledge.view',
-    Notes: 'notes.view',
     Paintings: 'paintings.view',
     Settings: 'settings.view',
     Translation: 'translate.view'
   }[name]
 
-  if (name === 'Notes' || name === 'Files') {
-    const path = name === 'Notes' ? '/app/notes' : '/app/files'
-    const result = await page.evaluate(
-      (path) => window.api.ipcApi.request('navigation.open_route_in_main', { path }),
-      path
+  if (name === 'Files') {
+    const result = await page.evaluate(() =>
+      window.api.ipcApi.request('navigation.open_route_in_main', { path: '/app/files' })
     )
     expect(result).toMatchObject({ ok: true })
   } else if (name === 'Settings') {

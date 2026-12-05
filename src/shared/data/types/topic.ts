@@ -6,6 +6,7 @@
 
 import * as z from 'zod'
 
+import { UniqueModelIdSchema } from './model'
 import { TraceIdSchema } from './trace'
 
 export const TopicIdSchema = z.uuidv4()
@@ -29,6 +30,7 @@ export const TopicSchema = z.strictObject({
   isNameManuallyEdited: z.boolean(),
   /** Last-used assistant ID (updated on message send) */
   assistantId: z.string().optional(),
+  modelId: UniqueModelIdSchema.optional(),
   /** Active node ID in the message tree */
   activeNodeId: z.string().optional(),
   /** Container-level OTel trace id */

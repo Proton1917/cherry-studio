@@ -35,7 +35,7 @@ import { type SystemEventSchemas, systemRequestSchemas } from './system'
 import { type TabEventSchemas, tabRequestSchemas } from './tab'
 import { toolResultRequestSchemas } from './toolResult'
 import { type TranslateEventSchemas, translateRequestSchemas } from './translate'
-import { trashRequestSchemas } from './trash'
+import { type TrashEventSchemas, trashRequestSchemas } from './trash'
 import { type VoiceEventSchemas, voiceRequestSchemas } from './voice'
 import { type WebSearchEventSchemas, webSearchRequestSchemas } from './webSearch'
 import { webviewRequestSchemas } from './webview'
@@ -120,6 +120,7 @@ export type IpcEventSchemas = AiEventSchemas &
   SystemEventSchemas &
   TabEventSchemas &
   TranslateEventSchemas &
+  TrashEventSchemas &
   VoiceEventSchemas &
   WebSearchEventSchemas &
   WindowEventSchemas

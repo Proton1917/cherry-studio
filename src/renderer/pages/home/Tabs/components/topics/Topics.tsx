@@ -13,6 +13,7 @@ import {
   deleteConversationOwnerPopup,
   permanentDeletePopup
 } from '@renderer/components/chat/DeleteConversationOwnerConfirmDialog'
+import { useOptionalRightPanelActions, useOptionalRightPanelState } from '@renderer/components/chat/panes/Shell'
 import {
   renderAssistantEntityIcon,
   resolveDefaultCollapsedGroupIds,
@@ -36,13 +37,12 @@ import { useClearTopicMessages } from '@renderer/hooks/chat/useClearTopicMessage
 import { useConversationExportMenuOptions } from '@renderer/hooks/chat/useConversationExportMenuOptions'
 import { useResolvedCommand } from '@renderer/hooks/command'
 import type { AssistantTopicsSource } from '@renderer/hooks/resourceViewSources'
-import { useCloseConversationTabs, useOptionalTabsContext } from '@renderer/hooks/tab'
+import { useOptionalTabsContext } from '@renderer/hooks/tab'
 import { useAssistantMutations, useAssistantsApi } from '@renderer/hooks/useAssistant'
 import { useConversationNavigation } from '@renderer/hooks/useConversationNavigation'
 import { useCurrentDayStart } from '@renderer/hooks/useCurrentDayStart'
 import { useGroupReorder, useGroups } from '@renderer/hooks/useGroups'
 import { useImageCaptureTargets } from '@renderer/hooks/useImageCaptureTargets'
-import { useNotesSettings } from '@renderer/hooks/useNotesSettings'
 import { useOptimisticResourceName } from '@renderer/hooks/useOptimisticResourceName'
 import { usePins } from '@renderer/hooks/usePins'
 import { useSidebarShortcuts } from '@renderer/hooks/useSidebarShortcuts'
@@ -151,7 +151,7 @@ interface Props {
   clearActiveTopic: () => void
   onNewTopic?: (payload?: AddNewTopicPayload) => void | Promise<void>
   onOpenHistoryRecords?: () => void
-  onLocalPermanentDeletePendingChange?: (id: string | null) => void
+  onLocalTopicArchivePendingChange?: (id: string | null) => void
   onManageAssistants?: () => void | Promise<void>
   onSetPanePosition?: (position: TopicTabPosition) => void | Promise<void>
   panePosition?: TopicTabPosition
@@ -197,6 +197,7 @@ export function Topics({
   clearActiveTopic,
   onNewTopic,
   onOpenHistoryRecords,
+  onLocalTopicArchivePendingChange,
   onManageAssistants,
   onSetPanePosition,
   panePosition,
@@ -207,11 +208,12 @@ export function Topics({
   const { t } = useTranslation()
   const clearTopicMessages = useClearTopicMessages()
   const isRightPanel = presentation === 'right-panel'
+  const rightPanelMaximized = useOptionalRightPanelState()?.maximized
+  const rightPanelActions = useOptionalRightPanelActions()
   const tabs = useOptionalTabsContext()
   const conversationNav = useConversationNavigation('assistants')
   const groupNow = useCurrentDayStart()
 
-  const { notesPath } = useNotesSettings()
   const {
     updateTopic: patchTopic,
     deleteTopic: deleteTopicById,
@@ -331,7 +333,6 @@ export function Topics({
     error: assistantGroupsError
   } = useGroups('assistant', { enabled: dataEnabled && isGroupGrouping })
   const { reorderGroup: reorderAssistantGroup } = useGroupReorder()
-  const closeConversationTabs = useCloseConversationTabs()
   const { deleteAssistant, restoreAssistant } = useAssistantMutations()
   const listRef = useRef<HTMLDivElement>(null)
   const [deletingAssistantGroupId, setDeletingAssistantGroupId] = useState<string | null>(null)
@@ -366,6 +367,7 @@ export function Topics({
   const topicsRef = useRef(topics)
   const activeTopicRef = useRef(activeTopic)
   const activeTopicIdRef = useRef(activeTopic?.id ?? '')
+  const activeTopicArchiveRef = useRef<symbol | null>(null)
   const assistantPermanentDeleteLockRef = useRef(false)
 
   useEffect(() => {
@@ -542,6 +544,7 @@ export function Topics({
   const handleDeleteTopicFromMenu = useCallback(
     async (topic: Topic) => {
       const wasActiveAtStart = topic.id === activeTopicIdRef.current
+      const archiveAttempt = wasActiveAtStart ? Symbol() : null
       const assistantTopicsBeforeDelete = topicsRef.current.filter(
         (candidate) => candidate.assistantId === topic.assistantId
       )
@@ -549,39 +552,59 @@ export function Topics({
         pickNeighbourAfterRemoval(assistantTopicsBeforeDelete, topic.id) ??
         findLatestActive(topicsRef.current.filter((candidate) => candidate.id !== topic.id))
 
+      if (archiveAttempt) {
+        activeTopicArchiveRef.current = archiveAttempt
+        onLocalTopicArchivePendingChange?.(topic.id)
+      }
+
       try {
-        await deleteTopicById(topic.id)
+        const archived = await deleteTopicById(topic.id)
+        if (!archived.deletedIds.includes(topic.id)) {
+          toast.info(t('recycle_bin.already_moved'))
+          return
+        }
+
+        // 等待归档期间保留用户切换后的选择。按 ID 查询清空当前话题时，接续选中原话题的相邻项。
+        const currentActiveTopicId = activeTopicIdRef.current
+        const shouldReplaceSelection = (!currentActiveTopicId && wasActiveAtStart) || currentActiveTopicId === topic.id
+        if (shouldReplaceSelection) {
+          if (replacement) setActiveTopic(replacement)
+          else clearActiveTopic()
+        }
+
+        const itemName = topic.name.trim() || t('chat.conversation.new')
+        showRecycleBinUndo({
+          itemName,
+          title: t('common.archived', { name: itemName }),
+          onUndo: () =>
+            restoreRecycleBinItem({
+              id: topic.id,
+              restore: restoreTopic,
+              getActive: (id) => dataApiService.get(`/topics/${id}`),
+              refresh: refreshTopics
+            })
+        })
       } catch (err) {
-        logger.error('Failed to delete topic', { topicId: topic.id, err })
+        logger.error('Failed to archive topic', { topicId: topic.id, err })
         if (isTrashTargetNotFoundError(err)) toast.info(t('recycle_bin.already_moved'))
         else if (isTrashTopicBusyError(err)) toast.info(t('recycle_bin.move.blocked_generation'))
         else toast.error(err instanceof Error ? err.message : t('chat.topics.manage.delete.error'))
-        return
+      } finally {
+        if (archiveAttempt && activeTopicArchiveRef.current === archiveAttempt) {
+          activeTopicArchiveRef.current = null
+          onLocalTopicArchivePendingChange?.(null)
+        }
       }
-
-      // A mid-delete switch to another topic must win. An empty ('') mirror only reselects
-      // when the deleted topic was active at delete start (#19583 race collapse); deleting
-      // with no selection at all stays a no-op.
-      const currentActiveTopicId = activeTopicIdRef.current
-      const shouldReplaceSelection = (!currentActiveTopicId && wasActiveAtStart) || currentActiveTopicId === topic.id
-      if (shouldReplaceSelection) {
-        if (replacement) setActiveTopic(replacement)
-        else clearActiveTopic()
-      }
-
-      showRecycleBinUndo({
-        itemName: topic.name.trim() || t('chat.conversation.new'),
-        title: t('common.archived', { name: topic.name.trim() || t('chat.conversation.new') }),
-        onUndo: () =>
-          restoreRecycleBinItem({
-            id: topic.id,
-            restore: restoreTopic,
-            getActive: (id) => dataApiService.get(`/topics/${id}`),
-            refresh: refreshTopics
-          })
-      })
     },
-    [clearActiveTopic, deleteTopicById, refreshTopics, restoreTopic, setActiveTopic, t]
+    [
+      clearActiveTopic,
+      deleteTopicById,
+      onLocalTopicArchivePendingChange,
+      refreshTopics,
+      restoreTopic,
+      setActiveTopic,
+      t
+    ]
   )
 
   const handleClearMessages = useCallback((topic: Topic) => clearTopicMessages(topic.id), [clearTopicMessages])
@@ -739,6 +762,20 @@ export function Topics({
       }
     },
     [filteredTopics, historyRecordsActive, setActiveTopic]
+  )
+  const switchTopicFromList = useCallback(
+    (topic: Topic) => {
+      if (rightPanelMaximized) rightPanelActions?.minimize()
+      setActiveTopic(topic)
+    },
+    [rightPanelActions, rightPanelMaximized, setActiveTopic]
+  )
+  const handleTopicSelect = useCallback(
+    (topicId: string) => {
+      const topic = filteredTopics.find((candidate) => candidate.id === topicId)
+      if (topic) switchTopicFromList(topic)
+    },
+    [filteredTopics, switchTopicFromList]
   )
   const getGroupHeaderClickBehavior = useCallback(
     (group: { id: string }) => {
@@ -942,7 +979,6 @@ export function Topics({
               })
             }
             const latestActiveTopicId = activeTopicIdRef.current
-            if (deletedTopicIds.length > 0) closeConversationTabs('assistants', deletedTopicIds)
             const stillOnDeletedChild =
               (latestActiveTopicId !== '' && deletedTopicIds.includes(latestActiveTopicId)) ||
               (latestActiveTopicId === '' &&
@@ -993,7 +1029,6 @@ export function Topics({
     },
     [
       assistantById,
-      closeConversationTabs,
       deleteAssistant,
       deletingAssistantId,
       onActiveAssistantDeleted,
@@ -1519,6 +1554,7 @@ export function Topics({
         groupShowMoreLabel={isRightPanel ? undefined : t('chat.topics.group.show_more')}
         groupCollapseLabel={isRightPanel ? undefined : t('chat.topics.group.collapse')}
         onRenameItem={handleRenameTopic}
+        onSelectItem={handleTopicSelect}
         onGroupHeaderSelectItem={handleGroupHeaderSelectTopic}
         onReorder={handleTopicReorder}
         onCollapsedStateChange={handleTopicCollapsedStateChange}>
@@ -1589,7 +1625,6 @@ export function Topics({
             displayMode={displayMode}
             exportMenuOptions={exportMenuOptions}
             listRef={listRef}
-            notesPath={notesPath}
             onAutoRename={handleAutoRename}
             onClearMessages={handleClearMessages}
             onDeleteFromMenu={handleDeleteTopicFromMenu}
@@ -1599,7 +1634,7 @@ export function Topics({
             onToggleSidebar={handleToggleTopicSidebar}
             onRequestTopicImageAction={handleTopicImageAction}
             onSetPanePosition={canSetPanePosition ? setResolvedPanePosition : undefined}
-            onSwitchTopic={setActiveTopic}
+            onSwitchTopic={switchTopicFromList}
             panePosition={canSetPanePosition ? resolvedPanePosition : undefined}
             sidebarTopicFavoriteIdSet={sidebarTopicFavoriteIdSet}
             topicsLength={topics.length}

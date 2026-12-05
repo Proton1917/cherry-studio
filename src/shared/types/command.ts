@@ -145,6 +145,7 @@ export type NativePopupMenuItem<TCommand extends string = string> =
       label: string
       enabled: boolean
       iconKey?: string
+      toolTip?: string
       children: NativePopupMenuItem<TCommand>[]
     }
   | {
@@ -153,6 +154,7 @@ export type NativePopupMenuItem<TCommand extends string = string> =
       label: string
       enabled?: boolean
       checked?: boolean
+      toolTip?: string
       shortcutLabel?: string
       accelerator?: string
     }
@@ -160,6 +162,7 @@ export type NativePopupMenuItem<TCommand extends string = string> =
 export interface NativePopupMenuModel<TCommand extends string = string> {
   location: MenuLocation
   items: NativePopupMenuItem<TCommand>[]
+  deferActionsUntilClosed?: boolean
 }
 
 export type NativePopupMenuResult<TCommand extends string = string> =

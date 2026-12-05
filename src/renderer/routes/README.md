@@ -1,6 +1,6 @@
 # Routing System Developer Guide
 
-This project uses **TanStack Router + Multi MemoryRouter** architecture, where each Tab has its own independent router instance, enabling native KeepAlive behavior.
+The desktop application uses TanStack Router to display the selected page in each window.
 
 ## Quick Start
 
@@ -67,122 +67,10 @@ function SettingsLayout() {
 }
 ```
 
-## Navigation API
+## Window navigation
 
-This project provides two navigation methods:
+Each desktop window renders one page with its own TanStack Router. The main window opens Chat. Sidebar actions replace its current section. `openTab(url)` is the existing renderer API for selecting a page in that window. Within a page, use TanStack's `useNavigate()` for its detail path or search parameters.
 
-### 1. Tab-Level Navigation - `openTab`
+Settings and file previews keep a return destination. An explicit Open in New Window action moves the selected page into a separate Electron window. Back to Main returns it to the main window. Conversation drafts and message subscriptions belong to their topics.
 
-Open a new Tab or switch to an existing Tab using the `useTabs` hook:
-
-```typescript
-import { useTabs } from '@renderer/hooks/tab'
-
-function MyComponent() {
-  const { openTab, closeTab } = useTabs()
-
-  // Basic usage - reuse existing Tab or create new one
-  openTab('/settings')
-
-  // With title
-  openTab('/chat/123', { title: 'Chat with Alice' })
-
-  // Force new Tab (even if same URL exists)
-  openTab('/settings', { forceNew: true })
-
-  // Open a website through the browser page
-  openTab('/app/browser?url=https%3A%2F%2Fexample.com', {
-    title: 'Example Site'
-  })
-
-  // Close Tab
-  closeTab(tabId)
-}
-```
-
-### 2. In-Tab Navigation - `useNavigate`
-
-Navigate within the same Tab (won't create a new Tab) using TanStack Router's `useNavigate`:
-
-```typescript
-import { useNavigate } from '@tanstack/react-router'
-
-function SettingsPage() {
-  const navigate = useNavigate()
-
-  // Navigate to sub-page within current Tab
-  navigate({ to: '/settings/provider' })
-
-  // Navigate with parameters
-  navigate({ to: '/chat/$topicId', params: { topicId: '123' } })
-}
-```
-
-### Comparison
-
-| Scenario | Method | Result |
-|----------|--------|--------|
-| Open new feature module | `openTab('/knowledge')` | Creates new Tab |
-| Switch sub-page in settings | `navigate({ to: '/settings/provider' })` | Navigates within current Tab |
-| Open detail from list | `openTab('/chat/123', { title: '...' })` | Creates new Tab |
-| Go back to previous page | `navigate({ to: '..' })` | Goes back within current Tab |
-
-### API Reference
-
-#### `useTabs()` Return Value
-
-| Property/Method | Type | Description |
-|-----------------|------|-------------|
-| `tabs` | `Tab[]` | List of all Tabs |
-| `activeTabId` | `string` | Currently active Tab ID |
-| `activeTab` | `Tab \| undefined` | Currently active Tab object |
-| `openTab(url, options?)` | `(url: string, options?: OpenTabOptions) => string` | Open Tab, returns Tab ID |
-| `closeTab(id)` | `(id: string) => void` | Close specified Tab |
-| `setActiveTab(id)` | `(id: string) => void` | Switch to specified Tab |
-| `updateTab(id, updates)` | `(id: string, updates: Partial<Tab>) => void` | Update Tab properties |
-
-#### `OpenTabOptions`
-
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `forceNew` | `boolean` | `false` | Force create new Tab |
-| `title` | `string` | URL path | Tab title |
-| `id` | `string` | Auto-generated | Custom Tab ID |
-
-## Architecture Overview
-
-`AppShell` renders the window title bar, the workspace navigation, and the active page. Each open page has a `TabRouter` and its own memory history. React's `<Activity>` controls visibility and preserves component state while the router remains mounted.
-
-## Error Handling
-
-| Layer | Mechanism | Scope |
-|---|---|---|
-| Route render error | `defaultErrorComponent: RouteErrorFallback` on every per-tab router (`TabRouter.tsx`) | Contained to the throwing tab; themed error card with retry/reload |
-| Provider render error | Window-level `<ErrorBoundary fallbackComponent={WindowFatalFallback}>` in each window App | Whole window falls back to a context-free fatal page instead of a white screen |
-
-- A specific route can override the default with its own `errorComponent` route option
-- Without `defaultErrorComponent`, TanStack wraps matches in a pass-through fragment: a route render error would bubble to the window-level boundary and tear down the whole window
-
-## File Structure
-
-```text
-src/renderer/
-├── routes/                    # Route pages (TanStack Router file-based routing)
-│   ├── __root.tsx            # Root route (renders Outlet)
-│   ├── settings.tsx          # /settings
-│   ├── settings.index.tsx    # /settings/ index route (flat dot form — never a bare index.tsx)
-│   └── README.md             # This document
-├── components/layout/
-│   ├── AppShell.tsx          # Main window layout and workspace navigation
-│   └── TabRouter.tsx         # Tab router container (MemoryRouter + Activity)
-├── hooks/
-│   └── useTabs.ts            # Tab state management hook
-└── routeTree.gen.ts          # Auto-generated route tree (do not edit manually)
-```
-
-## Important Notes
-
-1. **Do not manually edit `routeTree.gen.ts`** - It is automatically generated by TanStack Router
-2. **File name determines route path** - `routes/settings.tsx` → `/settings`
-3. **Dynamic parameters use `$`** - `routes/chat/$topicId.tsx` → `/chat/:topicId`
-4. **Page state is automatically preserved** - Tab switching won't lose `useState`, scroll position, etc.
+Routes are generated in `routeTree.gen.ts`. The default route error boundary shows a recovery view inside the window.

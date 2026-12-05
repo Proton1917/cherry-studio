@@ -62,11 +62,9 @@ function ChatComposerSlot({
     placement === 'home' ? (
       <ChatPlacementComposer
         placement="home"
-        scopeKey={topic.id}
-        topicId={topic.id}
+        topic={topic}
         contextUsage={contextUsage}
         providerQuotaExhausted={providerQuotaExhausted}
-        assistantId={topic.assistantId}
         onSend={onSend}
         chatTarget={chatTarget}
         onNewTopic={onNewTopic}
@@ -80,11 +78,9 @@ function ChatComposerSlot({
     ) : (
       <ChatPlacementComposer
         placement="docked"
-        scopeKey={topic.id}
-        topicId={topic.id}
+        topic={topic}
         contextUsage={contextUsage}
         providerQuotaExhausted={providerQuotaExhausted}
-        assistantId={topic.assistantId}
         onSend={onSend}
         chatTarget={chatTarget}
         onNewTopic={onNewTopic}

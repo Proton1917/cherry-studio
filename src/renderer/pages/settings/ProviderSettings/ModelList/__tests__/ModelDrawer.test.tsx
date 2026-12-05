@@ -282,7 +282,7 @@ describe('Model drawers', () => {
       target: { value: 'custom-image-model' }
     })
     fireEvent.click(screen.getByRole('button', { name: 'settings.moresetting.label' }))
-    fireEvent.click(screen.getByRole('button', { name: 'models.type.image' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'models.type.image' }))
     fireEvent.click(screen.getByRole('button', { name: 'models.type.reasoning' }))
     fireEvent.click(screen.getByRole('button', { name: 'models.type.audio' }))
 
@@ -548,7 +548,7 @@ describe('Model drawers', () => {
       />
     )
 
-    const imageType = screen.getByRole('button', { name: 'models.type.image' })
+    const imageType = screen.getByRole('radio', { name: 'models.type.image' })
     const reasoning = screen.getByRole('button', { name: 'models.type.reasoning' })
     const videoInput = screen.getByRole('button', { name: 'models.type.video' })
     expect(imageType).not.toBeDisabled()

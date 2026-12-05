@@ -205,9 +205,6 @@ async function verifyStreamFailure(
     const renderer = await page.evaluate(() => ({
       cache: Object.fromEntries(
         [
-          'ui.tab.normal_tabs',
-          'ui.tab.pinned_tabs',
-          'ui.tab.active_tab_id',
           'ui.chat.last_used_topic_id',
           'ui.chat.last_used_assistant_id'
         ].map((key) => [key, JSON.parse(localStorage.getItem('cs_cache_persist') ?? '{}')[key] ?? null])
@@ -413,15 +410,14 @@ async function verifyStreamFailure(
       .poll(
         async () => {
           const cache = (await page.evaluate(() => JSON.parse(localStorage.getItem('cs_cache_persist') ?? '{}'))) as {
-            'ui.tab.normal_tabs'?: { url: string; isDormant?: boolean }[]
             'ui.chat.last_used_topic_id'?: string | null
           }
-          const tabs = cache['ui.tab.normal_tabs'] ?? []
+          const href = await page.locator('[data-ui~="app.content"]').getAttribute('data-page-url')
           const lastUsedTopicId = cache['ui.chat.last_used_topic_id'] ?? null
           return lastUsedTopicId === topicId &&
-            tabs.some((tab) => !tab.isDormant && tab.url.includes(`topicId=${topicId}`))
+            href && new URL(href, 'app://desktop').searchParams.get('topicId') === topicId
             ? 'ready'
-            : JSON.stringify({ 'ui.chat.last_used_topic_id': lastUsedTopicId, tabUrls: tabs.map((tab) => tab.url) })
+            : JSON.stringify({ 'ui.chat.last_used_topic_id': lastUsedTopicId, pageUrl: href })
         },
         {
           timeout: 5_000,

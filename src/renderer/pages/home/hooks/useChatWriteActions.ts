@@ -64,6 +64,7 @@ function turnOptionsRequestFields(
 ): AssistantTurnOptions {
   return {
     ...(turnOptions?.reasoningEffort !== undefined && { reasoningEffort: turnOptions.reasoningEffort }),
+    ...(turnOptions?.proModeModelId && { proModeModelId: turnOptions.proModeModelId }),
     ...(serviceTier !== undefined && { serviceTier }),
     ...(turnOptions?.fastMode !== undefined && {
       fastMode: turnOptions.fastMode && serviceTier === turnOptions.serviceTier

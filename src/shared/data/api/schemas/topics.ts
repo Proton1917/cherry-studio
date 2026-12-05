@@ -9,6 +9,7 @@ import * as z from 'zod'
 
 import { AssistantIdSchema } from '../../types/assistant'
 import { ConversationListSortBySchema, ConversationListSortLocaleSchema } from '../../types/conversationList'
+import { UniqueModelIdSchema } from '../../types/model'
 import { type Topic, TopicNameSchema, TopicSchema } from '../../types/topic'
 import type { CursorPaginationResponse } from '../types'
 import { type OrderEndpoints, OrderRequestSchema } from './_endpointHelpers'
@@ -22,7 +23,8 @@ import { type OrderEndpoints, OrderRequestSchema } from './_endpointHelpers'
  */
 export const CreateTopicSchema = TopicSchema.pick({
   name: true,
-  assistantId: true
+  assistantId: true,
+  modelId: true
 }).partial()
 export type CreateTopicDto = z.infer<typeof CreateTopicSchema>
 
@@ -39,7 +41,8 @@ export const UpdateTopicSchema = TopicSchema.pick({
 })
   .partial()
   .extend({
-    assistantId: z.string().nullable().optional()
+    assistantId: z.string().nullable().optional(),
+    modelId: UniqueModelIdSchema.nullable().optional()
   })
 export type UpdateTopicDto = z.infer<typeof UpdateTopicSchema>
 
@@ -79,7 +82,8 @@ export type LatestTopicQuery = z.infer<typeof LatestTopicQuerySchema>
 /** Exact creation target for atomically reusing or creating an empty topic. */
 export const ReuseOrCreateTopicSchema = z.strictObject({
   assistantId: z.string().min(1).nullable(),
-  excludeTopicId: z.string().min(1).optional()
+  excludeTopicId: z.string().min(1).optional(),
+  modelId: UniqueModelIdSchema.optional()
 })
 export type ReuseOrCreateTopicDto = z.infer<typeof ReuseOrCreateTopicSchema>
 

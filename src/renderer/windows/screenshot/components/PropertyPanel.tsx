@@ -10,6 +10,8 @@ import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent }
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { SegmentedControl } from '@cherrystudio/ui/components/primitives/segmented-control'
+
 import {
   ANNOTATION_COLORS,
   FONT_SIZE_PRESETS,
@@ -37,6 +39,7 @@ interface PropertyPanelProps {
 
 /** Gap between the toolbar and this panel, in CSS px. */
 const GAP = 4
+const SIZE_GROUP_CLASS = 'gap-0.5 border-0 bg-transparent p-0 [&_[role=radio]]:size-8 [&_[role=radio]]:p-0'
 
 // A hex value is no name to anyone listening to it. Keyed by the constant's own members,
 // so adding a swatch fails typecheck until it is named here.
@@ -119,42 +122,47 @@ export const PropertyPanel = memo(function PropertyPanel({
       )}
 
       {isTextTool ? (
-        <div className="flex items-center gap-0.5">
-          {FONT_SIZE_PRESETS.map((size, i) => (
-            <button
-              key={size}
-              type="button"
-              // All three read "A", so the size itself has to carry the name.
-              aria-label={t('screenshot.property.font_size', { value: size })}
-              aria-pressed={fontSize === size}
-              className="flex size-8 items-center justify-center rounded text-popover-foreground transition-colors hover:bg-accent"
-              style={{
-                // The glyph scales with the preset index rather than the preset value,
-                // so all three fit the 32 px control.
-                fontSize: 10 + i * 4,
-                fontWeight: fontSize === size ? 700 : 400,
-                opacity: fontSize === size ? 1 : 0.5
-              }}
-              onClick={() => onFontSizeChange(size)}>
-              A
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          size="sm"
+          className={SIZE_GROUP_CLASS}
+          aria-label={t('screenshot.property.font_size', { value: fontSize })}
+          value={String(fontSize)}
+          preservePointerFocus
+          options={FONT_SIZE_PRESETS.map((size, index) => ({
+            value: String(size),
+            label: (
+              <>
+                <span className="sr-only">{t('screenshot.property.font_size', { value: size })}</span>
+                <span aria-hidden style={{ fontSize: 10 + index * 4, fontWeight: fontSize === size ? 700 : 400 }}>
+                  A
+                </span>
+              </>
+            )
+          }))}
+          onValueChange={(value) => onFontSizeChange(Number(value))}
+        />
       ) : (
-        <div className="flex items-center gap-0.5">
-          {STROKE_WIDTH_PRESETS.map((w) => (
-            <button
-              key={w}
-              type="button"
-              aria-label={t('screenshot.property.stroke_width', { value: w })}
-              aria-pressed={strokeWidth === w}
-              className="flex size-8 items-center justify-center rounded transition-colors hover:bg-accent"
-              style={{ opacity: strokeWidth === w ? 1 : 0.4 }}
-              onClick={() => onStrokeWidthChange(w)}>
-              <div className="rounded-full bg-popover-foreground" style={{ width: w * 2 + 4, height: w + 1 }} />
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          size="sm"
+          className={SIZE_GROUP_CLASS}
+          aria-label={t('screenshot.property.stroke_width', { value: strokeWidth })}
+          value={String(strokeWidth)}
+          preservePointerFocus
+          options={STROKE_WIDTH_PRESETS.map((width) => ({
+            value: String(width),
+            label: (
+              <>
+                <span className="sr-only">{t('screenshot.property.stroke_width', { value: width })}</span>
+                <span
+                  aria-hidden
+                  className="rounded-full bg-current"
+                  style={{ width: width * 2 + 4, height: width + 1 }}
+                />
+              </>
+            )
+          }))}
+          onValueChange={(value) => onStrokeWidthChange(Number(value))}
+        />
       )}
     </div>
   )

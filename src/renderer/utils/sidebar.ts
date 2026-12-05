@@ -11,7 +11,7 @@ import { CONVERSATION_ROUTES, conversationRouteUrl } from '@shared/utils/convers
  * Apps that hold conversations (chat→topic, agent→session) carry a
  * `conversationRoute`: the conversation-key↔URL mapping. Which
  * conversation a bare entry lands on is resolved by the routes' own `beforeLoad`
- * interceptors, not here. Apps without it (files / notes / paintings / …) are
+ * interceptors, not here. Other apps (files, paintings, …) are
  * plain route entries.
  */
 export interface SidebarConversationRoute {
@@ -81,10 +81,6 @@ const SIDEBAR_APP_DEFINITIONS = [
   {
     id: 'code_tools',
     routePrefix: '/settings/local-agents'
-  },
-  {
-    id: 'notes',
-    routePrefix: '/app/notes'
   },
   { id: 'api_gateway', routePrefix: '/app/api-gateway' }
 ] as const satisfies readonly SidebarAppDefinition[]

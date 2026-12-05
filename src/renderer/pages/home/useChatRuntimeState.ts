@@ -49,6 +49,7 @@ export interface ChatTurnInput {
     reasoningEffort?: ReasoningEffortOption
     serviceTier?: ServiceTierSelection
     fastMode?: boolean
+    proModeModelId?: UniqueModelId
     chatTarget?: ComposerChatTarget
   }
 }
@@ -293,6 +294,7 @@ export function useChatRuntimeState({
         mentionedModelIds: options?.mentionedModels,
         reasoningEffort: options?.reasoningEffort,
         serviceTier: options?.serviceTier,
+        ...(options?.proModeModelId && { proModeModelId: options.proModeModelId }),
         ...(options?.fastMode ? { fastMode: true as const } : {})
       }
 

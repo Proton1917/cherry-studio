@@ -1,3 +1,4 @@
+import { SegmentedControl } from '@cherrystudio/ui/components/primitives/segmented-control'
 import { cn } from '@cherrystudio/ui/lib/utils'
 
 import type { OptionItem } from '../../form/baseConfigItem'
@@ -71,6 +72,24 @@ export default function SizeChipsField({
 }: PaintingFieldComponentProps<'sizeChips'>) {
   const options = resolveOptions(item, painting, translate)
   const value = controlValue(currentValue)
+
+  if (fieldKey === 'imageResolution' || fieldKey === 'resolution') {
+    return (
+      <SegmentedControl
+        size="sm"
+        className="w-full overflow-x-auto [&_[role=radio]]:flex-1"
+        aria-label={translate(item.title ?? 'paintings.image.size')}
+        value={value}
+        disabled={disabled}
+        options={options.map((option) => {
+          const optionValue = String(option.value)
+          return { value: optionValue, label: deriveChipLabel(option.label || optionValue, optionValue) }
+        })}
+        onValueChange={(next) => onChange({ [fieldKey]: next })}
+      />
+    )
+  }
+
   const columns = autoColumns(options, item.columns)
 
   return (

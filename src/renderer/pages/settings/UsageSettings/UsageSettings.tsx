@@ -3,8 +3,6 @@ import { memo, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
-  Button,
-  ButtonGroup,
   EmptyState,
   SegmentedControl,
   Select,
@@ -691,26 +689,25 @@ function UsageSettings() {
                   </Select>
                 </UsageControlRow>
                 <UsageControlRow className="@[760px]/usage:ml-auto" label={t('settings.usage.explore.chart')}>
-                  <ButtonGroup attached={false} aria-label={t('settings.usage.explore.chart')}>
-                    {chartTypeOptions.map((option) => {
+                  <SegmentedControl<UsageChartType>
+                    size="sm"
+                    aria-label={t('settings.usage.explore.chart')}
+                    value={chartType}
+                    onValueChange={setSelectedChartType}
+                    options={chartTypeOptions.map((option) => {
                       const Icon = CHART_TYPE_ICONS[option.value]
-                      const isActive = chartType === option.value
-
-                      return (
-                        <Button
-                          key={option.value}
-                          type="button"
-                          variant={isActive ? 'secondary' : 'ghost'}
-                          size="sm"
-                          aria-pressed={isActive}
-                          disabled={rollup === 'total' && option.value === 'line'}
-                          onClick={() => setSelectedChartType(option.value)}>
-                          <Icon className="size-3.5" />
-                          {option.label}
-                        </Button>
-                      )
+                      return {
+                        value: option.value,
+                        disabled: rollup === 'total' && option.value === 'line',
+                        label: (
+                          <>
+                            <Icon className="size-3.5" aria-hidden />
+                            {option.label}
+                          </>
+                        )
+                      }
                     })}
-                  </ButtonGroup>
+                  />
                 </UsageControlRow>
                 <UsageControlRow label={t('settings.usage.explore.granularity')}>
                   <SegmentedControl options={rollupOptions} value={rollup} onValueChange={setRollup} size="sm" />

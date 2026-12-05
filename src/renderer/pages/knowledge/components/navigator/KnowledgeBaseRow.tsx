@@ -143,19 +143,23 @@ const KnowledgeBaseRow = ({
 
   return (
     <>
-      <CommandContextMenu location="webcontents.context" extraItems={contextMenuItems}>
+      <CommandContextMenu location="webcontents.context" nativeOnMac extraItems={contextMenuItems}>
         <div
+          data-resource-current={selected || undefined}
           className={cn(
-            'group/row flex h-8 w-full items-center gap-1 rounded-md px-2.5 transition-colors',
+            'mac-resource-row group/row flex h-8 w-full items-center gap-1 rounded-md px-2.5 transition-colors',
             selected ? 'bg-muted text-foreground' : 'hover:bg-muted'
           )}>
           <Button
             type="button"
             variant="ghost"
             {...dragProps}
+            aria-current={selected || undefined}
             onClick={() => onSelectBase(base.id)}
             className="flex min-h-0 min-w-0 flex-1 items-center justify-start rounded-md p-0 text-left shadow-none hover:bg-transparent">
-            <div className="min-w-0 truncate text-sm leading-5 font-normal text-foreground">{base.name}</div>
+            <div className="min-w-0 truncate font-normal text-foreground text-sm leading-5 group-data-[resource-current=true]/row:font-medium">
+              {base.name}
+            </div>
           </Button>
           <KnowledgeRowActionsMenu items={contextMenuItems} />
         </div>

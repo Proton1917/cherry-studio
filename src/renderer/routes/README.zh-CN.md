@@ -1,6 +1,6 @@
 # 路由系统开发指南
 
-本项目使用 **TanStack Router + Multi MemoryRouter** 架构，每个 Tab 拥有独立的路由实例，实现原生 KeepAlive。
+桌面应用使用 TanStack Router 在每个窗口中显示当前页面。
 
 ## 快速开始
 
@@ -67,122 +67,10 @@ function SettingsLayout() {
 }
 ```
 
-## 导航 API
+## 窗口导航
 
-本项目有两种导航方式：
+每个桌面窗口使用一个 TanStack Router 显示当前页面。主窗口从对话开始，点击侧栏即可切换栏目。渲染进程通过现有的 `openTab(url)` 接口选择页面，页面内部通过 TanStack 的 `useNavigate()` 选择详情或更新查询参数。
 
-### 1. Tab 级别导航 - `openTab`
+设置和文件预览保存返回地址。“在新窗口打开”将当前页面移到独立的 Electron 窗口，“返回主窗口”将其移回。聊天草稿和消息订阅按话题管理。
 
-打开新 Tab 或切换到已有 Tab，使用 `useTabs` hook：
-
-```typescript
-import { useTabs } from '@renderer/hooks/tab'
-
-function MyComponent() {
-  const { openTab, closeTab } = useTabs()
-
-  // 基础用法 - 复用已有 Tab 或新建
-  openTab('/settings')
-
-  // 带标题
-  openTab('/chat/123', { title: 'Chat with Alice' })
-
-  // 强制新开 Tab（即使已有相同 URL）
-  openTab('/settings', { forceNew: true })
-
-  // 在应用的浏览器页面打开网站
-  openTab('/app/browser?url=https%3A%2F%2Fexample.com', {
-    title: 'Example Site'
-  })
-
-  // 关闭 Tab
-  closeTab(tabId)
-}
-```
-
-### 2. Tab 内部导航 - `useNavigate`
-
-在同一个 Tab 内跳转路由（不会新开 Tab），使用 TanStack Router 的 `useNavigate`：
-
-```typescript
-import { useNavigate } from '@tanstack/react-router'
-
-function SettingsPage() {
-  const navigate = useNavigate()
-
-  // 在当前 Tab 内跳转到子页面
-  navigate({ to: '/settings/provider' })
-
-  // 带参数跳转
-  navigate({ to: '/chat/$topicId', params: { topicId: '123' } })
-}
-```
-
-### 两者区别
-
-| 场景 | 使用 | 效果 |
-|-----|------|------|
-| 打开新功能模块 | `openTab('/knowledge')` | 新建 Tab |
-| 设置页内切换子页 | `navigate({ to: '/settings/provider' })` | 当前 Tab 内跳转 |
-| 从列表打开详情 | `openTab('/chat/123', { title: '...' })` | 新建 Tab |
-| 返回上一页 | `navigate({ to: '..' })` | 当前 Tab 内返回 |
-
-### API 参考
-
-#### `useTabs()` 返回值
-
-| 属性/方法 | 类型 | 说明 |
-|----------|------|------|
-| `tabs` | `Tab[]` | 所有 Tab 列表 |
-| `activeTabId` | `string` | 当前激活的 Tab ID |
-| `activeTab` | `Tab \| undefined` | 当前激活的 Tab 对象 |
-| `openTab(url, options?)` | `(url: string, options?: OpenTabOptions) => string` | 打开 Tab，返回 Tab ID |
-| `closeTab(id)` | `(id: string) => void` | 关闭指定 Tab |
-| `setActiveTab(id)` | `(id: string) => void` | 切换到指定 Tab |
-| `updateTab(id, updates)` | `(id: string, updates: Partial<Tab>) => void` | 更新 Tab 属性 |
-
-#### `OpenTabOptions`
-
-| 选项 | 类型 | 默认值 | 说明 |
-|-----|------|-------|------|
-| `forceNew` | `boolean` | `false` | 强制新开 Tab |
-| `title` | `string` | URL 路径 | Tab 标题 |
-| `id` | `string` | 自动生成 | 自定义 Tab ID |
-
-## 架构说明
-
-`AppShell` 渲染窗口标题栏、工作区导航和当前页面。每个打开的页面由独立的 `TabRouter` 管理并维护自己的内存路由历史。React 的 `<Activity>` 控制页面可见性，路由挂载期间保留组件状态。
-
-## 错误处理
-
-| 层级 | 机制 | 作用范围 |
-|---|---|---|
-| 路由 render 错误 | 每 tab router 的 `defaultErrorComponent: RouteErrorFallback`（`TabRouter.tsx`） | 圈禁在抛错 tab 内；带主题的错误卡片，可重试/重载 |
-| Provider render 错误 | 各窗口 App 最外层 `<ErrorBoundary fallbackComponent={WindowFatalFallback}>` | 整窗回退到 context-free 致命错误页，不再白屏 |
-
-- 单个路由可用自己的 `errorComponent` 路由选项覆盖默认
-- 若无 `defaultErrorComponent`，TanStack 以透传 fragment 包裹 match：路由 render 错误会冒泡到窗口级边界，炸掉整窗
-
-## 文件结构
-
-```text
-src/renderer/
-├── routes/                    # 路由页面（TanStack Router 文件路由）
-│   ├── __root.tsx            # 根路由（渲染 Outlet）
-│   ├── settings.tsx          # /settings
-│   ├── settings.index.tsx    # /settings/ 索引路由（平铺点记法——禁止裸 index.tsx）
-│   └── README.md             # 本文档
-├── components/layout/
-│   ├── AppShell.tsx          # 主窗口布局与工作区导航
-│   └── TabRouter.tsx         # Tab 路由容器（MemoryRouter + Activity）
-├── hooks/
-│   └── useTabs.ts            # Tab 状态管理 Hook
-└── routeTree.gen.ts          # 自动生成的路由树（勿手动编辑）
-```
-
-## 注意事项
-
-1. **不要手动编辑 `routeTree.gen.ts`** - 它由 TanStack Router 自动生成
-2. **路由文件命名即路径** - `routes/settings.tsx` → `/settings`
-3. **动态参数使用 `$`** - `routes/chat/$topicId.tsx` → `/chat/:topicId`
-4. **页面状态自动保持** - Tab 切换不会丢失 `useState`、滚动位置等
+路由树由项目生成器写入 `routeTree.gen.ts`。页面渲染遇到错误时，窗口内显示恢复操作。

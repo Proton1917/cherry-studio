@@ -338,7 +338,7 @@ describe('ShortcutSettings shortcut recorder', () => {
     const defaultPreference: PreferenceShortcutType = { binding: ['Ctrl', 'Tab'], enabled: true }
     shortcutsMock.shortcuts = [
       makeShortcut({
-        command: 'tab.next',
+        command: 'topic.next',
         binding: ['CommandOrControl', 'Alt', 'Tab'],
         enabled: true,
         defaultPreference
@@ -352,7 +352,7 @@ describe('ShortcutSettings shortcut recorder', () => {
     fireEvent.click(resetButton as Element)
 
     await waitFor(() => {
-      expect(shortcutsMock.updatePreference).toHaveBeenCalledWith('shortcut.tab.next', defaultPreference)
+      expect(shortcutsMock.updatePreference).toHaveBeenCalledWith('shortcut.topic.next', defaultPreference)
     })
   })
 
@@ -360,7 +360,7 @@ describe('ShortcutSettings shortcut recorder', () => {
     const user = userEvent.setup()
     shortcutsMock.shortcuts = [
       makeShortcut({
-        command: 'tab.next',
+        command: 'topic.next',
         binding: ['Ctrl', 'Tab'],
         enabled: true,
         defaultPreference: { binding: ['Ctrl', 'Tab'], enabled: true }
@@ -374,7 +374,7 @@ describe('ShortcutSettings shortcut recorder', () => {
 
     await waitFor(() => {
       expect(preferenceServiceSetMultipleMock).toHaveBeenCalledWith({
-        'shortcut.tab.next': { binding: ['Ctrl', 'Tab'], enabled: false }
+        'shortcut.topic.next': { binding: ['Ctrl', 'Tab'], enabled: false }
       })
     })
   })
@@ -385,7 +385,7 @@ describe('ShortcutSettings shortcut recorder', () => {
     const user = userEvent.setup()
     shortcutsMock.shortcuts = [
       makeShortcut({
-        command: 'tab.next',
+        command: 'topic.next',
         binding: ['Ctrl', 'Tab'],
         enabled: true,
         defaultPreference: { binding: ['Ctrl', 'Tab'], enabled: true }
@@ -405,7 +405,7 @@ describe('ShortcutSettings shortcut recorder', () => {
 
     await waitFor(() => {
       expect(preferenceServiceSetMultipleMock).toHaveBeenCalledWith({
-        'shortcut.tab.next': { binding: ['Ctrl', 'Tab'], enabled: false }
+        'shortcut.topic.next': { binding: ['Ctrl', 'Tab'], enabled: false }
       })
     })
     expect(preferenceServiceSetMultipleMock).not.toHaveBeenCalledWith(
@@ -417,7 +417,7 @@ describe('ShortcutSettings shortcut recorder', () => {
     const user = userEvent.setup()
     shortcutsMock.shortcuts = [
       makeShortcut({ label: 'Search everywhere' }),
-      { ...makeShortcut({ command: 'tab.next', label: 'Next chat' }), group: 'chat' }
+      { ...makeShortcut({ command: 'topic.next', label: 'Next chat' }), group: 'chat' }
     ]
 
     renderShortcutSettings()
@@ -437,14 +437,14 @@ describe('ShortcutSettings shortcut recorder', () => {
   it('marks the row named by the command search param', () => {
     shortcutsMock.shortcuts = [
       makeShortcut({ command: 'app.search', label: 'Search everywhere' }),
-      makeShortcut({ command: 'tab.next', label: 'Next tab' })
+      makeShortcut({ command: 'topic.next', label: 'Next topic' })
     ]
-    routerSearch.current = { command: 'tab.next' }
+    routerSearch.current = { command: 'topic.next' }
 
     const { container } = renderShortcutSettings()
 
     const focused = container.querySelectorAll('[data-focused]')
     expect(focused).toHaveLength(1)
-    expect(focused[0]?.textContent).toContain('Next tab')
+    expect(focused[0]?.textContent).toContain('Next topic')
   })
 })

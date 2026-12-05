@@ -100,7 +100,7 @@ describe('FileList', () => {
     fireEvent.contextMenu(screen.getByText(file.name))
     await user.click(await screen.findByRole('menuitem', { name: 'agent.preview_pane.copy_path' }))
 
-    expect(await navigator.clipboard.readText()).toBe(entry.sourcePath)
+    await waitFor(async () => expect(await navigator.clipboard.readText()).toBe(entry.sourcePath))
     expect(toast.success).toHaveBeenCalledWith('common.copied')
   })
 

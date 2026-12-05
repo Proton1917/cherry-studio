@@ -10,7 +10,6 @@ interface AddKnowledgeItemDialogFooterProps {
   errorMessage: string
   isSubmitting: boolean
   validUrlCount: number
-  selectedNoteCount: number
   onSubmit: () => void | Promise<void>
 }
 
@@ -19,16 +18,11 @@ const AddKnowledgeItemDialogFooter = ({
   canSubmit,
   errorMessage,
   isSubmitting,
-  selectedNoteCount,
   validUrlCount,
   onSubmit
 }: AddKnowledgeItemDialogFooterProps) => {
   const { t } = useTranslation()
 
-  const selectionText =
-    activeSource === 'note'
-      ? t('knowledge.data_source.add_dialog.footer.selected_notes', { count: selectedNoteCount })
-      : t('knowledge.data_source.add_dialog.footer.selected_urls', { count: validUrlCount })
   return (
     <div className="flex w-full min-w-0 shrink-0 flex-col gap-3 overflow-hidden">
       {errorMessage ? (
@@ -42,7 +36,9 @@ const AddKnowledgeItemDialogFooter = ({
 
       <KnowledgeDialogFooter className="items-center sm:justify-between">
         <span className="text-xs leading-4 text-foreground-tertiary">
-          {activeSource === 'url' || selectedNoteCount > 0 ? selectionText : ''}
+          {activeSource === 'url'
+            ? t('knowledge.data_source.add_dialog.footer.selected_urls', { count: validUrlCount })
+            : ''}
         </span>
 
         <div className="flex gap-2">
