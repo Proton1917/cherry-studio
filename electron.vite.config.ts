@@ -22,6 +22,7 @@ import { getSentryBuildContext } from './src/shared/utils/sentry'
 const { buildExternalApp, sourceFiles: externalAppSources } = createRequire(import.meta.url)(
   './native/external-app/build.cjs'
 )
+const { buildProMode, sourceFiles: proModeSources } = createRequire(import.meta.url)('./native/pro-mode/build.cjs')
 
 type ElectronBuilderConfig = {
   releaseInfo?: {
@@ -48,6 +49,9 @@ const visualizerPlugin = (type: 'renderer' | 'main') => {
 
 const isDev = process.env.NODE_ENV === 'development'
 const isProd = process.env.NODE_ENV === 'production'
+const productionMinify = isProd
+  ? { compress: { keepNames: { class: true, function: true }, dropDebugger: false }, mangle: { keepNames: true } }
+  : undefined
 
 const SENTRY_UPLOAD_ENV_KEYS = ['SENTRY_AUTH_TOKEN', 'SENTRY_ORG', 'SENTRY_PROJECT'] as const
 
@@ -148,11 +152,15 @@ export default defineConfig({
     },
     plugins: [
       {
-        name: 'cherry-external-app',
+        name: 'cherry-native-addons',
         apply: 'build',
         buildStart() {
           for (const file of externalAppSources) this.addWatchFile(file)
-          if (process.env.CHERRY_RELEASE_JS_ONLY !== 'true') buildExternalApp()
+          for (const file of proModeSources) this.addWatchFile(file)
+          if (process.env.CHERRY_RELEASE_JS_ONLY !== 'true') {
+            buildExternalApp()
+            buildProMode()
+          }
         }
       },
       chunkExportGuardPlugin(),
@@ -174,6 +182,7 @@ export default defineConfig({
       rolldownOptions: {
         tsconfig: resolve(__dirname, 'tsconfig.json'),
         output: {
+          minify: productionMinify,
           manualChunks: (id) => {
             // conf removes its containing file from require.cache; isolate it so the app entry stays cached.
             if (id.includes('/node_modules/conf/')) return 'electron-store-conf'
@@ -230,6 +239,19 @@ export default defineConfig({
       __APP_EDITION__: JSON.stringify(rendererEdition)
     },
     plugins: [
+      {
+        name: 'renderer-css-layer-order',
+        transformIndexHtml: {
+          order: 'post',
+          handler: () => [
+            {
+              tag: 'style',
+              children: readFileSync(resolve(__dirname, 'src/renderer/assets/styles/layer-order.css'), 'utf8'),
+              injectTo: 'head-prepend'
+            }
+          ]
+        }
+      },
       uiContractPlugin(),
       tanstackRouter({
         target: 'react',
@@ -316,6 +338,7 @@ export default defineConfig({
           warn(warning)
         },
         output: {
+          minify: productionMinify,
           comments: isProd ? { legal: false } : undefined,
           advancedChunks: {
             // Without this, groups recursively capture dependencies — React

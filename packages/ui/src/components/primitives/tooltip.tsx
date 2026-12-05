@@ -526,6 +526,111 @@ export const Tooltip = ({
   )
 }
 
+interface DeferredTooltipProps {
+  children: React.ReactElement<React.HTMLAttributes<HTMLElement> & React.RefAttributes<HTMLElement>>
+  content: string
+  delay: number
+  overflowOnly?: boolean
+}
+
+// 列表项在首次悬停前只渲染触发元素，浮层打开后继续由 Radix 处理交互。
+export function DeferredTooltip({ children, content, delay, overflowOnly = false }: DeferredTooltipProps) {
+  const surfaceActive = React.use(TooltipSurfaceContext)
+  const [open, setOpen] = React.useState<boolean | null>(null)
+  const anchorRef = React.useRef<HTMLElement>(null)
+  const hoverTimer = React.useRef<number>(undefined)
+
+  const cancelPendingOpen = React.useCallback(() => {
+    window.clearTimeout(hoverTimer.current)
+    hoverTimer.current = undefined
+  }, [])
+
+  const attachAnchor = React.useCallback(
+    (node: HTMLElement | null) => {
+      anchorRef.current = node
+      return () => {
+        anchorRef.current = null
+        cancelPendingOpen()
+      }
+    },
+    [cancelPendingOpen]
+  )
+
+  const canOpen = React.useCallback(() => {
+    const anchor = anchorRef.current
+    return surfaceActive && anchor !== null && (!overflowOnly || anchor.scrollWidth > anchor.clientWidth + 1)
+  }, [overflowOnly, surfaceActive])
+
+  React.useEffect(() => {
+    const anchor = anchorRef.current
+    if (!open || !anchor) return
+
+    const ownerDocument = anchor.ownerDocument
+    // 首次悬停期间挂载 Radix 时，浏览器可能仍把旧触发元素作为指针离开事件的目标。
+    const dismissAfterDeparture = (event: PointerEvent) => {
+      const anchorId = anchor.getAttribute('aria-describedby')
+      const popup = anchorId && ownerDocument.getElementById(anchorId)?.closest('[data-slot="tooltip-content"]')
+      const path = event.composedPath()
+      if (path.includes(anchor) || (popup && path.includes(popup))) return
+
+      const triggerRect = anchor.getBoundingClientRect()
+      const popupRect = popup ? popup.getBoundingClientRect() : triggerRect
+      const { clientX, clientY } = event
+      if (
+        clientX < Math.min(triggerRect.left, popupRect.left) ||
+        clientX > Math.max(triggerRect.right, popupRect.right) ||
+        clientY < Math.min(triggerRect.top, popupRect.top) ||
+        clientY > Math.max(triggerRect.bottom, popupRect.bottom)
+      ) {
+        setOpen(false)
+      }
+    }
+
+    ownerDocument.addEventListener('pointermove', dismissAfterDeparture)
+    const observer = overflowOnly
+      ? new ResizeObserver(() => {
+          if (!canOpen()) setOpen(false)
+        })
+      : undefined
+    observer?.observe(anchor)
+    return () => {
+      ownerDocument.removeEventListener('pointermove', dismissAfterDeparture)
+      observer?.disconnect()
+    }
+  }, [canOpen, open, overflowOnly])
+
+  if (!surfaceActive && open !== null) {
+    setOpen(null)
+  }
+
+  const anchor = React.cloneElement(children, { ref: attachAnchor })
+  if (open !== null && surfaceActive) {
+    return (
+      <Tooltip
+        asChild
+        content={content}
+        delay={delay}
+        isOpen={open}
+        onOpenChange={(next) => setOpen(next && canOpen())}>
+        {anchor}
+      </Tooltip>
+    )
+  }
+
+  return React.cloneElement(anchor, {
+    onPointerEnter: (event) => {
+      if (event.pointerType === 'touch' || !canOpen()) return
+
+      hoverTimer.current = window.setTimeout(() => {
+        hoverTimer.current = undefined
+        if (canOpen()) setOpen(true)
+      }, delay)
+    },
+    onPointerLeave: cancelPendingOpen,
+    onPointerDown: cancelPendingOpen
+  })
+}
+
 interface NormalTooltipProps extends TooltipRootProps {
   content: React.ReactNode
   side?: TooltipContentProps['side']

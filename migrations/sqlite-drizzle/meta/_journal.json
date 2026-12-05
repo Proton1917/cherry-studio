@@ -315,6 +315,27 @@
       "when": 1795780867972,
       "tag": "0044_agent_provider_storage",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "6",
+      "when": 1796370117297,
+      "tag": "0045_pro_mode_harness",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "6",
+      "when": 1796394350147,
+      "tag": "0046_topic-purge-usage-retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "6",
+      "when": 1796484884610,
+      "tag": "0047_topic_model_id",
+      "breakpoints": true
     }
   ],
   "version": "7"

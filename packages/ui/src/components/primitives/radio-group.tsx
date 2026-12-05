@@ -33,6 +33,7 @@ function RadioGroup({ className, ...props }: React.ComponentProps<typeof RadioGr
 function RadioGroupItem({
   className,
   size = 'md',
+  children,
   ...props
 }: React.ComponentProps<typeof RadioGroupPrimitive.Item> & VariantProps<typeof radioGroupItemVariants>) {
   return (
@@ -41,7 +42,7 @@ function RadioGroupItem({
       data-size={size}
       className={cn(radioGroupItemVariants({ size }), className)}
       {...props}>
-      <RadioGroupPrimitive.Indicator data-slot="radio-group-indicator" />
+      {children ?? <RadioGroupPrimitive.Indicator data-slot="radio-group-indicator" />}
     </RadioGroupPrimitive.Item>
   )
 }

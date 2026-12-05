@@ -314,10 +314,6 @@
       "sources": ["src/main/services/file/observation","src/main/services/file/tree","src/main/services/file/watcher.ts","src/renderer/hooks/useDirectoryTree.ts","src/renderer/services/DirectoryTreeSession.ts","src/shared/ipc/schemas/file.ts","src/shared/utils/file/tree.ts"]
     },
     {
-      "path": "docs/dev/references/file/file-editing.md",
-      "sources": ["src/main/services/file/FileEditService.ts","src/renderer/components/FileEditSessionProvider.tsx","src/renderer/hooks/useFileEditSession.ts","src/renderer/services/fileEdit","src/renderer/services/fileObservation","src/shared/ipc/schemas/fileEdit.ts"]
-    },
-    {
       "path": "docs/dev/references/file/file-entry-cleanup.md",
       "sources": ["src/main/data/db/schemas/file.ts","src/main/data/db/schemas/fileRelations.ts","src/main/data/services/FileEntryService.ts","src/main/data/services/FileRefService.ts","src/main/services/file/internal/entryCleanup.ts"]
     },
@@ -439,7 +435,7 @@
     },
     {
       "path": "docs/dev/references/logging/README.md",
-      "sources": ["src/main/ai/errorReporting.ts","src/main/ai/mcp/failureFacts.ts","src/main/ai/runtime/aiSdk/failureFacts.ts","src/main/ai/utils/customFetch.ts","src/main/core/logger/LoggerService.ts","src/main/core/logger/logFailure.ts","src/main/core/preboot/legacyUpgradeGate.ts","src/main/data/failureFacts.ts","src/main/ipc/handlers/file.ts","src/main/services/errorReporting/ErrorReportingService.ts","src/main/services/errorReporting/sentry.ts","src/main/services/file/FileEditService.ts","src/main/services/file/failureFacts.ts","src/main/services/file/internal/content","src/main/services/file/internal/entry/rename.ts","src/main/services/file/system.ts","src/main/services/remoteStorage/failureFacts.ts","src/renderer/services/LoggerService.ts","src/renderer/services/sentry.ts","src/shared/utils/sentry.ts"]
+      "sources": ["src/main/ai/errorReporting.ts","src/main/ai/mcp/failureFacts.ts","src/main/ai/runtime/aiSdk/failureFacts.ts","src/main/ai/utils/customFetch.ts","src/main/core/logger/LoggerService.ts","src/main/core/logger/logFailure.ts","src/main/core/preboot/legacyUpgradeGate.ts","src/main/data/failureFacts.ts","src/main/ipc/handlers/file.ts","src/main/services/errorReporting/ErrorReportingService.ts","src/main/services/errorReporting/sentry.ts","src/main/services/file/failureFacts.ts","src/main/services/file/internal/content","src/main/services/file/internal/entry/rename.ts","src/main/services/file/system.ts","src/main/services/remoteStorage/failureFacts.ts","src/renderer/services/LoggerService.ts","src/renderer/services/sentry.ts","src/shared/utils/sentry.ts"]
     },
     {
       "path": "docs/dev/references/memory/overview.md",

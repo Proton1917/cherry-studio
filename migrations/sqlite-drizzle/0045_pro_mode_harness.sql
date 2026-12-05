@@ -1,0 +1,1 @@
+ALTER TABLE `user_model` ADD `pro_mode_harness` integer;
