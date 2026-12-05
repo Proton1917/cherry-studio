@@ -11,6 +11,8 @@ import type { ProfileStarter } from '@shared/data/cache/cacheValueTypes'
 import { parseUniqueModelId, UniqueModelIdSchema } from '@shared/data/types/model'
 import type { InputFor } from '@shared/ipc/types'
 
+import { UTILITY_MODEL_TIMEOUT_MS } from './constants'
+
 const logger = loggerService.withContext('profileStarters')
 const pending = new Map<string, Promise<ProfileStarter[] | null>>()
 const results = new LRUCache<string, ProfileStarter[]>({ max: 50 })
@@ -39,7 +41,7 @@ export async function generateProfileStarters(
     timer = setTimeout(() => {
       resolve(null)
       controller.abort()
-    }, 30_000)
+    }, UTILITY_MODEL_TIMEOUT_MS)
     timer.unref()
   })
   const response = application

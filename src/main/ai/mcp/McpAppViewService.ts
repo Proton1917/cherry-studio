@@ -15,7 +15,7 @@ import { mcpAppGuestMessage, mcpAppHostMessage } from '@shared/types/mcpApp'
 
 import { loadMcpApp } from './mcpAppLaunch'
 import { installMcpAppNetworkPolicy } from './mcpAppNetwork'
-import { MCP_APP_PARTITION_PREFIX, MCP_APP_SCHEME, MCP_APP_SHELL_URL, MCP_APP_VIEW_URL } from './mcpAppResource'
+import { MCP_APP_PARTITION_PREFIX, MCP_APP_SCHEME, MCP_APP_SHELL_URL, MCP_APP_VIEW_URL } from './mcpAppScheme'
 
 const logger = loggerService.withContext('McpAppView')
 const shell = `<!doctype html><meta charset="utf-8">

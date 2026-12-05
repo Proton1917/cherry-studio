@@ -33,6 +33,7 @@ import {
 import { createUniqueModelId, ENDPOINT_TYPE, type EndpointType, type Model } from '@shared/data/types/model'
 import type { Provider } from '@shared/data/types/provider'
 import { isFunctionCallingModel } from '@shared/utils/model'
+import { getProModeEffort, resolveProMode } from '@shared/utils/proMode'
 import {
   finalizeWebToolRoutes,
   isSupportFastMode,
@@ -71,6 +72,7 @@ import {
   stripUnsupportedModelParams
 } from '../../../utils/modelParameters'
 import {
+  applyOpenAIProModeToProviderOptions,
   applyServiceTierToProviderOptions,
   buildCapabilityProviderOptions,
   extractAiSdkStandardParams,
@@ -109,6 +111,7 @@ export interface BuildAgentParamsInput {
     system?: string
     messageId?: string
     messages?: UIMessage[]
+    retainGeneratedImage?: RequestContext['retainGeneratedImage']
     /** Raw-path surviving context from the chat provider (see AiStreamRequest.retainedContext). */
     retainedContext?: RetainedContext
   }
@@ -145,6 +148,10 @@ export async function buildAgentParams(input: BuildAgentParamsInput): Promise<Bu
   const { request, signal, provider, model, assistant, extraFeatures, compactionSink } = input
 
   const resolvedEndpoint = resolveEffectiveEndpoint(provider, model)
+  const { endpointType } = resolvedEndpoint
+  const proMode = request.proModeModelId === model.id ? resolveProMode(provider, model, endpointType) : undefined
+  const requestedReasoningEffort =
+    (proMode && getProModeEffort(proMode, model)) ?? request.reasoningEffort ?? assistant?.settings.reasoning_effort
   const { sdkConfig, credentialReceipt } = await resolveSdkConfig(
     provider,
     model,
@@ -205,7 +212,7 @@ export async function buildAgentParams(input: BuildAgentParamsInput): Promise<Bu
               Object.keys(request.callOverrides?.tools ?? {}).length > 0 ||
               assistant?.settings.enableGenerateImage === true
             : false,
-          reasoningEffort: request.reasoningEffort ?? assistant?.settings.reasoning_effort
+          reasoningEffort: requestedReasoningEffort
         })
   const { tools, deferredEntries, hasCitableTools, mcpToolIds, mcpResourceServerIds, mcpServerIds } = toolSignals
     ? await resolveTools(
@@ -237,7 +244,6 @@ export async function buildAgentParams(input: BuildAgentParamsInput): Promise<Bu
       })
     : undefined
 
-  const { endpointType } = resolvedEndpoint
   const aiSdkProviderId = resolveAiSdkProviderId(provider, endpointType)
   const runtimeProviderId = sdkConfig.providerId
   const reasoningEndpointType =
@@ -256,7 +262,7 @@ export async function buildAgentParams(input: BuildAgentParamsInput): Promise<Bu
     model,
     endpointType
   )
-  const requestedReasoningSelection = request.reasoningEffort ?? assistant?.settings.reasoning_effort ?? 'default'
+  const requestedReasoningSelection = requestedReasoningEffort ?? 'default'
   const reasoningSelection = normalizeRequestedSelection(requestedReasoningSelection, invocationModel)
   const reasoning = resolveReasoningInvocation({
     selection: reasoningSelection,
@@ -314,6 +320,7 @@ export async function buildAgentParams(input: BuildAgentParamsInput): Promise<Bu
     model: request.uniqueModelId ?? createUniqueModelId(provider.id, model.id),
     assistant,
     abortSignal: signal,
+    retainGeneratedImage: request.retainGeneratedImage,
     automationRun: getAutomationRun,
     fileAttachments,
     knowledgeBaseIds,
@@ -787,7 +794,14 @@ function buildAgentOptions(
   const callOverrides = request.callOverrides
   const overridden = applyCallOverrides({ standardParams, providerOptions }, callOverrides, model)
   standardParams = overridden.standardParams
-  let effectiveProviderOptions = overridden.providerOptions
+  let effectiveProviderOptions = applyOpenAIProModeToProviderOptions(
+    overridden.providerOptions,
+    sdkConfig.providerOptionsKey,
+    provider,
+    model,
+    endpointType,
+    request.proModeModelId
+  )
   if (
     request.fastMode === true &&
     isSupportFastMode(provider, model) &&

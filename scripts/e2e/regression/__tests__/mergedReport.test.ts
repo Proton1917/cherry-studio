@@ -33,16 +33,16 @@ it('merges phase blobs without losing platform identity, failures, or attachment
       `
       const { test, expect } = require(${JSON.stringify(require.resolve('@playwright/test'))});
       test('startup', async () => {});
-      test('notes', async ({}, info) => {
-        const path = info.outputPath('notes.txt');
-        require('node:fs').writeFileSync(path, 'notes evidence');
+      test('exports', async ({}, info) => {
+        const path = info.outputPath('exports.txt');
+        require('node:fs').writeFileSync(path, 'exports evidence');
         await info.attach('failure-evidence', { path, contentType: 'text/plain' });
         expect(info.project.name).toBe('macOS');
       });
     `
     )
     for (const project of ['macOS', 'Windows']) {
-      for (const phase of ['startup', 'notes']) {
+      for (const phase of ['startup', 'exports']) {
         const result = spawnSync(
           process.execPath,
           [cli, 'test', '--config', config, '--project', project, '--grep', `^.*${phase}$`, '--reporter', 'blob'],
@@ -52,7 +52,7 @@ it('merges phase blobs without losing platform identity, failures, or attachment
             env: { ...env, PLAYWRIGHT_BLOB_OUTPUT_FILE: join(blobs, `${project}-${phase}.zip`) }
           }
         )
-        expect(result.status, result.stdout + result.stderr).toBe(project === 'Windows' && phase === 'notes' ? 1 : 0)
+        expect(result.status, result.stdout + result.stderr).toBe(project === 'Windows' && phase === 'exports' ? 1 : 0)
       }
     }
     const merged = run([
@@ -72,7 +72,7 @@ it('merges phase blobs without losing platform identity, failures, or attachment
       .flatMap((test) => test.results.flatMap((result) => result.attachments))
       .filter(({ name }) => name === 'failure-evidence')
     expect(attachments).toHaveLength(2)
-    for (const attachment of attachments) expect(readFileSync(attachment.path!, 'utf8')).toBe('notes evidence')
+    for (const attachment of attachments) expect(readFileSync(attachment.path!, 'utf8')).toBe('exports evidence')
     expect(existsSync(join(html, 'index.html'))).toBe(true)
   } finally {
     rmSync(directory, { recursive: true, force: true })

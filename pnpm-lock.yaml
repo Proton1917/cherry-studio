@@ -303,9 +303,6 @@ importers:
       '@huggingface/transformers':
         specifier: 4.2.0
         version: 4.2.0(@types/node@24.10.4)
-      '@modelcontextprotocol/sdk':
-        specifier: 1.32.2
-        version: 1.32.2(@cfworker/json-schema@4.1.1)(supports-color@8.1.1)(zod@4.6.6)
       '@napi-rs/canvas':
         specifier: 0.1.97
         version: 0.1.97
@@ -330,9 +327,6 @@ importers:
       '@vectorstores/readers':
         specifier: ^0.1.8
         version: 0.1.8(@vectorstores/core@0.1.8)(@vectorstores/env@0.1.0)(encoding@0.1.13)(supports-color@8.1.1)
-      ai:
-        specifier: 6.0.185
-        version: 6.0.185(patch_hash=b3aaaf464218099ceb86209aa99ff6811275c3f67adb0f3d5c35c5522e183f4c)(zod@4.6.6)
       better-sqlite3:
         specifier: 13.0.3
         version: 13.0.3
@@ -384,9 +378,6 @@ importers:
       ws:
         specifier: ^8.21.0
         version: 8.21.3
-      zod:
-        specifier: 4.6.6
-        version: 4.6.6
     devDependencies:
       '@ai-sdk/amazon-bedrock':
         specifier: ^4.0.96
@@ -634,6 +625,9 @@ importers:
       '@modelcontextprotocol/ext-apps':
         specifier: 2.0.4
         version: 2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.6)
+      '@modelcontextprotocol/sdk':
+        specifier: 1.32.2
+        version: 1.32.2(@cfworker/json-schema@4.1.1)(supports-color@8.1.1)(zod@4.6.6)
       '@modelcontextprotocol/server':
         specifier: 2.4.0
         version: 2.4.0
@@ -904,6 +898,9 @@ importers:
       acorn:
         specifier: 8.15.0
         version: 8.15.0
+      ai:
+        specifier: 6.0.185
+        version: 6.0.185(patch_hash=b3aaaf464218099ceb86209aa99ff6811275c3f67adb0f3d5c35c5522e183f4c)(zod@4.6.6)
       ai-retry:
         specifier: ^1.11.0
         version: 1.11.1(patch_hash=dd62d80fe89f038df2cd7a491bd7c2a3196ec9a03c009d1ebc5805cb9cc5c2ce)(@ai-sdk/provider-utils@4.0.64(zod@4.6.6))(@ai-sdk/provider@3.0.19)(@opentelemetry/api@1.9.1)(ai@6.0.185(patch_hash=b3aaaf464218099ceb86209aa99ff6811275c3f67adb0f3d5c35c5522e183f4c)(zod@4.6.6))(zod@4.6.6)
@@ -1417,6 +1414,9 @@ importers:
       yjs:
         specifier: ^13.6.27
         version: 13.6.29
+      zod:
+        specifier: 4.6.6
+        version: 4.6.6
     optionalDependencies:
       '@aiany/sqlite-vec-darwin-arm64':
         specifier: 0.1.10-alpha.4.aiany.2

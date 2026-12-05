@@ -10,17 +10,17 @@ describe('combined regression tasks', () => {
   })
 
   it('executes overlapping selections once in manifest order', () => {
-    const selection = parseTaskSelection(' notes-smoke, startup-smoke ,notes-smoke ')
-    expect(selectCases(selection).map(({ id }) => id)).toEqual(['S-01', 'N-01'])
-    expect(selectCases(selection, 'basicFeatures').map(({ id }) => id)).toEqual(['N-01'])
+    const selection = parseTaskSelection(' conversation-export, startup-smoke ,conversation-export ')
+    expect(selectCases(selection).map(({ id }) => id)).toEqual(['S-01', 'MP-11'])
+    expect(selectCases(selection, 'exports').map(({ id }) => id)).toEqual(['MP-11'])
     const grep = new RegExp(caseGrep(selection)!)
     expect(grep.test('[S-01] Application startup smoke test')).toBe(true)
-    expect(grep.test('[N-01] Create and save a note')).toBe(true)
-    expect(grep.test('[N-010] Different scenario')).toBe(false)
-    expect(grep.test('[MP-11] Notes and export')).toBe(false)
+    expect(grep.test('[MP-11] Export a conversation with images')).toBe(true)
+    expect(grep.test('[MP-110] Different scenario')).toBe(false)
+    expect(grep.test('[MP-63] Create and recall text sources directly')).toBe(false)
   })
 
-  it.each(['', 'notes,', 'unknown', 'notes,unknown', 'all,notes'])(
+  it.each(['', 'conversation-export,', 'unknown', 'conversation-export,unknown', 'all,conversation-export'])(
     'rejects invalid selection %j before allocating desktop runners',
     (value) => expect(() => parseTaskSelection(value)).toThrow()
   )
@@ -51,11 +51,11 @@ describe('combined regression tasks', () => {
 
   it.each([
     ['branch', {}, 'all', 'true', 'true', 'all'],
-    ['branch', { task: 'notes-smoke' }, 'notes-smoke', 'true', 'false', 'all'],
+    ['branch', { task: 'conversation-export' }, 'conversation-export', 'true', 'false', 'all'],
     ['branch', { suite: 'regression' }, 'all', 'true', 'true', 'none'],
     ['branch', { suite: 'smoke', task: 'not-a-task' }, 'all', 'false', 'false', 'all'],
     ['tag', {}, 'all', 'true', 'true', 'none'],
-    ['tag', { suite: 'regression', task: 'notes-smoke' }, 'notes-smoke', 'true', 'false', 'none']
+    ['tag', { suite: 'regression', task: 'conversation-export' }, 'conversation-export', 'true', 'false', 'none']
   ] as const)('resolves %s inputs %j to the requested suites', (mode, inputs, task, regression, prepare_mcp, smoke) => {
     expect(resolveWorkflowTasks(inputs, mode)).toEqual({ task, regression, prepare_mcp, smoke })
   })

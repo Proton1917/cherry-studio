@@ -17,6 +17,7 @@ import { createAgent, createExecutor } from '@cherrystudio/ai-core'
 import type { StringKeys } from '@cherrystudio/ai-core/provider'
 import { logAiFailure } from '@main/ai/errorReporting'
 import { isAbortError } from '@main/utils/error'
+import type { CherryUIMessage } from '@shared/data/types/message'
 
 import { usesAnthropicMessagesSdk } from '../../messages/anthropicThinking'
 import { ALL_MEDIA, routeToolResultMedia } from '../../messages/messageCapabilities'
@@ -28,6 +29,7 @@ import { classifyAiSdkFailure, isMissingFinishReason, MissingFinishReasonError }
 import { logger, safeCall, wrapForwardedHook, wrapToolsWithExecutionHooks } from './loop/hookRunner'
 import { resolveToolLoopTerminalError } from './loop/toolLoopTermination'
 import type { AgentLoopHooks, AgentLoopParams } from './loop/types'
+import { LiveThinkingTokens, type ThinkingStreamScope } from './observers/liveThinkingTokens'
 import { attachUsageObserver } from './observers/usage'
 import { composeHooks } from './params/composeHooks'
 
@@ -267,7 +269,11 @@ export class Agent<T extends AppProviderKey = AppProviderKey> {
     }
   }
 
-  stream(initialMessages: UIMessage[], signal: AbortSignal): ReadableStream<UIMessageChunk> {
+  stream(
+    initialMessages: UIMessage[],
+    signal: AbortSignal,
+    sharedThinking?: { counter: LiveThinkingTokens; scope: Exclude<ThinkingStreamScope, 'ordinary'> }
+  ): ReadableStream<UIMessageChunk> {
     const params = this.params
     let outputController!: TransformStreamDefaultController<UIMessageChunk>
     let terminalOutcome: 'running' | 'success' | 'abort' = 'running'
@@ -292,11 +298,25 @@ export class Agent<T extends AppProviderKey = AppProviderKey> {
     const writer = writable.getWriter()
     this.currentWriter = writer
     const hooks = this.composedHooks()
+    const lastMessage = initialMessages.at(-1) as CherryUIMessage | undefined
+    const seed =
+      lastMessage?.role === 'assistant' && lastMessage.id === params.messageId
+        ? lastMessage.metadata?.thinkingTokens
+        : undefined
+    const ownThinkingTokens =
+      !sharedThinking && params.contextOwner !== 'caller'
+        ? new LiveThinkingTokens((chunk) => this.write(chunk), seed)
+        : undefined
+    const thinkingTokens = sharedThinking?.counter ?? ownThinkingTokens
+    const thinkingScope = sharedThinking?.scope ?? 'ordinary'
+    const tokenSource = Symbol()
 
     let writerSettled = false
     const settleWriter = async (failure?: { error: unknown }): Promise<void> => {
       if (writerSettled) return
       writerSettled = true
+      ownThinkingTokens?.dispose()
+      sharedThinking?.counter.complete(tokenSource)
       this.currentWriter = undefined
       try {
         if (failure) {
@@ -392,10 +412,12 @@ export class Agent<T extends AppProviderKey = AppProviderKey> {
       const uiStream = result.toUIMessageStream({
         originalMessages: messages,
         sendSources: true,
-        messageMetadata: ({ part }) =>
-          params.contextOwner === 'caller' && part.type === 'finish-step'
+        messageMetadata: ({ part }) => {
+          thinkingTokens?.observe(tokenSource, thinkingScope, part)
+          return params.contextOwner === 'caller' && part.type === 'finish-step'
             ? { providerMetadata: part.providerMetadata, rawFinishReason: part.rawFinishReason }
-            : undefined,
+            : undefined
+        },
         onError: (error) => {
           capturedUiErrors.push({ error })
           return error instanceof Error ? error.message : String(error)
@@ -463,7 +485,11 @@ export class Agent<T extends AppProviderKey = AppProviderKey> {
               stopWhen: params.options?.stopWhen
             })
       if (terminalError) throw terminalError
+      const thinking = ownThinkingTokens?.finish()
       if (pendingFinish) {
+        if (thinking) {
+          pendingFinish.messageMetadata = Object.assign({}, pendingFinish.messageMetadata, { thinkingTokens: thinking })
+        }
         if (!(await commitFinish(pendingFinish))) {
           await safeCall('onAbort', hooks.onAbort)
           return

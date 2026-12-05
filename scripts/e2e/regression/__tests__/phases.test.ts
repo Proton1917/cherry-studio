@@ -33,7 +33,7 @@ it('keeps the shared application available across selected phases', async () => 
     vi.spyOn(lifecycle, 'stopOwnedApp').mockImplementation(close)
     const phases = [
       { phase: 'startup', id: 'S-01' },
-      { phase: 'basicFeatures', id: 'N-01' }
+      { phase: 'exports', id: 'MP-11' }
     ] as const
     let invocation = 0
     writeRun(
@@ -46,7 +46,7 @@ it('keeps the shared application available across selected phases', async () => 
         platform: 'macos',
         ref: 'main',
         runner: 'local',
-        task: 'startup-smoke,notes-smoke'
+        task: 'startup-smoke,conversation-export'
       })
     )
     await startMockProvider(paths)
@@ -69,7 +69,7 @@ it('keeps the shared application available across selected phases', async () => 
       return child as childProcess.ChildProcess
     })
     await runPhase(paths, 'startup')
-    await runPhase(paths, 'basicFeatures')
+    await runPhase(paths, 'exports')
     expect(getRunVerdict(readRun(paths.runState))).toBe('mock_pass')
     expect(await (await fetch(`http://127.0.0.1:${port}/`)).text()).toBe('owned application')
   } finally {

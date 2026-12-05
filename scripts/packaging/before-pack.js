@@ -7,6 +7,7 @@ const { parse } = require('yaml')
 
 const { ensureLinuxNativeArtifact } = require('../linux-native/download')
 const { buildExternalApp } = require('../../native/external-app/build.cjs')
+const { buildProMode } = require('../../native/pro-mode/build.cjs')
 
 // if you want to add new prebuild binaries packages with different architectures, you can add them here
 // please add to allX64 and allArm64 from pnpm-lock.yaml
@@ -196,6 +197,7 @@ exports.default = async function (context) {
 
   await prepareNativeModulesForElectron(context)
   buildExternalApp({ platform, arch, packaging: true })
+  buildProMode({ platform, arch })
   assertPrebuiltPackages(platform, arch)
 
   console.log(`Downloading bundled binaries for ${platform}-${arch}...`)

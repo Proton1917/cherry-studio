@@ -24,7 +24,7 @@ vi.mock('node:fs', async (importOriginal) => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('Playwright run state', () => {
-  it('initializes every phase selected by a module task without selecting unrelated cases', () => {
+  it('initializes each selected phase without selecting unrelated cases', () => {
     const run = createRun({
       appVersion: 'development',
       mockVersion: '1.46.0',
@@ -33,12 +33,12 @@ describe('Playwright run state', () => {
       platform: 'macos',
       ref: 'main',
       runner: 'macos-latest',
-      task: 'notes'
+      task: 'startup-smoke,conversation-export'
     })
-    expect(Object.keys(run.phases)).toEqual(['basicFeatures', 'notes'])
-    expect(run.cases['N-01'].status).toBe('pending')
-    expect(run.cases['MP-76'].status).toBe('pending')
-    expect(run.cases['S-01'].status).toBe('not_applicable')
+    expect(Object.keys(run.phases)).toEqual(['startup', 'exports'])
+    expect(run.cases['S-01'].status).toBe('pending')
+    expect(run.cases['MP-11'].status).toBe('pending')
+    expect(run.cases['K-01'].status).toBe('not_applicable')
   })
 
   it('preserves recorded verdicts after a task name is removed from the current manifest', () => {
@@ -50,17 +50,17 @@ describe('Playwright run state', () => {
       platform: 'macos',
       ref: 'main',
       runner: 'macos-latest',
-      task: 'notes-smoke'
+      task: 'conversation-export'
     })
     const completed = updatePhase(
-      completeE2eCase(run, 'N-01', 'passed', 'Note creation verified'),
-      'basicFeatures',
+      completeE2eCase(run, 'MP-11', 'passed', 'Conversation export verified'),
+      'exports',
       'passed'
     )
     const historical = JSON.parse(
       JSON.stringify({
         ...completed,
-        metadata: { ...completed.metadata, task: 'basicFeatures' }
+        metadata: { ...completed.metadata, task: 'legacy-conversation-export' }
       })
     ) as RegressionRun
     expect(getRunVerdict(historical)).toBe('mock_pass')
@@ -118,13 +118,13 @@ describe('Playwright run state', () => {
     )
 
     expect(run.cases['S-01'].status).toBe('blocked')
-    expect(run.cases['N-01'].status).toBe('blocked')
+    expect(run.cases['MP-11'].status).toBe('blocked')
     expect(getRunVerdict(run)).toBe('mock_blocked')
   })
 
   it('marks platform-scoped cases as not applicable instead of failing a Windows run', () => {
     vi.spyOn(regressionCases, 'supportsPlatform').mockImplementation(
-      (id, platform) => id !== 'N-01' || platform !== 'windows'
+      (id, platform) => id !== 'MP-11' || platform !== 'windows'
     )
     const run = createRun({
       appVersion: 'development',
@@ -137,7 +137,7 @@ describe('Playwright run state', () => {
       task: 'all'
     })
 
-    expect(run.cases['N-01']).toMatchObject({
+    expect(run.cases['MP-11']).toMatchObject({
       status: 'not_applicable',
       summary: 'Not supported on windows'
     })
@@ -155,7 +155,7 @@ describe('Playwright run state', () => {
         platform: 'windows',
         ref: 'main',
         runner: 'windows-2022',
-        task: 'notes-smoke'
+        task: 'conversation-export'
       })
     )
 
@@ -176,7 +176,7 @@ describe('Playwright run state', () => {
     })
 
     expect(run.cases['S-01'].status).toBe('pending')
-    expect(run.cases['N-01']).toMatchObject({
+    expect(run.cases['MP-11']).toMatchObject({
       status: 'not_applicable',
       summary: 'Not selected by task startup-smoke'
     })
@@ -202,7 +202,7 @@ describe('Playwright run state', () => {
 
     expect(() => recordSelection(run, 'startup', [])).toThrow('collected no cases')
     expect(() => recordSelection(run, 'startup', ['S-01', 'S-01'])).toThrow('collected duplicate cases')
-    expect(() => recordSelection(run, 'notes', ['S-01'])).toThrow('Unknown or unselected regression phase')
+    expect(() => recordSelection(run, 'exports', ['S-01'])).toThrow('Unknown or unselected regression phase')
   })
 })
 

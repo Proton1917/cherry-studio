@@ -37,6 +37,7 @@ import { BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/c
 import { messageService } from '@main/data/services/MessageService'
 import { modelService } from '@main/data/services/ModelService'
 import { providerService } from '@main/data/services/ProviderService'
+import { temporaryChatService } from '@main/data/services/TemporaryChatService'
 import { t } from '@main/i18n'
 import { downloadImageAsBase64, downloadPublicImageAsBase64 } from '@main/utils/downloadAsBase64'
 import { isAgentSessionTopic } from '@shared/ai/agentSessionTopic'
@@ -54,16 +55,18 @@ import { isManagedCherryCloudModel } from '@shared/data/presets/cherryai'
 import { type Assistant } from '@shared/data/types/assistant'
 import type { CleanupPolicy, FileEntry } from '@shared/data/types/file'
 import type { ImageGenerationMode, ListedModels } from '@shared/data/types/model'
-import { type Model, type UniqueModelId, parseUniqueModelId } from '@shared/data/types/model'
+import { type Model, type UniqueModelId, parseUniqueModelId, UniqueModelIdSchema } from '@shared/data/types/model'
 import type { Provider } from '@shared/data/types/provider'
 import type { Base64String, CreateInternalEntryIpcParams, UrlString } from '@shared/types/file'
 import {
+  getRawModelId,
   isEmbeddingModel,
   isFunctionCallingModel,
   isGenerateImageModel,
   isNonChatModel,
   isRerankModel
 } from '@shared/utils/model'
+import { isOpenAIProModelId, resolveOpenAIProMode } from '@shared/utils/openAIProMode'
 import { isExternalCliProvider, isOllamaProvider } from '@shared/utils/provider'
 import { getDefaultProviderBilling } from '@shared/utils/providerBillingDefaults'
 
@@ -73,6 +76,7 @@ import { prepareChatMessages } from './messages/attachmentRouting'
 import { resolveMediaCapabilities, resolveToolResultMediaCapabilities } from './messages/messageCapabilities'
 import type { NativeFileSupport } from './messages/nativeFileSupport'
 import { applyHttpTrace } from './observability'
+import { createProModeStream, resolveCollaborativeProMode } from './proMode'
 import { resolveProviderAiSdkConfig } from './provider/config'
 import { hasImageTransport, resolveImageTransport } from './provider/custom/imageTransportRegistry'
 import { deleteImageInputEntries, imageGenerationJobHandler } from './provider/custom/tasks/imageGenerationJobHandler'
@@ -122,6 +126,7 @@ const logger = loggerService.withContext('AiService')
  * throughput for far fewer 429s.
  */
 const EMBEDDING_MAX_PARALLEL_CALLS = 5
+const PRO_SUMMARY_MAX_OUTPUT_TOKENS = 480
 
 const NO_NATIVE_FILE_REQUIREMENTS: NativeFileSupport = { image: false, pdf: false, audio: false, video: false }
 
@@ -213,6 +218,7 @@ function createCaptureContext(input: {
   credentialReceipt: Parameters<typeof createAiUsageCaptureContext>[0]['credentialReceipt']
   source?: SourceSnapshot | null
   messageRef?: MessageRef | null
+  chatTopicId?: string
 }): () => AiUsageCaptureContext {
   return () => {
     const modelId = parseUniqueModelId(input.model.id).modelId
@@ -250,7 +256,8 @@ function createCaptureContext(input: {
       reportedCostCurrency: input.provider.reportedCostCurrency,
       credentialReceipt: input.credentialReceipt,
       source: input.source,
-      messageRef: input.messageRef
+      messageRef: input.messageRef,
+      chatTopicId: input.chatTopicId
     })
   }
 }
@@ -313,6 +320,7 @@ export type AsInProcess<T extends AiRequest> = Omit<T, 'requestOptions'> & {
 /** Chat requests additionally carry the turn's correlation and the stream manager's sinks. */
 export type AsInProcessChat<T extends AiChatRequest> = AsInProcess<T> & {
   usageContext?: InProcessUsageContext
+  retainGeneratedImage?: (fileId: string) => void
   runtimeTimingSink?: MessageRuntimeTimingSink
   /**
    * Emits compaction lifecycle events as `data-compaction-anchor` chunks.
@@ -338,6 +346,9 @@ export interface AiGenerateResult {
   finishReason: FinishReason
   rawFinishReason?: string
 }
+
+type GenerationUsageAttribution = Pick<AiUsageCaptureContext, 'messageRef' | 'chatTopicId'> &
+  Pick<InProcessUsageContext, 'recordInvocation'> & { source?: SourceSnapshot | null }
 
 function toMcpSamplingStopReason(result: Pick<AiGenerateResult, 'finishReason' | 'rawFinishReason'>): string {
   if (result.finishReason === 'length') return 'maxTokens'
@@ -635,6 +646,17 @@ export class AiService extends BaseService {
     extraFeatures: readonly RequestFeature[],
     reportTransportFailure?: (error: unknown) => void
   ): Promise<AiStreamSource> {
+    const temporaryTopicId = request.temporaryChat ? request.conversation.topicId : undefined
+    const chatTopicId =
+      temporaryTopicId ??
+      (request.messageId && !request.usageContext ? aiUsageRecordService.getChatTopicId(request.messageId) : undefined)
+    const recordInvocation = temporaryTopicId
+      ? (input: Parameters<typeof aiUsageRecordService.recordInvocation>[0]) =>
+          aiUsageRecordService.recordInvocation(
+            input,
+            temporaryChatService.hasTopic(temporaryTopicId) ? temporaryTopicId : undefined
+          )
+      : request.usageContext?.recordInvocation
     const repairUsagePlugins: { current?: AiPlugin[] } = {}
     const {
       sdkConfig,
@@ -652,13 +674,7 @@ export class AiService extends BaseService {
       nativeFileSupport,
       fileAttachments
     } = await this.buildAgentParamsFor(request, signal, extraFeatures, () => repairUsagePlugins.current ?? [])
-    const usageContext = createCaptureContext({
-      provider,
-      model,
-      sdkModelId: sdkConfig.modelId,
-      credentialReceipt,
-      // Agent turns win FIRST, `null` included — `usageContext` means "already decided", so a
-      // `??` here would attribute a deliberately-anonymous agent turn to some assistant.
+    const usageAttribution: GenerationUsageAttribution = {
       source: request.usageContext ? request.usageContext.source : sourceSnapshotForAssistant(assistant),
       messageRef: request.usageContext
         ? request.usageContext.assistantMessageId
@@ -666,9 +682,20 @@ export class AiService extends BaseService {
           : null
         : request.messageId
           ? { kind: 'chat', id: request.messageId }
-          : null
+          : null,
+      recordInvocation,
+      chatTopicId
+    }
+    const usageContext = createCaptureContext({
+      provider,
+      model,
+      sdkModelId: sdkConfig.modelId,
+      credentialReceipt,
+      source: usageAttribution.source,
+      messageRef: usageAttribution.messageRef,
+      chatTopicId: usageAttribution.chatTopicId
     })
-    const usagePlugin = createAiUsagePlugin(usageContext, request.usageContext?.recordInvocation)
+    const usagePlugin = createAiUsagePlugin(usageContext, usageAttribution.recordInvocation)
     repairUsagePlugins.current = [usagePlugin]
 
     const mediaCapabilities = resolveMediaCapabilities(model)
@@ -730,7 +757,7 @@ export class AiService extends BaseService {
         createUsagePlugin: (fallbackReceipt) =>
           createAiUsagePlugin(
             () => createAiUsageCaptureContext({ ...usageContext(), credentialReceipt: fallbackReceipt }),
-            request.usageContext?.recordInvocation
+            usageAttribution.recordInvocation
           )
       })
       const { retryPolicy, requestRepairRetries } = resolveModelRetryPolicy(readRetryPolicy(), {
@@ -766,9 +793,10 @@ export class AiService extends BaseService {
                 sdkModelId,
                 credentialReceipt,
                 source: usageContext().source,
-                messageRef: usageContext().messageRef
+                messageRef: usageContext().messageRef,
+                chatTopicId: usageAttribution.chatTopicId
               }),
-              request.usageContext?.recordInvocation
+              usageAttribution.recordInvocation
             )
         }),
         onFallbackActivated: (fallback) => {
@@ -790,6 +818,64 @@ export class AiService extends BaseService {
       })
     }
 
+    const toolResultMediaCapabilities = resolveToolResultMediaCapabilities(
+      mediaCapabilities,
+      resolveModelTokenDialect(provider, model)
+    )
+    const effectiveOptions = wrapModel ? { ...options, maxRetries: sdkMaxRetries, repairToolCall } : options
+
+    const collaborativeProMode = resolveCollaborativeProMode(request, provider, model, endpointType)
+    if (collaborativeProMode) {
+      const summaryModel = this.resolveQuickSummaryModel()
+      const summaryConversation = { id: `pro-summary:${request.messageId ?? randomUUID()}` }
+      const generateSummary = summaryModel
+        ? (prompt: string, signal: AbortSignal) => {
+            signal.throwIfAborted()
+            return this.generateTextWithMode(
+              {
+                uniqueModelId: summaryModel.model.id,
+                resolvedModel: summaryModel,
+                contextOwner: 'caller',
+                utilityTask: true,
+                conversation: summaryConversation,
+                prompt,
+                reasoningEffort: 'none',
+                disableTools: true,
+                callOverrides: { maxOutputTokens: PRO_SUMMARY_MAX_OUTPUT_TOKENS },
+                requestOptions: { signal, maxRetries: 0 }
+              },
+              [],
+              'generate',
+              undefined,
+              usageAttribution
+            )
+          }
+        : undefined
+      return {
+        kind: 'chunks',
+        proMode: true,
+        stream: createProModeStream({
+          adapter: collaborativeProMode.adapter,
+          messageId: request.messageId,
+          initialMessages: preparedMessages,
+          provider,
+          model,
+          endpointType,
+          sdkConfig,
+          plugins: [...plugins, usagePlugin],
+          wrapModel,
+          tools,
+          system,
+          options: effectiveOptions,
+          hookParts,
+          mediaCapabilities,
+          toolResultMediaCapabilities,
+          signal,
+          generateSummary
+        })
+      }
+    }
+
     const agent = new Agent({
       contextOwner: request.contextOwner,
       endpointType,
@@ -802,7 +888,7 @@ export class AiService extends BaseService {
       wrapModel,
       tools,
       system,
-      options: wrapModel ? { ...options, maxRetries: sdkMaxRetries, repairToolCall } : options,
+      options: effectiveOptions,
       hookParts: [
         ...(reportTransportFailure
           ? [
@@ -825,14 +911,14 @@ export class AiService extends BaseService {
         ...hookParts
       ],
       mediaCapabilities,
-      toolResultMediaCapabilities: resolveToolResultMediaCapabilities(
-        mediaCapabilities,
-        resolveModelTokenDialect(provider, model)
-      )
+      toolResultMediaCapabilities
     })
     agentRef.current = agent
 
-    return { kind: 'chunks', stream: agent.stream(preparedMessages, signal) }
+    const proMode =
+      isOpenAIProModelId(getRawModelId(model)) ||
+      (request.proModeModelId === model.id && resolveOpenAIProMode(provider, model, endpointType)?.kind === 'request')
+    return { kind: 'chunks', proMode, stream: agent.stream(preparedMessages, signal) }
   }
 
   private async withRuntimeActivity<T>(reason: string, operation: () => Promise<T>): Promise<T> {
@@ -901,7 +987,8 @@ export class AiService extends BaseService {
     request: AsInProcessChat<AiGenerateRequest>,
     extraFeatures: readonly RequestFeature[],
     mode: 'generate' | 'stream',
-    onTextDelta?: (delta: string) => void
+    onTextDelta?: (delta: string) => void,
+    usageAttribution?: GenerationUsageAttribution
   ): Promise<AiGenerateResult> {
     logger.info('generateText started', { assistantId: request.assistantId })
     const signal = request.requestOptions?.signal
@@ -928,10 +1015,11 @@ export class AiService extends BaseService {
       model,
       sdkModelId: sdkConfig.modelId,
       credentialReceipt,
-      source: sourceSnapshotForAssistant(assistant),
-      messageRef: null
+      source: usageAttribution ? usageAttribution.source : sourceSnapshotForAssistant(assistant),
+      messageRef: usageAttribution?.messageRef ?? null,
+      chatTopicId: usageAttribution?.chatTopicId
     })
-    const usagePlugin = createAiUsagePlugin(usageContext)
+    const usagePlugin = createAiUsagePlugin(usageContext, usageAttribution?.recordInvocation)
     repairUsagePlugins.current = [usagePlugin]
     let activeRepairToolCall = options.repairToolCall
     const repairToolCall = options.repairToolCall
@@ -985,7 +1073,8 @@ export class AiService extends BaseService {
                 sdkModelId,
                 credentialReceipt,
                 source: usageContext().source,
-                messageRef: usageContext().messageRef
+                messageRef: usageContext().messageRef,
+                chatTopicId: usageAttribution?.chatTopicId
               })
             )
         }),
@@ -1772,6 +1861,24 @@ export class AiService extends BaseService {
       compactionSink: request.compactionSink
     })
     return { ...built, provider, model, assistant }
+  }
+
+  private resolveQuickSummaryModel(): { provider: Provider; model: Model } | undefined {
+    const preferences = application.get('PreferenceService')
+    const configured = preferences.get('feature.quick_assistant.model_id') ?? preferences.get('chat.default_model_id')
+    const parsed = UniqueModelIdSchema.safeParse(configured)
+    if (!parsed.success) return undefined
+
+    try {
+      const { provider, model } = this.getProviderAndModel({ uniqueModelId: parsed.data })
+      if (provider.isEnabled && model.isEnabled && !isExternalCliProvider(provider) && !isNonChatModel(model)) {
+        return { provider, model }
+      }
+    } catch (error) {
+      if (!isDataApiNotFoundError(error)) throw error
+    }
+    logger.info('Quick model is unavailable for Pro summaries', { modelId: parsed.data })
+    return undefined
   }
 
   /** Priority: explicit `uniqueModelId` > `assistant.modelId`. */

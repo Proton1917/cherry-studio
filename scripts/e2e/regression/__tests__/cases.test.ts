@@ -132,13 +132,12 @@ describe('regression execution plan', () => {
   it('selects only the requested task within its workflow phase', () => {
     expect(selectCases('translation-settings', 'translation').map(({ id }) => id)).toEqual(['MP-86'])
     expect(selectCases('knowledge-smoke', 'knowledge').map(({ id }) => id)).toEqual(['K-01'])
-    expect(selectCases('notes', 'modelsAndAssistants')).toEqual([])
-    expect(selectCases('notes', 'basicFeatures').map(({ id }) => id)).toEqual(['N-01'])
+    expect(selectCases('conversation-export', 'modelsAndAssistants')).toEqual([])
+    expect(selectCases('conversation-export', 'exports').map(({ id }) => id)).toEqual(['MP-11'])
     expect(() => getCase('missing')).toThrow('Unknown regression case')
   })
 
   it.each([
-    ['notes', ['N-01', 'MP-11', 'MP-74', 'MP-75', 'MP-76', 'MP-77', 'MP-78', 'MP-79']],
     ['knowledge', ['K-01', 'MP-59', 'MP-60', 'MP-61', 'MP-62', 'MP-63', 'MP-64', 'MP-65', 'MP-66', 'MP-67']],
     ['paintings', ['MP-91']],
     ['translation', ['T-01', 'T-02', 'MP-81', 'MP-82', 'MP-83', 'MP-85', 'MP-86']]
@@ -147,15 +146,13 @@ describe('regression execution plan', () => {
   })
 
   it.each([
-    ['notes-smoke', ['N-01']],
-    ['notes-export', ['MP-11']],
+    ['conversation-export', ['MP-11']],
     ['customize-shortcuts', ['MP-109']],
     ['knowledge-smoke', ['K-01']],
     ['chat-error-recovery', ['MP-17']],
     ['chat-web-tools', ['MP-10', 'MP-35']],
     ['message-token-details', ['MP-39']],
     ['code-block-toolbar', ['MP-40']],
-    ['note-knowledge-export', ['MP-79']],
     ['message-input-settings', ['MP-107']],
     ['file-library-upload', ['MP-68']],
     ['file-library-preview', ['MP-70']],
@@ -179,9 +176,9 @@ describe('regression execution plan', () => {
     const step = workflow.jobs.test.steps.find(
       (step: { name: string }) => step.name === 'Prepare Everything MCP package'
     )
-    for (const task of ['all', 'mcp-tools', 'everything-mcp', 'notes', 'notes,mcp-tools']) {
+    for (const task of ['all', 'mcp-tools', 'everything-mcp', 'conversation-export', 'conversation-export,mcp-tools']) {
       const outputs = resolveWorkflowTasks({ task })
-      expect(runInNewContext(step.if, { needs: { resolve: { outputs } } })).toBe(task !== 'notes')
+      expect(runInNewContext(step.if, { needs: { resolve: { outputs } } })).toBe(task !== 'conversation-export')
     }
   })
 
@@ -201,7 +198,7 @@ describe('regression execution plan', () => {
     expect(missingCapabilities('C-02', { desktopAutomation: { available: false } })).toEqual(['desktopAutomation'])
     expect(missingCapabilities('C-02', {})).toEqual(['desktopAutomation'])
     expect(missingCapabilities('C-02', { desktopAutomation: { available: true } })).toEqual([])
-    expect(missingCapabilities('N-01', {})).toEqual([])
+    expect(missingCapabilities('S-01', {})).toEqual([])
     expect(
       missingCapabilities('MP-09', {
         desktopAutomation: { available: true },
@@ -220,12 +217,11 @@ describe('regression execution plan', () => {
 
 it.each([
   'all',
-  'notes',
-  'notes-smoke',
+  'conversation-export',
   'knowledge',
   'native-recovery',
   'custom-provider-chat,polish-prompts,browser-recovery',
-  'notes-smoke,startup-smoke,notes-smoke'
+  'conversation-export,startup-smoke,conversation-export'
 ] as const)('discovers the selected %s cases through Playwright without matching another task prefix', (task) => {
   const directory = mkdtempSync(join(tmpdir(), 'cherry-regression-enumeration-'))
   try {

@@ -358,6 +358,9 @@ export async function toModelMessages(
           (options.preserveSignedGeminiWhitespace && isSignedGeminiWhitespace(part.text, part.providerMetadata))
         )
       }
+      if (part.type === 'reasoning' && part.providerMetadata?.cherry?.reasoningKind === 'summary') {
+        return false
+      }
       if (part.type !== 'reasoning' || part.text.trim().length > 0) return true
       return (
         (options.preserveEmptyAnthropicThinking && !!part.providerMetadata?.anthropic?.signature) ||

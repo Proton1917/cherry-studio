@@ -9,7 +9,6 @@ const call = (name: string, args: Record<string, unknown>): FixtureResponse => (
 })
 const KNOWLEDGE_RECALL_PROMPT =
   /What is the regression knowledge answer\? Include the exact marker|文档中的公开测试标记是什么？请原样回答这个虚构标记，并引用来源文件。/
-const NOTE_RECALL_PROMPT = 'What is the observatory access code? Search the attached knowledge base and cite the note.'
 const NEWS_SEARCH_PROMPT = 'Use web_search to find the latest Cedar Harbor bulletin'
 const TOOL_SETTINGS_PROMPT = 'Call web_search exactly once with the query "Cherry Studio Electron GitHub".'
 const STEER_PROMPT = 'MP144 steer now: acknowledge MP144_STEER_ACK in this turn before finishing the original task.'
@@ -154,22 +153,15 @@ function modelResponse(request: ChatCompletionRequest): FixtureResponse {
     if (discovered) return call('tool_invoke', { name: discovered, params: { a: 31415, b: 27182 } })
     return call('tool_search', { query: 'get-sum', verbose: true })
   }
-  if (KNOWLEDGE_RECALL_PROMPT.test(prompt) || prompt.startsWith(NOTE_RECALL_PROMPT)) {
-    const { title, marker, query, caseId } = prompt.startsWith(NOTE_RECALL_PROMPT)
+  if (KNOWLEDGE_RECALL_PROMPT.test(prompt)) {
+    const { title, marker, query, caseId } = prompt.includes('公开测试标记是什么')
       ? {
-          title: /^MP79 Observatory \d+$/,
-          marker: /\bORCHID-\d+-731\b/,
-          query: 'observatory access code',
-          caseId: 'MP-79'
+          title: /^mp66-ground-truth\.md$/,
+          marker: /canary-seven/,
+          query: '公开测试标记是什么',
+          caseId: 'MP-66'
         }
-      : prompt.includes('公开测试标记是什么')
-        ? {
-            title: /^mp66-ground-truth\.md$/,
-            marker: /canary-seven/,
-            query: '公开测试标记是什么',
-            caseId: 'MP-66'
-          }
-        : { title: /^ground-truth\.txt$/, marker: /CHERRY_KNOWLEDGE_58597/, query: 'regression knowledge answer' }
+      : { title: /^ground-truth\.txt$/, marker: /CHERRY_KNOWLEDGE_58597/, query: 'regression knowledge answer' }
     for (const result of results) {
       const value = text(result)
       if (!value.startsWith('[')) continue
@@ -410,7 +402,6 @@ export function addModelFixtures(mock: LLMock): void {
           prompt === 'MP144 preserve queued original A' ||
           Boolean(plan(prompt)) ||
           KNOWLEDGE_RECALL_PROMPT.test(prompt) ||
-          prompt.startsWith(NOTE_RECALL_PROMPT) ||
           prompt.includes(NEWS_SEARCH_PROMPT) ||
           prompt.startsWith(TOOL_SETTINGS_PROMPT) ||
           prompt.includes(FILE_PROCESSING_PROMPT) ||

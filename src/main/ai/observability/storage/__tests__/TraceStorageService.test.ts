@@ -4,11 +4,14 @@ import path from 'node:path'
 
 import { SpanStatusCode } from '@opentelemetry/api'
 import type { ReadableSpan, TimedEvent } from '@opentelemetry/sdk-trace-base'
+import { setupTestDatabase } from '@test-helpers/db'
 import { MockMainPreferenceServiceUtils } from '@test-mocks/main/PreferenceService'
 import { mockMainLoggerService } from '@test-mocks/MainLoggerService'
+import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { application } from '@application'
+import { topicTable } from '@data/db/schemas/topic'
 import { BaseService } from '@main/core/lifecycle'
 import type { SpanEntity } from '@shared/data/types/trace'
 
@@ -69,6 +72,7 @@ function timedEvent(name: string): TimedEvent {
 }
 
 describe('TraceStorageService', () => {
+  const dbh = setupTestDatabase()
   let service: TraceStorageService
   let traceDir: string
 
@@ -127,6 +131,53 @@ describe('TraceStorageService', () => {
       { id: 'history', name: 'live-wins' },
       { id: 'live', name: 'from-live' }
     ])
+  })
+
+  it('removes a topic history after its pending flush and keeps the other topic history', async () => {
+    await service._doInit()
+    dbh.db.insert(topicTable).values({ id: 'topic-a', orderKey: 'a0' }).run()
+    service.saveEntity(span({ id: 'history', traceId: 'trace-a', topicId: 'topic-a' }))
+    service.saveEntity(span({ id: 'keep-history', traceId: 'trace-b', topicId: 'topic-b' }))
+    await Promise.all([service.saveSpans('topic-a'), service.saveSpans('topic-b')])
+
+    service.saveEntity(span({ id: 'in-flight', traceId: 'trace-a', topicId: 'topic-a' }))
+    service.addSpanEvent('trace-a', 'late-child', timedEvent('discard me'))
+    service.addSpanEvent('trace-b', 'keep-live', timedEvent('keep me'))
+    const pendingFlush = service.saveSpans('topic-a', { persistentTopic: true })
+    await Promise.resolve()
+    dbh.db.delete(topicTable).where(eq(topicTable.id, 'topic-a')).run()
+    const deletion = service.purgeTopics(['topic-a'])
+
+    service.saveEntity(span({ id: 'late-child', traceId: 'trace-a' }))
+    service.saveEntity(span({ id: 'late-root', traceId: 'late-trace', topicId: 'topic-a' }))
+    service.saveEntity(span({ id: 'keep-live', traceId: 'trace-b', topicId: 'topic-b' }))
+    await Promise.all([pendingFlush, deletion, service.saveSpans('topic-b')])
+
+    service.saveEntity(span({ id: 'post-cleanup', traceId: 'trace-a', topicId: 'topic-a' }))
+    await service.saveSpans('topic-a', { persistentTopic: true })
+
+    await expect(fs.access(path.join(traceDir, 'topic-a'))).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(service.getSpans('topic-a', 'trace-a')).resolves.toEqual([])
+    await expect(service.getSpans('topic-a', 'late-trace')).resolves.toEqual([])
+    await expect(service.getSpans('topic-b', 'trace-b')).resolves.toMatchObject([
+      { id: 'keep-history' },
+      { id: 'keep-live', events: [{ name: 'keep me' }] }
+    ])
+    await expect(service.purgeTopics(['topic-a'])).resolves.toBeUndefined()
+  })
+
+  it('removes previously persisted trace files while developer mode is disabled', async () => {
+    MockMainPreferenceServiceUtils.setPreferenceValue('app.developer_mode.enabled', false)
+    await service._doInit()
+    const topicDir = path.join(traceDir, 'topic-a')
+    await fs.mkdir(topicDir)
+    await fs.writeFile(path.join(topicDir, 'trace-a'), JSON.stringify(span({ topicId: 'topic-a' })))
+    await fs.writeFile(path.join(topicDir, 'trace-a.123.tmp'), 'partial trace')
+
+    await service.purgeTopics(['topic-a', '.', '..'])
+
+    await expect(fs.access(topicDir)).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(fs.stat(traceDir)).resolves.toBeDefined()
   })
 
   it('returns one full snapshot followed by live deltas without rereading unchanged history', async () => {
