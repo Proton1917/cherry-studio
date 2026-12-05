@@ -127,7 +127,8 @@ export interface ChatVirtualizerRuntime<T> {
   isScrollToBottomButtonVisible: boolean
   /** Enter reading mode for an explicit reading action and freeze its anchor. */
   takeUserControl(reason: ReadingReason, preferredAnchor?: Element | null): void
-  scrollToBottom(): void
+  scrollToBottom(behavior?: ScrollBehavior): void
+  scrollToTop(): void
   /** Navigate within the outer message scroller under the reading-mode owner. */
   scrollToElement(element: HTMLElement): void
   /** Mark a wheel that will reach this viewport through native boundary chaining. */
@@ -342,18 +343,17 @@ export function useChatVirtualizerRuntime<T>({
       smoothScroll.cancel()
       const target = getRealBottom(el, bottomFollowInsetRef.current)
       const isAwayFromBottom = Math.abs(el.scrollTop - target) > FREEZE_REASSERT_TOLERANCE_PX
-      if (isAwayFromBottom) {
-        suppressNextAutoscrollConfirm()
-      }
-      // Virtua must own the scroll so pending measurements cannot discard
-      // historical rows as though the user had scrolled past them.
-      bottomScrollAnimatingRef.current = behavior === 'smooth' && isAwayFromBottom
-      handle.scrollToIndex(itemsRef.current.length - 1, { align: 'end', smooth: bottomScrollAnimatingRef.current })
-      if (
-        bottomScrollAnimatingRef.current &&
-        Math.abs(getDistanceToBottom(el, bottomFollowInsetRef.current)) <= FREEZE_REASSERT_TOLERANCE_PX
-      ) {
-        bottomScrollAnimatingRef.current = false
+      if (!isAwayFromBottom) return
+      suppressNextAutoscrollConfirm()
+      bottomScrollAnimatingRef.current = behavior === 'smooth'
+      if (bottomScrollAnimatingRef.current) {
+        handle.scrollToIndex(itemsRef.current.length - 1, { align: 'end', smooth: true })
+        if (Math.abs(getDistanceToBottom(el, bottomFollowInsetRef.current)) <= FREEZE_REASSERT_TOLERANCE_PX) {
+          bottomScrollAnimatingRef.current = false
+        }
+      } else {
+        // 尺寸变化由当前的跟随状态处理。Virtua 的测量订阅会把后续阅读位置拉回底部。
+        el.scrollTop = target
       }
       lastScrollOffsetRef.current = el.scrollTop
       hideScrollToBottomButton()
@@ -405,8 +405,10 @@ export function useChatVirtualizerRuntime<T>({
       const el = scrollerRef.current
       const handle = vlistHandleRef.current
       if (!el || !handle) return
-      const semantic = resolveSemanticAnchor(preferredAnchor)
-      const visibleIndex = handle.findItemIndex(el.scrollTop)
+      // 顶部以首条消息为锚点。跳转当帧可能还显示上一段的消息节点。
+      const atTop = el.scrollTop === 0 && !preferredAnchor
+      const semantic = atTop ? null : resolveSemanticAnchor(preferredAnchor)
+      const visibleIndex = atTop ? 0 : handle.findItemIndex(el.scrollTop)
       const fallbackIndex = Math.min(Math.max(visibleIndex, 0), itemsRef.current.length - 1)
       const semanticIndex = semantic ? findDataIndexByKey(semantic.itemKey) : -1
       const itemIndex = semanticIndex >= 0 ? semanticIndex : fallbackIndex
@@ -668,9 +670,10 @@ export function useChatVirtualizerRuntime<T>({
   }, [clearFreeze, viewportFollow])
 
   const settleReadingRestore = useCallback(() => {
+    if (viewportFollow.getState().reason !== 'restored-anchor' || userScrollGestureRef.current) return
     freezeBaselineScrollHeightRef.current = getNaturalScrollHeight()
     captureFreezeAnchor()
-  }, [captureFreezeAnchor, getNaturalScrollHeight])
+  }, [captureFreezeAnchor, getNaturalScrollHeight, viewportFollow])
 
   const enterFollowingAfterRestore = useCallback(() => {
     enterFollowingMode('restored-bottom')
@@ -749,8 +752,17 @@ export function useChatVirtualizerRuntime<T>({
   useLayoutEffect(() => {
     const content = contentRef.current
     const scroller = scrollerRef.current
-    if (!content || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(() => {
+    if (!content) return
+
+    let followFrame: number | null = null
+    const cancelPendingFollow = () => {
+      if (followFrame === null) return
+      cancelAnimationFrame(followFrame)
+      followFrame = null
+    }
+
+    const sizeObserver = new ResizeObserver(() => {
+      cancelPendingFollow()
       const isReading = !viewportFollow.isFollowing()
       const shouldHoldRestingViewport =
         isReading && !userScrollGestureRef.current && !scrollbarDragActiveRef.current && !autoscrollActiveRef.current
@@ -776,13 +788,27 @@ export function useChatVirtualizerRuntime<T>({
       }
       updateScrollToBottomButtonVisibility()
     })
-    observer.observe(content)
+    sizeObserver.observe(content)
     // Also observe the scroller — the composer can expand (long paste) and
     // shrink the viewport without changing content height. Without this, the
     // freeze range stays sized for the old viewport and turns into phantom scroll
     // room below the messages.
-    if (scroller) observer.observe(scroller)
-    return () => observer.disconnect()
+    if (scroller) sizeObserver.observe(scroller)
+
+    // 流式正文可能先扩展实际滚动范围。每帧合并读取，由尺寸通知接管已测量的变化。
+    const contentObserver = new MutationObserver(() => {
+      if (followFrame !== null || !viewportFollow.isFollowing()) return
+      followFrame = requestAnimationFrame(() => {
+        followFrame = null
+        autoStick.onContentSizeChange()
+      })
+    })
+    contentObserver.observe(content, { childList: true, characterData: true, subtree: true })
+    return () => {
+      contentObserver.disconnect()
+      sizeObserver.disconnect()
+      cancelPendingFollow()
+    }
   }, [
     autoStick,
     isUserScrollIntentPending,
@@ -791,15 +817,6 @@ export function useChatVirtualizerRuntime<T>({
     updateScrollToBottomButtonVisibility,
     viewportFollow
   ])
-
-  useLayoutEffect(() => {
-    const content = contentRef.current
-    if (!content || typeof MutationObserver === 'undefined') return
-
-    const observer = new MutationObserver(() => autoStick.onContentSizeChange())
-    observer.observe(content, { childList: true, characterData: true, subtree: true })
-    return () => observer.disconnect()
-  }, [autoStick])
 
   // Initial scroll on mount is owned by `useScrollPositionMemory` above: it
   // restores the saved anchor for this topic, or scrolls to the newest message
@@ -1067,17 +1084,21 @@ export function useChatVirtualizerRuntime<T>({
           suppressNextAutoscrollConfirm()
         }
         el.scrollTop = target
+        lastScrollOffsetRef.current = el.scrollTop
         takeUserControl('navigation', getPreferredAnchor?.() ?? null)
       }
     },
     [clampToReachable, prepareReadingNavigation, smoothScroll, suppressNextAutoscrollConfirm, takeUserControl]
   )
 
-  const scrollToBottom = useCallback(() => {
-    readNavigationActiveRef.current = false
-    enterFollowingMode('scroll-to-bottom')
-    stickToEffectiveBottom('smooth')
-  }, [enterFollowingMode, stickToEffectiveBottom])
+  const scrollToBottom = useCallback(
+    (behavior: ScrollBehavior = 'smooth') => {
+      readNavigationActiveRef.current = false
+      enterFollowingMode('scroll-to-bottom')
+      stickToEffectiveBottom(behavior)
+    },
+    [enterFollowingMode, stickToEffectiveBottom]
+  )
 
   const scrollToTop = useCallback(
     (behavior: ScrollBehavior = 'instant') => {
@@ -1211,6 +1232,7 @@ export function useChatVirtualizerRuntime<T>({
     isScrollToBottomButtonVisible,
     takeUserControl,
     scrollToBottom,
+    scrollToTop,
     scrollToElement,
     notifyWheelIntent,
     scrollByWheel,

@@ -102,6 +102,7 @@ export const UpdateModelSchema = CreateModelSchema.omit({
     contextWindow: PositiveModelTokenLimitSchema.nullable().optional(),
     maxInputTokens: PositiveModelTokenLimitSchema.nullable().optional(),
     maxOutputTokens: PositiveModelTokenLimitSchema.nullable().optional(),
+    proModeHarness: z.boolean().nullable().optional(),
     isEnabled: z.boolean().optional(),
     isHidden: z.boolean().optional(),
     isDeprecated: z.boolean().optional(),

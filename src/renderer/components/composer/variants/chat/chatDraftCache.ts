@@ -33,18 +33,13 @@ export function readChatDraftCache(topicId: string): ChatComposerDraftCache {
       ? cached.knowledgeBaseIds.filter((id): id is string => typeof id === 'string')
       : [],
     mentionedModelIds: Array.isArray(cached.mentionedModelIds) ? cached.mentionedModelIds.filter(isUniqueModelId) : [],
-    modelMultiSelectMode: cached.modelMultiSelectMode === true
+    modelMultiSelectMode: cached.modelMultiSelectMode === true,
+    ...(isUniqueModelId(cached.proModeModelId) && { proModeModelId: cached.proModeModelId })
   }
 }
 
 export function hasChatDraftContent(draft: ChatComposerDraftCache): boolean {
-  return (
-    draft.text.length > 0 ||
-    draft.tokens.length > 0 ||
-    draft.files.length > 0 ||
-    draft.knowledgeBaseIds.length > 0 ||
-    draft.mentionedModelIds.length > 0
-  )
+  return draft.text.trim().length > 0 || draft.tokens.length > 0 || draft.files.length > 0
 }
 
 export function readChatDraftPresence(topicId: string): boolean {
@@ -64,7 +59,8 @@ export function writeChatDraftCache(topicId: string, draft: ChatComposerDraftCac
       files: [...draft.files],
       knowledgeBaseIds: [...draft.knowledgeBaseIds],
       mentionedModelIds: [...draft.mentionedModelIds],
-      modelMultiSelectMode: draft.modelMultiSelectMode
+      modelMultiSelectMode: draft.modelMultiSelectMode,
+      ...(draft.proModeModelId && { proModeModelId: draft.proModeModelId })
     },
     DRAFT_CACHE_TTL
   )

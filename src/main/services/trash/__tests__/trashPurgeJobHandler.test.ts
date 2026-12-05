@@ -1,11 +1,18 @@
 // Registers MessageService in the data-service registry (topic purge resolves it).
 import '@data/services/MessageService'
+import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+
 import { insertAgentSessionMessages, rootRow, setupTestDatabase, seedSessionRoot } from '@test-helpers/db'
+import { MockApplicationUtils } from '@test-mocks/main/application'
 import { MockMainPreferenceServiceUtils } from '@test-mocks/main/PreferenceService'
 import { mockMainLoggerService } from '@test-mocks/MainLoggerService'
 import { eq } from 'drizzle-orm'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { application } from '@application'
+import type * as DbServiceModule from '@data/db/DbService'
 import { agentTable } from '@data/db/schemas/agent'
 import { agentSessionTable } from '@data/db/schemas/agentSession'
 import { agentWorkspaceTable } from '@data/db/schemas/agentWorkspace'
@@ -14,9 +21,12 @@ import { fileEntryTable } from '@data/db/schemas/file'
 import { chatMessageFileRefTable, paintingFileRefTable } from '@data/db/schemas/fileRelations'
 import { messageTable } from '@data/db/schemas/message'
 import { paintingTable } from '@data/db/schemas/painting'
-import { topicTable } from '@data/db/schemas/topic'
+import { topicPurgePendingTable, topicTable } from '@data/db/schemas/topic'
 import { jobService } from '@data/services/JobService'
+import { TraceStorageService } from '@main/ai/observability'
 import type { JobContext } from '@main/core/job/types'
+import { BaseService } from '@main/core/lifecycle'
+import { FileManager } from '@main/services/file/FileManager'
 import { DEFAULT_ASSISTANT_SETTINGS } from '@shared/data/types/assistant'
 
 const {
@@ -60,13 +70,13 @@ vi.mock('@application', async () => {
         reconcile: agentJobsServiceMock.reconcileAgentSchedules,
         sweepOrphans: sweepAgentOrphansMock
       }
-    if (name === 'FileManager') return fileManagerMock
     return container.get(name)
   })
   return { application, serviceList: [] }
 })
 
 const { trashPurgeJobHandler } = await import('../trashPurgeJobHandler')
+const { DbService } = await vi.importActual<typeof DbServiceModule>('@data/db/DbService')
 
 const DAY = 86_400_000
 /** Older than the default 30-day retention. */
@@ -98,8 +108,28 @@ function makeCtx(input: { emptyAll?: boolean } = {}, createdAt = Date.now()): Jo
 
 describe('trashPurgeJobHandler', () => {
   const dbh = setupTestDatabase()
+  let profile: string
+  let dbService: DbServiceModule.DbService
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    profile = await mkdtemp(path.join(tmpdir(), 'cherry-trash-profile-'))
+    vi.mocked(application.getPath).mockImplementation((key, filename) => path.join(profile, key, filename ?? ''))
+    await mkdir(application.getPath('feature.files.data'))
+    await mkdir(application.getPath('feature.trace'))
+
+    BaseService.resetInstances()
+    const traceStorage = new TraceStorageService()
+    // 测试资料库已完成生产迁移，实际服务方法复用其连接和事务设置。
+    dbService = Object.create(DbService.prototype) as DbServiceModule.DbService
+    Object.defineProperties(dbService, {
+      db: { value: dbh.db },
+      sqlite: { value: dbh.sqlite },
+      isReady: { value: true }
+    })
+    MockApplicationUtils.setService('DbService', dbService)
+    MockApplicationUtils.setService('TraceStorageService', traceStorage)
+    MockApplicationUtils.setService('FileManager', fileManagerMock)
+
     agentJobsServiceMock.reconcileAgentSchedules.mockClear()
     agentJobsServiceMock.reconcileAgentSchedules.mockImplementation(async () => 0)
     fileManagerMock.runSweep.mockClear()
@@ -111,6 +141,12 @@ describe('trashPurgeJobHandler', () => {
     sweepAgentOrphansMock.mockImplementation(async () => ({ removed: [], failedDrivers: [] }))
     notifyDataApiDataChangeMock.mockClear()
     MockMainPreferenceServiceUtils.resetMocks()
+  })
+
+  afterEach(async () => {
+    dbService['onStop']()
+    MockApplicationUtils.resetServices()
+    await rm(profile, { recursive: true, force: true })
   })
 
   async function seedFileEntry(id: string, deletedAt: number | null, origin: 'internal' | 'external' = 'internal') {
@@ -264,8 +300,23 @@ describe('trashPurgeJobHandler', () => {
   it('purges expired rows across all domains, keeps unexpired ones, and fires FK cascades', async () => {
     await seedWorld()
 
+    const expiredBlob = application.getPath('feature.files.data', '019606a0-0000-7000-8000-00000000cc01.txt')
+    const activeBlob = application.getPath('feature.files.data', '019606a0-0000-7000-8000-00000000aa02.txt')
+    await writeFile(expiredBlob, 'e')
+    await utimes(expiredBlob, OLD / 1000, OLD / 1000)
+    await writeFile(activeBlob, 'a')
+    const expiredTrace = application.getPath('feature.trace', 'topic-expired')
+    const activeTrace = application.getPath('feature.trace', 'topic-active')
+    await mkdir(expiredTrace)
+    await mkdir(activeTrace)
+    await writeFile(path.join(expiredTrace, 'trace-a'), '{"topicId":"topic-expired"}\n')
+    await writeFile(path.join(activeTrace, 'trace-b'), '{"topicId":"topic-active"}\n')
+
+    const fileManager = new FileManager()
+    MockApplicationUtils.setService('FileManager', fileManager)
+    const runSweep = fileManager.runSweep.bind(fileManager)
     let expiredTopicRowsAtSweepTime = -1
-    fileManagerMock.runSweep.mockImplementation(async () => {
+    const sweep = vi.spyOn(fileManager, 'runSweep').mockImplementation(async () => {
       // Captures ordering: by the time the file sweep runs, the DB purge of
       // every domain must already be committed.
       expiredTopicRowsAtSweepTime = dbh.db
@@ -273,10 +324,7 @@ describe('trashPurgeJobHandler', () => {
         .from(topicTable)
         .where(eq(topicTable.id, 'topic-expired'))
         .all().length
-      return {
-        outcome: 'completed',
-        entryCleanup: { outcome: 'completed', candidates: 0, deleted: 0, hasPendingWork: false }
-      }
+      return runSweep()
     })
 
     const ctx = makeCtx({})
@@ -327,8 +375,13 @@ describe('trashPurgeJobHandler', () => {
     expect(fileIds).toContain('019606a0-0000-7000-8000-00000000cc03')
 
     // disk sweep ran after all DB purge transactions committed
-    expect(fileManagerMock.runSweep).toHaveBeenCalledTimes(1)
+    expect(sweep).toHaveBeenCalledTimes(1)
     expect(expiredTopicRowsAtSweepTime).toBe(0)
+    expect(dbh.db.select().from(topicPurgePendingTable).all()).toEqual([])
+    await expect(stat(expiredTrace)).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(readFile(path.join(activeTrace, 'trace-b'), 'utf8')).resolves.toContain('topic-active')
+    await expect(stat(expiredBlob)).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(readFile(activeBlob, 'utf8')).resolves.toBe('a')
     expect(ctx.reportProgress).toHaveBeenLastCalledWith(100)
     expect(notifyDataApiDataChangeMock).toHaveBeenCalledWith([
       { endpoint: '/topics/:topicId/messages', kind: 'membership' },

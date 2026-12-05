@@ -220,10 +220,6 @@ vi.mock('@renderer/hooks/useTopic', () => ({
   startTopicRenaming: hookMocks.startTopicRenaming
 }))
 
-vi.mock('@renderer/hooks/useNotesSettings', () => ({
-  useNotesSettings: () => ({ notesPath: '/notes' })
-}))
-
 vi.mock('@renderer/utils/aiGeneration', () => ({
   fetchMessagesSummary: vi.fn().mockResolvedValue({ text: 'Auto title' })
 }))
@@ -368,7 +364,6 @@ vi.mock('react-i18next', () => ({
         'history.records.table.emptyValue': '-',
         'history.records.table.time': 'Time',
         'history.records.title': 'Conversation history',
-        'notes.save': 'Save to notes',
         'selector.common.pinned_title': 'Pinned'
       }
       const options = typeof fallbackOrOptions === 'object' ? fallbackOrOptions : maybeOptions
@@ -741,7 +736,6 @@ describe('HistoryRecordsView assistant mode', () => {
     expect(screen.getByText('Loading conversations')).toBeInTheDocument()
     expect(screen.queryByText('No conversations')).not.toBeInTheDocument()
   })
-
 
   it('does not select a topic when the selection checkbox is clicked', () => {
     const { onClose, onRecordSelect } = setupAssistantHistory()

@@ -6,9 +6,7 @@ interface Props {
   toolResponse: NormalToolResponse
 }
 
-export function canRenderMessageToolResponse(toolResponse: NormalToolResponse) {
-  return chooseTool(toolResponse) !== null
-}
+export { canRenderMessageToolResponse } from './chooseTool'
 
 export default function MessageTool({ toolResponse }: Props) {
   const rendered = chooseTool(toolResponse)

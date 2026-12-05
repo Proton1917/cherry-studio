@@ -135,11 +135,14 @@ export class TemporaryChatContextProvider implements ChatContextProvider {
       assistantId,
       uniqueModelId: model.id,
       messageId,
+      temporaryChat: true,
+      manageGeneratedImages: true,
       messages: history,
       knowledgeBaseIds: getKnowledgeBaseIdsFromParts(req.userMessageParts),
       reasoningEffort: req.trigger === 'submit-message' ? req.reasoningEffort : undefined,
       serviceTier: req.trigger === 'submit-message' ? req.serviceTier : undefined,
-      ...(req.trigger === 'submit-message' && req.fastMode ? { fastMode: true } : {})
+      ...(req.trigger === 'submit-message' && req.fastMode ? { fastMode: true } : {}),
+      ...(req.proModeModelId === model.id && { proModeModelId: model.id })
     }
 
     temporaryChatService.retainAvatar(req.topicId, messageSnapshot?.avatarFileId)

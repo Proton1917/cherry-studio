@@ -8,13 +8,15 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
-  useState
+  useState,
+  useSyncExternalStore
 } from 'react'
 
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@cherrystudio/ui'
 
 type PreviewGroup = {
-  activeId: string | null
+  isOpen: (id: string) => boolean
+  subscribe: (id: string, listener: () => void) => () => void
   enter: (id: string) => void
   leave: (id: string) => void
   change: (id: string, open: boolean) => void
@@ -25,7 +27,15 @@ type PreviewGroup = {
 const PreviewContext = createContext<PreviewGroup | null>(null)
 
 export function SessionHoverPreviewGroup({ children, enabled = true }: { children: ReactNode; enabled?: boolean }) {
-  const [activeId, setActiveId] = useState<string | null>(null)
+  const activeId = useRef<string | null>(null)
+  const listenersById = useRef(new Map<string, Set<() => void>>())
+  const setActiveId = useCallback((id: string | null) => {
+    const previous = activeId.current
+    if (previous === id) return
+    activeId.current = id
+    if (previous !== null) listenersById.current.get(previous)?.forEach((listener) => listener())
+    if (id !== null) listenersById.current.get(id)?.forEach((listener) => listener())
+  }, [])
   const contextMenus = useRef(new Set<string>())
   const warm = useRef(false)
   const candidate = useRef<string | null>(null)
@@ -33,7 +43,7 @@ export function SessionHoverPreviewGroup({ children, enabled = true }: { childre
     warm.current = false
     candidate.current = null
     setActiveId(null)
-  }, [])
+  }, [setActiveId])
   const contextMenuChange = useCallback(
     (id: string, open: boolean) => {
       if (open) contextMenus.current.add(id)
@@ -42,10 +52,13 @@ export function SessionHoverPreviewGroup({ children, enabled = true }: { childre
     },
     [reset]
   )
-  const remove = useCallback((id: string) => {
-    if (candidate.current === id) candidate.current = null
-    setActiveId((current) => (current === id ? null : current))
-  }, [])
+  const remove = useCallback(
+    (id: string) => {
+      if (candidate.current === id) candidate.current = null
+      if (activeId.current === id) setActiveId(null)
+    },
+    [setActiveId]
+  )
 
   useEffect(() => {
     if (!enabled) reset()
@@ -68,11 +81,20 @@ export function SessionHoverPreviewGroup({ children, enabled = true }: { childre
 
   const group = useMemo<PreviewGroup>(
     () => ({
-      activeId: enabled ? activeId : null,
+      isOpen: (id) => enabled && activeId.current === id,
+      subscribe(id, listener) {
+        const listeners = listenersById.current.get(id) ?? new Set<() => void>()
+        listeners.add(listener)
+        listenersById.current.set(id, listeners)
+        return () => {
+          listeners.delete(listener)
+          if (listeners.size === 0) listenersById.current.delete(id)
+        }
+      },
       enter(id) {
         if (!enabled || contextMenus.current.size > 0) return
         candidate.current = id
-        if (activeId === id) warm.current = true
+        if (activeId.current === id) warm.current = true
         if (warm.current) setActiveId(id)
       },
       leave(id) {
@@ -84,14 +106,14 @@ export function SessionHoverPreviewGroup({ children, enabled = true }: { childre
           if (!enabled || contextMenus.current.size > 0 || candidate.current !== id) return
           warm.current = true
           setActiveId(id)
-        } else {
-          setActiveId((current) => (current === id ? null : current))
+        } else if (activeId.current === id) {
+          setActiveId(null)
         }
       },
       remove,
       contextMenuChange
     }),
-    [activeId, enabled, remove, contextMenuChange]
+    [enabled, remove, contextMenuChange, setActiveId]
   )
 
   return (
@@ -130,7 +152,9 @@ export function SessionHoverPreview({
   if (!group) throw new Error('SessionHoverPreview requires SessionHoverPreviewGroup')
   const { remove } = group
   useEffect(() => () => remove(id), [id, remove])
-  const open = group.activeId === id
+  const subscribe = useCallback((listener: () => void) => group.subscribe(id, listener), [group, id])
+  const getSnapshot = useCallback(() => group.isOpen(id), [group, id])
+  const open = useSyncExternalStore(subscribe, getSnapshot)
   const triggerRef = useRef<HTMLAnchorElement>(null)
   const [sideOffset, setSideOffset] = useState(12)
 

@@ -3,7 +3,7 @@ import { X } from 'lucide-react'
 import type { CSSProperties, FC, MouseEventHandler } from 'react'
 import { memo, useMemo } from 'react'
 
-import { Tooltip } from './tooltip'
+import { DeferredTooltip, Tooltip } from './tooltip'
 
 export interface CustomTagProps {
   icon?: React.ReactNode
@@ -12,6 +12,7 @@ export interface CustomTagProps {
   size?: number
   style?: CSSProperties
   tooltip?: string
+  deferTooltip?: boolean
   closable?: boolean
   onClose?: () => void
   onClick?: MouseEventHandler<HTMLDivElement | HTMLButtonElement>
@@ -29,6 +30,7 @@ const CustomTag: FC<CustomTagProps> = ({
   size = 12,
   style,
   tooltip,
+  deferTooltip,
   closable = false,
   onClose,
   onClick,
@@ -106,6 +108,14 @@ const CustomTag: FC<CustomTagProps> = ({
       className
     ]
   )
+
+  if (tooltip && deferTooltip) {
+    return (
+      <DeferredTooltip content={tooltip} delay={300}>
+        <div className="relative z-10 inline-block">{tagContent}</div>
+      </DeferredTooltip>
+    )
+  }
 
   return tooltip ? (
     <Tooltip content={tooltip} delay={300}>

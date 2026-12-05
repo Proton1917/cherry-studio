@@ -12,7 +12,6 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  EmojiIcon,
   EmptyState,
   ReorderableList,
   ScrollArea,
@@ -21,6 +20,7 @@ import {
 } from '@cherrystudio/ui'
 import { useDataChange, useQuery } from '@data/hooks/useDataApi'
 import { useReorder } from '@data/hooks/useReorder'
+import { AssistantAvatarGlyph } from '@renderer/components/Avatar/AssistantAvatarGlyph'
 import CollapsibleSearchBar from '@renderer/components/CollapsibleSearchBar'
 import { PromptEditDialog } from '@renderer/components/resourceCatalog/dialogs/edit'
 import { SettingsContentBody, SettingTitle } from '@renderer/components/SettingsPrimitives'
@@ -82,7 +82,7 @@ export function PromptSettings() {
         label: assistant.name,
         group: t('common.assistant_other'),
         target: { type: 'assistant' as const, id: assistant.id },
-        icon: <EmojiIcon emoji={assistant.emoji || '💬'} size={24} />
+        icon: <AssistantAvatarGlyph emoji={assistant.emoji} size={24} />
       }))
     ],
     [assistantData, t]

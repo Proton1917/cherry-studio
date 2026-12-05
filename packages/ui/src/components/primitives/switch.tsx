@@ -107,6 +107,7 @@ function Switch({ loading = false, size = 'md', className, classNames, ...props 
   return (
     <SwitchPrimitive.Root
       data-slot="switch"
+      data-loading={loading || undefined}
       className={cn(switchRootVariants({ size, loading }), className, classNames?.root)}
       {...props}>
       <SwitchPrimitive.Thumb

@@ -5,14 +5,8 @@ import { getModelDisplayTags, ModelTag } from '@renderer/components/tags/Model'
 import type { Model } from '@shared/data/types/model'
 import type { Provider } from '@shared/data/types/provider'
 
-export type ModelTagsWithLabelModel = Pick<
-  Model,
-  'id' | 'name' | 'providerId' | 'capabilities' | 'inputModalities' | 'endpointTypes'
-> &
-  Partial<Pick<Model, 'description' | 'group'>>
-
 interface ModelTagsProps {
-  model: ModelTagsWithLabelModel
+  model: Model
   provider?: Provider
   showFree?: boolean
   showReasoning?: boolean

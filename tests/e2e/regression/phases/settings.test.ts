@@ -160,19 +160,11 @@ test(...caseDefinition('MP-104'), async ({ mainWindow: page }, testInfo) => {
 })
 
 const readActiveRoute = (page: Page) =>
-  page.evaluate(() => {
-    const raw = localStorage.getItem('cs_cache_persist')
-    if (!raw) return null
-    const cache = JSON.parse(raw) as {
-      'ui.tab.normal_tabs'?: { id: string; url: string }[]
-      'ui.tab.pinned_tabs'?: { id: string; url: string }[]
-      'ui.tab.active_tab_id'?: string
-    }
-    const tabs = [...(cache['ui.tab.normal_tabs'] ?? []), ...(cache['ui.tab.pinned_tabs'] ?? [])]
-    const tab = tabs.find((candidate) => candidate.id === cache['ui.tab.active_tab_id'])
-    if (!tab) return null
-    const url = new URL(tab.url, 'https://settings-test.invalid')
-    return { id: tab.id, pathname: url.pathname, hasQ: url.searchParams.has('q'), q: url.searchParams.get('q') }
+  page.locator('[data-ui~="app.content"]').evaluate((element) => {
+    const href = element.getAttribute('data-page-url')
+    if (!href) return null
+    const url = new URL(href, 'app://desktop')
+    return { pathname: url.pathname, hasQ: url.searchParams.has('q'), q: url.searchParams.get('q') }
   })
 
 async function openSettingsSearch(mainWindow: Page) {

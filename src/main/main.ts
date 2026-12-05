@@ -16,7 +16,7 @@ import { app, protocol } from 'electron'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
-import { MCP_APP_SCHEME_DECLARATION } from '@main/ai/mcp/mcpAppResource'
+import { MCP_APP_SCHEME_DECLARATION } from '@main/ai/mcp/mcpAppScheme'
 import { serviceList } from '@main/core/application/serviceRegistry'
 // Preboot phase — order matters. See core/preboot/README.md.
 import { prepareBackupRestoreSession, runBackupRestoreGate } from '@main/core/preboot/backupRestoreGate'

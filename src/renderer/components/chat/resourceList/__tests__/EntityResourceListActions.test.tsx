@@ -126,14 +126,6 @@ const tabsContextMocks = vi.hoisted(() => ({
   closeConversationTabs: vi.fn()
 }))
 
-const conversationOwnerPopupMocks = vi.hoisted(() => ({ show: vi.fn() }))
-const permanentDeletePopupMocks = vi.hoisted(() => ({ show: vi.fn() }))
-
-vi.mock('@renderer/components/chat/DeleteConversationOwnerConfirmDialog', () => ({
-  deleteConversationOwnerPopup: conversationOwnerPopupMocks,
-  permanentDeletePopup: permanentDeletePopupMocks
-}))
-
 vi.mock('@cherrystudio/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof CherryStudioUi>()),
   Button: ({ children, onClick, ...props }: { children?: ReactNode; onClick?: () => void }) => (
@@ -518,8 +510,7 @@ describe('classic layout entity resource list actions', () => {
     ]
     assistantDataMocks.deleteTopicsByAssistantId.mockResolvedValue({ deletedIds: ['topic-1'], deletedCount: 1 })
     assistantDataMocks.deleteTopicsByAssistantId.mockClear()
-    assistantDataMocks.deleteAssistant.mockResolvedValue({ deleted: true, deletedTopicIds: [] })
-    assistantDataMocks.deleteAssistant.mockClear()
+    assistantDataMocks.deleteAssistant.mockReset().mockResolvedValue({ deleted: true, deletedTopicIds: [] })
     assistantDataMocks.restoreAssistant.mockResolvedValue(undefined)
     assistantDataMocks.restoreAssistant.mockClear()
     assistantDataMocks.restoreTopic.mockResolvedValue(undefined)
@@ -562,15 +553,6 @@ describe('classic layout entity resource list actions', () => {
     vi.mocked(toast.success).mockClear()
     recycleBinFeedbackMocks.showRecycleBinBatchUndo.mockClear()
     recycleBinFeedbackMocks.showRecycleBinUndo.mockClear()
-    conversationOwnerPopupMocks.show.mockClear()
-    conversationOwnerPopupMocks.show.mockImplementation(
-      async ({ action }: { action: (deleteChildren: boolean) => void | Promise<void> }) => {
-        await action(false)
-        return true
-      }
-    )
-    permanentDeletePopupMocks.show.mockReset()
-    permanentDeletePopupMocks.show.mockResolvedValue(false)
   })
 
   it('shows assistant image icons and preserves the emoji fallback', () => {
@@ -627,47 +609,9 @@ describe('classic layout entity resource list actions', () => {
     await recycleBinFeedbackMocks.showRecycleBinUndo.mock.calls.at(-1)?.[0].onUndo()
 
     expect(assistantDataMocks.restoreAssistant).toHaveBeenCalledWith('assistant-1')
+    expect(assistantDataMocks.restoreTopic).not.toHaveBeenCalled()
     expect(assistantDataMocks.refetchAssistants).toHaveBeenCalled()
     expect(assistantDataMocks.refreshTopics).toHaveBeenCalled()
-  })
-
-  it('cascades an Assistant delete only to returned Topics and reconciles the returned active Topic', async () => {
-    const onActiveAssistantDeleted = vi.fn()
-    conversationOwnerPopupMocks.show.mockImplementationOnce(
-      async ({ action }: { action: (deleteChildren: boolean) => void | Promise<void> }) => {
-        await action(true)
-        return true
-      }
-    )
-    assistantDataMocks.deleteAssistant.mockResolvedValueOnce({
-      deleted: true,
-      deletedTopicIds: ['topic-1', 'topic-not-loaded']
-    })
-
-    render(
-      <TestAssistantResourceList
-        activeAssistantId="assistant-1"
-        activeTopicId="topic-1"
-        onSelectTopic={vi.fn()}
-        onCreateTopic={vi.fn()}
-        onActiveAssistantDeleted={onActiveAssistantDeleted}
-      />
-    )
-    fireEvent.click(within(screen.getByTestId('assistant-1-more-menu')).getByText('common.archive'))
-
-    await waitFor(() =>
-      expect(assistantDataMocks.deleteAssistant).toHaveBeenCalledWith('assistant-1', {
-        deleteTopics: true
-      })
-    )
-    expect(tabsContextMocks.closeConversationTabs).toHaveBeenCalledWith('assistants', ['topic-1', 'topic-not-loaded'])
-    expect(onActiveAssistantDeleted).toHaveBeenCalledWith('assistant-1')
-
-    await recycleBinFeedbackMocks.showRecycleBinUndo.mock.calls.at(-1)?.[0].onUndo()
-
-    expect(assistantDataMocks.restoreAssistant).toHaveBeenCalledWith('assistant-1')
-    expect(assistantDataMocks.restoreTopic).toHaveBeenCalledWith('topic-1')
-    expect(assistantDataMocks.restoreTopic).toHaveBeenCalledWith('topic-not-loaded')
   })
 
   it('does not offer permanent delete for the unknown assistant bucket', () => {
@@ -685,20 +629,10 @@ describe('classic layout entity resource list actions', () => {
     expect(within(unknown).queryByRole('button', { name: 'common.archive' })).not.toBeInTheDocument()
   })
 
-  it.each(['selection reconciliation', 'Assistant refresh', 'Topic refresh'] as const)(
-    'offers Assistant Undo when post-delete %s fails',
+  it.each(['Assistant refresh', 'Topic refresh'] as const)(
+    'offers Assistant Undo when the post-archive %s fails',
     async (failureStage) => {
-      conversationOwnerPopupMocks.show.mockImplementationOnce(
-        async ({ action }: { action: (deleteChildren: boolean) => void | Promise<void> }) => {
-          await action(true)
-          return true
-        }
-      )
-      assistantDataMocks.deleteAssistant.mockResolvedValueOnce({ deleted: true, deletedTopicIds: ['topic-1'] })
-      const onActiveAssistantDeleted = vi.fn().mockResolvedValue(undefined)
-      if (failureStage === 'selection reconciliation') {
-        onActiveAssistantDeleted.mockRejectedValueOnce(new Error('selection failed'))
-      } else if (failureStage === 'Assistant refresh') {
+      if (failureStage === 'Assistant refresh') {
         assistantDataMocks.refetchAssistants.mockRejectedValueOnce(new Error('Assistant refresh failed'))
       } else {
         assistantDataMocks.refreshTopics.mockRejectedValueOnce(new Error('Topic refresh failed'))
@@ -710,16 +644,15 @@ describe('classic layout entity resource list actions', () => {
           activeTopicId="topic-1"
           onSelectTopic={vi.fn()}
           onCreateTopic={vi.fn()}
-          onActiveAssistantDeleted={onActiveAssistantDeleted}
         />
       )
 
       fireEvent.click(within(screen.getByTestId('assistant-1-more-menu')).getByText('common.archive'))
 
-      await waitFor(() => expect(recycleBinFeedbackMocks.showRecycleBinUndo).toHaveBeenCalled())
+      await waitFor(() => expect(loggerMocks.warn).toHaveBeenCalled())
       expect(assistantDataMocks.refetchAssistants).toHaveBeenCalled()
       expect(assistantDataMocks.refreshTopics).toHaveBeenCalled()
-      expect(loggerMocks.warn).toHaveBeenCalled()
+      expect(recycleBinFeedbackMocks.showRecycleBinUndo).toHaveBeenCalled()
       expect(toast.error).not.toHaveBeenCalled()
     }
   )
@@ -885,7 +818,9 @@ describe('classic layout entity resource list actions', () => {
     }
     render(<TestAssistantResourceList {...props} />)
 
-    expect(screen.queryByTestId('assistant-1-context-menu')).not.toBeInTheDocument()
+    const menu = within(screen.getByTestId('assistant-1-context-menu'))
+    expect(menu.getByRole('button', { name: 'common.archive' })).toBeEnabled()
+    expect(menu.queryByRole('button', { name: 'assistants.clear.menu_title' })).not.toBeInTheDocument()
     expect(assistantDataMocks.deleteTopicsByAssistantId).not.toHaveBeenCalled()
   })
 

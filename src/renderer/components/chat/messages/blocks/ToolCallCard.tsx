@@ -1,12 +1,14 @@
 import { Check, ChevronRight, Copy, TerminalSquare } from 'lucide-react'
-import { memo, useId, useMemo } from 'react'
+import { memo, useEffect, useId, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ipcApi } from '@renderer/ipc'
+import { toolResultService } from '@renderer/services/aiTransport'
 import { toast } from '@renderer/services/toast'
+import { ImageCaptureEvent, waitForCaptureAssets } from '@renderer/utils/image'
 
 import { useMessageDisclosureState } from '../hooks/useMessageDisclosureState'
-import { extractPreviewContent } from '../tools/mcp/MessageMcpTool'
+import { extractPreviewContent } from '../tools/mcp/extractPreviewContent'
 import { DeferredToolDetails } from '../tools/shared/DeferredToolDetails'
 import { getEffectiveStatus, ToolStatusIndicator, TruncatedIndicator } from '../tools/shared/GenericTools'
 import { ToolApprovalOutcome } from '../tools/shared/ToolApprovalOutcome'
@@ -23,7 +25,7 @@ export const ToolCallCard = memo(function ToolCallCard({
   waiting: boolean
 }) {
   const { t } = useTranslation()
-  const [expanded, setExpanded] = useMessageDisclosureState(`tool-call:${tool.id}`, true)
+  const [expanded, setExpanded] = useMessageDisclosureState(`tool-call:${tool.id}`)
   const bodyId = useId()
   const deferredOutput = useToolOutputReference(tool.response, tool.toolCallId)
   const server = 'serverName' in tool.tool ? tool.tool.serverName : undefined
@@ -89,6 +91,26 @@ export const ToolCallCard = memo(function ToolCallCard({
 function ToolCallBody({ tool }: { tool: ToolResponseLike }) {
   const { t } = useTranslation()
   const { toolResponse, deferredOutput } = useToolResponsePreview(tool)
+  const body = useRef<HTMLDListElement>(null)
+  useEffect(() => {
+    const element = body.current
+    if (!element || !deferredOutput) return
+    const prepare = async () => {
+      const ref = deferredOutput.$deferredToolResult
+      await Promise.all([
+        toolResultService.read(ref),
+        toolResultService.read(ref, { purpose: 'text-range', cursor: 0 })
+      ])
+      await new Promise(requestAnimationFrame)
+      await waitForCaptureAssets(element)
+      return () => {}
+    }
+    const onCapture = (event: Event) => {
+      if (event instanceof ImageCaptureEvent) event.preparations.push(prepare())
+    }
+    element.addEventListener(ImageCaptureEvent.type, onCapture)
+    return () => element.removeEventListener(ImageCaptureEvent.type, onCapture)
+  }, [deferredOutput])
   const args = tool.partialArguments ?? tool.arguments
   const input = useMemo(() => {
     if (typeof args === 'string') return args
@@ -103,7 +125,10 @@ function ToolCallBody({ tool }: { tool: ToolResponseLike }) {
   }, [toolResponse.response])
   const preview = useMemo(() => truncateOutput(output.text), [output.text])
   return (
-    <dl className="m-0 divide-y divide-border px-3">
+    <dl
+      ref={body}
+      data-image-capture-content={deferredOutput ? true : undefined}
+      className="m-0 divide-y divide-border px-3">
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-3 py-2">
         <dt>{t('message.tools.sections.input')}</dt>
         <dd className="m-0 min-w-0">

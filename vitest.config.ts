@@ -29,7 +29,16 @@ export default defineConfig({
       // 主进程单元测试配置
       {
         extends: true,
-        plugins: mainConfig.plugins,
+        plugins: [
+          ...mainConfig.plugins,
+          {
+            name: 'main-asset-paths',
+            enforce: 'pre',
+            load(id: string) {
+              if (id.endsWith('.json?asset')) return `export default ${JSON.stringify(id.slice(0, -'?asset'.length))}`
+            }
+          }
+        ],
         define: { __CLAUDE_CODE_BINARY_MANIFEST__: mainConfig.define.__CLAUDE_CODE_BINARY_MANIFEST__ },
         resolve: {
           alias: [...mainConfig.resolve.alias, { find: '@renderer', replacement: resolve('src/renderer') }]

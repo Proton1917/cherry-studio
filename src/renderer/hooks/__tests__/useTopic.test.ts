@@ -28,14 +28,10 @@ import {
   useTopics
 } from '../useTopic'
 
-const { mockCloseConversationTabs, mockIpcRequest } = vi.hoisted(() => ({
-  mockCloseConversationTabs: vi.fn(),
+const { mockIpcRequest } = vi.hoisted(() => ({
   mockIpcRequest: vi.fn()
 }))
 
-vi.mock('@renderer/hooks/tab', () => ({
-  useCloseConversationTabs: () => mockCloseConversationTabs
-}))
 
 vi.mock('@renderer/ipc', () => ({
   ipcApi: { request: mockIpcRequest },
@@ -254,7 +250,6 @@ describe('useTopicMutations', () => {
 
     expect(mockIpcRequest).toHaveBeenCalledWith('trash.topic.archive', { topicIds: ['topic-a'] })
     expect(outcome).toEqual({ deletedIds: ['topic-a'], deletedCount: 1 })
-    expect(mockCloseConversationTabs).toHaveBeenCalledWith('assistants', ['topic-a'])
   })
 
   it('keeps permanent Topic deletion on the DB-only DataApi path', async () => {
@@ -267,7 +262,6 @@ describe('useTopicMutations', () => {
     expect(deleteTrigger).toHaveBeenCalledWith({ params: { id: 'topic-a' }, query: { permanent: true } })
     expect(mockIpcRequest).not.toHaveBeenCalled()
     expect(outcome).toEqual({ deletedIds: ['topic-a'], deletedCount: 1 })
-    expect(mockCloseConversationTabs).toHaveBeenCalledWith('assistants', ['topic-a'])
   })
 
   it('deletes active Topics through the guarded lifecycle command and closes their tabs', async () => {
@@ -278,7 +272,6 @@ describe('useTopicMutations', () => {
     )
     expect(mockIpcRequest).toHaveBeenCalledWith('trash.topic.delete_permanently', { topicIds: ['topic-a'] })
     expect(outcome).toEqual({ deletedIds: ['topic-a'], deletedCount: 1 })
-    expect(mockCloseConversationTabs).toHaveBeenCalledWith('assistants', ['topic-a'])
   })
 
   it('does not close a topic tab when the lifecycle command deletes nothing', async () => {
@@ -291,7 +284,6 @@ describe('useTopicMutations', () => {
 
     expect(outcome).toEqual({ deletedIds: [], deletedCount: 0 })
     expect(invalidate).toHaveBeenCalledWith('/topics')
-    expect(mockCloseConversationTabs).not.toHaveBeenCalled()
   })
 
   it('closes the deleted topic tab when list refresh fails after the deletion commits', async () => {
@@ -305,7 +297,6 @@ describe('useTopicMutations', () => {
     )
 
     expect(outcome).toEqual({ deletedIds: ['topic-a'], deletedCount: 1 })
-    expect(mockCloseConversationTabs).toHaveBeenCalledWith('assistants', ['topic-a'])
   })
 
   it('keeps the mutation error when topic refresh also fails', async () => {
@@ -326,7 +317,6 @@ describe('useTopicMutations', () => {
 
     expect(caught).toBe(staleError)
     expect(invalidate).toHaveBeenCalledWith('/topics')
-    expect(mockCloseConversationTabs).not.toHaveBeenCalled()
   })
 
   it('refreshes and throws the pinned-topic message without closing tabs', async () => {
@@ -344,7 +334,6 @@ describe('useTopicMutations', () => {
 
     expect(caught).toEqual(new Error(i18n.t('recycle_bin.delete.pinned')))
     expect(invalidate).toHaveBeenCalledWith('/topics')
-    expect(mockCloseConversationTabs).not.toHaveBeenCalled()
   })
 
   it('refreshes the topic list and keeps the tab open when deletion finds stale data', async () => {
@@ -364,7 +353,6 @@ describe('useTopicMutations', () => {
 
     expect(caught).toBe(staleError)
     expect(invalidate).toHaveBeenCalledWith('/topics')
-    expect(mockCloseConversationTabs).not.toHaveBeenCalled()
   })
 
   it('leaves failed-delete refresh to the batch owner when requested', async () => {
@@ -384,7 +372,6 @@ describe('useTopicMutations', () => {
 
     expect(caught).toBe(staleError)
     expect(invalidate).not.toHaveBeenCalled()
-    expect(mockCloseConversationTabs).not.toHaveBeenCalled()
   })
 
   it('restores a topic and refreshes its list and by-id projection', async () => {
@@ -418,7 +405,6 @@ describe('useTopicMutations', () => {
     const deleted = await act(async () => result.current.deleteTopics(['topic-a', 'topic-b']))
 
     expect(mockIpcRequest).toHaveBeenCalledWith('trash.topic.archive', { topicIds: ['topic-a', 'topic-b'] })
-    expect(mockCloseConversationTabs).toHaveBeenCalledWith('assistants', response.deletedIds)
     expect(deleted).toBe(response)
   })
 
@@ -430,7 +416,6 @@ describe('useTopicMutations', () => {
     const deleted = await act(async () => result.current.deleteTopicsByAssistantId('assistant-a'))
 
     expect(mockIpcRequest).toHaveBeenCalledWith('trash.assistant_topics.archive', { assistantId: 'assistant-a' })
-    expect(mockCloseConversationTabs).toHaveBeenCalledWith('assistants', response.deletedIds)
     expect(deleted).toBe(response)
   })
 

@@ -174,8 +174,9 @@ Each window body exposes the same semantic root:
 <body data-ui="app.window">
 ```
 
-Custom CSS is inserted verbatim and unlayered, while application and bundled vendor stylesheets live in cascade
-layers (Tailwind's layers, then `app`; declared in `src/renderer/assets/styles/index.css`). Because unlayered normal
+Custom CSS is inserted verbatim and unlayered. Application and bundled vendor stylesheets use Tailwind's layers
+followed by the `app` layer. The renderer injects `src/renderer/assets/styles/layer-order.css` into the head of
+each window before its stylesheets load. Because unlayered normal
 declarations beat every layered declaration regardless of load order or selector specificity, custom CSS can use the
 full CSS surface—including `:root`, `body`, top-level at-rules, and semantic `data-ui` selectors—and wins without
 blanket `!important`. Every regular renderer window subscribes to the same `ui.custom_css` preference and injects that

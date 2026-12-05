@@ -84,7 +84,6 @@ const clipboardWriteTextMock = vi.hoisted(() => vi.fn())
 const modelSelectorMock = vi.hoisted(() => vi.fn())
 const languageBarMock = vi.hoisted(() => vi.fn())
 const translateInputPaneMock = vi.hoisted(() => vi.fn())
-const exportContentToNotesMock = vi.hoisted(() => vi.fn())
 const pdfViewMock = vi.hoisted(() => vi.fn())
 const pdfHandleMock = vi.hoisted(() => ({ cancel: vi.fn(), start: vi.fn() }))
 const historyFilesMock = vi.hoisted(() => ({
@@ -208,10 +207,6 @@ vi.mock('@renderer/hooks/useSmoothStream', () => ({
       }
     }
   }
-}))
-
-vi.mock('@renderer/services/ExportService', () => ({
-  exportContentToNotes: exportContentToNotesMock
 }))
 
 vi.mock('@renderer/ipc', () => ({
@@ -412,21 +407,18 @@ vi.mock('../components/TranslateOutputPane', () => ({
     translating,
     translatedContent,
     copied,
-    onCopy,
-    onExportToNotes
+    onCopy
   }: {
     translating: boolean
     translatedContent: string
     copied: boolean
     onCopy: () => void
-    onExportToNotes?: () => void | Promise<void>
   }) => (
     <div data-testid="translate-output-pane">
       {translating && <span>translate.processing</span>}
       <span data-testid="translate-output-content">{translatedContent}</span>
       <button type="button" aria-label="output.copy" onClick={onCopy} />
       <span data-testid="translate-output-copied">{String(copied)}</span>
-      <button type="button" aria-label="notes.save" onClick={() => void onExportToNotes?.()} />
     </div>
   )
 }))
@@ -582,8 +574,6 @@ describe('TranslatePage', () => {
     languageBarMock.mockReset()
     translateInputPaneMock.mockReset()
     clipboardWriteTextMock.mockResolvedValue(undefined)
-    exportContentToNotesMock.mockReset()
-    exportContentToNotesMock.mockResolvedValue(undefined)
     pdfViewMock.mockReset()
     pdfHandleMock.cancel.mockReset()
     pdfHandleMock.start.mockReset()
@@ -613,38 +603,6 @@ describe('TranslatePage', () => {
 
   afterEach(() => {
     cleanup()
-  })
-
-  it('exports the trimmed current translation result to notes using the first translated line as title', async () => {
-    MockUseCacheUtils.setCacheValue('translate.output', '\nFirst translated line\nSecond translated line\n')
-    MockUsePreferenceUtils.setPreferenceValue('feature.notes.path', '/notes')
-
-    render(<TranslatePage />)
-
-    fireEvent.click(screen.getByRole('button', { name: 'notes.save' }))
-
-    await waitFor(() =>
-      expect(exportContentToNotesMock).toHaveBeenCalledWith(
-        'First translated line',
-        'First translated line\nSecond translated line',
-        '/notes'
-      )
-    )
-  })
-
-  it('logs failures when exporting the current translation result to notes', async () => {
-    const exportError = new Error('export failed')
-    MockUseCacheUtils.setCacheValue('translate.output', 'First translated line\nSecond translated line')
-    MockUsePreferenceUtils.setPreferenceValue('feature.notes.path', '/notes')
-    exportContentToNotesMock.mockRejectedValueOnce(exportError)
-
-    render(<TranslatePage />)
-
-    fireEvent.click(screen.getByRole('button', { name: 'notes.save' }))
-
-    await waitFor(() => {
-      expect(loggerErrorMock).toHaveBeenCalledWith('Failed to export output to notes:', exportError)
-    })
   })
 
   it('appends selected file text to the latest input after async read completes', async () => {

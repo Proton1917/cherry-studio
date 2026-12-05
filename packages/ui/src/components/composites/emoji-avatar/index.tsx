@@ -3,7 +3,7 @@ import React, { memo } from 'react'
 import { cn } from '@cherrystudio/ui/lib/utils'
 
 interface EmojiAvatarProps {
-  children: string
+  children: React.ReactNode
   size?: number
   fontSize?: number
   onClick?: React.MouseEventHandler<HTMLDivElement>

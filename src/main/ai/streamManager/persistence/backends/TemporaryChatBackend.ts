@@ -26,11 +26,17 @@ export class TemporaryChatBackend implements PersistenceBackend<'temp'> {
 
   persistAssistant(input: PersistAssistantInput): undefined {
     const { finalMessage, status, runtimeStats } = input
+    const { proMode, proGeneratedImageFileIds, thinkingTokens } = finalMessage?.metadata ?? {}
     temporaryChatService.appendAssistantMessage(
       this.opts.topicId,
       {
         role: 'assistant',
-        data: { parts: finalMessage?.parts ?? [] },
+        data: {
+          parts: finalMessage?.parts ?? [],
+          ...(proMode !== undefined && { proMode }),
+          ...(proGeneratedImageFileIds?.length && { proGeneratedImageFileIds }),
+          ...(thinkingTokens && { thinkingTokens })
+        },
         status,
         modelId: this.opts.modelId,
         messageSnapshot: this.opts.messageSnapshot

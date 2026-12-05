@@ -27,6 +27,7 @@ export interface RequestContext {
   readonly assistant?: Assistant
 
   readonly abortSignal?: AbortSignal
+  readonly retainGeneratedImage?: (fileId: string) => void
   readonly automationRun?: () => Promise<AutomationRun>
 
   /** Attachments the `read_file` tool may read this request (filename → entry allow-list). */

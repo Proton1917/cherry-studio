@@ -48,17 +48,20 @@ describe('Playwright reporter contract', () => {
   it('accepts the deduplicated cases of a combined task without reporting missing registrations', () => {
     const paths = getRunPaths(directory)
     const run = readRun(paths.runState)
-    writeRun(paths.runState, createRun({ ...run.metadata, task: 'startup-smoke,notes-smoke,notes-smoke' }))
-    const note = { title: 'Note', annotations: [{ type: 'regression-case', description: 'N-01' }] } as TestCase
+    writeRun(
+      paths.runState,
+      createRun({ ...run.metadata, task: 'startup-smoke,conversation-export,conversation-export' })
+    )
+    const exportCase = { title: 'Export', annotations: [{ type: 'regression-case', description: 'MP-11' }] } as TestCase
     const reporter = new RegressionReporter()
-    reporter.onBegin(config, { allTests: () => [startup, note] } as Suite)
-    for (const test of [startup, note]) {
+    reporter.onBegin(config, { allTests: () => [startup, exportCase] } as Suite)
+    for (const test of [startup, exportCase]) {
       reporter.onTestBegin(test)
       reporter.onTestEnd(test, passed)
     }
     reporter.onEnd({ status: 'passed', startTime: new Date(), duration: 10 })
     expect(getRunVerdict(readRun(paths.runState))).toBe('mock_pass')
-    expect(readRun(paths.runState).metadata.task).toBe('startup-smoke,notes-smoke')
+    expect(readRun(paths.runState).metadata.task).toBe('startup-smoke,conversation-export')
     expect(readRun(paths.runState).cases['T-01'].status).toBe('not_applicable')
   })
 

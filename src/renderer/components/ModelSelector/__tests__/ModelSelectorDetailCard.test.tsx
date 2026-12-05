@@ -38,9 +38,6 @@ vi.mock('react-i18next', () => ({
       const labels: Record<string, string> = {
         'assistants.settings.reasoning_effort.default': 'Default',
         'assistants.settings.reasoning_effort.label': 'Reasoning Effort',
-        'assistants.settings.reasoning_effort.max': 'Max',
-        'assistants.settings.reasoning_effort.ultra': 'Ultra',
-        'assistants.settings.reasoning_effort.xhigh': 'Extra High',
         'models.detail.context_window': 'Context window',
         'models.detail.max_input_tokens': 'Max input tokens',
         'models.detail.max_output_tokens': 'Max output tokens',
@@ -200,13 +197,11 @@ describe('ModelSelectorDetailCard', () => {
       </ModelSelectorDetailCard>
     )
 
-    // Derived from the descriptor via deriveThinkingOptions ('default' is
-    // filtered out of the display; 'max' renders its i18n label).
     expect(screen.getByText('Reasoning Effort')).toBeInTheDocument()
-    expect(screen.getByText('Max')).toBeInTheDocument()
+    expect(screen.getByText('max')).toBeInTheDocument()
   })
 
-  it('renders the localized Ultra effort for GPT-6 Astra', () => {
+  it('shows the declared ultra effort for GPT-6 Astra', () => {
     const model = makeModel({
       id: 'openai-codex::gpt-6-astra',
       providerId: 'openai-codex',
@@ -221,6 +216,6 @@ describe('ModelSelectorDetailCard', () => {
       </ModelSelectorDetailCard>
     )
 
-    expect(screen.getByText('Ultra')).toBeInTheDocument()
+    expect(screen.getByText('ultra')).toBeInTheDocument()
   })
 })

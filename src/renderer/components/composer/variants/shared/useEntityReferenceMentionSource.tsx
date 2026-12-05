@@ -13,7 +13,6 @@ import type { ComposerSuggestionItem, ComposerSuggestionSource } from '../../qui
 import { fetchEntityReferencePromptText } from './entityReferenceContext'
 
 const REFERENCE_RESULT_LIMIT = 50
-const EMPTY_QUERY_GROUP_LIMIT = 5
 // List endpoints page pinned-first in manual order, so recency sorting happens client-side
 // over the first page; entities beyond it are reachable by typing a name query instead.
 const REFERENCE_LIST_FETCH_LIMIT = 200
@@ -179,29 +178,11 @@ export interface EntityReferenceMentionSource {
   hasPendingReference: boolean
 }
 
-interface AdditionalReferenceMentionItems {
-  getItems: (options: { query: string; editor: Editor }) => Promise<ComposerSuggestionItem[]>
-  onExit?: () => void
-  title: string
-}
-
-interface EntityReferenceMentionSourceOptions extends EntityReferenceMentionOptions {
-  additionalItems?: AdditionalReferenceMentionItems
-}
-
-const createGroupHeaderItem = (id: string, label: string): ComposerSuggestionItem => ({
-  id,
-  label,
-  disabled: true,
-  command: () => undefined
-})
-
-/** The chat composer's standalone `@` suggestion source for conversation and optional extra references. */
+/** 聊天输入框中的话题引用。 */
 export function useEntityReferenceMentionSource({
   entityType,
-  excludeId,
-  additionalItems
-}: EntityReferenceMentionSourceOptions): EntityReferenceMentionSource {
+  excludeId
+}: EntityReferenceMentionOptions): EntityReferenceMentionSource {
   const { t } = useTranslation()
   const { getItems, hasPendingReference } = useEntityReferenceMentionItems({ entityType, excludeId })
 
@@ -209,49 +190,20 @@ export function useEntityReferenceMentionSource({
   // panel (agent `@`), the raw item list stays empty so the host's empty handling wins.
   const getItemsWithEmptyState = useCallback(
     async (args: { query: string; editor: Editor }): Promise<ComposerSuggestionItem[]> => {
-      if (!additionalItems) {
-        const items = await getItems(args)
-        if (items.length > 0) return items
-        return [
-          {
-            id: 'entity-reference:no-results',
-            label: t('chat.input.reference_panel.topic.no_results.label'),
-            description: t('chat.input.reference_panel.topic.no_results.description'),
-            icon: <MessageSquare size={16} />,
-            disabled: true,
-            command: () => undefined
-          }
-        ]
-      }
-
-      const [itemsResult, extraItemsResult] = await Promise.allSettled([getItems(args), additionalItems.getItems(args)])
-      if (itemsResult.status === 'rejected' && extraItemsResult.status === 'rejected') throw itemsResult.reason
-
-      const items = itemsResult.status === 'fulfilled' ? itemsResult.value : []
-      const extraItems = extraItemsResult.status === 'fulfilled' ? extraItemsResult.value : []
-
-      if (additionalItems && !args.query.trim() && items.length > 0 && extraItems.length > 0) {
-        return [
-          createGroupHeaderItem('entity-reference:additional-header', additionalItems.title),
-          ...extraItems.slice(0, EMPTY_QUERY_GROUP_LIMIT),
-          createGroupHeaderItem(`entity-reference:${entityType}-header`, t('chat.input.reference_panel.topic.title')),
-          ...items.slice(0, EMPTY_QUERY_GROUP_LIMIT)
-        ]
-      }
-
-      const combinedItems = [...extraItems, ...items]
-      if (combinedItems.length > 0) return combinedItems
+      const items = await getItems(args)
+      if (items.length > 0) return items
       return [
         {
           id: 'entity-reference:no-results',
-          label: t('common.no_results'),
+          label: t('chat.input.reference_panel.topic.no_results.label'),
+          description: t('chat.input.reference_panel.topic.no_results.description'),
           icon: <MessageSquare size={16} />,
           disabled: true,
           command: () => undefined
         }
       ]
     },
-    [additionalItems, entityType, getItems, t]
+    [getItems, t]
   )
 
   const sources = useMemo(
@@ -259,13 +211,12 @@ export function useEntityReferenceMentionSource({
       {
         pluginKey: 'entity-reference-mention-suggestion',
         char: '@',
-        title: additionalItems ? t('chat.input.reference_panel.title') : t('chat.input.reference_panel.topic.title'),
+        title: t('chat.input.reference_panel.topic.title'),
         allowedPrefixes: [' ', '\n'],
-        onExit: additionalItems?.onExit,
         items: getItemsWithEmptyState
       }
     ],
-    [additionalItems, entityType, getItemsWithEmptyState, t]
+    [getItemsWithEmptyState, t]
   )
 
   return { sources, hasPendingReference }

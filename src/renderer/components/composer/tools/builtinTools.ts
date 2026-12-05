@@ -5,7 +5,6 @@ import knowledgeBaseTool from './definitions/knowledgeBaseTool'
 import mcpPromptTool from './definitions/mcpPromptTool'
 import mcpResourceTool from './definitions/mcpResourceTool'
 import mcpStatusTool from './definitions/mcpStatusTool'
-import noteReferenceTool from './definitions/noteReferenceTool'
 import quickPhrasesTool from './definitions/quickPhrasesTool'
 import webSearchTool from './definitions/webSearchTool'
 import type { ComposerToolScope, ToolContext, ToolDefinition } from './types'
@@ -25,8 +24,7 @@ export const BUILTIN_COMPOSER_TOOLS: ToolDefinition<any, any>[] = [
   generateImageTool,
   mcpStatusTool,
   mcpPromptTool,
-  mcpResourceTool,
-  noteReferenceTool
+  mcpResourceTool
 ]
 
 export const getAllTools = (): ToolDefinition<any, any>[] => BUILTIN_COMPOSER_TOOLS

@@ -156,7 +156,7 @@ export function MessageVirtualList<T>({
     keepMountedKeys
   })
   const [scrollerElement, setScrollerElement] = useState<HTMLDivElement | null>(null)
-  const { beginScrollbarDrag, endScrollbarDrag, scrollToBottom, markUserInput, takeUserControl } = runtime
+  const { beginScrollbarDrag, endScrollbarDrag, scrollToBottom, scrollToTop, markUserInput, takeUserControl } = runtime
   const { onWheel } = runtime.scrollerProps
   const { armAutoscrollCandidate, confirmAutoscroll, dismissAutoscroll } = runtime
   // Latch the captured node like TabRouter does: a background tab detaches the
@@ -240,6 +240,12 @@ export function MessageVirtualList<T>({
       const nestedScroller = findNestedScroller(event.target, scrollerElement)
       const delta = getKeyboardScrollDelta(event)
       if (nestedScroller && canConsumeVerticalWheel(nestedScroller, delta)) return
+      if ((event.key === 'Home' || event.key === 'End') && !event.altKey && !event.shiftKey) {
+        event.preventDefault()
+        if (event.key === 'Home') scrollToTop()
+        else scrollToBottom('instant')
+        return
+      }
       markUserInput(delta < 0 ? 'up' : 'down')
     }
     let focusedVirtualDescendant: Node | null = null
@@ -328,7 +334,9 @@ export function MessageVirtualList<T>({
     dismissAutoscroll,
     endScrollbarDrag,
     markUserInput,
-    scrollerElement
+    scrollerElement,
+    scrollToBottom,
+    scrollToTop
   ])
 
   const handleScrollToBottom = useCallback(() => {

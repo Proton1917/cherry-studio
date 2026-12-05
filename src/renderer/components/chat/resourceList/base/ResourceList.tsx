@@ -19,6 +19,7 @@ import {
   useResourceListItemAccessors,
   useResourceListMeta,
   useResourceListRowState,
+  useResourceListSectionToggle,
   useResourceListView
 } from './ResourceListContext'
 import { GroupHeader, GroupShowMore } from './ResourceListGroups'
@@ -38,6 +39,7 @@ import {
 import { ResourceListLeadingSlot, type ResourceListLeadingSlotProps } from './ResourceListLeadingSlot'
 import { ResourceListProvider } from './ResourceListProvider'
 import { VirtualDraggableItems, VirtualItems } from './ResourceListVirtual'
+import { SlidingRowLens } from './SlidingRowLens'
 import { ResourceListPermanentDelete } from './useResourceListPermanentDelete'
 
 export type {
@@ -78,7 +80,7 @@ function useResourceListPresentation() {
   return use(ResourceListPresentationContext)
 }
 
-function Frame({ className, presentation = 'left-panel', active = true, ref, ...props }: FrameProps) {
+function Frame({ className, presentation = 'left-panel', active = true, ref, children, ...props }: FrameProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const setRef = useCallback(
     (node: HTMLDivElement | null) => {
@@ -89,6 +91,7 @@ function Frame({ className, presentation = 'left-panel', active = true, ref, ...
     [ref]
   )
   const meta = useResourceListMeta()
+  const slidingRows = meta.variant === 'assistant' || meta.variant === 'topic'
   const presentationClassNames = RESOURCE_LIST_PRESENTATION_CLASS_NAMES[presentation]
 
   return (
@@ -105,11 +108,20 @@ function Frame({ className, presentation = 'left-panel', active = true, ref, ...
           data-resource-list-variant={meta.variant}
           className={cn(
             'flex min-h-0 flex-1 flex-col overflow-hidden bg-background p-1.5 text-foreground',
+            slidingRows ? 'mac-glass-list-surface mac-sliding-row-list' : 'mac-glass-sidebar',
             presentationClassNames.frame,
             className
           )}
-          {...props}
-        />
+          {...props}>
+          {slidingRows && (
+            <SlidingRowLens
+              selectionOnly
+              rowSelector=".mac-resource-row"
+              selectedSelector=".mac-resource-row:is([aria-selected='true'],[data-resource-current='true'])"
+            />
+          )}
+          {children}
+        </div>
       </ResourceListPresentationContext>
     </CommandFocusScope>
   )
@@ -203,7 +215,7 @@ type HeaderItemProps = Omit<ComponentProps<typeof Button>, 'children' | 'command
 
 function HeaderItem({ actions, className, command, icon, label, ref, variant = 'ghost', ...props }: HeaderItemProps) {
   return (
-    <div className="flex min-h-8 items-center gap-1">
+    <div className={cn('flex min-h-8 items-center gap-1', actions != null && 'mac-glass-sidebar-actions')}>
       <Button
         ref={ref}
         variant={variant}
@@ -285,31 +297,19 @@ function SectionToggleMenuItem({
   sectionIds,
   ...props
 }: SectionToggleMenuItemProps) {
-  const actions = useResourceListActions()
-  const view = useResourceListView()
-  const sectionIdSet = new Set(sectionIds)
-  const sections = view.sections.filter((candidate) => sectionIdSet.has(candidate.section.id))
-  const groups = sections.flatMap((section) => section.groups)
-  const groupIds = groups.map((group) => group.group.id)
-  const expandGroupIds = [...sections.map((section) => section.section.id), ...groupIds]
-  const expandedGroupIds = groups.filter((group) => !group.collapsed).map((group) => group.group.id)
-  const hasExpandedGroup = expandedGroupIds.length > 0
-  const isDisabled = disabled || groupIds.length === 0
+  const toggle = useResourceListSectionToggle(sectionIds)
+  const isDisabled = disabled || !toggle?.enabled
 
   return (
     <MenuItem
-      icon={hasExpandedGroup ? collapseIcon : expandIcon}
-      label={hasExpandedGroup ? collapseLabel : expandLabel}
+      icon={toggle?.hasExpandedGroup ? collapseIcon : expandIcon}
+      label={toggle?.hasExpandedGroup ? collapseLabel : expandLabel}
       disabled={isDisabled}
       onClick={(event) => {
         onClick?.(event)
         if (event.defaultPrevented || isDisabled) return
 
-        if (hasExpandedGroup) {
-          actions.collapseGroups(expandedGroupIds)
-        } else {
-          actions.expandGroups(expandGroupIds)
-        }
+        toggle?.toggle()
       }}
       {...props}
     />
@@ -440,7 +440,7 @@ function Item<T extends ResourceListItemBase>({
       data-dragging={rowState.dragging || undefined}
       tabIndex={tabIndex ?? -1}
       className={cn(
-        'group relative flex w-full cursor-pointer items-center gap-1.5 px-2.5 text-foreground outline-none transition-[color] duration-150 has-[[data-resource-list-leading-slot=true]]:px-1.5',
+        'mac-resource-row group relative flex w-full cursor-pointer items-center gap-1.5 px-2.5 text-foreground outline-none transition-[color] duration-150 has-[[data-resource-list-leading-slot=true]]:px-1.5',
         RESOURCE_LIST_LABEL_CLASS,
         RESOURCE_LIST_VISUAL_ROW_CLASS,
         RESOURCE_LIST_INTERACTIVE_ROW_CLASS,
@@ -587,6 +587,7 @@ function ItemTitle({ className, fade = false, ref, ...props }: ItemTitleProps) {
   return (
     <span
       ref={ref}
+      data-resource-list-item-title
       className={cn(
         'min-w-0 flex-1 truncate text-left text-foreground group-data-[selected=true]:font-medium',
         RESOURCE_LIST_ROW_STATE_FOREGROUND_CLASS,

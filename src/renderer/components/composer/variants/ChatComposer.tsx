@@ -58,7 +58,7 @@ import { resolveSendShortcut } from '@renderer/utils/input'
 import type { ComposerAttachment } from '@renderer/utils/message/composerAttachment'
 import { createComposerFileTokenSourceId } from '@renderer/utils/message/composerFileTokenSource'
 import { canEditAssistantMessageParts } from '@renderer/utils/message/partsHelpers'
-import { isOpenAIWebSearchModel, resolveReasoningEffortForModel } from '@renderer/utils/model'
+import { isOpenAIWebSearchModel } from '@renderer/utils/model'
 import type { ComposerChatTarget, ComposerQueuedMessagePayload } from '@shared/ai/transport'
 import { isManagedCherryCloudModel } from '@shared/data/presets/cherryai'
 import type { KnowledgeBase } from '@shared/data/types/knowledge'
@@ -73,7 +73,8 @@ import type { Provider } from '@shared/data/types/provider'
 import { getKnowledgeBaseIdsFromParts, withKnowledgeScopePart } from '@shared/data/types/uiParts'
 import type { ReasoningEffortOption } from '@shared/types/aiSdk'
 import { imageExts } from '@shared/utils/file'
-import { isGPT5SeriesReasoningModel, isVisionModel } from '@shared/utils/model'
+import { getRawModelId, isGPT5SeriesReasoningModel, isVisionModel } from '@shared/utils/model'
+import { getProModeEffort, resolveProMode } from '@shared/utils/proMode'
 
 import { createComposerUserMessageParts, trimComposerDraftBoundaryBlankLines } from '../composerDraft'
 import type { InputHistoryDirection } from '../inputHistoryNavigation'
@@ -99,7 +100,6 @@ import {
   replaceEditedMessageParts
 } from './chat/messageEditingDraft'
 import { useChatMentionedModels } from './chat/useChatMentionedModels'
-import { useNoteReferenceMentionItems } from './chat/useNoteReferenceMentionItems'
 import {
   chatComposerTokenId,
   fileToComposerToken,
@@ -181,6 +181,7 @@ export interface ChatComposerProps {
       reasoningEffort?: ReasoningEffortOption
       serviceTier?: ServiceTierSelection
       fastMode?: boolean
+      proModeModelId?: UniqueModelId
       chatTarget?: ComposerChatTarget
     }
   ) => boolean | void | Promise<boolean | void>
@@ -325,6 +326,7 @@ const ChatComposerRoot = ({
         {resolvedScopeKey ? (
           <ChatComposerInner
             scopeKey={resolvedScopeKey}
+            topic={topic}
             topicId={resolvedTopicId}
             contextUsage={contextUsage}
             providerQuotaExhausted={providerQuotaExhausted}
@@ -367,6 +369,7 @@ interface ChatComposerInnerProps extends Omit<ChatComposerProps, 'scopeKey'>, Ch
 
 const ChatComposerInner = ({
   scopeKey,
+  topic,
   topicId,
   contextUsage,
   providerQuotaExhausted = false,
@@ -402,7 +405,8 @@ const ChatComposerInner = ({
   const { getLaunchers, dispatchLauncher } = useComposerToolLauncherController()
   const toolLaunchersVersion = useComposerToolLauncherVersion()
   const loadedContext = useAssistant(externalContextControls ? null : assistantId, {
-    loadDefaultModel: !externalContextControls
+    loadDefaultModel: !externalContextControls,
+    topicModelId: externalContextControls ? undefined : topic?.modelId
   })
   const {
     assistant,
@@ -410,7 +414,6 @@ const ChatComposerInner = ({
     model,
     isModelPending,
     isModelMissing,
-    setModel,
     updateAssistantSettings
   } = resolvedContext ?? loadedContext
   const { updateTopic } = useTopicMutations()
@@ -471,13 +474,15 @@ const ChatComposerInner = ({
   )
   const surfaceGetDraftRef = useRef<ComposerSurfaceActions['getDraft']>(emptyActions.getDraft)
   const [draftTokenRevision, setDraftTokenRevision] = useState(0)
+  const [selectedProModeModelId, setSelectedProModeModelId] = useState(initialDraft.proModeModelId)
+  const [localEffort, setLocalEffort] = useState<{ modelId: UniqueModelId; effort: ReasoningEffortOption }>()
   const mentionedModelDraftRef = useRef({
     mentionedModelIds: [...initialDraft.mentionedModelIds],
     modelMultiSelectMode: initialDraft.modelMultiSelectMode
   })
   const shouldHydrateMentionedModelDraft =
     Boolean(useMentionedModelSelector) &&
-    (initialDraft.mentionedModelIds.length > 0 || initialDraft.modelMultiSelectMode)
+    (initialDraft.modelMultiSelectMode || (!topicId && initialDraft.mentionedModelIds.length > 0))
   const [isMentionedModelDraftHydrated, setIsMentionedModelDraftHydrated] = useState(!shouldHydrateMentionedModelDraft)
   const { models: draftModels, isLoading: isDraftModelsLoading } = useModels(
     { enabled: true },
@@ -614,36 +619,13 @@ const ChatComposerInner = ({
 
   const handleModelSelect = useCallback(
     (nextModel: Model | undefined) => {
-      if (!nextModel) return
-      if (!assistant) return
-
-      const nextReasoningEffort = resolveReasoningEffortForModel(nextModel, reasoningEffort)
-      const version = ++reasoningMutationVersionRef.current
-      setReasoningOverride({
-        assistantId: assistant.id,
-        value: nextReasoningEffort ?? 'default',
-        version
-      })
-      // No web-search reconciliation here: `setModel` already runs `reconcileWebSearchForModel`
-      // with the provider data owned by that operation. Repeating it here would duplicate the
-      // state transition against the composer's presentation-oriented provider list.
-      const extraSettings: {
-        reasoning_effort?: ReasoningEffortOption
-      } = {}
-      if (reasoningOverride?.assistantId === assistant.id) {
-        extraSettings.reasoning_effort = nextReasoningEffort
+      if (topicId && nextModel) {
+        void updateTopic(topicId, { modelId: nextModel.id }).catch((error) => {
+          toast.errorFromException(error)
+        })
       }
-      const update = setModel(nextModel, extraSettings)
-      return update
-        ?.then(() => {
-          setReasoningOverride((current) => (current?.version === version ? null : current))
-        })
-        .catch((error) => {
-          setReasoningOverride((current) => (current?.version === version ? null : current))
-          throw error
-        })
     },
-    [assistant, reasoningEffort, reasoningOverride, setModel]
+    [topicId, updateTopic]
   )
 
   const {
@@ -662,7 +644,7 @@ const ChatComposerInner = ({
     topicId: scopeKey,
     mentionedModels,
     setMentionedModels,
-    preserveExplicitSelectionOnRuntimeChange: !assistant && !assistantId,
+    preserveExplicitSelectionOnRuntimeChange: !topic?.modelId && !assistant && !assistantId,
     onModelSelect: handleModelSelect
   })
   const mentionedModelSelectorValueRef = useLatest(mentionedModelSelectorValue)
@@ -740,9 +722,10 @@ const ChatComposerInner = ({
       tokens: visibleDraft.tokens,
       files: filesRef.current,
       knowledgeBaseIds: knowledgeBaseIdsRef.current,
+      proModeModelId: selectedProModeModelId,
       ...mentionedModelDraftRef.current
     })
-  }, [actionsRef, draftCacheScopeKey, exitInputHistoryPreview, filesRef, knowledgeBaseIdsRef])
+  }, [actionsRef, draftCacheScopeKey, exitInputHistoryPreview, filesRef, knowledgeBaseIdsRef, selectedProModeModelId])
   const handleMentionedModelsSelect = useCallback(
     (nextModels: Model[]) => {
       exitInputHistoryPreviewForModelChange()
@@ -762,7 +745,7 @@ const ChatComposerInner = ({
   }, [exitInputHistoryPreviewForModelChange, restoreMentionedModelSelector])
 
   const selectedModelForMissingAssistantDefault =
-    assistant && !assistant.modelId ? mentionedModelSelectorValue[0] : undefined
+    assistant && !runtimeModel ? mentionedModelSelectorValue[0] : undefined
   const selectedModelForUnlinkedHome =
     !assistant && !assistantId && useMentionedModelSelector ? mentionedModelSelectorValue[0] : undefined
   const lockedMentionedModels =
@@ -793,18 +776,59 @@ const ChatComposerInner = ({
   const supportsImageInput = effectiveSubmittedModels.length > 0 && effectiveSubmittedModels.every(isVisionModel)
   const supportsImageInputRef = useLatest(supportsImageInput)
   const effectiveSubmittedModel = effectiveSubmittedModels.length === 1 ? effectiveSubmittedModels[0] : undefined
+  const submittedProvider = providers.find((provider) => provider.id === effectiveSubmittedModel?.providerId)
+  const availableProMode =
+    effectiveSubmittedModel?.isEnabled && submittedProvider?.isEnabled && !mentionedModelMultiSelectMode
+      ? resolveProMode(submittedProvider, effectiveSubmittedModel)
+      : undefined
+  const supportsProModeToggle = availableProMode?.kind === 'request' || availableProMode?.kind === 'collaborative'
+  const isProModeEnabled =
+    availableProMode?.kind === 'model'
+      ? availableProMode.enabled
+      : supportsProModeToggle && effectiveSubmittedModel?.id === selectedProModeModelId
+  const proModeModelId = isProModeEnabled ? effectiveSubmittedModel?.id : undefined
+  const { models: alternateProModels } = useModels(
+    { enabled: true, providerId: submittedProvider?.id },
+    { fetchEnabled: availableProMode?.kind === 'model' && Boolean(assistant || useMentionedModelSelector) }
+  )
+  const alternateProModel =
+    submittedProvider &&
+    availableProMode?.kind === 'model' &&
+    alternateProModels.find(
+      (candidate) =>
+        candidate.providerId === submittedProvider.id &&
+        candidate.isEnabled &&
+        !candidate.isHidden &&
+        getRawModelId(candidate) === availableProMode.alternateModelId &&
+        resolveProMode(submittedProvider, candidate) !== undefined
+    )
   // Persisted assistant refreshes may clear transient mentions; submit the visible selector
   // snapshot so the next turn cannot fall back to stale assistant state.
   const submittedMentionedModels =
     assistant && useMentionedModelSelector ? mentionedModelSelectorValue : mentionedModels
-  // Without an assistant, persistent request controls have no owner. Keep per-turn Fast available.
+  const supportsLocalEffort = supportsProModeToggle || Boolean(alternateProModel)
+  const displayedReasoningEffort = selectedAssistantId
+    ? reasoningEffort
+    : localEffort && localEffort.modelId === effectiveSubmittedModel?.id
+      ? localEffort.effort
+      : 'default'
   const speedControlModel = useMemo(
     () =>
       effectiveSubmittedModel && !selectedAssistantId
-        ? { ...effectiveSubmittedModel, reasoning: undefined, requestControls: undefined }
+        ? {
+            ...effectiveSubmittedModel,
+            reasoning: supportsLocalEffort ? effectiveSubmittedModel.reasoning : undefined,
+            requestControls: undefined
+          }
         : effectiveSubmittedModel,
-    [effectiveSubmittedModel, selectedAssistantId]
+    [effectiveSubmittedModel, selectedAssistantId, supportsLocalEffort]
   )
+  const submittedReasoningEffort =
+    isProModeEnabled && availableProMode && effectiveSubmittedModel
+      ? (getProModeEffort(availableProMode, effectiveSubmittedModel) ?? 'default')
+      : speedControlModel
+        ? resolveSupportedReasoningEffort(speedControlModel, displayedReasoningEffort)
+        : displayedReasoningEffort
 
   useEffect(() => {
     if (speedControlModel?.supportsFastMode !== true) setFastMode(false)
@@ -812,7 +836,12 @@ const ChatComposerInner = ({
 
   const handleReasoningEffortChange = useCallback(
     (option: ReasoningEffortOption) => {
-      if (!selectedAssistantId) return
+      if (!selectedAssistantId) {
+        if (supportsLocalEffort && effectiveSubmittedModel) {
+          setLocalEffort({ modelId: effectiveSubmittedModel.id, effort: option })
+        }
+        return
+      }
       if (
         option === 'minimal' &&
         effectiveSubmittedModel &&
@@ -838,8 +867,43 @@ const ChatComposerInner = ({
           logger.warn('Failed to persist reasoning effort', { error })
         })
     },
-    [assistant?.settings.enableWebSearch, effectiveSubmittedModel, selectedAssistantId, t, updateAssistantSettings]
+    [
+      assistant?.settings.enableWebSearch,
+      effectiveSubmittedModel,
+      selectedAssistantId,
+      supportsLocalEffort,
+      t,
+      updateAssistantSettings
+    ]
   )
+  const proMode =
+    supportsProModeToggle && effectiveSubmittedModel
+      ? {
+          enabled: Boolean(isProModeEnabled),
+          onChange: (enabled: boolean, effort?: ReasoningEffortOption) => {
+            exitInputHistoryPreviewForModelChange()
+            setSelectedProModeModelId(enabled ? effectiveSubmittedModel.id : undefined)
+            if (!enabled && effort !== undefined) handleReasoningEffortChange(effort)
+          }
+        }
+      : availableProMode?.kind === 'model' && (availableProMode.enabled || alternateProModel)
+        ? {
+            enabled: availableProMode.enabled,
+            standardModel: availableProMode.enabled && alternateProModel ? alternateProModel : undefined,
+            onChange: alternateProModel
+              ? (enabled: boolean, effort?: ReasoningEffortOption) => {
+                  exitInputHistoryPreviewForModelChange()
+                  if (!enabled) setSelectedProModeModelId(undefined)
+                  const selectedEffort = enabled ? undefined : effort
+                  if (selectedEffort !== undefined) {
+                    if (assistant) handleReasoningEffortChange(selectedEffort)
+                    else setLocalEffort({ modelId: alternateProModel.id, effort: selectedEffort })
+                  }
+                  selectMentionedModels([alternateProModel])
+                }
+              : undefined
+          }
+        : undefined
   const handleReasoningSummaryChange = useCallback(
     (summary: ReasoningSummary) => {
       void updateAssistantSettings({ reasoning_summary: summary }).catch((error) => {
@@ -967,6 +1031,7 @@ const ChatComposerInner = ({
       tokens: draft.tokens,
       files,
       knowledgeBaseIds: knowledgeBaseIdsRef.current,
+      proModeModelId: selectedProModeModelId,
       ...mentionedModelDraftRef.current
     })
   }, [
@@ -981,6 +1046,7 @@ const ChatComposerInner = ({
     knowledgeBaseIdsRef,
     mentionedModelMultiSelectMode,
     mentionedModels,
+    selectedProModeModelId,
     syncKnowledgeBaseIds,
     text
   ])
@@ -995,6 +1061,7 @@ const ChatComposerInner = ({
       tokens: draft.tokens,
       files: savedDraft?.files ?? filesRef.current,
       knowledgeBaseIds: savedDraft?.knowledgeBaseIds ?? knowledgeBaseIdsRef.current,
+      proModeModelId: selectedProModeModelId,
       mentionedModelIds:
         savedDraft?.mentionedModels.map((model) => model.id) ?? mentionedModelDraftRef.current.mentionedModelIds,
       modelMultiSelectMode:
@@ -1129,22 +1196,9 @@ const ChatComposerInner = ({
     [reconcileTokens]
   )
 
-  const { getItems: getNoteReferenceItems, onExit: closeNoteReferences } = useNoteReferenceMentionItems({
-    files,
-    setFiles
-  })
-  const additionalReferenceItems = useMemo(
-    () => ({
-      getItems: getNoteReferenceItems,
-      onExit: closeNoteReferences,
-      title: t('chat.input.note_reference.title')
-    }),
-    [closeNoteReferences, getNoteReferenceItems, t]
-  )
   const { sources: entityReferenceSources, hasPendingReference } = useEntityReferenceMentionSource({
     entityType: 'topic',
-    excludeId: topicId,
-    additionalItems: additionalReferenceItems
+    excludeId: topicId
   })
 
   const onPause = useCallback(() => {
@@ -1416,15 +1470,12 @@ const ChatComposerInner = ({
         // Allow attachment-only sends (matches v1 Inputbar + the send-enabled condition above).
         requireText: false,
         extra: () => ({
-          mentionedModels: submittedMentionedModels.length
-            ? submittedMentionedModels.map((currentModel) => currentModel.id)
-            : undefined,
-          reasoningEffort:
-            assistantId && speedControlModel
-              ? resolveSupportedReasoningEffort(speedControlModel, reasoningEffort)
-              : assistantId
-                ? reasoningEffort
-                : 'default',
+          mentionedModels: proModeModelId
+            ? [proModeModelId]
+            : submittedMentionedModels.length
+              ? submittedMentionedModels.map((currentModel) => currentModel.id)
+              : undefined,
+          reasoningEffort: submittedReasoningEffort,
           serviceTier:
             assistantId && speedControlModel
               ? resolveSupportedServiceTier(speedControlModel, serviceTier)
@@ -1432,6 +1483,7 @@ const ChatComposerInner = ({
                 ? serviceTier
                 : 'standard',
           ...(fastMode && speedControlModel?.supportsFastMode === true ? { fastMode: true } : {}),
+          ...(proModeModelId && { proModeModelId }),
           chatTarget
         })
       })
@@ -1451,11 +1503,12 @@ const ChatComposerInner = ({
       chatTarget,
       fastMode,
       files,
-      reasoningEffort,
+      proModeModelId,
       serviceTier,
       selectedKnowledgeBasesInScope,
       speedControlModel,
-      submittedMentionedModels
+      submittedMentionedModels,
+      submittedReasoningEffort
     ]
   )
 
@@ -1472,6 +1525,7 @@ const ChatComposerInner = ({
           reasoningEffort: payload.reasoningEffort,
           serviceTier: payload.serviceTier,
           ...(payload.fastMode ? { fastMode: true } : {}),
+          ...(payload.proModeModelId && { proModeModelId: payload.proModeModelId }),
           chatTarget: payload.chatTarget
         })
         if (sent === false) return false
@@ -1553,9 +1607,10 @@ const ChatComposerInner = ({
       } else {
         restoreMentionedModelSelector()
       }
-      handleReasoningEffortChange(item.payload.reasoningEffort ?? 'default')
+      if (!item.payload.proModeModelId) handleReasoningEffortChange(item.payload.reasoningEffort ?? 'default')
       handleServiceTierChange(item.payload.serviceTier ?? 'standard')
       setFastMode(item.payload.fastMode === true)
+      setSelectedProModeModelId(item.payload.proModeModelId)
     },
     [
       actionsRef,
@@ -1655,19 +1710,15 @@ const ChatComposerInner = ({
           const editedTurnOptions = isMentionedModelSelectorLocked
             ? undefined
             : {
-                reasoningEffort:
-                  assistantId && speedControlModel
-                    ? resolveSupportedReasoningEffort(speedControlModel, reasoningEffort)
-                    : assistantId
-                      ? reasoningEffort
-                      : 'default',
+                reasoningEffort: submittedReasoningEffort,
                 serviceTier:
                   assistantId && speedControlModel
                     ? resolveSupportedServiceTier(speedControlModel, serviceTier)
                     : assistantId
                       ? serviceTier
                       : 'standard',
-                fastMode: fastMode && speedControlModel?.supportsFastMode === true
+                fastMode: fastMode && speedControlModel?.supportsFastMode === true,
+                ...(proModeModelId && { proModeModelId })
               }
           await chatWrite.forkAndResend(editingMessageForCurrentTopic.message.id, savedParts, editedTurnOptions)
         }
@@ -1697,12 +1748,13 @@ const ChatComposerInner = ({
       editingReasoning,
       fastMode,
       isMentionedModelSelectorLocked,
+      proModeModelId,
       reasoningDraft,
-      reasoningEffort,
       serviceTier,
       restoreSavedDraft,
       speedControlModel,
       stopEditing,
+      submittedReasoningEffort,
       t
     ]
   )
@@ -1762,10 +1814,6 @@ const ChatComposerInner = ({
       directSendInFlightRef.current = true
       setIsDirectSending(true)
       try {
-        if (selectedModelForMissingAssistantDefault) {
-          await handleModelSelect(selectedModelForMissingAssistantDefault)
-        }
-
         const sent = await sendQueuedPayload(payload)
         if (sent) clearCurrentDraft()
       } finally {
@@ -1780,7 +1828,6 @@ const ChatComposerInner = ({
       commitEditedMessage,
       editingMessageForCurrentTopic,
       enqueueFollowup,
-      handleModelSelect,
       loading,
       missingAssistantMessage,
       missingSelectedModelMessage,
@@ -1864,10 +1911,11 @@ const ChatComposerInner = ({
       {speedControlModel ? (
         <ModelSpeedControl
           model={speedControlModel}
-          reasoningEffort={reasoningEffort}
+          reasoningEffort={displayedReasoningEffort}
           reasoningSummary={assistant?.settings.reasoning_summary}
           serviceTier={serviceTier}
           fastMode={fastMode}
+          proMode={proMode}
           onReasoningEffortChange={handleReasoningEffortChange}
           onReasoningSummaryChange={handleReasoningSummaryChange}
           onServiceTierChange={handleServiceTierChange}

@@ -51,6 +51,7 @@ async function renderSubWindowAppShell({
     return {
       ...(actual as object),
       useTabs: () => ({
+      activeTab: {id:'detached',url:'/app/chat',type:'route',title:'Chat'},
         tabs: defaultTabs,
         activeTabId: 'home',
         setActiveTab: vi.fn(),
@@ -87,8 +88,8 @@ async function renderSubWindowAppShell({
       <header data-testid="sub-window-title-bar" data-fullscreen={String(isFullscreen)} />
     )
   }))
-  vi.doMock('@renderer/components/layout/TabRouter', () => ({
-    TabRouter: () => <section data-testid="tab-router" />
+  vi.doMock('@renderer/components/layout/WindowPageRouter', () => ({
+    WindowPageRouter: () => <section data-testid="tab-router" />
   }))
   vi.doMock('@renderer/components/ResourceViewSourceProvider', () => ({
     ResourceViewSourceProvider: ({ children }: { children: ReactNode }) => (

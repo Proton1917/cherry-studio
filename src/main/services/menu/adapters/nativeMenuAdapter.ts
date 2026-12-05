@@ -19,6 +19,7 @@ export type NativeMenuItem =
       label: string
       enabled?: boolean
       iconKey?: string
+      toolTip?: string
       children: NativeMenuItem[]
     }
   | {
@@ -33,6 +34,7 @@ export type NativeMenuItem =
       label: string
       enabled?: boolean
       checked?: boolean
+      toolTip?: string
       accelerator?: string
       click: () => void
     }
@@ -75,6 +77,7 @@ export const toElectronMenuTemplate = (
         label: item.label,
         type: item.checked === undefined ? 'normal' : 'checkbox',
         checked: item.checked,
+        ...(item.toolTip && { toolTip: item.toolTip }),
         accelerator: item.accelerator,
         ...enabledOption(item.enabled),
         click: () => item.click()
@@ -85,6 +88,7 @@ export const toElectronMenuTemplate = (
       return {
         label: item.label,
         ...enabledOption(item.enabled),
+        ...(item.toolTip && { toolTip: item.toolTip }),
         submenu: toElectronMenuTemplate(item.children, options)
       }
     }

@@ -217,7 +217,7 @@ const KnowledgeItemRow = ({
   }
 
   return (
-    <CommandContextMenu location="webcontents.context" extraItems={contextMenuItems}>
+    <CommandContextMenu location="webcontents.context" nativeOnMac extraItems={contextMenuItems}>
       <div
         role="row"
         data-state={selected ? 'selected' : undefined}

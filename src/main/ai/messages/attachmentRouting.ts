@@ -126,8 +126,8 @@ export interface PrepareChatContext {
   nativeSupport: NativeFileSupport
   /** Whether the model can call `read_file` (controls the overflow pointer wording). */
   isToolCapable: boolean
-  /** Shared token pool for inlined text. Absent → every file gets the flat page size. */
-  budget?: AttachmentBudget
+  /** 内联文本共享的预算。预算函数仅在附件生成内联文本时调用。 */
+  budget?: AttachmentBudget | (() => Promise<AttachmentBudget | null>)
   /**
    * Path-forwarding caller (agent runtime): keep a first-party part whose extension is
    * unlisted (`FILE_TYPE.OTHER` — e.g. an AVIF/HEIC image) as a file part instead of
@@ -376,10 +376,11 @@ function defer(parts: UIMessage['parts'], pending: PendingInline[], handle: stri
 
 async function applyInlineCaps(pending: PendingInline[], ctx: PrepareChatContext): Promise<void> {
   if (pending.length === 0) return
-  const caps = ctx.budget
+  const budget = typeof ctx.budget === 'function' ? await ctx.budget() : ctx.budget
+  const caps = budget
     ? await runAttachmentWorker(
         'allocate',
-        { bodies: pending.map((entry) => entry.body), tokens: ctx.budget.tokens },
+        { bodies: pending.map((entry) => entry.body), tokens: budget.tokens },
         ctx.signal
       )
     : pending.map(() => READ_FILE_PAGE_SIZE)

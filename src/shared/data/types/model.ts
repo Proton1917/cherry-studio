@@ -414,6 +414,8 @@ export const ModelSchema = z.object({
   reasoning: RuntimeReasoningSchema.optional(),
   /** User-row provenance for request defaults; never persisted as model metadata. */
   userDefaultReasoningEffort: ReasoningEffortSchema.optional(),
+  /** 用户对客户端协同 Pro 模式的选择。 */
+  proModeHarness: z.boolean().optional(),
   /** Whether this exact provider-model pair supports the provider's Fast transport. */
   supportsFastMode: z.boolean().optional(),
   /** Endpoint-projected request controls safe to expose to the renderer. */

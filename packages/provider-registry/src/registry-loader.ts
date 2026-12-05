@@ -78,6 +78,7 @@ export interface RegistryPaths {
 
 export interface RegistryLoaderOptions {
   idleTtlMs?: number
+  /** 对应的磁盘文件读取失败时访问该属性。 */
   fallbacks?: Partial<RegistryCatalog>
   onFallback?: (event: { file: RegistryFileName; path: string; error: unknown }) => void
   onDiskLoad?: (event: { file: RegistryFileName; path: string }) => void
@@ -87,17 +88,13 @@ export interface RegistryLoaderOptions {
 const DEFAULT_IDLE_TTL_MS = 30_000
 
 /**
- * Cached registry data with pre-computed indexes and idle auto-expiry.
- *
- * Data is lazily loaded on first access, indexes are built once after load,
- * and everything is released after {@link idleTtlMs} of no access.
+ * 目录数据按文件读取，查找索引按查询建立，缓存空闲后释放。
  */
 export class RegistryLoader {
   private models: ModelConfig[] | null = null
-  private providers: ProviderConfig[] | null = null
+  private providerCatalog: { readonly version: string; readonly providers: ProviderConfig[] } | null = null
   private providerModels: ProviderModelOverride[] | null = null
   private modelsVersion: string | null = null
-  private providersVersion: string | null = null
   private providerModelsVersion: string | null = null
 
   private modelIndex: ModelIndex | null = null
@@ -116,11 +113,17 @@ export class RegistryLoader {
     this.idleTtlMs = this.options.idleTtlMs ?? DEFAULT_IDLE_TTL_MS
   }
 
-  private read<T>(file: RegistryFileName, path: string, fallback: T | undefined, read: (path: string) => T): T {
-    let data: T
+  private read<K extends keyof RegistryPaths>(
+    kind: K,
+    file: RegistryFileName,
+    read: (path: string) => RegistryCatalog[K]
+  ): RegistryCatalog[K] {
+    const path = this.paths[kind]
+    let data: RegistryCatalog[K]
     try {
       data = read(path)
     } catch (error) {
+      const fallback = this.options.fallbacks?.[kind]
       if (fallback === undefined) throw error
       this.fallbackRetryAt.set(file, Date.now() + this.idleTtlMs)
       this.options.onFallback?.({ file, path, error })
@@ -146,42 +149,35 @@ export class RegistryLoader {
   loadModels(): ModelConfig[] {
     this.touch()
     if (this.models && this.canUseCache('models.json')) return this.models
-    const data = this.read('models.json', this.paths.models, this.options.fallbacks?.models, readModelRegistry)
+    const data = this.read('models', 'models.json', readModelRegistry)
     // Copy loaded arrays so callers cannot mutate the shared in-bundle arrays.
     this.models = data.models?.slice() ?? []
     this.modelsVersion = data.version
-    this.modelIndex = new ModelIndex(this.models)
+    this.modelIndex = null
     return this.models
+  }
+
+  getProviderCatalog(): { readonly version: string; readonly providers: ProviderConfig[] } {
+    this.touch()
+    if (this.providerCatalog && this.canUseCache('providers.json')) return this.providerCatalog
+    const data = this.read('providers', 'providers.json', readProviderRegistry)
+    this.providerCatalog = { version: data.version, providers: data.providers.slice() }
+    return this.providerCatalog
   }
 
   /** Load and cache providers.json. Returns providers array. */
   loadProviders(): ProviderConfig[] {
-    this.touch()
-    if (this.providers && this.canUseCache('providers.json')) return this.providers
-    const data = this.read(
-      'providers.json',
-      this.paths.providers,
-      this.options.fallbacks?.providers,
-      readProviderRegistry
-    )
-    this.providers = data.providers?.slice() ?? []
-    this.providersVersion = data.version
-    return this.providers
+    return this.getProviderCatalog().providers
   }
 
   /** Load and cache provider-models.json. Returns overrides array. */
   loadProviderModels(): ProviderModelOverride[] {
     this.touch()
     if (this.providerModels && this.canUseCache('provider-models.json')) return this.providerModels
-    const data = this.read(
-      'provider-models.json',
-      this.paths.providerModels,
-      this.options.fallbacks?.providerModels,
-      readProviderModelRegistry
-    )
+    const data = this.read('providerModels', 'provider-models.json', readProviderModelRegistry)
     this.providerModels = data.overrides?.slice() ?? []
     this.providerModelsVersion = data.version
-    this.overrideIndex = new ProviderModelIndex(this.providerModels)
+    this.overrideIndex = null
     return this.providerModels
   }
 
@@ -193,8 +189,7 @@ export class RegistryLoader {
 
   /** Get the providers.json version string. */
   getProvidersVersion(): string {
-    this.loadProviders()
-    return this.providersVersion!
+    return this.getProviderCatalog().version
   }
 
   /** Get the provider-models.json version string. */
@@ -209,28 +204,27 @@ export class RegistryLoader {
   }
 
   findModel(modelId: string): ModelConfig | null {
-    this.loadModels()
-    return this.modelIndex!.findModel(modelId)
+    const models = this.loadModels()
+    return (this.modelIndex ??= new ModelIndex(models)).findModel(modelId)
   }
 
   findOverride(providerId: string, modelId: string): ProviderModelOverride | null {
-    this.loadProviderModels()
-    return this.overrideIndex!.findOverride(providerId, modelId)
+    const providerModels = this.loadProviderModels()
+    return (this.overrideIndex ??= new ProviderModelIndex(providerModels)).findOverride(providerId, modelId)
   }
 
   getOverridesForProvider(providerId: string): ProviderModelOverride[] {
-    this.loadProviderModels()
-    return this.overrideIndex!.getOverridesForProvider(providerId)
+    const providerModels = this.loadProviderModels()
+    return (this.overrideIndex ??= new ProviderModelIndex(providerModels)).getOverridesForProvider(providerId)
   }
 
   /** Release all cached data and indexes. Next access triggers a fresh load. */
   invalidate(): void {
     this.fallbackRetryAt.clear()
     this.models = null
-    this.providers = null
+    this.providerCatalog = null
     this.providerModels = null
     this.modelsVersion = null
-    this.providersVersion = null
     this.providerModelsVersion = null
     this.modelIndex = null
     this.overrideIndex = null

@@ -14,14 +14,11 @@ import { FileIcon } from '@renderer/components/icons/FileIcon'
 import { RightPaneTabs } from '@renderer/components/RightPaneTabs'
 import type { WebviewAnnotationSavedPayload } from '@renderer/components/WebviewAnnotationControls'
 import { WebviewImportBanner } from '@renderer/components/WebviewImportBanner'
-import { useOptionalTabsContext } from '@renderer/hooks/tab'
-import { useWindowFrame } from '@renderer/hooks/useWindowFrame'
 import { ipcApi } from '@renderer/ipc'
 import {
   agentBrowserRuntimeService,
   type AgentBrowserRuntimeService
 } from '@renderer/services/AgentBrowserRuntimeService'
-import { openRoute } from '@renderer/services/mainWindowNavigation'
 import { toast } from '@renderer/services/toast'
 import { openExternalWebsite } from '@renderer/services/website'
 import type { WebviewAnnotationTarget } from '@shared/types/webviewAnnotation'
@@ -49,8 +46,6 @@ export function SessionBrowserView({
 }: SessionBrowserViewProps) {
   const { t } = useTranslation()
   const { sessionId, initialUrl, securityProfile, toolbarActions, onEmpty } = props
-  const tabs = useOptionalTabsContext()
-  const frame = useWindowFrame()
   const pages = useSyncExternalStore(browserRuntime.subscribe, () => browserRuntime.getPages(sessionId))
   const active = useSyncExternalStore(browserRuntime.subscribe, () => browserRuntime.get(sessionId))
   const tabPrefix = useId()
@@ -87,10 +82,8 @@ export function SessionBrowserView({
         void ipcApi
           .request('tab.detach', { id: crypto.randomUUID(), url, title: title(current), type: 'route' })
           .catch((error) => logger.error('Failed to open browser tab in a new window', error))
-      } else if (tabs && frame.mode === 'embedded') {
-        tabs.openTab(url, { title: title(current), forceNew: true })
       } else {
-        openRoute('/app/browser', { url: current.url })
+        browserRuntime.openPage(sessionId, current.url, current.securityProfile, { reuse: false })
       }
     }
     const closeGroup = (group: 'others' | 'right' | 'all') => {

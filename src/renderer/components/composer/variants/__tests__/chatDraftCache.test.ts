@@ -101,7 +101,7 @@ describe('chatDraftCache', () => {
     expect(readChatDraftCache('topic-a')).toEqual(draft)
   })
 
-  it('detects editor tools and explicit model selection as draft content', () => {
+  it('marks unsent content and attachments while preserving empty composer settings', () => {
     const emptyDraft: ChatComposerDraftCache = {
       text: '',
       tokens: [],
@@ -114,8 +114,9 @@ describe('chatDraftCache', () => {
     expect(hasChatDraftContent({ ...emptyDraft, text: 'draft' })).toBe(true)
     expect(hasChatDraftContent({ ...emptyDraft, tokens: [quoteToken] })).toBe(true)
     expect(hasChatDraftContent({ ...emptyDraft, files: [file] })).toBe(true)
-    expect(hasChatDraftContent({ ...emptyDraft, knowledgeBaseIds: ['base-1'] })).toBe(true)
-    expect(hasChatDraftContent({ ...emptyDraft, mentionedModelIds: ['provider::model-a'] })).toBe(true)
+    expect(hasChatDraftContent({ ...emptyDraft, text: ' \n\t' })).toBe(false)
+    expect(hasChatDraftContent({ ...emptyDraft, knowledgeBaseIds: ['base-1'] })).toBe(false)
+    expect(hasChatDraftContent({ ...emptyDraft, mentionedModelIds: ['provider::model-a'] })).toBe(false)
     expect(hasChatDraftContent({ ...emptyDraft, modelMultiSelectMode: true })).toBe(false)
   })
 })

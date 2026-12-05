@@ -261,16 +261,15 @@ test(...caseDefinition('MP-82'), async ({ app, mainWindow: page }, testInfo) => 
     const translation = await output.locator('h1, h2, p').allTextContents()
     expect(translation.every((text) => text.trim().length > 0)).toBe(true)
     expect(translation.join('\n')).not.toMatch(/[\u3400-\u9fff]/)
-    await screenshot('MP-82 translated document and export controls')
+    await screenshot('MP-82 translated document and output controls')
     const resultLength = output
       .locator('span')
       .filter({ hasText: /^[1-9]\d*$/ })
       .first()
     await expect(resultLength, 'Translation result must show its length').toBeVisible({ timeout: 3_000 })
     expect(Number(await resultLength.textContent())).toBeGreaterThan(0)
-    const exportControl = output.getByRole('button', { name: 'Save to Notes', exact: true })
-    await expect(exportControl, 'Translation result must be exportable to notes').toBeEnabled()
-    await screenshot('MP-82 translated document with result length and export control')
+    await expect(output.getByRole('button', { name: 'Copy', exact: true })).toBeEnabled()
+    await screenshot('MP-82 translated document with result length and copy control')
   } finally {
     await page.evaluate(
       (preferences) =>

@@ -12,7 +12,8 @@ import { assistantTable } from '@data/db/schemas/assistant'
 import { chatMessageFileRefTable } from '@data/db/schemas/fileRelations'
 import { messageTable } from '@data/db/schemas/message'
 import { pinTable } from '@data/db/schemas/pin'
-import { topicTable } from '@data/db/schemas/topic'
+import { topicPurgePendingTable, topicTable } from '@data/db/schemas/topic'
+import { markSpaceReclaim } from '@data/db/spaceReclaim'
 import type { DbOrTx } from '@data/db/types'
 import { loggerService } from '@logger'
 import { Emitter } from '@main/core/lifecycle'
@@ -33,10 +34,13 @@ import type {
   UpdateTopicDto
 } from '@shared/data/api/schemas/topics'
 import type { CursorPaginationResponse, DataApiDataChangeEffect } from '@shared/data/api/types'
+import { type UniqueModelId, UniqueModelIdSchema } from '@shared/data/types/model'
 import type { Topic } from '@shared/data/types/topic'
+import { plainConversationTitle } from '@shared/utils/conversationTitle'
 import { createNameComparator } from '@shared/utils/nameOrdering'
 
 import { getDataService, registerDataService } from './dataServiceRegistry'
+import { notificationRecordService } from './NotificationRecordService'
 import { pinService } from './PinService'
 import { tagService } from './TagService'
 import { decodeListCursor, keysetOrdering } from './utils/keysetCursor'
@@ -66,6 +70,7 @@ function rowToTopic(row: TopicRow): Topic {
   const clean = nullsToUndefined(row)
   return {
     ...clean,
+    name: row.isNameManuallyEdited ? row.name : plainConversationTitle(row.name),
     lastActivityAt: timestampToISO(row.lastActivityAt),
     createdAt: timestampToISO(row.createdAt),
     updatedAt: timestampToISO(row.updatedAt),
@@ -115,14 +120,15 @@ function buildSearchPredicate(q: string | undefined): SQL | undefined {
   return sql`${topicTable.name} LIKE ${pattern} ESCAPE '\\'`
 }
 
-function assertActiveAssistantTx(tx: Pick<DbOrTx, 'select'>, assistantId: string): void {
+function requireActiveAssistantTx(tx: Pick<DbOrTx, 'select'>, assistantId: string): { modelId: string | null } {
   const [assistant] = tx
-    .select({ id: assistantTable.id })
+    .select({ modelId: assistantTable.modelId })
     .from(assistantTable)
     .where(and(eq(assistantTable.id, assistantId), isNull(assistantTable.deletedAt)))
     .limit(1)
     .all()
   if (!assistant) throw DataApiErrorFactory.notFound('Assistant', assistantId)
+  return assistant
 }
 
 export class TopicService {
@@ -220,16 +226,17 @@ export class TopicService {
   /** Reuse or create one exact empty placeholder under a serialized write transaction. */
   reuseOrCreatePlaceholder(dto: ReuseOrCreateTopicDto): ReusableTopicPlaceholderResponse {
     const result = application.get('DbService').withWriteTx((tx) => {
-      if (dto.assistantId) assertActiveAssistantTx(tx, dto.assistantId)
+      const assistantId = dto.assistantId ?? undefined
+      const modelId = this.resolveCreateModelId(tx, { assistantId, modelId: dto.modelId })
 
       const [reusable] = tx
-        .select({ topic: topicTable })
+        .select()
         .from(topicTable)
-        .leftJoin(assistantTable, and(eq(topicTable.assistantId, assistantTable.id), isNull(assistantTable.deletedAt)))
         .where(
           and(
             isNull(topicTable.deletedAt),
-            dto.assistantId ? eq(assistantTable.id, dto.assistantId) : isNull(topicTable.assistantId),
+            assistantId ? eq(topicTable.assistantId, assistantId) : isNull(topicTable.assistantId),
+            modelId ? eq(topicTable.modelId, modelId) : isNull(topicTable.modelId),
             dto.excludeTopicId ? notInArray(topicTable.id, [dto.excludeTopicId]) : undefined,
             isNull(topicTable.activeNodeId),
             eq(topicTable.isNameManuallyEdited, false),
@@ -240,9 +247,9 @@ export class TopicService {
         .limit(1)
         .all()
 
-      if (reusable) return { row: reusable.topic, created: false }
+      if (reusable) return { row: reusable, created: false }
       return {
-        row: this.createTx(tx, { assistantId: dto.assistantId ?? undefined }),
+        row: this.createTx(tx, { assistantId, modelId }),
         created: true
       }
     })
@@ -292,12 +299,21 @@ export class TopicService {
   }
 
   create(dto: CreateTopicDto): Topic {
-    const row = application.get('DbService').withWriteTx((tx) => this.createTx(tx, dto))
+    const row = application
+      .get('DbService')
+      .withWriteTx((tx) => this.createTx(tx, { ...dto, modelId: this.resolveCreateModelId(tx, dto) }))
     this.notifyReadModelChange([row.id], 'membership')
 
     logger.info('Created empty topic', { id: row.id })
 
     return rowToTopic(row)
+  }
+
+  private resolveCreateModelId(tx: DbOrTx, dto: CreateTopicDto): UniqueModelId | undefined {
+    const assistant = dto.assistantId ? requireActiveAssistantTx(tx, dto.assistantId) : undefined
+    const modelId =
+      dto.modelId ?? assistant?.modelId ?? application.get('PreferenceService').get('chat.default_model_id')
+    return UniqueModelIdSchema.safeParse(modelId).data
   }
 
   private createTx(tx: DbOrTx, dto: CreateTopicDto): TopicRow {
@@ -308,6 +324,7 @@ export class TopicService {
       {
         name: dto.name,
         assistantId: dto.assistantId,
+        modelId: dto.modelId,
         activeNodeId: null,
         lastActivityAt: createdAt,
         createdAt,
@@ -345,6 +362,7 @@ export class TopicService {
           name: dto.name ?? sourceTopic.name,
           isNameManuallyEdited: dto.name !== undefined ? true : sourceTopic.isNameManuallyEdited,
           assistantId: sourceTopic.assistantId,
+          modelId: sourceTopic.modelId,
           activeNodeId: null
         },
         {
@@ -412,9 +430,12 @@ export class TopicService {
       }
       if (dto.assistantId !== undefined) {
         if (dto.assistantId !== null) {
-          assertActiveAssistantTx(tx, dto.assistantId)
+          requireActiveAssistantTx(tx, dto.assistantId)
         }
         updates.assistantId = dto.assistantId
+      }
+      if (dto.modelId !== undefined) {
+        updates.modelId = dto.modelId
       }
 
       const [row] = tx.update(topicTable).set(updates).where(eq(topicTable.id, id)).returning().all()
@@ -442,7 +463,7 @@ export class TopicService {
         .all()
       if (!target) throw DataApiErrorFactory.notFound('Topic', id)
 
-      assertActiveAssistantTx(tx, dto.assistantId)
+      requireActiveAssistantTx(tx, dto.assistantId)
 
       if ('before' in dto.order || 'after' in dto.order) {
         const anchorId = 'before' in dto.order ? dto.order.before : dto.order.after
@@ -607,10 +628,16 @@ export class TopicService {
     for (let i = 0; i < deletedIds.length; i += SQLITE_INARRAY_CHUNK) {
       const chunk = deletedIds.slice(i, i + SQLITE_INARRAY_CHUNK)
       messageService.purgeByTopicIdsTx(tx, chunk)
+      notificationRecordService.purgeByTopicIdsTx(tx, chunk)
       tagService.purgeForEntitiesTx(tx, 'topic', chunk)
       pinService.purgeForEntitiesTx(tx, 'topic', chunk)
       tx.delete(topicTable).where(inArray(topicTable.id, chunk)).run()
+      tx.insert(topicPurgePendingTable)
+        .values(chunk.map((id) => ({ id })))
+        .onConflictDoNothing()
+        .run()
     }
+    markSpaceReclaim(tx)
 
     return deletedIds
   }
@@ -875,6 +902,7 @@ export class TopicService {
       .select({
         id: topicTable.id,
         name: topicTable.name,
+        isNameManuallyEdited: topicTable.isNameManuallyEdited,
         assistantId: topicTable.assistantId,
         assistantName: assistantTable.name,
         lastActivityAt: topicTable.lastActivityAt
@@ -889,7 +917,7 @@ export class TopicService {
     return rows.map((row) => ({
       type: 'topic',
       id: row.id,
-      title: row.name,
+      title: row.isNameManuallyEdited ? row.name : plainConversationTitle(row.name),
       subtitle: row.assistantName ?? undefined,
       lastActivityAt: timestampToISO(row.lastActivityAt),
       target: { topicId: row.id, assistantId: row.assistantId ?? undefined }
@@ -957,7 +985,7 @@ export class TopicService {
     options: { validateAssistant?: boolean; deletedAt?: number; permanent?: boolean } = {}
   ): string[] {
     if (options.validateAssistant ?? true) {
-      assertActiveAssistantTx(tx, assistantId)
+      requireActiveAssistantTx(tx, assistantId)
     }
 
     const rows = tx

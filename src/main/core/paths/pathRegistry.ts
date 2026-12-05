@@ -109,6 +109,12 @@ export function buildPathRegistry() {
       `${process.platform}-${process.arch}`,
       'external-app.node'
     ),
+    'feature.pro_mode.native_file': path.join(
+      appRootResources,
+      'binaries',
+      `${process.platform}-${process.arch}`,
+      'pro-mode.node'
+    ),
 
     'feature.remote_access.identity_file': path.join(appUserDataRuntime, 'remote-identity.enc'),
     // Plaintext fallback (0600) used only when no OS key store is available
@@ -230,9 +236,8 @@ export function buildPathRegistry() {
     // 旧版备份内的 Claude 数据恢复到应用资料目录。
     'feature.agents.claude.root': path.join(appUserDataData, 'Agents', '.claude'),
 
-    // Files / Notes / Knowledgebase
+    // Files / Knowledgebase
     'feature.files.data': path.join(appUserDataData, 'Files'),
-    'feature.notes.data': path.join(appUserDataData, 'Notes'),
     'feature.knowledgebase.data': path.join(appUserDataData, 'KnowledgeBase'),
 
     // OCR
@@ -388,6 +393,7 @@ const NO_ENSURE = [
   'app.exe_file',
   'app.extra_resources',
   'feature.external_app.native_file',
+  'feature.pro_mode.native_file',
   'app.root.resources',
   'app.root.resources.scripts',
   'app.root.resources.binaries',

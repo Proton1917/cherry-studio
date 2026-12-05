@@ -1,5 +1,6 @@
 {
   "agent.session.new": "새 작업",
+  "ai.pro_mode.summary_unavailable": "메시지는 전달되었지만 요약을 생성하지 못했습니다.",
   "apiGateway.docs.description": "OpenAI, Anthropic 및 Gemini와 호환되는 Cherry Studio HTTP API와 Cherry 전용 엔드포인트(모델, 지식 베이스)",
   "apiGateway.docs.language_switcher_label": "문서 언어",
   "apiGateway.docs.operations.chat_completions": "채팅 완성을 생성합니다. 요청 및 응답 본문은 OpenAI Chat Completions 형식을 따릅니다. 점진적으로 출력하려면 `stream: true`를 설정하세요.",

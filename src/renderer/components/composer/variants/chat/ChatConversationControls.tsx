@@ -1,12 +1,14 @@
-import { Bot, ChevronDown } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Button, EmojiIcon } from '@cherrystudio/ui'
+import { Button } from '@cherrystudio/ui'
+import { AssistantAvatarGlyph } from '@renderer/components/Avatar/AssistantAvatarGlyph'
 import { AssistantAvatarImage } from '@renderer/components/Avatar/AssistantAvatarImage'
 import ModelAvatar from '@renderer/components/Avatar/ModelAvatar'
 import { ModelSelector } from '@renderer/components/ModelSelector'
 import { getProviderDisplayName, type ModelSelectorFilter } from '@renderer/components/ModelSelector'
+import { ModelPickerTriggerLabel } from '@renderer/components/ModelSelector/ModelPickerTriggerLabel'
 import { openResourceEditDialog } from '@renderer/components/resourceCatalog/dialogs/ResourceEditDialogEventHost'
 import { AssistantSelector } from '@renderer/components/resourceCatalog/selectors'
 import { getLeadingEmoji, getProviderDisplayNameById } from '@renderer/utils/naming'
@@ -33,6 +35,7 @@ export interface ChatConversationControlsProps {
   assistantAvatarSrc?: string
   model?: Model
   modelPending?: boolean
+  preloadModelOptions?: boolean
   providers: Provider[]
   mentionedModels: Model[]
   mentionedModelSelectorValue: Model[]
@@ -62,6 +65,7 @@ export function ChatConversationControls({
   assistantAvatarSrc,
   model,
   modelPending,
+  preloadModelOptions,
   providers,
   mentionedModels,
   mentionedModelSelectorValue,
@@ -97,7 +101,7 @@ export function ChatConversationControls({
     triggerClassName,
     iconOnly && model ? COMPOSER_ICON_ONLY_SELECTOR_BUTTON_CLASS : shrinkClassName
   )
-  const modelLabelClassName = cn('truncate', iconOnly && model && COMPOSER_ICON_ONLY_LABEL_CLASS)
+  const modelLabelClassName = cn('max-w-52', iconOnly && model && COMPOSER_ICON_ONLY_LABEL_CLASS)
   const isMentionedModelSelectorLocked = lockedMentionedModels.length > 1
   const selectedMentionedModels = isMentionedModelSelectorLocked
     ? lockedMentionedModels
@@ -114,7 +118,6 @@ export function ChatConversationControls({
       ? getProviderDisplayName(modelProvider)
       : getProviderDisplayNameById(model.providerId)
     : undefined
-  const modelLabel = model ? `${model.name} | ${modelProviderName}` : selectModelLabel
   const [mentionedModelSelectorOpen, setMentionedModelSelectorOpen] = useState(false)
   const handleMentionedModelSelect = useCallback(
     (nextModels: Model[]) => {
@@ -139,14 +142,12 @@ export function ChatConversationControls({
       alt=""
       size={20}
       className="shrink-0 rounded-full object-cover"
-      fallback={
-        assistantIcon ? <EmojiIcon emoji={assistantIcon} size={20} /> : iconOnly ? <Bot size={16} aria-hidden /> : null
-      }
+      fallback={<AssistantAvatarGlyph emoji={assistantIcon} size={20} />}
     />
   )
 
   const avatarButton =
-    onAvatarClick && assistantId && (assistantIcon || assistantAvatarSrc) ? (
+    onAvatarClick && assistantId ? (
       <button
         type="button"
         aria-label={t('chat.profile_pane.open', { name: assistantName })}
@@ -227,6 +228,7 @@ export function ChatConversationControls({
           side={side}
           align="start"
           mountStrategy="lazy-keep"
+          preloadData={preloadModelOptions}
           trigger={
             <SelectedModelsTrigger
               className={mentionedModelTriggerClassName}
@@ -253,12 +255,21 @@ export function ChatConversationControls({
           side={side}
           align="start"
           mountStrategy="lazy-keep"
+          preloadData={preloadModelOptions}
           trigger={
-            <Button variant="ghost" size="sm" className={modelTriggerClassName} disabled={modelPending}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className={modelTriggerClassName}
+              disabled={modelPending}
+              data-model-picker-trigger="chat"
+              data-model-picker-icon-only={Boolean(iconOnly && model) || undefined}>
               {model ? <ModelAvatar model={model} size={20} className="shrink-0" /> : null}
-              <span className={cn('max-w-52', modelLabelClassName)} title={modelLabel}>
-                {modelLabel}
-              </span>
+              <ModelPickerTriggerLabel
+                name={model?.name ?? selectModelLabel}
+                provider={modelProviderName}
+                className={modelLabelClassName}
+              />
               <ChevronDown
                 size={14}
                 aria-hidden

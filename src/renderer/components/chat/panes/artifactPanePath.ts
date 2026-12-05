@@ -35,7 +35,7 @@ interface ArtifactPaneInputFileSelection extends ArtifactPaneFileSelectionBase {
 
 export type ArtifactPaneFileSelection = ArtifactPaneArtifactSelection | ArtifactPaneInputFileSelection
 
-/** The normalized absolute path a selection edits — the `useFileEditSession` key. */
+/** Normalized absolute path of the selected file. */
 export const getArtifactPaneSelectionPath = (selection: ArtifactPaneFileSelection): AbsoluteFilePath => {
   const { workspacePath, filePath } = selection
   // A POSIX root already ends in `/`. Another slash makes `//a\b.txt`, which file preview reads as UNC.

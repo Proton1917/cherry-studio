@@ -44,7 +44,7 @@ import {
 import { readComposerFileTokenIdSuffix } from '@renderer/utils/message/composerFileTokenSource'
 import { getDisplayComposerTokens } from '@renderer/utils/message/composerTokens'
 import { collect, single, filterProjectionRow, type Range } from '@renderer/utils/message/projectionRange'
-import { getReasoningDisplayText } from '@renderer/utils/message/reasoningSummary'
+import { estimateOriginalReasoningTokens, getReasoningDisplayText } from '@renderer/utils/message/reasoningSummary'
 import {
   type CitationReferenceView,
   convertReferencesToCitationReferences,
@@ -53,7 +53,12 @@ import {
 import type { CompactionAnchorData } from '@shared/ai/compaction'
 import type { FileHandle } from '@shared/data/types/file'
 import type { CherryMessagePart, ContentReference, ReasoningUIPart } from '@shared/data/types/message'
-import type { CherryProviderMetadata, ComposerMessageSnapshot, ComposerMessageToken } from '@shared/data/types/uiParts'
+import {
+  type CherryProviderMetadata,
+  type ComposerMessageSnapshot,
+  type ComposerMessageToken,
+  readCherryMeta
+} from '@shared/data/types/uiParts'
 import { AbsoluteFilePathSchema, type FileUrlString } from '@shared/types/file'
 import { fileUrlToPath } from '@shared/utils/file'
 
@@ -100,6 +105,7 @@ import CompactBlock from './CompactBlock'
 import CompactionAnchorBlock from './CompactionAnchorBlock'
 import ConversationResetBlock from './ConversationResetBlock'
 import ErrorBlock from './ErrorBlock'
+import { HistoryViewport } from './HistoryViewport'
 import { ImportedStatusBlock } from './ImportedStatusBlock'
 import MainTextBlock, { buildUserMessagePreview } from './MainTextBlock'
 import MessageCompactionStatus from './MessageCompactionStatus'
@@ -117,7 +123,12 @@ import {
   projectCompletedMessageParts,
   projectLiveMessageParts
 } from './messagePartLayouts'
-import { ToolPartScopeProvider, useMessageParts, useMessagePartsScopeId } from './MessagePartsContext'
+import {
+  ReasoningHeaderContext,
+  ToolPartScopeProvider,
+  useMessageParts,
+  useMessagePartsScopeId
+} from './MessagePartsContext'
 import MessageProcessGroup from './MessageProcessGroup'
 import { type CellRange, PartRange, PartRuns, reconcileResultCells } from './PartRange'
 import PlaceholderBlock, { type PlaceholderStatus } from './PlaceholderBlock'
@@ -408,6 +419,7 @@ interface RenderGroupedEntryOptions {
   onTextPlayoutSettledChange?: (partId: string, settled: boolean) => void
   onTextPartExpandedChange?: (partId: string, expanded: boolean) => void
   reasoningDisplay?: 'content' | 'disclosure'
+  historicalReasoning?: boolean
   settleActiveTools?: boolean
   settleStreamingReasoning?: boolean
   toolDisplay?: 'content' | 'disclosure'
@@ -723,6 +735,10 @@ function isPotentiallyVisibleEntry(entry: PartEntry, messageId: string): boolean
   return visiblePart(part, entry.partId ?? `${messageId}-part-${entry.index}`)
 }
 
+function isPendingProReasoning(part: CherryMessagePart, proMode?: boolean): boolean {
+  return proMode === true && part.type === 'reasoning' && part.state === 'streaming'
+}
+
 function visiblePart(part: CherryMessagePart, id: string): boolean {
   const partType = part.type as string
   if (isHiddenPart(part)) return false
@@ -835,6 +851,7 @@ function renderPart(
       if (options?.reasoningDisplay === 'content') {
         return (
           <ThinkingBlockContent
+            historical={options.historicalReasoning}
             key={partId}
             id={partId}
             content={content}
@@ -850,7 +867,7 @@ function renderPart(
           content={content}
           livePart={isReasoningStreaming ? reasoningPart : undefined}
           isStreaming={isReasoningStreaming}
-          durationMs={message.stats?.timeThinkingMs}
+          durationMs={readCherryMeta(reasoningPart)?.thinkingMs}
         />
       )
     }
@@ -1592,6 +1609,11 @@ const MessageProcessLayout = React.memo(function MessageProcessLayout({
   const resultOptions = isActive ? activeResultRenderOptions : completedRenderOptions
   const openTextTailIndex = isActive && isStreamLive && !liveLayout ? findOpenTextTailIndex(entries) : null
   const { processDisplay } = useMessageRenderConfig()
+  const animateThinkingTokens =
+    processDisplay === 'thinking' &&
+    isActive &&
+    isStreamLive &&
+    !(liveLayout ? liveLayout.trailingAnswer : tail.some(({ part }) => isSubstantiveAnswerPart(part)))
 
   return (
     <>
@@ -1601,6 +1623,8 @@ const MessageProcessLayout = React.memo(function MessageProcessLayout({
           boundary={boundary}
           live={liveLayout}
           streaming={isActive && isStreamLive && (liveLayout ? !liveLayout.tail : !tail.length)}
+          previewActive={isActive}
+          animateThinkingTokens={animateThinkingTokens}
           message={message}
           options={resultOptions}
         />
@@ -1685,6 +1709,8 @@ function ChatThinkingHistory({
   boundary,
   live,
   streaming,
+  previewActive,
+  animateThinkingTokens,
   message,
   options
 }: {
@@ -1692,21 +1718,46 @@ function ChatThinkingHistory({
   boundary: number
   live?: PartLayout
   streaming: boolean
+  previewActive: boolean
+  animateThinkingTokens: boolean
   message: MessageListItem
   options: RenderGroupedEntryOptions
 }) {
-  const flatOptions = useMemo(
-    () => ({ ...options, enableAnimation: false, reasoningDisplay: 'content' as const }),
-    [options]
+  const history = useMemo(
+    () => items.slice(0, boundary + 1).flatMap((item) => (item.kind === 'part' ? [item.entry] : item.entries)),
+    [items, boundary]
   )
+  const windowed = useMemo(
+    () => !live && !streaming && isCompletedHistoryOversized(history),
+    [history, live, streaming]
+  )
+  const flatOptions = useMemo(
+    () => ({ ...options, enableAnimation: false, reasoningDisplay: 'content' as const, historicalReasoning: windowed }),
+    [options, windowed]
+  )
+  const durationMs = useMemo(() => {
+    if (live) return live.thinkingMs
+    let duration: number | undefined
+    for (const { part } of history) {
+      const measured = part.type === 'reasoning' ? readCherryMeta(part)?.thinkingMs : undefined
+      if (measured !== undefined) duration = (duration ?? 0) + measured
+    }
+    return duration
+  }, [history, live])
   const renderEntry = useCallback(
     ({ part, key }: AddressedEntry) =>
       isProcessToolPart(part) ? (
-        <ToolPartView key={key} partId={key} part={part} settleActiveTools={options.settleActiveTools} card />
+        windowed ? (
+          <HistoryViewport key={key} estimate="calc(1.75rem + 2px)" retainOnInteraction>
+            <ToolPartView partId={key} part={part} settleActiveTools={options.settleActiveTools} card />
+          </HistoryViewport>
+        ) : (
+          <ToolPartView key={key} partId={key} part={part} settleActiveTools={options.settleActiveTools} card />
+        )
       ) : (
         renderSingleEntry(part, key, message, streaming, flatOptions)
       ),
-    [message, streaming, flatOptions, options.settleActiveTools]
+    [message, streaming, flatOptions, options.settleActiveTools, windowed]
   )
   const renderRun = useCallback(
     (run: HistoryRun) => (run.kind === 'barrier' ? null : <PartRange range={run.entries} render={renderEntry} />),
@@ -1717,22 +1768,26 @@ function ChatThinkingHistory({
       section.kind === 'inline' ? renderEntry(section.entry) : <PartRuns runs={section.runs} render={renderRun} />,
     [renderEntry, renderRun]
   )
-  const history = useMemo(
-    () => items.slice(0, boundary + 1).flatMap((item) => (item.kind === 'part' ? [item.entry] : item.entries)),
-    [items, boundary]
-  )
   if (!live?.history && !history.length) return null
   const last = history.findLast((entry) => entry.part.type === 'reasoning')
-  const preview = last?.part.type === 'reasoning' ? getReasoningDisplayText(last.part) : ''
+  const lastPublished =
+    previewActive && !live ? history.findLast(({ part }) => part.type === 'reasoning' && part.text.trim()) : undefined
+  const published = live?.lastPublishedReasoning
+  const content = last?.part.type === 'reasoning' ? getReasoningDisplayText(last.part) : ''
   const count = live?.toolCount ?? history.filter((entry) => isProcessToolPart(entry.part)).length
   return (
     <ThinkingBlock
       id={message.id}
-      previewId={live?.lastProcess ?? last?.partId}
-      content={preview}
+      livePartId={live?.lastReasoning?.key ?? last?.partId}
+      previewPartId={published?.key ?? lastPublished?.partId}
+      previewPart={published?.part ?? lastPublished?.part}
+      previewActive={previewActive}
+      animateThinkingTokens={animateThinkingTokens}
+      content={content}
+      livePart={live?.lastReasoning?.part ?? last?.part}
       isStreaming={streaming}
       toolCount={count}
-      durationMs={message.stats?.timeThinkingMs}>
+      durationMs={durationMs}>
       <div className="flex min-w-0 flex-col gap-3">
         {live?.history ? (
           <PartRuns runs={live.history} render={renderSection} />
@@ -2076,9 +2131,11 @@ const MessagePartsRendererContent = React.memo(function MessagePartsRendererCont
   const hasVisibleNonArtifactEntry = useMemo(
     () =>
       displayEntries.some(
-        (entry) => isPotentiallyVisibleEntry(entry, message.id) && !isReportArtifactEntry(entry, message.id)
+        (entry) =>
+          (isActiveTurnProcessing && isPendingProReasoning(entry.part, message.proMode)) ||
+          (isPotentiallyVisibleEntry(entry, message.id) && !isReportArtifactEntry(entry, message.id))
       ),
-    [displayEntries, message.id]
+    [displayEntries, isActiveTurnProcessing, message.id, message.proMode]
   )
   const projectedLiveItems = useMemo(
     () =>
@@ -2490,7 +2547,8 @@ function useAddressedMessageParts(
   row: ProjectionRowReader | undefined,
   reader: ProjectionPartReader | undefined,
   keepIntermediateAssistantText: boolean,
-  hoistAttachments?: boolean
+  hoistAttachments?: boolean,
+  proMode?: boolean
 ) {
   const { openAgentToolFlow, openFile, previewInputFile, previewFile } = useMessageListActions()
   const { t } = useTranslation()
@@ -2516,7 +2574,9 @@ function useAddressedMessageParts(
         if (hoistAttachments && isHoistableFilePart(part, hoistFiles))
           return { layout: { side: single(partId, entry) } }
         const text = part.type === 'text' || part.type === 'reasoning'
-        const blank = text && !part.text.trim() && !isSubstantiveAnswerPart(part)
+        const pendingReasoning = isPendingProReasoning(part, proMode)
+        const hasText = text && !!part.text.trim()
+        const blank = text && !pendingReasoning && !hasText && !isSubstantiveAnswerPart(part)
         if (blank && part.state !== 'streaming') return { layout: { lastBody: partId } }
         const report = !!response && isReportArtifactsToolResponse(response)
         const kind: HistoryRun['kind'] = report
@@ -2551,7 +2611,8 @@ function useAddressedMessageParts(
               : undefined
         if (!report && !blank) result.trailingAnswer = kind !== 'process' && isSubstantiveAnswerPart(part)
         if (blank) result.pending = single(partId, partId)
-        else result.visible = !report && visiblePart(part, partId)
+        else result.visible = !report && (pendingReasoning || visiblePart(part, partId))
+        if (part.type === 'reasoning' && hasText) result.lastPublishedReasoning = entry
         const ellipsis = part.type === 'text' && /^(?:\.{3}|…)$/.test(part.text.trim())
         if (ellipsis || blank)
           return {
@@ -2561,13 +2622,35 @@ function useAddressedMessageParts(
         const meaningful = part.type === 'reasoning' || isToolUIPart(part) ? 'process' : 'content'
         return { layout: result, first: meaningful, last: meaningful }
       }),
-    [hasTaskList, hoistAttachments, hoistFiles, keepIntermediateAssistantText, reader, t]
+    [hasTaskList, hoistAttachments, hoistFiles, keepIntermediateAssistantText, proMode, reader, t]
   )
   const tree = React.useSyncExternalStore(row?.subscribe ?? noSubscription, row?.getSnapshot ?? noLayout)
   const layout = tree && project(tree)
   const auxiliary = useMemo(() => collect(layout?.side), [layout?.side])
   const sideParts = useMemo(() => auxiliary.map((entry) => entry.part), [auxiliary])
   return { layout, auxiliary, sideParts }
+}
+
+function resolveThinkingTokens(
+  message: MessageListItem,
+  parts: readonly CherryMessagePart[],
+  active: boolean
+): MessageListItem['thinkingTokens'] {
+  if (message.thinkingTokens || active || message.role !== 'assistant' || message.status === 'pending')
+    return message.thinkingTokens
+
+  const providerCount =
+    message.stats?.outputTokenDetails?.reasoningTokens ?? message.localTurnUsage?.usage.reasoningTokens
+  if (providerCount !== undefined && Number.isFinite(providerCount) && providerCount >= 0) {
+    return { count: providerCount, estimated: false }
+  }
+  if (message.proMode) return undefined
+
+  let count = 0
+  for (const part of parts) {
+    if (part.type === 'reasoning' && !hasPartParentToolCallId(part)) count += estimateOriginalReasoningTokens(part)
+  }
+  return count > 0 ? { count, estimated: true } : undefined
 }
 
 const MessagePartsRenderer: React.FC<Props> = ({ message, hoistAttachments }) => {
@@ -2593,7 +2676,8 @@ const MessagePartsRenderer: React.FC<Props> = ({ message, hoistAttachments }) =>
     row,
     reader,
     keepIntermediateAssistantText,
-    hoistAttachments
+    hoistAttachments,
+    message.proMode
   )
   const currentParts = useMemo(
     () =>
@@ -2602,20 +2686,33 @@ const MessagePartsRenderer: React.FC<Props> = ({ message, hoistAttachments }) =>
         : messageParts,
     [isActiveTurnProcessing, messageParts]
   )
+  const proMode = message.proMode
+  const status = message.status
+  const thinkingTokens = useMemo(
+    () => resolveThinkingTokens(message, currentParts, isActiveTurnProcessing),
+    [message, currentParts, isActiveTurnProcessing]
+  )
+  const legacyDurationMs = message.stats?.timeThinkingMs
+  const reasoningHeader = useMemo(
+    () => ({ proMode, status, thinkingTokens, legacyDurationMs }),
+    [proMode, status, thinkingTokens, legacyDurationMs]
+  )
   return (
     <ProjectionPartContext value={isActiveTurnProcessing ? reader : undefined}>
-      <MessagePartsRendererContent
-        collapseCompletedToolHistory={collapseCompletedToolHistory}
-        keepIntermediateAssistantText={keepIntermediateAssistantText}
-        hoistAttachments={hoistAttachments}
-        isActiveTurnProcessing={isActiveTurnProcessing}
-        isStreamLive={isStreamLive}
-        message={message}
-        messageParts={layout ? sideParts : currentParts}
-        liveLayout={layout}
-        auxiliary={layout && auxiliary}
-        priorCitationParts={priorCitationParts}
-      />
+      <ReasoningHeaderContext value={reasoningHeader}>
+        <MessagePartsRendererContent
+          collapseCompletedToolHistory={collapseCompletedToolHistory}
+          keepIntermediateAssistantText={keepIntermediateAssistantText}
+          hoistAttachments={hoistAttachments}
+          isActiveTurnProcessing={isActiveTurnProcessing}
+          isStreamLive={isStreamLive}
+          message={message}
+          messageParts={layout ? sideParts : currentParts}
+          liveLayout={layout}
+          auxiliary={layout && auxiliary}
+          priorCitationParts={priorCitationParts}
+        />
+      </ReasoningHeaderContext>
     </ProjectionPartContext>
   )
 }

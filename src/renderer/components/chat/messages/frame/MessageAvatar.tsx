@@ -2,6 +2,7 @@ import type { ComponentPropsWithoutRef, CSSProperties, ReactNode } from 'react'
 
 import { Avatar, AvatarFallback, AvatarImage, EmojiIcon } from '@cherrystudio/ui'
 import { cn } from '@cherrystudio/ui/lib/utils'
+import { AssistantAvatarGlyph, isDefaultAssistantAvatar } from '@renderer/components/Avatar/AssistantAvatarGlyph'
 import { isEmoji } from '@renderer/utils/naming'
 
 export const MESSAGE_AVATAR_SIZE = 30
@@ -18,12 +19,14 @@ export const MessageAvatarFrame = ({ className, ...props }: ComponentPropsWithou
 
 interface MessageAvatarProps extends ComponentPropsWithoutRef<'div'> {
   avatar?: string
+  assistantAvatar?: boolean
   fallback?: ReactNode
   fallbackAvatarStyle?: CSSProperties
 }
 
 const MessageAvatar = ({
   avatar = '',
+  assistantAvatar,
   fallback,
   fallbackAvatarStyle,
   className,
@@ -34,7 +37,9 @@ const MessageAvatar = ({
 
   return (
     <MessageAvatarFrame className={cn(clickable && 'cursor-pointer', className)} onClick={onClick} {...props}>
-      {isEmoji(avatar) ? (
+      {assistantAvatar && isDefaultAssistantAvatar(avatar) ? (
+        <AssistantAvatarGlyph size={MESSAGE_AVATAR_SIZE} />
+      ) : isEmoji(avatar) ? (
         <EmojiIcon emoji={avatar} size={MESSAGE_AVATAR_SIZE} />
       ) : (
         <Avatar className={MESSAGE_AVATAR_INNER_CLASS} style={!avatar ? fallbackAvatarStyle : undefined}>

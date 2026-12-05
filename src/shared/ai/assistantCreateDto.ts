@@ -1,9 +1,10 @@
 import type { CreateAssistantDto } from '@shared/data/api/schemas/assistants'
+import { DEFAULT_ASSISTANT_EMOJI } from '@shared/data/presets/defaultAssistant'
 import { type AssistantReplyLanguage, DEFAULT_ASSISTANT_SETTINGS } from '@shared/data/types/assistant'
 import type { UniqueModelId } from '@shared/data/types/model'
 
 /** The avatar a new Assistant starts with when none (or no valid emoji) was chosen. */
-export const DEFAULT_ASSISTANT_CREATE_AVATAR = '💬'
+export const DEFAULT_ASSISTANT_CREATE_AVATAR = DEFAULT_ASSISTANT_EMOJI
 
 /** The values every Assistant create entry point (wizard, auto create, conversation tools) collects. */
 export type AssistantCreateValues = {

@@ -94,6 +94,7 @@ export function FileTreeRow(props: FileTreeRowProps) {
       {...effectiveDragHandleProps}
       data-node-id={node.id}
       data-kind={node.kind}
+      data-resource-drop-target={dragPosition === 'inside' || undefined}
       role="treeitem"
       tabIndex={0}
       aria-selected={isSelected}
@@ -103,7 +104,7 @@ export function FileTreeRow(props: FileTreeRowProps) {
       title={node.name}
       style={indent}
       className={cn(
-        'group relative flex items-center gap-1.5 rounded-md py-1 pr-2 text-left text-sm select-none',
+        'mac-resource-row group relative flex items-center gap-1.5 rounded-md py-1 pr-2 text-left text-sm select-none',
         'transition-[color]',
         isFolder
           ? 'text-foreground hover:bg-resource-list-row-hover'
@@ -170,6 +171,7 @@ export function FileTreeRow(props: FileTreeRowProps) {
   const rowWithMenu = getMenuItems ? (
     <CommandContextMenu
       location="webcontents.context"
+      nativeOnMac
       getExtraItems={() => getMenuItems(node)}
       onOpenChange={setMenuOpen}>
       {row}

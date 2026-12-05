@@ -32,10 +32,7 @@ import { toExecutionFailure } from '@shared/ai/executionFailure'
 import type { ExecutionId } from '@shared/ai/executionIdentity'
 import type { MessageProjectionUpdate, MessageProjectionView } from '@shared/ai/messageProjection'
 import { getSafeProviderErrorMessage } from '@shared/ai/providerError'
-import type {
-  ActiveExecution,
-  AiStreamOpenResponse
-} from '@shared/ai/transport'
+import type { ActiveExecution, AiStreamOpenResponse } from '@shared/ai/transport'
 import { aiStreamAdmissionReasons } from '@shared/ai/transport'
 import { isDataApiNotFoundError } from '@shared/data/api/errors'
 import type { CherryMessagePart } from '@shared/data/types/message'
@@ -55,8 +52,8 @@ import type {
   InProcessUsageContext
 } from '../types'
 import { AiStreamAdmissionError, type LiveExecutionChangeAdmission, type LiveExecutionChangeIntent } from './admission'
-import { mergeDeltaPayload, splitDeltaPayload } from './deltaSegments'
 import { dispatchStreamRequest, type MainDispatchRequest } from './context/dispatch'
+import { mergeDeltaPayload, splitDeltaPayload } from './deltaSegments'
 import { createChatStreamLifecycle } from './lifecycle/ChatStreamLifecycle'
 import { promptStreamLifecycle } from './lifecycle/PromptStreamLifecycle'
 import type { StreamLifecycle } from './lifecycle/StreamLifecycle'
@@ -1937,12 +1934,13 @@ export class AiStreamManager extends BaseService {
       rootSpan
     }
 
+    const generatedImages = new Map<string, Disposable>()
     const launchLoop = rootSpan
       ? () =>
           otelContext.with(trace.setSpan(otelContext.active(), rootSpan), () =>
-            this.runExecutionLoop(topicId, modelId, request, exec)
+            this.runExecutionLoop(topicId, modelId, request, exec, generatedImages)
           )
-      : () => this.runExecutionLoop(topicId, modelId, request, exec)
+      : () => this.runExecutionLoop(topicId, modelId, request, exec, generatedImages)
 
     const activity = application.get('RuntimeActivityService').begin(`ai:stream:${topicId}:${modelId}`)
     exec.loopPromise = launchLoop()
@@ -1950,7 +1948,10 @@ export class AiStreamManager extends BaseService {
         // Defensive funnel for sync throws (e.g. `streamText` rejects before returning a stream).
         return this.onExecutionError(topicId, modelId, serializeError(err), exec, err)
       })
-      .finally(() => activity.dispose())
+      .finally(() => {
+        for (const retention of generatedImages.values()) retention.dispose()
+        activity.dispose()
+      })
 
     return exec
   }
@@ -1959,7 +1960,8 @@ export class AiStreamManager extends BaseService {
     topicId: string,
     modelId: ExecutionId,
     request: ManagedAiStreamRequest,
-    exec: StreamExecution
+    exec: StreamExecution,
+    generatedImages: Map<string, Disposable>
   ): Promise<void> {
     const aiService = application.get('AiService')
     const signal = exec.abortController.signal
@@ -2000,6 +2002,13 @@ export class AiStreamManager extends BaseService {
       source = await aiService.streamText({
         ...request,
         requestOptions: { ...request.requestOptions, signal },
+        retainGeneratedImage: request.manageGeneratedImages
+          ? (fileId) => {
+              if (!signal.aborted && !generatedImages.has(fileId)) {
+                generatedImages.set(fileId, application.get('FileManager').retainTemporaryEntry(fileId))
+              }
+            }
+          : undefined,
         runtimeTimingSink: exec.runtimeTiming.sink,
         // Compaction runs deep inside param-build / the tool loop, where the
         // turn's chunk sink isn't reachable; hand it down as a closure (same
@@ -2046,7 +2055,7 @@ export class AiStreamManager extends BaseService {
     const timeoutMs = request.requestOptions?.timeout ?? CHAT_STREAM_IDLE_TIMEOUT_MS
     const { stream: idleStream, idle } = withIdleTimeout(source.stream, exec.abortController, timeoutMs)
     const lastIncoming = request.messages?.at(-1)
-    const result = await pipeStreamLoop(withReasoningTimingMetadata(idleStream), signal, {
+    const result = await pipeStreamLoop(withReasoningTimingMetadata(idleStream, source.proMode), signal, {
       onChunk: (chunk) => {
         this.onChunk(topicId, modelId, chunk, exec)
         if (exec.pendingApprovalToolCallIds?.size) idle.reset(this.config.approvalIdleTimeoutMs)
@@ -2056,6 +2065,24 @@ export class AiStreamManager extends BaseService {
     })
 
     exec.timings.completedAt = result.broadcastCompletedAt
+
+    // Pro 的私有工具结果留在各路推理中。已有答复正文时，将这些图片随答复保存。
+    const finalMessage = exec.finalMessage
+    if (
+      source.proMode &&
+      generatedImages.size &&
+      finalMessage?.parts.some((part) => part.type === 'text' && part.text.trim())
+    ) {
+      exec.finalMessage = {
+        ...finalMessage,
+        metadata: {
+          ...finalMessage.metadata,
+          proGeneratedImageFileIds: [
+            ...new Set([...(finalMessage.metadata?.proGeneratedImageFileIds ?? []), ...generatedImages.keys()])
+          ]
+        }
+      }
+    }
 
     if (signal.reason instanceof StreamIdleTimeoutError) {
       request.requestOptions?.onModelTransportFailure?.('interrupted')

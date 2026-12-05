@@ -5,6 +5,7 @@ import { Avatar, AvatarFallback, Button } from '@cherrystudio/ui'
 import { useIcon } from '@cherrystudio/ui/icons'
 import { ModelSelector } from '@renderer/components/ModelSelector'
 import { getProviderDisplayName, type ModelSelectorFilter } from '@renderer/components/ModelSelector'
+import { ModelPickerTriggerLabel } from '@renderer/components/ModelSelector/ModelPickerTriggerLabel'
 import { getModelLogoRef } from '@renderer/utils/model'
 import { cn } from '@renderer/utils/style'
 import { type Model } from '@shared/data/types/model'
@@ -45,6 +46,7 @@ export const ModelSelectorTriggerButton: FC<ModelSelectorTriggerProps> = ({
       type="button"
       variant="outline"
       size={compact ? 'lg' : 'default'}
+      data-model-picker-trigger="default"
       className={cn(
         'min-w-0 flex-1 justify-between px-2.5 text-left font-normal',
         compact ? 'h-9' : 'h-7.5',
@@ -58,8 +60,11 @@ export const ModelSelectorTriggerButton: FC<ModelSelectorTriggerProps> = ({
             <AvatarFallback>{getModelInitial(model)}</AvatarFallback>
           </Avatar>
         ) : null}
-        <span className="min-w-0 flex-1 truncate">{model?.name ?? placeholder}</span>
-        {providerName && <span className="max-w-[32%] truncate text-xs text-muted-foreground">{providerName}</span>}
+        <ModelPickerTriggerLabel
+          name={model?.name ?? placeholder}
+          provider={providerName}
+          className="flex-1 justify-between"
+        />
       </span>
       <ChevronDown size={14} className="shrink-0 text-muted-foreground" />
     </Button>

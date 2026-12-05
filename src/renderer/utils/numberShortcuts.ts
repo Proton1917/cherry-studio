@@ -5,7 +5,6 @@ import {
   commandShortcutPreferenceKey,
   getCommandDefaultShortcutPreference
 } from '@shared/utils/command'
-import type { ShortcutModifier } from '@shared/utils/shortcut'
 
 export const CONVERSATION_NUMBER_COMMANDS = [
   'app.sidebar.open_1',
@@ -19,51 +18,24 @@ export const CONVERSATION_NUMBER_COMMANDS = [
   'app.sidebar.open_9'
 ] as const satisfies readonly CommandId[]
 
-export const TAB_NUMBER_COMMANDS = [
-  'tab.open_1',
-  'tab.open_2',
-  'tab.open_3',
-  'tab.open_4',
-  'tab.open_5',
-  'tab.open_6',
-  'tab.open_7',
-  'tab.open_8',
-  'tab.open_9'
-] as const satisfies readonly CommandId[]
-
-export const NUMBER_COMMANDS = [...CONVERSATION_NUMBER_COMMANDS, ...TAB_NUMBER_COMMANDS]
+export const NUMBER_COMMANDS = CONVERSATION_NUMBER_COMMANDS
 export const isNumberShortcut = (command: CommandId): boolean => NUMBER_COMMANDS.some((id) => id === command)
-export type NumberShortcutMode = 'conversation' | 'tab' | 'off'
+export type NumberShortcutMode = 'conversation' | 'off'
 
 export function getNumberShortcutPreset(mode: NumberShortcutMode, platform?: SupportedPlatform) {
-  if (mode === 'off') {
-    return Object.fromEntries(
-      NUMBER_COMMANDS.map((command) => [
-        command,
-        { ...getCommandDefaultShortcutPreference(command, platform)!, enabled: false }
-      ])
-    ) as Partial<Record<CommandId, PreferenceShortcutType>>
-  }
-  const secondary: ShortcutModifier = platform === 'darwin' ? 'Ctrl' : 'Alt'
-  const preferences: Partial<Record<CommandId, PreferenceShortcutType>> = {}
-  for (const [index, digit] of (['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const).entries()) {
-    preferences[CONVERSATION_NUMBER_COMMANDS[index]] = {
-      binding: [mode === 'conversation' ? 'CommandOrControl' : secondary, digit],
-      enabled: true
-    }
-    preferences[TAB_NUMBER_COMMANDS[index]] = {
-      binding: [mode === 'tab' ? 'CommandOrControl' : secondary, digit],
-      enabled: true
-    }
-  }
-  return preferences
+  return Object.fromEntries(
+    NUMBER_COMMANDS.map((command) => [
+      command,
+      { ...getCommandDefaultShortcutPreference(command, platform)!, enabled: mode === 'conversation' }
+    ])
+  ) as Partial<Record<CommandId, PreferenceShortcutType>>
 }
 
 export function getNumberShortcutMode(
   preferences: Partial<Record<CommandId, PreferenceShortcutType>>,
   platform?: SupportedPlatform
 ) {
-  for (const mode of ['conversation', 'tab', 'off'] as const) {
+  for (const mode of ['conversation', 'off'] as const) {
     const preset = getNumberShortcutPreset(mode, platform)
     if (
       NUMBER_COMMANDS.every((command) => {

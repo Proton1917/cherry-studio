@@ -157,7 +157,8 @@ async function resolveInputImages(
 export async function generateImageFromPrompt(
   input: GenerateImageToolInput,
   signal?: AbortSignal,
-  configuredModel: ConfiguredPaintingModel | null = resolveConfiguredPaintingModel()
+  configuredModel: ConfiguredPaintingModel | null = resolveConfiguredPaintingModel(),
+  retainGeneratedImage?: (fileId: string) => void
 ): Promise<PaintingResult> {
   if (!configuredModel) return { error: PAINTING_MODEL_NOT_CONFIGURED_NOTE }
 
@@ -185,15 +186,11 @@ export async function generateImageFromPrompt(
       mode,
       ...(inputImages && { inputImages }),
       paramValues: extractParamValues(input, support, mode),
-      // `manual` (confirmed no ref backing): this builtin tool's output only lives
-      // in the tool-call part's text result — it is never emitted as a `file` part,
-      // so `extractChatMessageFileEntryIds` skips it and none of the *_file_ref
-      // tables register it. Auto-reclaiming it would unrecoverably delete images
-      // still shown in chat history. Tracked in #17169: once the output is
-      // registered as a chat_message ref upstream, flip to 'delete_when_unreferenced'.
-      cleanupPolicy: 'manual',
+      cleanupPolicy: retainGeneratedImage ? 'delete_when_unreferenced' : 'manual',
       requestOptions: signal ? { signal } : undefined
     })
+    signal?.throwIfAborted()
+    for (const file of files) retainGeneratedImage?.(file.id)
     return files.map((file) => ({ id: file.id, name: file.name }))
   } catch (error) {
     // A cancellation isn't a provider failure — rethrow so it propagates instead of looking like a

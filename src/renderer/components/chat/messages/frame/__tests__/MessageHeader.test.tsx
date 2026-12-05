@@ -26,6 +26,7 @@ vi.mock('@cherrystudio/ui', async (original) => {
     AvatarFallback: actual.AvatarFallback,
     AvatarImage: actual.AvatarImage,
     EmojiIcon: actual.EmojiIcon,
+    CustomTag: actual.CustomTag,
     Badge: ({ asChild, children }: { asChild?: boolean; children?: ReactNode }) =>
       asChild ? <>{children}</> : <span>{children}</span>,
     Checkbox: ({
@@ -103,6 +104,26 @@ describe('MessageHeader', () => {
     providerState.actions = {}
     providerState.selection = undefined
     providerState.meta = {}
+  })
+
+  it('shows the actual reply’s Pro badge right after its model name and renders a standalone suffix as that badge', () => {
+    const flash = { id: 'deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash', provider: 'deepseek' }
+    const reply = (model: typeof flash, proMode: boolean) => (
+      <MessageHeader message={createMessage('assistant', { model, proMode })} showModelIdentity />
+    )
+    const view = render(reply(flash, true))
+    const badge = screen.getByText('Pro').closest('[data-message-pro-badge]')
+    expect(badge).toBeVisible()
+    expect(badge?.previousElementSibling).toHaveTextContent(flash.name)
+
+    view.rerender(reply(flash, false))
+    expect(screen.queryByText('Pro')).toBeNull()
+
+    const standalone = { id: 'gpt-6.2-sol-pro', name: 'GPT-6.2 Sol Pro', provider: 'openai' }
+    view.rerender(reply(standalone, true))
+    const standaloneLabel = screen.getByTitle(standalone.name)
+    expect(standaloneLabel).toHaveTextContent('GPT-6.2 Sol')
+    expect(standaloneLabel.nextElementSibling).toHaveTextContent('Pro')
   })
 
   it('attributes historical system records to the system instead of the user', () => {

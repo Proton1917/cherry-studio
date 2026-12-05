@@ -89,6 +89,7 @@ const isNativePopupMenuItem = (value: unknown): value is NativePopupMenuItem<Com
       typeof value.label === 'string' &&
       (value.enabled === undefined || typeof value.enabled === 'boolean') &&
       (value.checked === undefined || typeof value.checked === 'boolean') &&
+      (value.toolTip === undefined || typeof value.toolTip === 'string') &&
       (value.shortcutLabel === undefined || typeof value.shortcutLabel === 'string') &&
       (value.accelerator === undefined || typeof value.accelerator === 'string')
     )
@@ -99,6 +100,7 @@ const isNativePopupMenuItem = (value: unknown): value is NativePopupMenuItem<Com
       typeof value.label === 'string' &&
       typeof value.enabled === 'boolean' &&
       (value.iconKey === undefined || typeof value.iconKey === 'string') &&
+      (value.toolTip === undefined || typeof value.toolTip === 'string') &&
       Array.isArray(value.children) &&
       value.children.every(isNativePopupMenuItem)
     )
@@ -111,6 +113,7 @@ const isNativePopupMenuModel = (value: unknown): value is NativePopupMenuModel<C
   isRecord(value) &&
   typeof value.location === 'string' &&
   nativePopupMenuLocations.has(value.location) &&
+  (value.deferActionsUntilClosed === undefined || typeof value.deferActionsUntilClosed === 'boolean') &&
   Array.isArray(value.items) &&
   value.items.every(isNativePopupMenuItem)
 
@@ -125,6 +128,7 @@ const toNativeMenuItems = (
         label: item.label,
         enabled: item.enabled,
         checked: item.checked,
+        toolTip: item.toolTip,
         accelerator: item.accelerator,
         click: () => settle({ type: 'custom', id: item.id })
       }
@@ -136,6 +140,7 @@ const toNativeMenuItems = (
         label: item.label,
         enabled: item.enabled,
         iconKey: item.iconKey,
+        toolTip: item.toolTip,
         children: toNativeMenuItems(item.children, settle)
       }
     }
@@ -156,6 +161,7 @@ export function showNativePopupMenu(
 
   return new Promise((resolve) => {
     let settled = false
+    let selectedAction: (() => void) | undefined
     const settle = (result?: NativePopupMenuResult<CommandId>) => {
       if (settled) {
         return
@@ -164,20 +170,26 @@ export function showNativePopupMenu(
       resolve(result)
     }
 
-    const runCommand = (command: CommandId): void => {
-      const window = BrowserWindow.fromWebContents(event.sender) ?? undefined
-      if (executeCommand(command, window)) {
-        settle(undefined)
-        return
-      }
-      settle({ type: 'command', command })
+    const select = (action: () => void) => {
+      if (model.deferActionsUntilClosed) selectedAction = action
+      else action()
     }
 
-    try {
-      const template = toElectronMenuTemplate(toNativeMenuItems(model.items, settle), {
-        registerAccelerator: false,
-        executeCommand: runCommand
+    const runCommand = (command: CommandId) =>
+      select(() => {
+        const window = BrowserWindow.fromWebContents(event.sender) ?? undefined
+        if (executeCommand(command, window)) {
+          settle(undefined)
+          return
+        }
+        settle({ type: 'command', command })
       })
+
+    try {
+      const template = toElectronMenuTemplate(
+        toNativeMenuItems(model.items, (result) => select(() => settle(result))),
+        { registerAccelerator: false, executeCommand: runCommand }
+      )
       if (!template.length) {
         settle(undefined)
         return
@@ -189,7 +201,13 @@ export function showNativePopupMenu(
         window,
         x: anchor?.x,
         y: anchor?.y,
-        callback: () => settle(undefined)
+        callback: () => {
+          try {
+            selectedAction?.()
+          } finally {
+            settle(undefined)
+          }
+        }
       })
     } catch (error) {
       logger.error('Failed to show native command popup menu', error as Error)

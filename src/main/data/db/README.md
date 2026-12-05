@@ -25,6 +25,25 @@ src/main/data/db/
 
 ## Quick Reference
 
+### Space Reclamation
+
+Permanent topic deletion returns table pages to SQLite's freelist and leaves
+deleted entries pending in the search index. The delete transaction replaces
+one shared maintenance mark. `DbService` batches requests five seconds after
+the last request and resumes a pending mark after reopening the database. After
+30 seconds of system idle and with no live AI streams, it merges chat search
+segments in steps of approximately eight FTS5 pages, returning index pages to
+the freelist. Completed maintenance clears the generation it processed.
+
+New databases use incremental auto-vacuum. The page pass starts at 8 MiB of
+free pages or when a pending maintenance mark reaches the page pass. It releases up to
+1 MiB of pages per turn, with 100 ms between turns, and ends with a WAL
+checkpoint that truncates the journal. Existing databases without auto-vacuum
+switch to incremental mode in one `VACUUM` when at least 8 MiB and 20% of their
+pages are free and the system has been idle for 30 seconds. That conversion
+rewrites the database on the main thread. Backup capture and restore staging
+hold both phases while they rely on the database file's fingerprint.
+
 ### Naming Conventions
 
 - **Table names**: Singular snake_case (`topic`, `message`, `app_state`)

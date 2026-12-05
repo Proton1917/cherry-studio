@@ -8,7 +8,6 @@ import { DeleteConversationOwnerConfirmDialog } from '@renderer/components/chat/
 import { dataApiService } from '@renderer/data/DataApiService'
 import { useInvalidateCache, useMutation } from '@renderer/data/hooks/useDataApi'
 import { useAssistantMutationsById, usePromptMutationsById } from '@renderer/hooks/resourceCatalog'
-import { useCloseConversationTabs } from '@renderer/hooks/tab'
 import { useExitPresence } from '@renderer/hooks/useExitPresence'
 import { restoreRecycleBinUndoGroup, showRecycleBinUndo } from '@renderer/services/recycleBinFeedback'
 import { toast } from '@renderer/services/toast'
@@ -57,7 +56,6 @@ const AssistantDeleteDialog: FC<{
   const { t } = useTranslation()
   const { deleteAssistant } = useAssistantMutationsById(resource.id)
   const invalidate = useInvalidateCache()
-  const closeConversationTabs = useCloseConversationTabs()
   const { trigger: restoreAssistant } = useMutation('POST', '/assistants/:id/restore', {
     refresh: ['/assistants', '/assistants/*']
   })
@@ -81,7 +79,6 @@ const AssistantDeleteDialog: FC<{
           return
         }
         deletedTopicIds = result.deletedTopicIds ?? []
-        if (deletedTopicIds.length > 0) closeConversationTabs('assistants', deletedTopicIds)
       } catch (error) {
         if (!isTrashTargetNotFoundError(error)) throw error
         await refreshAffected()
@@ -108,7 +105,6 @@ const AssistantDeleteDialog: FC<{
       })
     },
     [
-      closeConversationTabs,
       deleteAssistant,
       refreshAffected,
       resource.id,

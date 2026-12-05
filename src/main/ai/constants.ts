@@ -1,4 +1,5 @@
 export const DEFAULT_TIMEOUT = 30 * 1000 * 60
+export const UTILITY_MODEL_TIMEOUT_MS = 30_000
 
 /**
  * Idle-chunk bound for chat stream turns. Separate from `DEFAULT_TIMEOUT` on purpose: during a long

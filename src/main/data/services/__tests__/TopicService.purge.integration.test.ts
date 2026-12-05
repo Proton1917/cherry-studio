@@ -1,11 +1,14 @@
 import '@data/services/MessageService'
 import { createHash } from 'node:crypto'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import path from 'node:path'
 
 import { setupTestDatabase, withRoot } from '@test-helpers/db'
 import { count as rowCount, eq, inArray } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { application } from '@application'
+import type * as DbServiceModule from '@data/db/DbService'
 import { assistantTable } from '@data/db/schemas/assistant'
 import { fileEntryTable } from '@data/db/schemas/file'
 import { chatMessageFileRefTable } from '@data/db/schemas/fileRelations'
@@ -16,12 +19,15 @@ import { topicTable } from '@data/db/schemas/topic'
 import { assistantDataService } from '@data/services/AssistantService'
 import { topicService } from '@data/services/TopicService'
 import { generateOrderKeySequence } from '@data/services/utils/orderKey'
+import { TraceStorageService } from '@main/ai/observability/storage/TraceStorageService'
 import { AiStreamManager } from '@main/ai/streamManager/AiStreamManager'
 import { BaseService } from '@main/core/lifecycle/BaseService'
 import { TrashService } from '@main/services/trash/TrashService'
 import { ErrorCode } from '@shared/data/api/errors'
 import { DEFAULT_ASSISTANT_SETTINGS } from '@shared/data/types/assistant'
 import { IpcChannel } from '@shared/IpcChannel'
+
+const { DbService } = await vi.importActual<typeof DbServiceModule>('@data/db/DbService')
 
 describe('TopicService permanent purge integration', () => {
   const dbh = setupTestDatabase()
@@ -161,21 +167,39 @@ describe('TopicService permanent purge integration', () => {
 
   it('purges mixed assistant topics through real TrashService and dispatch locks', async () => {
     const ids = seed(variableLimit() + 1, 1)
+    const scratchDir = path.resolve('.context')
+    await mkdir(scratchDir, { recursive: true })
+    const traceDir = await mkdtemp(path.join(scratchDir, 'topic-purge-traces-'))
     BaseService.resetInstances()
     const manager = new AiStreamManager()
     const service = new TrashService()
+    const traceStorage = new TraceStorageService()
+    const dbService = Object.create(DbService.prototype) as DbServiceModule.DbService
+    Object.defineProperties(dbService, {
+      db: { value: dbh.db },
+      sqlite: { value: dbh.sqlite },
+      isReady: { value: true }
+    })
     const container = application.getContainer()
     const get = container.get.bind(container)
-    const lookup = vi
-      .spyOn(container, 'get')
-      .mockImplementation((name) => (name === 'AiStreamManager' ? manager : get(name)))
+    const getPath = vi.spyOn(application, 'getPath').mockReturnValue(traceDir)
+    const lookup = vi.spyOn(container, 'get').mockImplementation((name) => {
+      if (name === 'AiStreamManager') return manager
+      if (name === 'TraceStorageService') return traceStorage
+      if (name === 'DbService') return dbService
+      return get(name)
+    })
     try {
       const result = await service.deleteActiveAssistantPermanently('owner', true)
       assertPurged(ids, result.deletedTopicIds ?? [])
       expect(result.deleted).toBe(true)
       expect(dbh.db.select().from(assistantTable).all()).toEqual([])
     } finally {
+      dbService['onStop']()
+      await manager._doStop()
       lookup.mockRestore()
+      getPath.mockRestore()
+      await rm(traceDir, { recursive: true, force: true })
     }
   }, 60000)
 

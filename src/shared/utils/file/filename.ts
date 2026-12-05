@@ -24,12 +24,6 @@
  * - All platforms: rejects empty strings and embedded `NUL` (`\0`) characters.
  * - Length (> 255) is refused by the CONVENTION layer only; see
  *   {@link FILE_NAME_MAX_LENGTH} for why the spec predicates leave it out.
- *
- * The legacy implementation lived in `legacyFile.ts:400` (validate) and
- * `legacyFile.ts:473` (sanitize); their behaviour is preserved verbatim.
- * `checkName` is intentionally NOT moved here because it logs through the
- * main-process `loggerService`; that helper stays in `legacyFile.ts` until a
- * shared logging surface lands.
  */
 
 import { clampSurrogateBoundary } from '@shared/utils/text'

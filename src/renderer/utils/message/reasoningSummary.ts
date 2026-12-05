@@ -1,7 +1,68 @@
+import MarkdownIt from 'markdown-it'
+import type Token from 'markdown-it/lib/token.mjs'
+import { estimateTokenCount } from 'tokenx'
+
 import type { ReasoningUIPart } from '@shared/data/types/message'
+import { separateProSummaryHeading } from '@shared/utils/proSummaryHeading'
+
+const legacyTokenEstimates = new WeakMap<ReasoningUIPart, number>()
+const summaryMarkdown = new MarkdownIt()
+const proDisplayText = new WeakMap<ReasoningUIPart, string>()
+
+function restoreProSummaryHeadings(part: ReasoningUIPart): string {
+  const cached = proDisplayText.get(part)
+  if (cached !== undefined) return cached
+  const lines = part.text.split('\n')
+  const repairs = new Map<number, string>()
+  lines.forEach((line, index) => {
+    if (line.startsWith('**')) {
+      const repaired = separateProSummaryHeading(line)
+      if (repaired !== line) repairs.set(index, repaired)
+    }
+  })
+  if (repairs.size) {
+    const tokens: Token[] = []
+    summaryMarkdown.block.parse(part.text, summaryMarkdown, {}, tokens)
+    for (const token of tokens) {
+      if (token.type !== 'paragraph_open' || token.level !== 0 || !token.map) continue
+      const start = token.map[0]
+      const repaired = repairs.get(start)
+      if (repaired) {
+        let next = start + 1
+        while (next < lines.length && !lines[next].trim()) next++
+        const hasSeparateBody = next < lines.length && !lines[next].startsWith('**')
+        lines[start] = hasSeparateBody ? separateProSummaryHeading(lines[start], true) : repaired
+      }
+    }
+  }
+  const text = repairs.size ? lines.join('\n') : part.text
+  proDisplayText.set(part, text)
+  return text
+}
+
+export function estimateOriginalReasoningTokens(part: ReasoningUIPart): number {
+  const cached = legacyTokenEstimates.get(part)
+  if (cached !== undefined) return cached
+
+  const metadata = part.providerMetadata
+  const details = metadata?.openrouter?.reasoning_details
+  const summary =
+    metadata?.cherry?.reasoningKind === 'summary' ||
+    Object.values(metadata ?? {}).some((provider) => provider?.rawReasoningContent === false) ||
+    (typeof metadata?.openai?.itemId === 'string' && metadata.openai.rawReasoningContent !== true) ||
+    (Array.isArray(details) &&
+      details.some(
+        (detail) =>
+          detail && typeof detail === 'object' && !Array.isArray(detail) && detail.type === 'reasoning.summary'
+      ))
+  const count = !summary && part.text.trim() ? estimateTokenCount(part.text) : 0
+  legacyTokenEstimates.set(part, count)
+  return count
+}
 
 export function getReasoningDisplayText(part: ReasoningUIPart): string {
   const { text } = part
+  if (part.providerMetadata?.cherry?.reasoningKind === 'summary') return restoreProSummaryHeadings(part)
   const details = part.providerMetadata?.openrouter?.reasoning_details
   if (!Array.isArray(details)) return text
 

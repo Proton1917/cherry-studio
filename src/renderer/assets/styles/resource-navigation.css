@@ -1,0 +1,156 @@
+@property --mac-resource-row-shine {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+body[os='mac'] [data-resource-list-variant] {
+  font-family: var(--font-family-system);
+}
+
+body[os='mac'] .mac-resource-row {
+  background-image: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--mac-glass-glint) var(--mac-resource-row-shine), transparent),
+    transparent 70%
+  );
+  font-family: var(--font-family-system);
+  transition:
+    --mac-resource-row-shine 180ms ease-out,
+    background-color 160ms ease-out,
+    box-shadow 180ms ease-out,
+    color 150ms ease-out;
+}
+
+body[os='mac']
+  .mac-resource-row:not([data-resource-drop-target='true']):is(
+    [data-selected='true'],
+    [aria-selected='true'],
+    [aria-current='true'],
+    [data-resource-current='true']
+  ) {
+  --mac-resource-row-shine: 100%;
+  background-color: color-mix(in srgb, var(--mac-glass-control) 92%, var(--foreground));
+  box-shadow:
+    var(--mac-glass-rim),
+    0 1px 2px var(--mac-glass-shadow);
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+body[os='mac'] .mac-resource-row:is(:focus-visible, :has(:focus-visible), [data-active-descendant='true']) {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[os='mac'] .mac-resource-row {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  body[os='mac']
+    .mac-resource-row:not([data-resource-drop-target='true']):is(
+      [data-selected='true'],
+      [aria-selected='true'],
+      [aria-current='true'],
+      [data-resource-current='true']
+    ) {
+    --mac-resource-row-shine: 0%;
+    background-color: var(--mac-glass-selected-solid);
+    color: var(--popover-foreground);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
+}
+
+body[os='mac'] .mac-sliding-row-list {
+  position: relative;
+  isolation: isolate;
+}
+
+body[os='mac'] .mac-sliding-row-lens {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: -1;
+  border-radius: 0.5rem;
+  background-color: var(--mac-glass-row-hover-fill);
+  background-image: var(--mac-glass-row-sheen);
+  box-shadow: var(--mac-glass-row-shadow);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 195ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 100ms ease-out;
+}
+
+body[os='mac'] .mac-sliding-row-lens[data-current] {
+  background-color: var(--mac-glass-row-selected-fill);
+}
+
+body[os='mac'] .mac-sliding-row-lens[data-keyboard] {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+body[os='mac'] .mac-sliding-row-lens[data-visible] {
+  opacity: 1;
+}
+
+body[os='mac'] .model-picker .mac-sliding-row-lens {
+  border-radius: 999px;
+}
+
+body[os='mac'] .mac-sliding-row-lens[data-snap] {
+  transition: none;
+}
+
+body[os='mac'] .mac-sliding-row-list:has([data-dragging='true']) .mac-sliding-row-lens {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[os='mac'] .mac-sliding-row-lens {
+    transition: none;
+  }
+}
+
+body[os='mac']
+  .mac-sliding-row-list
+  :is(.mac-resource-row, [data-model-selector-row]):not([data-resource-drop-target='true']) {
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  transition-property: color;
+}
+
+body[os='mac']
+  .mac-sliding-row-list
+  [role='listbox']:not(:focus-visible)
+  .mac-resource-row[data-active-descendant='true']:not(:focus-visible):not(:has(:focus-visible)) {
+  outline: none;
+}
+
+body[os='mac']
+  .mac-sliding-row-list
+  .mac-resource-row:is([aria-selected='true'], [data-resource-current='true'])
+  [data-resource-list-item-title] {
+  font-weight: 600;
+}
+
+body[os='mac']
+  .mac-glass-list-surface[data-resource-list-variant]
+  :is([data-resource-list-item-actions='true'], [data-resource-list-group-actions='true']) {
+  transition-property: opacity;
+}
+
+body[os='mac']
+  .mac-glass-list-surface[data-resource-list-variant]
+  .mac-resource-row
+  button:not(:disabled, [aria-disabled='true']) {
+  cursor: pointer;
+}
+
+body[os='mac'] .mac-glass-list-surface[data-resource-list-variant] .mac-resource-row[data-dragging='true'] {
+  cursor: grabbing;
+}

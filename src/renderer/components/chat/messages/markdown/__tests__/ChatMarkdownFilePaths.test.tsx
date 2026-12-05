@@ -140,7 +140,7 @@ describe('ChatMarkdown code entries', () => {
     expect(await screen.findByRole('link', { name: expected })).toHaveAttribute('data-file-path', expected)
   })
 
-  it.each(['/app/chat', '/settings/mcp', '/app/notes'])('routes %s through the navigation entry', async (path) => {
+  it.each(['/app/chat', '/settings/mcp'])('routes %s through the navigation entry', async (path) => {
     const user = userEvent.setup()
     render(<ChatMarkdownRuntime block={{ id: 'route', content: '`' + path + '`', status: 'success' }} />)
 

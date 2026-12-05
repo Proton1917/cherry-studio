@@ -55,9 +55,10 @@ export function FileSidebar({
           count !== undefined && count > 0 ? <span className="text-xs text-muted-foreground">{count}</span> : null
         }
         active={active}
+        aria-current={active || undefined}
         onClick={() => onFilterChange({ kind: entry.kind, value: entry.value } as SidebarFilter)}
         labelClassName="group-data-[active=true]:font-medium"
-        className="h-8 rounded-[10px] border-transparent px-2.5 text-sm font-normal text-foreground hover:!bg-muted data-[active=true]:!border-transparent data-[active=true]:!bg-muted data-[active=true]:!font-medium data-[active=true]:!text-foreground [&_svg]:size-4 [&_svg]:text-foreground"
+        className="mac-resource-row h-8 rounded-[10px] border-transparent px-2.5 text-sm font-normal text-foreground hover:bg-muted data-[active=true]:!border-transparent data-[active=true]:bg-muted data-[active=true]:!font-medium data-[active=true]:!text-foreground [&_svg]:size-4 [&_svg]:text-foreground"
       />
     )
   }
@@ -65,7 +66,7 @@ export function FileSidebar({
   return (
     <aside
       data-ui="files.navigation"
-      className="flex w-(--settings-width) min-w-(--settings-width) shrink-0 flex-col border-r-[0.5px] border-border select-none">
+      className="mac-glass-sidebar flex w-(--settings-width) min-w-(--settings-width) shrink-0 flex-col border-r-[0.5px] border-border select-none">
       <PageHeader title={t('files.title')} />
       <ScrollArea className="min-h-0 flex-1">
         <MenuList className="gap-0.5 px-2.5 pb-2.5">

@@ -1,15 +1,11 @@
 import { asc, desc, eq, ne } from 'drizzle-orm'
-import { once } from 'es-toolkit'
 
 import type { ProtoProviderConfig } from '@cherrystudio/provider-registry'
-import { bundledCatalog } from '@cherrystudio/provider-registry/data'
-import { RegistryLoader } from '@cherrystudio/provider-registry/node'
 import { userProviderTable } from '@data/db/schemas/userProvider'
 import { isRetiredProvider } from '@data/retiredProviders'
+import { providerRegistryService } from '@data/services/ProviderRegistryService'
 import { providerService } from '@data/services/ProviderService'
 import { generateOrderKeySequenceBetween } from '@data/services/utils/orderKey'
-import { resolveRegistryPaths } from '@data/services/utils/registryDataPaths'
-import { describeRegistryLoadFailure } from '@data/services/utils/registryLoadFailure'
 import { loggerService } from '@logger'
 import type { AuthConfig } from '@shared/data/types/provider'
 
@@ -60,28 +56,14 @@ export class PresetProviderSeeder implements ISeeder {
   readonly name = 'presetProvider'
   readonly description = 'Insert preset provider configurations'
 
-  private _loader?: RegistryLoader
-
-  private getLoader(): RegistryLoader {
-    if (!this._loader) {
-      this._loader = new RegistryLoader(resolveRegistryPaths(), {
-        fallbacks: bundledCatalog,
-        onFallback: once(({ file, path, error }) => {
-          logger.warn('Using the in-bundle provider registry', { file, path, ...describeRegistryLoadFailure(error) })
-        })
-      })
-    }
-    return this._loader
-  }
-
   get version(): string {
-    return `${this.getLoader().getProvidersVersion()}:${SEEDER_REVISION}`
+    return `${providerRegistryService.getProviderCatalog().version}:${SEEDER_REVISION}`
   }
 
   run(db: DbType): void {
-    let rawProviders: ProtoProviderConfig[]
+    let rawProviders: readonly ProtoProviderConfig[]
     try {
-      rawProviders = this.getLoader().loadProviders()
+      rawProviders = providerRegistryService.getProviderCatalog().providers
     } catch (error) {
       throw new Error('PresetProviderSeeder: failed to load registry providers', { cause: error })
     }

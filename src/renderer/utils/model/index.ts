@@ -19,7 +19,6 @@ export {
   MODEL_DISPLAY_TAGS,
   type ModelDisplayCapabilityTag,
   type ModelDisplayTag,
-  type ModelDisplayTagSource,
   modelMatchesDisplayTag,
   type ModelTagVisibilityOptions
 } from './tags'

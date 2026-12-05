@@ -87,6 +87,9 @@ export const userModelTable = sqliteTable(
     /** Reasoning configuration */
     reasoning: text({ mode: 'json' }).$type<ReasoningConfig>(),
 
+    /** 用户对客户端协同 Pro 模式的选择，空值沿用模型默认设置。 */
+    proModeHarness: integer({ mode: 'boolean' }),
+
     /** Parameter support */
     parameters: text({ mode: 'json' }).$type<ParameterSupport>(),
 

@@ -5,8 +5,7 @@ import { CommandContextKeyProvider, CommandProvider } from '@renderer/components
 import { ConversationNotificationRuntime } from '@renderer/components/ConversationNotificationRuntime'
 import { DictationShortcutHost } from '@renderer/components/DictationShortcutHost'
 import { ErrorBoundary } from '@renderer/components/ErrorBoundary'
-import { FileEditSessionProvider } from '@renderer/components/FileEditSessionProvider'
-import { TabsProvider } from '@renderer/components/layout/TabsProvider'
+import { WindowPageProvider } from '@renderer/components/layout/WindowPageProvider'
 import { McpInteractionHost } from '@renderer/components/McpInteractionHost'
 import { PopupHost } from '@renderer/components/PopupHost'
 import { ThemeProvider } from '@renderer/components/ThemeProvider'
@@ -17,7 +16,6 @@ import { useAutoReadPreferenceSync } from '@renderer/hooks/useAutoReadPreference
 import { useWindowRuntime } from '@renderer/hooks/useWindowRuntime'
 import { registerImageModeChooser } from '@renderer/services/imageExportModeChooser'
 import { SubWindowAppShell } from '@renderer/windows/subWindow/SubWindowAppShell'
-import { WindowFileEditRecovery } from '@renderer/windows/WindowFileEditRecovery'
 
 // Headless behavior leaf inside the providers: the shared window runtime (same route
 // tree as main, so it needs the same window-level side effects). It renders nothing;
@@ -45,23 +43,20 @@ function SubWindowApp(): React.ReactElement {
     <ErrorBoundary fallbackComponent={WindowFatalFallback}>
       <ThemeProvider>
         <CodeStyleProvider>
-          <FileEditSessionProvider>
-            <CommandContextKeyProvider>
-              <CommandProvider>
-                <TabsProvider initialDefaultTab={null} includePinnedTabs={false}>
-                  <SubWindowAppShell />
-                  <SubWindowRuntime />
-                  <ConversationNotificationRuntime />
-                  <McpInteractionHost />
-                  <PopupHost />
-                  <ToastHost />
-                  <WindowFileEditRecovery />
-                  <DictationShortcutHost />
-                  <VoicePlaybackHost />
-                </TabsProvider>
-              </CommandProvider>
-            </CommandContextKeyProvider>
-          </FileEditSessionProvider>
+          <CommandContextKeyProvider>
+            <CommandProvider>
+              <WindowPageProvider detached>
+                <SubWindowAppShell />
+                <SubWindowRuntime />
+                <ConversationNotificationRuntime />
+                <McpInteractionHost />
+                <PopupHost />
+                <ToastHost />
+                <DictationShortcutHost />
+                <VoicePlaybackHost />
+              </WindowPageProvider>
+            </CommandProvider>
+          </CommandContextKeyProvider>
         </CodeStyleProvider>
       </ThemeProvider>
     </ErrorBoundary>

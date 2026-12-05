@@ -53,3 +53,7 @@ export const trashRequestSchemas = {
     })
   })
 }
+
+export interface TrashEventSchemas {
+  'trash.topics.purged': { topicIds: string[] }
+}

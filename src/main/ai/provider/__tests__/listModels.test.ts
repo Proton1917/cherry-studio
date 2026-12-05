@@ -1,16 +1,10 @@
+import { resolve } from 'node:path'
+
 import type * as AiSdkProviderUtils from '@ai-sdk/provider-utils'
 import { mockMainLoggerService } from '@test-mocks/MainLoggerService'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// Use bundled registry data rather than the application mock's /mock paths.
-vi.mock('@main/data/services/utils/registryDataPaths', () => ({
-  resolveRegistryPaths: () => ({
-    models: `${process.cwd()}/packages/provider-registry/data/models.json`,
-    providers: `${process.cwd()}/packages/provider-registry/data/providers.json`,
-    providerModels: `${process.cwd()}/packages/provider-registry/data/provider-models.json`
-  })
-}))
-
+import { application } from '@application'
 import type * as CustomFetchModule from '@main/ai/utils/customFetch'
 import type * as ProviderRegistryModule from '@main/data/services/ProviderRegistryService'
 import { ENDPOINT_TYPE, type EndpointType, MODALITY, MODEL_CAPABILITY } from '@shared/data/types/model'
@@ -104,6 +98,9 @@ const { listModels } = await import('../listModels')
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.mocked(application.getPath).mockImplementation((key, filename = '') =>
+    resolve(key === 'feature.provider_registry.data' ? 'packages/provider-registry/data' : `/mock/${key}`, filename)
+  )
   getRotatedApiKeyMock.mockReturnValue('AIza-secret-key')
   isRegistryProviderMock.mockImplementation((providerId) => providerId === 'openai')
   getCopilotTokenMock.mockResolvedValue({ token: 'copilot-token' })

@@ -1735,7 +1735,7 @@ describe('AiStreamManager', () => {
 
       await mgr.onExecutionDone('a', 'provider-a::model-a')
 
-      expect(mockSaveSpans).toHaveBeenCalledWith('a')
+      expect(mockSaveSpans).toHaveBeenCalledWith('a', { persistentTopic: true })
     })
 
     it('does not let trace flush failure block terminal completion', async () => {

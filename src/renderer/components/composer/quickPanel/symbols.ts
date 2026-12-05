@@ -10,6 +10,5 @@ export const ComposerPanelSymbol = {
   QuickPhrases: 'quick-phrases',
   McpStatus: 'mcp-status',
   McpPrompts: 'mcp-prompts',
-  McpResources: 'mcp-resources',
-  Notes: 'notes'
+  McpResources: 'mcp-resources'
 } as const

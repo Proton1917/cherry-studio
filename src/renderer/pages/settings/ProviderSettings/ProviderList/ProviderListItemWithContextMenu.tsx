@@ -85,7 +85,7 @@ export default function ProviderListItemWithContextMenu({
   // The more-button popup remains controlled so the parent's single-row-active-at-a-time
   // tracking (`contextProviderId`) keeps working across clicks between rows.
   return (
-    <CommandContextMenu location="webcontents.context" extraItems={menuItems}>
+    <CommandContextMenu location="webcontents.context" nativeOnMac extraItems={menuItems}>
       <div className="w-full" ref={(element) => onSetListItemRef(provider.id, element)}>
         <ProviderListItem
           provider={{ ...provider, name: getFancyProviderName(provider) }}
@@ -96,6 +96,7 @@ export default function ProviderListItemWithContextMenu({
           renderMenuButton={(button) => (
             <CommandPopupMenu
               location="webcontents.context"
+              nativeOnMac
               extraItems={menuItems}
               open={contextOpen}
               onOpenChange={onContextOpenChange}

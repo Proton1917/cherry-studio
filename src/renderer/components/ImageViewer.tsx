@@ -284,7 +284,7 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
 
   return (
     <>
-      <CommandContextMenu location="webcontents.context" extraItems={imageMenuItems}>
+      <CommandContextMenu location="webcontents.context" nativeOnMac extraItems={imageMenuItems}>
         {image}
       </CommandContextMenu>
       {previewEnabled && (

@@ -24,7 +24,10 @@ import { type CherryReasoningMeta, CherryReasoningMetaSchema } from '@shared/dat
 
 const logger = loggerService.withContext('withReasoningTimingMetadata')
 
-export function withReasoningTimingMetadata(stream: ReadableStream<UIMessageChunk>): ReadableStream<UIMessageChunk> {
+export function withReasoningTimingMetadata(
+  stream: ReadableStream<UIMessageChunk>,
+  proMode?: boolean
+): ReadableStream<UIMessageChunk> {
   const reasoningById = new Map<
     string,
     { startedAt: number; epochStartedAt: number; providerMetadata?: ProviderMetadata }
@@ -33,6 +36,12 @@ export function withReasoningTimingMetadata(stream: ReadableStream<UIMessageChun
   return stream.pipeThrough(
     new TransformStream<UIMessageChunk, UIMessageChunk>({
       transform(chunk, controller) {
+        if (chunk.type === 'start' && proMode !== undefined) {
+          const metadata = isRecord(chunk.messageMetadata) ? chunk.messageMetadata : {}
+          controller.enqueue({ ...chunk, messageMetadata: { ...metadata, proMode } })
+          return
+        }
+
         if (chunk.type === 'reasoning-start') {
           if (reasoningById.has(chunk.id)) {
             logger.debug('reasoning-start received for an id that was never ended; overwriting timing', {

@@ -159,7 +159,7 @@ describe('mainWindowNavigation', () => {
 
       expect(mainWindowServiceMock.showMainWindow).toHaveBeenCalledWith({
         kind: 'navigation',
-        to: '/settings/profile',
+        to: '/settings/provider',
         requestId: expect.any(Number)
       })
     })

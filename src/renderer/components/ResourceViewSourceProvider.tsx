@@ -97,17 +97,10 @@ function useCommittedAssistantTopicsSource(enabled: boolean, retainDerivedView: 
 }
 
 export function ResourceViewSourceProvider({ children }: { children: ReactNode }) {
-  const { activeTabId, tabs } = useTabs()
-  const assistantTopicsEnabled = useMemo(
-    () => shouldLoadResourceViewSource(tabs, activeTabId, 'assistants'),
-    [activeTabId, tabs]
-  )
-  const retainAssistantTopicsView = useMemo(() => {
-    const app = getSidebarApp('assistants')
-    if (!app) return false
-    return tabs.some((tab) => tab.type === 'route' && !tab.isDormant && tabBelongsToApp(app, tab.url))
-  }, [tabs])
-  const assistantTopicsSource = useCommittedAssistantTopicsSource(assistantTopicsEnabled, retainAssistantTopicsView)
+  const { activeTab } = useTabs()
+  const app = getSidebarApp('assistants')
+  const enabled = Boolean(activeTab && app && tabBelongsToApp(app, activeTab.url))
+  const assistantTopicsSource = useCommittedAssistantTopicsSource(enabled, enabled)
 
   return <AssistantTopicsSourceContext value={assistantTopicsSource}>{children}</AssistantTopicsSourceContext>
 }

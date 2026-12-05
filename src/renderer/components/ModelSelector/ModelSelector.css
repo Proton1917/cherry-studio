@@ -1,0 +1,146 @@
+@layer app {
+  body[os='mac'] :is(.model-picker, .model-picker-detail, [data-model-picker-trigger]) {
+    font-family: var(--font-family-system);
+  }
+
+  body[os='mac'] :is([data-model-picker-trigger], .model-picker [data-selector-shell-panel]) {
+    --model-picker-capsule-fill: color-mix(in srgb, var(--mac-glass-lens-fill, var(--popover)) 94%, var(--foreground));
+    --model-picker-capsule-sheen: linear-gradient(155deg, var(--mac-glass-glint), transparent 65%);
+  }
+
+  body[os='mac'] button[data-model-picker-trigger] {
+    border-color: transparent;
+    border-radius: 999px;
+    color: var(--foreground);
+    background-color: var(--model-picker-capsule-fill);
+    background-image: var(--model-picker-capsule-sheen);
+    box-shadow: var(--mac-glass-lens-shadow);
+    backdrop-filter: var(--mac-glass-filter);
+  }
+
+  body[os='mac']
+    button[data-model-picker-trigger]:not(:disabled):is(:hover, [data-state='open'], [aria-expanded='true']) {
+    background-color: color-mix(in srgb, var(--model-picker-capsule-fill) 94%, var(--foreground));
+  }
+
+  body[os='mac'] button[data-model-picker-trigger]:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+
+  body[os='mac'] .mac-glass-chat-controls:has(button[data-model-picker-trigger]:not([data-model-picker-icon-only])) {
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  body[os='mac'] .mac-glass-chat-controls button[data-model-picker-trigger][data-model-picker-icon-only] {
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  body[os='mac']
+    .mac-glass-chat-controls
+    button[data-model-picker-trigger][data-model-picker-icon-only]:not(:disabled):is(
+      :hover,
+      [data-state='open'],
+      [aria-expanded='true']
+    ) {
+    background-color: var(--accent);
+  }
+
+  body[os='mac'] .model-picker[data-selector-shell-content],
+  body[os='mac'] .model-picker-detail {
+    border: 0;
+    border-radius: 16px;
+    box-shadow:
+      var(--mac-glass-rim),
+      0 8px 24px var(--mac-glass-shadow);
+    backdrop-filter: var(--mac-glass-filter);
+  }
+
+  body[os='mac'] .model-picker [data-selector-shell-panel] {
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    box-shadow: none;
+    padding-block-start: 0;
+  }
+
+  body[os='mac'] .model-picker [data-selector-shell-chrome='search'] {
+    height: 44px;
+    flex-shrink: 0;
+    border: 0;
+    padding-inline: 10px;
+  }
+
+  body[os='mac'] .model-picker [data-selector-shell-chrome='search'] > :first-child {
+    border-radius: 999px;
+    background-color: var(--model-picker-capsule-fill);
+    background-image: var(--model-picker-capsule-sheen);
+    box-shadow: var(--mac-glass-rim);
+  }
+
+  body[os='mac'] .model-picker [data-selector-shell-chrome='search'] > :first-child:focus-within {
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
+
+  body[os='mac'] .model-picker [data-selector-shell-chrome='search'] > :first-child > svg {
+    inset-inline-start: 8px;
+  }
+
+  body[os='mac'] .model-picker [data-selector-shell-chrome='search'] input {
+    padding-inline-start: 26px;
+    font-size: 13px;
+  }
+
+  body[os='mac'] .model-picker [data-selector-shell-chrome='search'] > :first-child > button {
+    margin-inline-end: 3px;
+  }
+
+  body[os='mac'] .model-picker [data-selector-shell-chrome='filter'] {
+    padding: 0 10px 7px;
+  }
+
+  body[os='mac']
+    .model-picker
+    :is([data-selector-shell-chrome='filter'] [aria-pressed], [data-selector-shell-chrome='search'] > button) {
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1px var(--mac-glass-edge);
+    background-image: var(--mac-glass-row-sheen);
+  }
+
+  body[os='mac'] .model-picker [data-model-picker-group] {
+    background-color: var(--mac-glass-list-fill);
+    font-weight: 500;
+  }
+
+  body[os='mac'] .model-picker [data-model-selector-row] {
+    border-radius: 999px;
+    font-size: 13px;
+  }
+
+  body[os='mac'] .model-picker [data-model-selector-row]:has([aria-selected='true']) {
+    color: var(--foreground);
+  }
+
+  body[os='mac'] .model-picker [data-selector-shell-chrome='bottom-action'] {
+    background-color: transparent;
+  }
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    body[os='mac'] .model-picker[data-selector-shell-content],
+    body[os='mac'] .model-picker-detail {
+      box-shadow: inset 0 0 0 1px var(--border-strong);
+      backdrop-filter: none;
+    }
+
+    body[os='mac'] button[data-model-picker-trigger],
+    body[os='mac'] .model-picker [data-selector-shell-chrome='search'] > :first-child {
+      background-image: none;
+      box-shadow: inset 0 0 0 1px var(--border-strong);
+      backdrop-filter: none;
+    }
+  }
+}

@@ -140,6 +140,7 @@ export function RightPaneTabs({
             <CommandContextMenu
               key={tab.key}
               location="webcontents.context"
+              nativeOnMac
               getExtraItems={() => getMenuItems(tab.key)}>
               {row}
             </CommandContextMenu>

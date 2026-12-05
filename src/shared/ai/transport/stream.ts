@@ -110,6 +110,7 @@ export interface ComposerQueuedMessagePayload {
   serviceTier?: ServiceTierSelection
   /** Whether this queued draft requests Fast processing. */
   fastMode?: boolean
+  proModeModelId?: UniqueModelId
   /** Chat-only target snapshot. Agent-session queues leave this unset. */
   chatTarget?: ComposerChatTarget
 }
@@ -195,6 +196,7 @@ export type AiStreamOpenRequest = {
   topicId: string
   /** Composer-selected request models; one id overrides the fallback, while persistent non-live sends may fan out. */
   mentionedModelIds?: UniqueModelId[]
+  proModeModelId?: UniqueModelId
 } & (
   | {
       /** Brand-new user turn: create the user msg + N assistant placeholders. */

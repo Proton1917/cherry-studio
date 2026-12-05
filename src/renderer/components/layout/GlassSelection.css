@@ -1,0 +1,131 @@
+.mac-glass-selection {
+  position: relative;
+  isolation: isolate;
+  font-family: var(--font-family-system);
+}
+
+.mac-glass-selection::before {
+  position: absolute;
+  top: var(--glass-strip-y);
+  left: var(--glass-strip-x);
+  width: var(--glass-strip-width, 0);
+  height: var(--glass-strip-height, 0);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  box-shadow: inset 0 0 0 1px var(--mac-glass-edge);
+  pointer-events: none;
+  content: '';
+}
+
+.mac-glass-selection [data-glass-choice] {
+  position: relative;
+  z-index: 1;
+  touch-action: none;
+  background: transparent;
+  color: var(--muted-foreground);
+}
+
+.mac-glass-selection [data-glass-choice]:hover:not(:disabled),
+.mac-glass-selection:not([data-glass-dragging])
+  [data-glass-choice]:is([aria-current='page'], [aria-pressed='true'], [aria-checked='true']),
+.mac-glass-selection [data-glass-choice][data-glass-preview] {
+  color: var(--foreground);
+}
+
+.mac-glass-selection [data-glass-choice]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -1px;
+}
+
+.mac-glass-selection [data-glass-indicator] {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    transform 320ms cubic-bezier(0.22, 0.8, 0.23, 1),
+    width 240ms ease-out,
+    height 240ms ease-out,
+    opacity 120ms ease;
+}
+
+.mac-glass-selection [data-glass-indicator][data-glass-visible] {
+  opacity: 1;
+}
+
+.mac-glass-selection [data-glass-indicator]::before {
+  position: absolute;
+  inset: 1px;
+  border: 1px solid var(--mac-glass-lens-edge, transparent);
+  border-radius: 999px;
+  background: var(
+    --mac-glass-lens-surface,
+    radial-gradient(ellipse at 26% 0%, var(--mac-glass-highlight), transparent 58%),
+    linear-gradient(155deg, var(--mac-glass-glint), transparent 65%),
+    var(--mac-glass-control)
+  );
+  backdrop-filter: blur(10px) saturate(1.45);
+  box-shadow: var(
+    --mac-glass-lens-shadow,
+    inset 0 0 0 1px var(--mac-glass-edge),
+    inset 0 1px 0 var(--mac-glass-highlight),
+    inset 0 -1px 0 var(--mac-glass-glint),
+    0 1px 3px var(--mac-glass-shadow)
+  );
+  content: '';
+  transition:
+    scale 220ms cubic-bezier(0.22, 0.8, 0.23, 1),
+    box-shadow 220ms ease-out;
+}
+
+.mac-glass-selection[data-glass-selection='vertical'] [data-glass-indicator]::before {
+  border-radius: 50%;
+}
+
+.mac-glass-selection:has(
+    [data-glass-choice]:is([aria-current='page'], [aria-pressed='true'], [aria-checked='true']):hover:not(:disabled)
+  )
+  [data-glass-indicator]::before {
+  scale: var(--mac-selection-hover-scale, 1.03);
+}
+
+.mac-glass-selection[data-glass-pressing] [data-glass-indicator]::before {
+  scale: var(--mac-selection-pressed-scale, 1.055);
+  box-shadow: var(--mac-selection-pressed-shadow, var(--mac-glass-rim), 0 3px 7px var(--mac-glass-shadow));
+}
+
+.mac-glass-selection[data-glass-dragging] [data-glass-indicator] {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mac-glass-selection {
+    --mac-selection-hover-scale: 1;
+    --mac-selection-pressed-scale: 1;
+  }
+
+  .mac-glass-selection [data-glass-indicator],
+  .mac-glass-selection [data-glass-indicator]::before {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .mac-glass-selection {
+    --mac-selection-pressed-shadow: none;
+  }
+
+  .mac-glass-selection [data-glass-indicator]::before {
+    border: 1px solid var(--border-strong);
+    background: var(--mac-glass-selected-solid);
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  .mac-glass-selection
+    [data-glass-choice]:is([aria-current='page'], [aria-pressed='true'], [aria-checked='true'], [data-state='active']) {
+    color: var(--popover-foreground);
+  }
+}

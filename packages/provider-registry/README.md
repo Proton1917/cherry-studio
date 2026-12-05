@@ -122,8 +122,9 @@ const model = loader.findModel('gpt-4o')
 loader.invalidate()
 ```
 
-The Node loader reads lazily, shares the portable lookup indexes, and releases cached
-data after its idle timeout. `readModelRegistry`, `readProviderRegistry`, and
+The Node loader reads each file when requested and releases its cache after the idle timeout.
+It builds lookup indexes on the first lookup, with override keys indexed per provider.
+`readModelRegistry`, `readProviderRegistry`, and
 `readProviderModelRegistry` remain available for one-shot reads. When the loader
 receives in-memory `fallbacks`, it retries a failed file on the first access after
 `idleTtlMs`. The optional `onFallback` and `onDiskLoad` hooks report fallback

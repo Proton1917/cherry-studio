@@ -164,9 +164,14 @@ Custom items are appropriate for surface-local actions that do not need a stable
 - `shortcutLabel` for a label that is not associated with a command.
 - `getExtraItems` when a context menu must resolve items lazily.
 
-The same model renders through Cherry UI or a native popup according to
-`menu.presentation_mode`. `app.menu` and `tray.menu` remain native regardless of
-that Preference.
+`menu.presentation_mode` provides the default for renderer menus. Action-only
+surfaces can set `nativeOnMac` to use the system popup on macOS, with a caller's
+explicit `presentationMode` taking precedence. Keep searchable pickers, preview
+lists, and embedded controls in the renderer. `app.menu` and `tray.menu` always
+use native presentation.
+
+The native opt-in waits for the system popup to close before executing the
+selected action. String descriptions of custom items appear as native tooltips.
 
 Native command menus capture the invoking scope, target element and handler
 before awaiting a popup result. They register a keyboard boundary while open,

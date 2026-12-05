@@ -1,5 +1,6 @@
 import { concat, foldLayout, single, type Range } from '@renderer/utils/message/projectionRange'
 import type { CherryMessagePart } from '@shared/data/types/message'
+import { readCherryMeta } from '@shared/data/types/uiParts'
 
 import type { ToolRenderItem } from '../tools/toolResponse'
 import { joinRuns, type Runs } from './livePartRanges'
@@ -36,10 +37,13 @@ export type HistorySection =
 
 export interface PartLayout {
   toolCount?: number
+  thinkingMs?: number
   history?: Runs<HistorySection>
   tailHistory?: Runs<HistorySection>
   tail?: Range<AddressedEntry>
   lastProcess?: string
+  lastReasoning?: AddressedEntry
+  lastPublishedReasoning?: AddressedEntry
   openTail?: string
   trailingAnswer?: boolean
   lastBody?: string
@@ -108,10 +112,16 @@ export function joinPartLayout(left: PartLayout, right: PartLayout): PartLayout 
   const sealed = !!right.lastProcess
   return {
     toolCount: (left.toolCount ?? 0) + (right.toolCount ?? 0),
+    thinkingMs:
+      left.thinkingMs !== undefined || right.thinkingMs !== undefined
+        ? (left.thinkingMs ?? 0) + (right.thinkingMs ?? 0)
+        : undefined,
     history: sealed ? joinSections(joinSections(left.history, left.tailHistory), right.history) : left.history,
     tailHistory: sealed ? right.tailHistory : joinSections(left.tailHistory, right.tailHistory),
     tail: sealed ? right.tail : concat(left.tail, right.tail),
     lastProcess: right.lastProcess ?? left.lastProcess,
+    lastReasoning: right.lastReasoning ?? left.lastReasoning,
+    lastPublishedReasoning: right.lastPublishedReasoning ?? left.lastPublishedReasoning,
     openTail: right.lastBody !== undefined ? right.openTail : left.openTail,
     lastBody: right.lastBody ?? left.lastBody,
     trailingAnswer: right.trailingAnswer ?? left.trailingAnswer,
@@ -154,9 +164,11 @@ export function layoutPart(
   return {
     history: process ? { first: section } : undefined,
     toolCount: process && tool ? 1 : undefined,
+    thinkingMs: part.type === 'reasoning' ? readCherryMeta(part)?.thinkingMs : undefined,
     tailHistory: process ? undefined : { first: section },
     tail: process || kind === 'barrier' ? undefined : entries,
     lastProcess: process ? key : undefined,
+    lastReasoning: part.type === 'reasoning' ? entry : undefined,
     lastBody: key,
     openTail: part.type === 'data-code' || (part.type === 'text' && part.state === 'streaming') ? key : undefined
   }

@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react'
+import type { KeyboardEvent, ReactNode, Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Input } from '@cherrystudio/ui'
@@ -28,6 +28,13 @@ interface ModelBasicFieldsProps {
   onGroupChange: (value: string) => void
   onGroupBlur?: () => void
   onEndpointTypesChange: (next: readonly ModelDrawerEndpointType[]) => void
+}
+
+function commitOnEnter(event: KeyboardEvent<HTMLInputElement>) {
+  if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
+    event.preventDefault()
+    event.currentTarget.blur()
+  }
 }
 
 export function ModelBasicFields({
@@ -103,6 +110,7 @@ export function ModelBasicFields({
           className={drawerClasses.input}
           onChange={(event) => onNameChange(event.target.value)}
           onBlur={onNameBlur}
+          onKeyDown={onNameBlur ? commitOnEnter : undefined}
         />
       </ProviderField>
 
@@ -119,6 +127,7 @@ export function ModelBasicFields({
           className={drawerClasses.input}
           onChange={(event) => onGroupChange(event.target.value)}
           onBlur={onGroupBlur}
+          onKeyDown={onGroupBlur ? commitOnEnter : undefined}
         />
       </ProviderField>
 

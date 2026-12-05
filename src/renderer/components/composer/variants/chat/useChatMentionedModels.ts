@@ -12,7 +12,6 @@ interface UseMentionedModelSelectorParams {
   mentionedModels: Model[]
   setMentionedModels: (models: Model[]) => void
   preserveExplicitSelectionOnRuntimeChange?: boolean
-  /** Applies a single model to the assistant (the composer's `handleModelSelect`). */
   onModelSelect: (model: Model | undefined) => void
 }
 
@@ -110,14 +109,8 @@ export function useChatMentionedModels({
   const handleMentionedModelsSelect = useCallback(
     (nextModels: Model[]) => {
       setMentionedModelSelectorValue(nextModels)
-      if (mentionedModelMultiSelectModeRef.current) {
-        setMentionedModels(nextModels)
-        return
-      }
-
       setMentionedModels(nextModels)
-      const [nextModel] = nextModels
-      if (nextModel) onModelSelect(nextModel)
+      if (!mentionedModelMultiSelectModeRef.current) onModelSelect(nextModels[0])
     },
     [onModelSelect, setMentionedModels]
   )
@@ -134,8 +127,9 @@ export function useChatMentionedModels({
       const collapsedModels = mentionedModelSelectorValueRef.current.slice(0, 1)
       setMentionedModelSelectorValue(collapsedModels)
       setMentionedModels(collapsedModels)
+      onModelSelect(collapsedModels[0])
     },
-    [setMentionedModels]
+    [onModelSelect, setMentionedModels]
   )
 
   const handleMentionedModelSelectorRestore = useCallback(() => {

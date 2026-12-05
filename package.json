@@ -122,7 +122,6 @@
     "@cherrystudio/mlx-tts": "github:CherryHQ/mlx-node#f4c21043f557965345b527bc04179ad26d08378f&path:distribution/tts",
     "@firecrawl/anydoc": "0.2.5",
     "@huggingface/transformers": "4.2.0",
-    "@modelcontextprotocol/sdk": "1.32.2",
     "@napi-rs/canvas": "0.1.80",
     "@napi-rs/system-ocr": "1.2.0",
     "@node-rs/xxhash": "1.7.6",
@@ -131,7 +130,6 @@
     "@vectorstores/core": "^0.1.8",
     "@vectorstores/env": "^0.1.0",
     "@vectorstores/readers": "^0.1.8",
-    "ai": "6.0.185",
     "better-sqlite3": "13.0.3",
     "cross-spawn": "7.0.6",
     "font-list": "2.0.0",
@@ -148,8 +146,7 @@
     "sqlite-vec": "npm:@aiany/sqlite-vec@0.1.10-alpha.4.aiany.2",
     "tesseract.js": "6.0.1",
     "ts-ebml": "3.0.2",
-    "ws": "^8.21.0",
-    "zod": "4.6.6"
+    "ws": "^8.21.0"
   },
   "devDependencies": {
     "@ai-sdk/amazon-bedrock": "^4.0.96",
@@ -234,6 +231,7 @@
     "@modelcontextprotocol/client": "2.4.0",
     "@modelcontextprotocol/core": "2.4.0",
     "@modelcontextprotocol/ext-apps": "2.0.4",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@modelcontextprotocol/server": "2.4.0",
     "@mozilla/readability": "^0.6.0",
     "@notionhq/client": "^2.2.15",
@@ -324,6 +322,7 @@
     "@viz-js/viz": "^3.14.0",
     "@xyflow/react": "^12.4.4",
     "acorn": "8.15.0",
+    "ai": "6.0.185",
     "ai-retry": "^1.11.0",
     "ansi-to-react": "^6.2.6",
     "archiver": "^8.0.0",
@@ -494,7 +493,8 @@
     "word-extractor": "^1.0.4",
     "y-protocols": "^1.0.6",
     "yaml": "^2.8.1",
-    "yjs": "^13.6.27"
+    "yjs": "^13.6.27",
+    "zod": "4.6.6"
   },
   "optionalDependencies": {
     "@aiany/sqlite-vec-darwin-arm64": "0.1.10-alpha.4.aiany.2",

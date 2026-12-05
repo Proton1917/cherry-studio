@@ -2,6 +2,7 @@ import React, { useCallback } from 'react'
 
 import { ConversationTopBarPortal } from '@renderer/components/chat/shell/ConversationTopBarPortal'
 import type ComposerSurface from '@renderer/components/composer/ComposerSurface'
+import { cn } from '@renderer/utils/style'
 
 import {
   COMPOSER_TOOLBAR_CLASS,
@@ -10,6 +11,8 @@ import {
   ComposerToolMenuControls
 } from '../shared/ComposerControlScaffolding'
 import { ChatConversationControls, type ChatConversationControlsProps } from './ChatConversationControls'
+
+const CHAT_COMPOSER_TOOL_GROUP = 'mac-glass-toolbar mac-glass-composer-tools'
 
 type ChatComposerControlProps = Omit<ChatConversationControlsProps, 'side'> & {
   topBarPortalAvailable: boolean
@@ -72,6 +75,7 @@ export const renderChatToolbarControls: ChatComposerControlsRenderer = (props) =
 
     return (
       <ComposerToolbarControls
+        className={props.topBarPortalAvailable ? CHAT_COMPOSER_TOOL_GROUP : undefined}
         inputAdapter={inputAdapter}
         leading={
           <>
@@ -89,6 +93,7 @@ export const renderChatToolbarControls: ChatComposerControlsRenderer = (props) =
 export const renderChatInputControls: ChatComposerControlsRenderer = (props) => ({
   renderLeftControls: (inputAdapter, unifiedPanelControl) => (
     <ComposerToolbarControls
+      className={CHAT_COMPOSER_TOOL_GROUP}
       inputAdapter={inputAdapter}
       leading={
         <>
@@ -113,7 +118,7 @@ export const renderChatHomeControls: ChatComposerControlsRenderer = (props) => (
         {props.topBarPortalAvailable
           ? renderChatComposerContextControls(props, inputAdapter, { side: 'bottom', iconOnly: false })
           : null}
-        <div className={COMPOSER_TOOLBAR_CLASS}>
+        <div className={cn(COMPOSER_TOOLBAR_CLASS, CHAT_COMPOSER_TOOL_GROUP)}>
           {props.leadingControl}
           {persistentToolShortcuts}
           <ComposerToolMenuControls inputAdapter={inputAdapter} unifiedPanelControl={unifiedPanelControl} />
@@ -134,7 +139,7 @@ export const renderChatHomeControls: ChatComposerControlsRenderer = (props) => (
 
 export const renderChatHomeInputControls: ChatComposerControlsRenderer = (props) => ({
   renderLeftControls: (inputAdapter, unifiedPanelControl) => (
-    <div className={COMPOSER_TOOLBAR_CLASS}>
+    <div className={cn(COMPOSER_TOOLBAR_CLASS, CHAT_COMPOSER_TOOL_GROUP)}>
       {props.leadingControl}
       {props.renderPersistentToolShortcuts?.({ inputAdapter, unifiedPanelControl })}
       <ComposerToolMenuControls inputAdapter={inputAdapter} unifiedPanelControl={unifiedPanelControl} />

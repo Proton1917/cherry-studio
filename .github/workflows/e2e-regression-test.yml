@@ -383,15 +383,6 @@ jobs:
           --run-dir "$RUN_DIR"
           --phase startup
 
-      - name: Phase - Basic Features
-        if: "!cancelled() && steps.launch.outcome == 'success'"
-        timeout-minutes: 25
-        shell: bash
-        run: >-
-          pnpm exec tsx scripts/e2e/regression/cli.ts run-phase
-          --run-dir "$RUN_DIR"
-          --phase basicFeatures
-
       - name: Phase - Models And Assistants
         if: "!cancelled() && steps.launch.outcome == 'success'"
         timeout-minutes: 25
@@ -466,14 +457,14 @@ jobs:
           --run-dir "$RUN_DIR"
           --phase chatCore
 
-      - name: Phase - Notes
+      - name: Phase - Exports
         if: "!cancelled() && steps.launch.outcome == 'success'"
         timeout-minutes: 25
         shell: bash
         run: >-
           pnpm exec tsx scripts/e2e/regression/cli.ts run-phase
           --run-dir "$RUN_DIR"
-          --phase notes
+          --phase exports
 
       - name: Phase - Translation
         if: "!cancelled() && steps.launch.outcome == 'success'"

@@ -57,7 +57,6 @@ function createTopicActionFixture(overrides: Partial<TopicActionContext> = {}): 
     onExportYuque: vi.fn(),
     onPinTopic: vi.fn(),
     onSaveToKnowledge: vi.fn(),
-    onSaveToNotes: vi.fn(),
     onStartRename: vi.fn(),
     t,
     topic,
@@ -140,7 +139,6 @@ describe('topic context menu actions', () => {
         isArchiveBlocked: false,
         isActiveInCurrentTab: false,
         isRenaming: false,
-        notesPath: '/notes',
         onAutoRename: vi.fn(),
         onClearMessages: vi.fn(),
         onDelete: vi.fn(),
@@ -178,7 +176,7 @@ describe('topic context menu actions', () => {
     expect(onDelete).not.toHaveBeenCalled()
   })
 
-  it('keeps Save to Notes independent from export and copy preferences', () => {
+  it('honors export and copy preferences independently', () => {
     const actions = resolveTopicMenuActions(
       createTopicActionFixture({
         exportMenuOptions: {
@@ -188,8 +186,6 @@ describe('topic context menu actions', () => {
         }
       })
     )
-
-    expect(actions.map((action) => action.id)).toContain('topic.save-notes')
 
     const copyAction = actions.find((action) => action.id === 'topic.copy')
     expect(copyAction?.children.map((action) => action.id)).toEqual(['topic.copy.markdown'])

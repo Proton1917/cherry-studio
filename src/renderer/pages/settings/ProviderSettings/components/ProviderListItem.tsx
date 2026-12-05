@@ -45,6 +45,7 @@ export default function ProviderListItem({
       data-selected={selected ? 'true' : 'false'}
       data-dragging={dragging ? 'true' : 'false'}
       role="button"
+      aria-current={selected || undefined}
       tabIndex={0}
       onClick={onClick}
       onKeyDown={(event) => {
@@ -59,7 +60,7 @@ export default function ProviderListItem({
         }
       }}
       className={cn(
-        'group/row cursor-pointer',
+        'mac-resource-row group/row cursor-pointer',
         providerListClasses.item,
         selected ? providerListClasses.itemSelected : providerListClasses.itemIdle,
         dragging && 'opacity-65'

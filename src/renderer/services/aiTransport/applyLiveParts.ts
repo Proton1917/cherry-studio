@@ -1,5 +1,4 @@
 import type { MessageTextChange } from '@renderer/types/message'
-import { appendReasoningLines } from '@renderer/utils/message/reasoningLines'
 import { updatedPartValue, type LivePartPatch, type PartPlacement } from '@shared/ai/messageProjection'
 import type { CherryMessagePart } from '@shared/data/types/message'
 
@@ -46,9 +45,6 @@ export function applyLiveParts(
     const before = changes.get(partId) ?? slot.value
     const value = updatedPartValue(before, patch)
     if (!value) return
-    if (patch.type === 'part-append' && before.type === 'reasoning' && value.type === 'reasoning') {
-      appendReasoningLines(before, value, patch.text)
-    }
     if (patch.type === 'part-append' && before.type === 'text')
       text.push({
         type: 'text-append',

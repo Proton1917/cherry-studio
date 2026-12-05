@@ -17,7 +17,7 @@ export function ShellTabBarActions() {
 
   return (
     <div className="flex h-full shrink-0 items-stretch">
-      <div className="flex items-center gap-1 pr-2 [-webkit-app-region:no-drag]">
+      <div className="mac-glass-toolbar flex items-center gap-1 pr-2 [-webkit-app-region:no-drag]">
         <CommandTooltip command="app.search" label={t('globalSearch.open')} placement="bottom" delay={800}>
           <Button
             type="button"

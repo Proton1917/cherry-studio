@@ -1,0 +1,36 @@
+body[os='mac'] :is(.mac-glass-chat-controls, .mac-glass-chat-actions, .mac-glass-composer-tools) {
+  margin-inline-end: 0;
+  padding-inline: 0;
+}
+
+body[os='mac'] .mac-glass-composer-tools {
+  width: max-content;
+}
+
+body[os='mac'] [data-composer-toolbar]:has(.mac-glass-composer-tools) {
+  height: auto;
+  min-height: 2.5rem;
+  flex-wrap: wrap;
+  row-gap: 0.25rem;
+
+  > :first-child {
+    flex-basis: max-content;
+  }
+
+  > :last-child {
+    margin-inline-start: auto;
+  }
+}
+
+body[os='mac']
+  :is(.mac-glass-chat-controls, .mac-glass-chat-actions, .mac-glass-composer-tools)
+  button:is([aria-pressed='true'], [data-active='true']) {
+  background-color: var(--accent);
+}
+
+body[os='mac']
+  :is(.mac-glass-chat-controls, .mac-glass-chat-actions, .mac-glass-composer-tools)
+  button:is(:disabled, [aria-disabled='true']) {
+  background-color: transparent;
+  color: var(--foreground-disabled);
+}

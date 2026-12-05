@@ -138,6 +138,7 @@ export const SettingGroup = ({
 }: React.ComponentPropsWithoutRef<'div'> & { theme?: ThemeMode; variant?: 'card' | 'plain' }) => (
   <div
     data-theme-mode={theme}
+    data-settings-group={variant}
     style={{
       backgroundColor: variant === 'card' ? 'var(--settings-group-background, var(--card))' : undefined,
       ...style

@@ -66,11 +66,16 @@ export default function ProviderListGroup({
         type="button"
         aria-expanded={expanded}
         aria-controls={bodyId}
+        aria-current={headerHighlight || undefined}
         data-testid={`provider-list-group-${presetProviderId}`}
         data-has-selected={containsSelected ? 'true' : 'false'}
         data-dnd-row-control
         onClick={onToggle}
-        className={cn(providerListClasses.groupHeader, headerHighlight && providerListClasses.groupHeaderHasSelected)}>
+        className={cn(
+          'mac-resource-row',
+          providerListClasses.groupHeader,
+          headerHighlight && providerListClasses.groupHeaderHasSelected
+        )}>
         <div className={providerListClasses.itemMain}>
           <span
             aria-hidden

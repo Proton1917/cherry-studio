@@ -28,7 +28,6 @@ export interface TopicMenuActionOptions {
   isArchiveBlocked: boolean
   isActiveInCurrentTab: boolean
   isRenaming: boolean
-  notesPath: string
   onAutoRename: TopicMenuHandler
   onClearMessages: TopicMenuHandler
   onCopyImage?: TopicMenuHandler
@@ -56,7 +55,6 @@ export function createTopicActionContext({
   isArchiveBlocked,
   isActiveInCurrentTab,
   isRenaming,
-  notesPath,
   assistantMoveTargets = [],
   onAutoRename,
   onClearMessages,
@@ -149,10 +147,6 @@ export function createTopicActionContext({
         toast.error(t('chat.save.topic.knowledge.error.save_failed'))
       }
     },
-    onSaveToNotes: async (topic) => {
-      const { exportTopicToNotes } = await import('@renderer/services/ExportService')
-      return exportTopicToNotes(topic, notesPath)
-    },
     onStartRename,
     panePosition,
     sidebarPinned,
@@ -217,7 +211,6 @@ export function useTopicMenuActions(options: TopicMenuActionOptions) {
     isArchiveBlocked,
     isActiveInCurrentTab,
     isRenaming,
-    notesPath,
     assistantMoveTargets,
     onAutoRename,
     onClearMessages,
@@ -246,7 +239,6 @@ export function useTopicMenuActions(options: TopicMenuActionOptions) {
         isArchiveBlocked,
         isActiveInCurrentTab,
         isRenaming,
-        notesPath,
         assistantMoveTargets,
         onAutoRename,
         onClearMessages,
@@ -273,7 +265,6 @@ export function useTopicMenuActions(options: TopicMenuActionOptions) {
       isArchiveBlocked,
       isActiveInCurrentTab,
       isRenaming,
-      notesPath,
       assistantMoveTargets,
       onAutoRename,
       onClearMessages,

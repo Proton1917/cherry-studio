@@ -22,6 +22,8 @@ import {
 import { openExternalWebsite } from '@renderer/services/website'
 import { cn } from '@renderer/utils/style'
 
+import './macSettings.css'
+
 const builtinTools = settingsMenu.filter((item) => item.groupKey === BUILTIN_TOOLS_GROUP_KEY)
 
 const SettingsPage: FC = () => {
@@ -83,7 +85,7 @@ const SettingsPage: FC = () => {
                     type="button"
                     aria-label={t('settings.search.placeholder')}
                     onClick={() => setSearchOpen(true)}
-                    className="text-muted-foreground flex size-6 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-accent/40 hover:text-foreground">
+                    className="mac-settings-search-button text-muted-foreground flex size-6 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-accent/40 hover:text-foreground">
                     <Search className="size-4" />
                   </button>
                 }

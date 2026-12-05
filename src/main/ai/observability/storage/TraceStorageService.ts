@@ -5,13 +5,16 @@ import { createInterface } from 'node:readline'
 
 import { SpanStatusCode } from '@opentelemetry/api'
 import type { ReadableSpan, TimedEvent } from '@opentelemetry/sdk-trace-base'
+import { eq } from 'drizzle-orm'
 
 import { application } from '@application'
+import { topicTable } from '@data/db/schemas/topic'
 import { loggerService } from '@logger'
 import { type Activatable, BaseService, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
 import type { Attributes, AttributeValue, SpanEntity } from '@shared/data/types/trace'
 import type { TraceDataCursor, TraceDataResult } from '@shared/data/types/trace'
 import { IpcChannel } from '@shared/IpcChannel'
+import { SequencerByKey } from '@shared/utils/async'
 
 import { convertSpanToSpanEntity } from '../core/spanConvert'
 import { estimateTraceValueBytes } from './traceSize'
@@ -125,8 +128,11 @@ function encodeTraceSegment(value: string): string {
 @ServicePhase(Phase.WhenReady)
 export class TraceStorageService extends BaseService implements TraceStore, Activatable {
   private readonly store = new TraceSpanStore()
+  private readonly topicWrites = new SequencerByKey<string>()
+  private readonly topicPurges = new Map<string, { traceIds: Set<string>; task: Promise<void> }>()
+  private readonly purgingTraceIds = new Set<string>()
   // Orphan OTLP log events keyed by the span id they reference, awaiting that span's arrival.
-  private readonly pendingEvents = new Map<string, TimedEvent[]>()
+  private readonly pendingEvents = new Map<string, { traceId: string; events: TimedEvent[] }>()
   // Running estimate of bytes retained across all pendingEvents, kept in sync on buffer/evict/drain.
   private pendingEventBytes = 0
   // Retained-event byte total per stored span. Claude Code delivers one OTLP batch as a separate
@@ -175,9 +181,9 @@ export class TraceStorageService extends BaseService implements TraceStore, Acti
   createSpan: (span: ReadableSpan) => void = (span: ReadableSpan) => {
     if (!this.isActivated) return
     const spanEntity = convertSpanToSpanEntity(span)
+    if (!this.applyTraceMeta(spanEntity)) return
     spanEntity.isEnd = false
     this.setRetainedEvents(spanEntity, spanEntity.events)
-    this.applyTraceMeta(spanEntity)
     this.store.setSpan(spanEntity)
     this.updateModelName(spanEntity)
     this.drainPendingEvents(spanEntity.id)
@@ -185,7 +191,8 @@ export class TraceStorageService extends BaseService implements TraceStore, Acti
 
   endSpan: (span: ReadableSpan) => void = (span: ReadableSpan) => {
     if (!this.isActivated) return
-    const spanId = span.spanContext().spanId
+    const { spanId, traceId } = span.spanContext()
+    if (this.purgingTraceIds.has(traceId)) return
     const spanEntity = this.store.getSpan(spanId)
     if (!spanEntity) {
       // Missing on end means the start span was evicted or never recorded (e.g. flush race);
@@ -194,7 +201,7 @@ export class TraceStorageService extends BaseService implements TraceStore, Acti
       return
     }
 
-    this.applyTraceMeta(spanEntity)
+    if (!this.applyTraceMeta(spanEntity)) return
     spanEntity.endTime = span.endTime ? span.endTime[0] * 1e3 + Math.floor(span.endTime[1] / 1e6) : null
     spanEntity.status = SpanStatusCode[span.status.code]
     const dropped = spanEntity.attributes?.['cs.trace.dropped_spans']
@@ -227,17 +234,74 @@ export class TraceStorageService extends BaseService implements TraceStore, Acti
     }
   }
 
-  async saveSpans(topicId: string) {
-    if (!this.isActivated) return
+  async saveSpans(topicId: string, options: { persistentTopic?: boolean } = {}) {
+    if (!this.isActivated || this.topicPurges.has(topicId)) return
 
-    const traceIds = this.store.getTraceIdsByTopic(topicId)
-    for (const traceId of traceIds) {
-      await this.flushTrace(topicId, traceId)
+    await this.topicWrites.queue(topicId, async () => {
+      if (this.topicPurges.has(topicId)) return
+      const traceIds = this.store.getTraceIdsByTopic(topicId)
+      if (traceIds.length === 0) return
+      if (options.persistentTopic && !this.topicExists(topicId)) {
+        for (const traceId of traceIds) this.discardTrace(traceId)
+        return
+      }
+      for (const traceId of traceIds) {
+        await this.flushTrace(topicId, traceId)
+      }
+    })
+  }
+
+  private topicExists(topicId: string): boolean {
+    const db = application.get('DbService').getDb()
+    return db.select({ id: topicTable.id }).from(topicTable).where(eq(topicTable.id, topicId)).get() !== undefined
+  }
+
+  async purgeTopics(topicIds: readonly string[]): Promise<void> {
+    const results = await Promise.allSettled([...new Set(topicIds)].map((topicId) => this.purgeTopic(topicId)))
+    const failures = results.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []))
+    if (failures.length > 0) throw new AggregateError(failures, 'Failed to delete topic trace directories')
+  }
+
+  private async purgeTopic(topicId: string): Promise<void> {
+    if (!this.isSafeSegment(topicId)) return
+    const active = this.topicPurges.get(topicId)
+    if (active) return active.task
+    const directory = this.traceTopicDir(topicId)
+    const traceIds = new Set<string>()
+    // 排在已经开始的写入之后，防止写入完成时重新生成已删除的文件。
+    const task = this.topicWrites.queue(topicId, () =>
+      fs.rm(directory, { recursive: true, force: true, maxRetries: 2 })
+    )
+    this.topicPurges.set(topicId, { traceIds, task })
+    for (const traceId of this.store.getTraceIdsByTopic(topicId)) this.discardTrace(traceId, traceIds)
+
+    try {
+      await task
+    } finally {
+      this.topicPurges.delete(topicId)
+      for (const traceId of traceIds) this.purgingTraceIds.delete(traceId)
+    }
+  }
+
+  private discardTrace(traceId: string, duringPurge?: Set<string>): void {
+    if (duringPurge) {
+      duringPurge.add(traceId)
+      this.purgingTraceIds.add(traceId)
+    }
+    this.store.clearTrace(traceId)
+    for (const [spanId, pending] of this.pendingEvents) {
+      if (pending.traceId === traceId) this.removePendingSpan(spanId)
     }
   }
 
   setTopicId(traceId: string, topicId: string): void {
     if (!this.isActivated) return
+    if (this.purgingTraceIds.has(traceId)) return
+    const purge = this.topicPurges.get(topicId)
+    if (purge) {
+      this.discardTrace(traceId, purge.traceIds)
+      return
+    }
     this.store.registerTraceMeta(traceId, { topicId })
     // Backfill spans stored before this trace's topic was known — e.g. spans a prewarmed warm query
     // exported before the live connection reached prepareTrace(). Without this they keep an undefined
@@ -251,8 +315,7 @@ export class TraceStorageService extends BaseService implements TraceStore, Acti
   }
 
   saveEntity(entity: SpanEntity) {
-    if (!this.isActivated) return
-    this.applyTraceMeta(entity)
+    if (!this.isActivated || !this.applyTraceMeta(entity)) return
     const existing = this.store.getSpan(entity.id)
     if (existing) {
       // Preserve events already on the span (incl. orphan log events drained earlier): a later
@@ -278,11 +341,11 @@ export class TraceStorageService extends BaseService implements TraceStore, Acti
    * The event's span may not be stored yet (it arrives mid-turn; the span is exported on end), so a
    * miss buffers the event for later draining (see {@link drainPendingEvents}) instead of dropping it.
    */
-  addSpanEvent(_traceId: string, spanId: string, event: TimedEvent): void {
-    if (!this.isActivated) return
+  addSpanEvent(traceId: string, spanId: string, event: TimedEvent): void {
+    if (!this.isActivated || this.purgingTraceIds.has(traceId)) return
     const span = this.store.getSpan(spanId)
     if (!span) {
-      this.bufferPendingEvent(spanId, event)
+      this.bufferPendingEvent(traceId, spanId, event)
       return
     }
     this.appendEventsToSpan(span, [event])
@@ -313,13 +376,13 @@ export class TraceStorageService extends BaseService implements TraceStore, Acti
     this.spanEventBytes.set(span, retained.bytes)
   }
 
-  private bufferPendingEvent(spanId: string, event: TimedEvent): void {
-    let events = this.pendingEvents.get(spanId)
+  private bufferPendingEvent(traceId: string, spanId: string, event: TimedEvent): void {
+    let events = this.pendingEvents.get(spanId)?.events
     if (!events) {
       // Evict the oldest buffered span (insertion order) once over the span-count cap.
       if (this.pendingEvents.size >= MAX_PENDING_EVENT_SPANS) this.evictOldestPendingSpan()
       events = []
-      this.pendingEvents.set(spanId, events)
+      this.pendingEvents.set(spanId, { traceId, events })
     }
     if (events.length >= MAX_PENDING_EVENTS_PER_SPAN) return
     events.push(event)
@@ -338,7 +401,7 @@ export class TraceStorageService extends BaseService implements TraceStore, Acti
 
   /** Remove a span's buffered events, keeping pendingEventBytes balanced. Returns the removed events. */
   private removePendingSpan(spanId: string): TimedEvent[] | undefined {
-    const events = this.pendingEvents.get(spanId)
+    const events = this.pendingEvents.get(spanId)?.events
     if (!events) return undefined
     this.pendingEvents.delete(spanId)
     for (const event of events) this.pendingEventBytes -= estimateEventBytes(event)
@@ -409,9 +472,15 @@ export class TraceStorageService extends BaseService implements TraceStore, Acti
     this.store.setSpan(entity)
   }
 
-  private applyTraceMeta(entity: SpanEntity): void {
+  private applyTraceMeta(entity: SpanEntity): boolean {
     const meta = this.store.getTraceMeta(entity.traceId)
     const topicId = entity.topicId ?? meta?.topicId ?? this.getStringAttribute(entity, 'trace.topicId')
+    if (this.purgingTraceIds.has(entity.traceId)) return false
+    const purge = topicId ? this.topicPurges.get(topicId) : undefined
+    if (purge) {
+      this.discardTrace(entity.traceId, purge.traceIds)
+      return false
+    }
     const modelName =
       entity.modelName ??
       this.getStringAttribute(entity, 'trace.modelName') ??
@@ -425,6 +494,7 @@ export class TraceStorageService extends BaseService implements TraceStore, Acti
     if (entity.traceId && (topicId || modelName)) {
       this.store.registerTraceMeta(entity.traceId, { topicId, modelName })
     }
+    return true
   }
 
   private getStringAttribute(entity: SpanEntity, key: string): string | undefined {
@@ -724,16 +794,20 @@ export class TraceStorageService extends BaseService implements TraceStore, Acti
    * escape the trace root into an arbitrary-delete/read primitive (reachable via an XSS pivot).
    */
   private assertSafeSegment(value: string, label: string): void {
-    if (
-      !value ||
-      value === '.' ||
-      value === '..' ||
-      value.includes('/') ||
-      value.includes('\\') ||
-      path.isAbsolute(value)
-    ) {
+    if (!this.isSafeSegment(value)) {
       throw new Error(`TraceStorageService: invalid ${label} path segment`)
     }
+  }
+
+  private isSafeSegment(value: string): boolean {
+    return (
+      Boolean(value) &&
+      value !== '.' &&
+      value !== '..' &&
+      !value.includes('/') &&
+      !value.includes('\\') &&
+      !path.isAbsolute(value)
+    )
   }
 
   private traceTopicDir(topicId: string): string {

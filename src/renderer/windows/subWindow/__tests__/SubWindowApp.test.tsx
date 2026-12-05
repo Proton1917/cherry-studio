@@ -14,12 +14,10 @@ const originalMatchMedia = window.matchMedia
 // the window owns MCP interactions even when no tab content is rendered.
 vi.mock('../SubWindowAppShell', () => ({ SubWindowAppShell: () => null }))
 vi.mock('@renderer/hooks/useWindowRuntime', () => ({ useWindowRuntime: () => {} }))
-vi.mock('@renderer/components/layout/TabsProvider', () => ({
-  TabsProvider: ({ children }: PropsWithChildren) => children
+vi.mock('@renderer/components/layout/WindowPageProvider', () => ({
+  WindowPageProvider: ({ children }: PropsWithChildren) => children
 }))
 vi.mock('@renderer/components/ConversationNotificationRuntime', () => ({ ConversationNotificationRuntime: () => null }))
-// Recovery has its own integration tests; the MCP harness uses a context-free tab shell.
-vi.mock('@renderer/windows/WindowFileEditRecovery', () => ({ WindowFileEditRecovery: () => null }))
 
 vi.mock('@renderer/components/ThemeProvider', () => ({
   ThemeProvider: ({ children }: PropsWithChildren) => {

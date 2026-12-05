@@ -1,9 +1,9 @@
 import { Copy } from 'lucide-react'
-import { type CSSProperties, memo, useCallback, useEffect, useId, useMemo, useRef } from 'react'
+import { type CSSProperties, memo, use, useCallback, useEffect, useId, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { type MarkdownSource } from '@cherrystudio/ui'
-import { useProjectionPart } from '@renderer/hooks/agent/useProjectionPart'
+import { useProjectionPart, useProjectionPartValue } from '@renderer/hooks/agent/useProjectionPart'
 import { toast } from '@renderer/services/toast'
 import { getReasoningDisplayText } from '@renderer/utils/message/reasoningSummary'
 import type { CherryMessagePart } from '@shared/data/types/message'
@@ -11,14 +11,22 @@ import type { CherryMessagePart } from '@shared/data/types/message'
 import { useMessageDisclosureState } from '../hooks/useMessageDisclosureState'
 import ChatMarkdown from '../markdown/ChatMarkdown'
 import { useMessageRenderConfig } from '../MessageListProvider'
+import { HistoricalReasoning } from './HistoricalReasoning'
+import { ReasoningHeaderContext } from './MessagePartsContext'
 import ThinkingEffect from './ThinkingEffect'
 import { useScrollAnchor } from './useScrollAnchor'
 
 const panelClass = 'relative rounded-b-xl border-x border-b border-border p-4 text-muted-foreground'
+const reasoningText = (part: CherryMessagePart | undefined): string | undefined =>
+  part?.type === 'reasoning' ? part.text : undefined
 
 interface Props {
   children?: React.ReactNode
-  previewId?: string
+  livePartId?: string
+  previewPartId?: string
+  previewPart?: CherryMessagePart
+  previewActive?: boolean
+  animateThinkingTokens?: boolean
   toolCount?: number
   /** Stable ID for heading prefix and block identity tracking */
   id: string
@@ -31,6 +39,7 @@ interface Props {
 }
 
 interface ThinkingBlockContentProps {
+  historical?: boolean
   id: string
   content: string
   livePart?: CherryMessagePart
@@ -38,7 +47,13 @@ interface ThinkingBlockContentProps {
 }
 
 export const ThinkingBlockContent = memo(
-  ({ id, content: initialContent, livePart, isStreaming: initiallyStreaming }: ThinkingBlockContentProps) => {
+  ({
+    id,
+    content: initialContent,
+    livePart,
+    isStreaming: initiallyStreaming,
+    historical
+  }: ThinkingBlockContentProps) => {
     const part = useProjectionPart(id, livePart)
     const isStreaming = initiallyStreaming && (part?.type !== 'reasoning' || part.state === 'streaming')
     const content = useMemo(
@@ -67,7 +82,7 @@ export const ThinkingBlockContent = memo(
             fontSize
           } as CSSProperties
         }>
-        <ChatMarkdown block={block} />
+        {historical ? <HistoricalReasoning id={id} source={content} /> : <ChatMarkdown block={block} />}
       </div>
     )
   }
@@ -76,7 +91,11 @@ ThinkingBlockContent.displayName = 'ThinkingBlockContent'
 
 const ThinkingBlock: React.FC<Props> = ({
   id,
-  previewId = id,
+  livePartId = id,
+  previewPartId,
+  previewPart,
+  previewActive,
+  animateThinkingTokens,
   toolCount = 0,
   children,
   content: initialContent,
@@ -84,17 +103,24 @@ const ThinkingBlock: React.FC<Props> = ({
   isStreaming: initiallyStreaming,
   durationMs
 }) => {
-  const part = useProjectionPart(previewId, livePart)
+  const part = useProjectionPart(livePartId, livePart)
   const isStreaming = initiallyStreaming && (part?.type !== 'reasoning' || part.state === 'streaming')
+  const isPreviewActive = previewActive ?? isStreaming
   const content = useMemo(
     () => (part?.type === 'reasoning' ? getReasoningDisplayText(part) : initialContent),
     [part, initialContent]
   )
   const { t } = useTranslation()
+  const { proMode, status, thinkingTokens, legacyDurationMs } = use(ReasoningHeaderContext)
   const { thoughtAutoCollapse } = useMessageRenderConfig()
   const [isExpanded, setIsExpanded] = useMessageDisclosureState(`reasoning:${id}`, !thoughtAutoCollapse)
+  const previewText = useProjectionPartValue(
+    isPreviewActive && !isExpanded && previewPartId !== livePartId ? previewPartId : undefined,
+    previewPartId === livePartId ? part : previewPart,
+    reasoningText
+  )
   const contentId = useId()
-  const lastState = useRef({ isStreaming, thoughtAutoCollapse })
+  const lastState = useRef({ isPreviewActive, thoughtAutoCollapse })
 
   const toggleExpanded = useCallback(() => {
     setIsExpanded((expanded) => !expanded)
@@ -103,13 +129,13 @@ const ThinkingBlock: React.FC<Props> = ({
   const { anchorRef, withScrollAnchor } = useScrollAnchor<HTMLDivElement>()
   useEffect(() => {
     const previous = lastState.current
-    if (previous.isStreaming !== isStreaming || previous.thoughtAutoCollapse !== thoughtAutoCollapse) {
+    if (previous.isPreviewActive !== isPreviewActive || previous.thoughtAutoCollapse !== thoughtAutoCollapse) {
       setIsExpanded(!thoughtAutoCollapse)
     }
-    lastState.current = { isStreaming, thoughtAutoCollapse }
-  }, [isStreaming, thoughtAutoCollapse, setIsExpanded])
+    lastState.current = { isPreviewActive, thoughtAutoCollapse }
+  }, [isPreviewActive, thoughtAutoCollapse, setIsExpanded])
 
-  if (!content && !children) {
+  if (!content && !children && !(proMode && isStreaming)) {
     return null
   }
 
@@ -122,12 +148,18 @@ const ThinkingBlock: React.FC<Props> = ({
         className="block w-full rounded-[10px] text-muted-foreground"
         onClick={() => withScrollAnchor(toggleExpanded, { enterReadingMode: !isExpanded })}>
         <ThinkingEffect
-          content={content}
+          preview={previewText ?? content}
           part={part?.type === 'reasoning' ? part : undefined}
           expanded={isExpanded}
+          previewActive={isPreviewActive}
           toolCount={toolCount}
           streaming={isStreaming}
-          durationMs={durationMs}
+          hasReasoning={part?.type === 'reasoning' || Boolean(content || previewText)}
+          status={status}
+          durationMs={durationMs ?? legacyDurationMs}
+          proMode={proMode}
+          thinkingTokens={thinkingTokens}
+          animateThinkingTokens={animateThinkingTokens ?? isPreviewActive}
         />
       </button>
       {isExpanded && (

@@ -21,8 +21,8 @@ import type { CursorPaginationResponse } from '@shared/data/api/types'
 import { type ReasoningEffortOption, ReasoningEffortOptionSchema } from '@shared/types/aiSdk'
 
 import type { MessageProvenance } from './conversationImport'
-import { FileEntryIdSchema } from './file'
-import { type ServiceTierSelection, ServiceTierSelectionSchema } from './model'
+import { type FileEntryId, FileEntryIdSchema } from './file'
+import { type ServiceTierSelection, ServiceTierSelectionSchema, type UniqueModelId, UniqueModelIdSchema } from './model'
 import type { CherryDataPartTypes } from './uiParts'
 
 /**
@@ -131,6 +131,8 @@ export const MessageStatsSchema = z.strictObject({
   timeThinkingMs: z.number().optional()
 })
 export type MessageStats = z.infer<typeof MessageStatsSchema>
+const ThinkingTokenCountSchema = z.strictObject({ count: z.number().int().nonnegative(), estimated: z.boolean() })
+export type ThinkingTokenCount = z.infer<typeof ThinkingTokenCountSchema>
 export type MessageRuntimeStatsInput = Readonly<Pick<MessageStats, 'runtimeTiming' | 'contextTokens'>>
 
 // ============================================================================
@@ -145,6 +147,7 @@ export interface AssistantTurnOptions {
   reasoningEffort?: ReasoningEffortOption
   serviceTier?: ServiceTierSelection
   fastMode?: boolean
+  proModeModelId?: UniqueModelId
 }
 
 /**
@@ -168,6 +171,12 @@ export interface MessageData {
   modelSelection?: 'default' | 'explicit'
   /** Main-authoritative request controls for resuming this assistant turn. */
   turnOptions?: AssistantTurnOptions
+  /** Pro 执行模式由主进程按本次回复的请求路径记录。 */
+  proMode?: boolean
+  /** Pro 私有工具为本次回复生成的图片。 */
+  proGeneratedImageFileIds?: FileEntryId[]
+  /** 最终答复开始前的思考 token 计数。 */
+  thinkingTokens?: ThinkingTokenCount
   localTurnUsage?: LocalAgentTurnUsage
   /** Main-authored cumulative native-session cost, independent of per-message usage statistics. */
   localSessionCost?: AgentSessionCostSnapshot
@@ -213,6 +222,8 @@ export interface CherryUIMessageMetadata {
   status?: MessageStatus
   /** Main-authoritative request controls frozen with the persisted assistant row. */
   turnOptions?: AssistantTurnOptions
+  proMode?: MessageData['proMode']
+  proGeneratedImageFileIds?: MessageData['proGeneratedImageFileIds']
   localTurnUsage?: LocalAgentTurnUsage
   /**
    * Whether this message is on the currently-active branch of the topic tree. Seeded `true` on
@@ -234,6 +245,7 @@ export interface CherryUIMessageMetadata {
   totalTokens?: number
   /** Live token/timing view using the same shape as persisted `MessageStats`. */
   stats?: MessageStats
+  thinkingTokens?: ThinkingTokenCount
   /** Trusted cross-session sender attribution and durable delivery lifecycle. */
   delivery?: AgentSessionDelivery
   /** Why a runtime opened this assistant turn with no user message (goal round, background work). */
@@ -434,6 +446,13 @@ export const MessageDataSchema = z.custom<MessageData>((value) => {
     return false
   if (v.localTurnUsage !== undefined && !LocalAgentTurnUsageSchema.safeParse(v.localTurnUsage).success) return false
   if (v.modelSelection !== undefined && v.modelSelection !== 'default' && v.modelSelection !== 'explicit') return false
+  if (v.proMode !== undefined && typeof v.proMode !== 'boolean') return false
+  if (
+    v.proGeneratedImageFileIds !== undefined &&
+    !FileEntryIdSchema.array().safeParse(v.proGeneratedImageFileIds).success
+  )
+    return false
+  if (v.thinkingTokens !== undefined && !ThinkingTokenCountSchema.safeParse(v.thinkingTokens).success) return false
   if (v.turnOptions !== undefined) {
     if (typeof v.turnOptions !== 'object' || v.turnOptions === null || Array.isArray(v.turnOptions)) return false
     if (
@@ -449,6 +468,11 @@ export const MessageDataSchema = z.custom<MessageData>((value) => {
       return false
     }
     if (v.turnOptions.fastMode !== undefined && typeof v.turnOptions.fastMode !== 'boolean') return false
+    if (
+      v.turnOptions.proModeModelId !== undefined &&
+      !UniqueModelIdSchema.safeParse(v.turnOptions.proModeModelId).success
+    )
+      return false
   }
   return true
 })

@@ -23,7 +23,6 @@ export const ALLOWED_ROUTE_PREFIXES = [
   '/paintings',
   '/translate',
   '/files',
-  '/notes',
   '/apps',
   '/code',
   '/launchpad'
@@ -189,7 +188,7 @@ export function openRouteInMainWindow(path: string): void {
  *   so the tab rides along as cold-start init data (`kind: 'tab-attach'`) that
  *   the renderer attaches on boot.
  */
-export function openTabInMainWindow(tab: Tab): void {
+export function openTabInMainWindow(tab: Tab, closeSource?: () => void): void {
   const mainWindowService = application.get('MainWindowService')
 
   const mainWindowId = resolveLiveMainWindowId()
@@ -202,6 +201,7 @@ export function openTabInMainWindow(tab: Tab): void {
       // dropping the event; flush happens when it reports ready.
       pendingTabAttachQueue.push(tab)
     }
+    closeSource?.()
     mainWindowService.showMainWindow()
     return
   }
@@ -211,6 +211,7 @@ export function openTabInMainWindow(tab: Tab): void {
     tab,
     requestId: nextNavigationRequestId++
   } satisfies MainWindowInitData)
+  closeSource?.()
 }
 
 export function openSettingsInMainWindow(path?: SettingsPath): void {

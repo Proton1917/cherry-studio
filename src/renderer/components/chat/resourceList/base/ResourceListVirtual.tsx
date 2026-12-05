@@ -139,6 +139,7 @@ function VirtualItemRow({
     <div
       data-resource-list-group-header-icon-visible={groupHeaderIconVisible}
       data-resource-list-item-row="true"
+      data-sliding-row-slot
       className={cn(
         ITEM_ROW_CLASS,
         !groupHeaderIconVisible &&

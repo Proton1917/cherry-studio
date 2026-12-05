@@ -1,17 +1,11 @@
 import { Copy, FolderClosed, Pencil, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuItemContent,
-  ContextMenuSeparator,
-  ContextMenuTrigger
-} from '@cherrystudio/ui'
 import { loggerService } from '@logger'
+import { CommandContextMenu, type CommandContextMenuExtraItem } from '@renderer/components/command'
 import SidebarShortcutIcon from '@renderer/components/icons/SidebarShortcutIcon'
 import { toast } from '@renderer/services/toast'
+import { isMac } from '@renderer/utils/platform'
 
 import type { FileItem } from './fileDisplay'
 
@@ -25,14 +19,6 @@ export interface FileContextMenuActions {
   onToggleSidebar: (file: FileItem) => void
 }
 
-/**
- * Per-file right-click menu. Wraps a file row/card trigger and renders rename,
- * show-in-folder, copy path, and delete branched on internal vs. external origin.
- *
- * Built on the @cherrystudio/ui ContextMenu primitive (Radix), which provides
- * cursor positioning, click-outside/Escape dismiss, viewport collision, keyboard
- * navigation, and focus management.
- */
 export function FileContextMenu({
   file,
   actions,
@@ -48,41 +34,9 @@ export function FileContextMenu({
   showDelete?: boolean
   deleteDisabled?: boolean
 }) {
-  return (
-    <ContextMenu>
-      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
-      <FileContextMenuContent
-        file={file}
-        actions={actions}
-        showRename={showRename}
-        showDelete={showDelete}
-        deleteDisabled={deleteDisabled}
-      />
-    </ContextMenu>
-  )
-}
-
-function FileContextMenuContent({
-  file,
-  actions,
-  showRename,
-  showDelete,
-  deleteDisabled
-}: {
-  file: FileItem
-  actions: FileContextMenuActions
-  showRename: boolean
-  showDelete: boolean
-  deleteDisabled: boolean
-}) {
   const { t } = useTranslation()
-  const canUseFileActions = !file.isMissing
-  const canRename = canUseFileActions && showRename
-  const canShowInFolder = canUseFileActions
   const { sourcePath } = file
-  const hasPrimaryAction = canRename || canShowInFolder || !!sourcePath
   const sidebarPinned = actions.isSidebarPinned(file.id)
-  const hasSidebarAction = !file.isMissing || sidebarPinned
 
   const copyPath = async (path: string) => {
     try {
@@ -94,38 +48,64 @@ function FileContextMenuContent({
     }
   }
 
+  const items: CommandContextMenuExtraItem[] = []
+  if (!file.isMissing && showRename) {
+    items.push({
+      type: 'item',
+      id: 'file.rename',
+      label: t('files.rename'),
+      icon: <Pencil size={12} />,
+      onSelect: () => actions.onRename(file.id)
+    })
+  }
+  if (!file.isMissing) {
+    items.push({
+      type: 'item',
+      id: 'file.show-in-folder',
+      label: t('files.show_in_folder'),
+      icon: <FolderClosed size={12} />,
+      onSelect: () => actions.onShowInFolder(file.id)
+    })
+  }
+  if (sourcePath) {
+    items.push({
+      type: 'item',
+      id: 'file.copy-path',
+      label: t('agent.preview_pane.copy_path'),
+      icon: <Copy size={12} />,
+      onSelect: () => void copyPath(sourcePath)
+    })
+  }
+  if (!file.isMissing || sidebarPinned) {
+    items.push({
+      type: 'item',
+      id: 'file.toggle-sidebar',
+      label: t(sidebarPinned ? 'launchpad.unpin_from_sidebar' : 'launchpad.pin_to_sidebar'),
+      icon: <SidebarShortcutIcon pinned={sidebarPinned} size={12} />,
+      onSelect: () => actions.onToggleSidebar(file)
+    })
+  }
+  if (showDelete) {
+    if (items.length) items.push({ type: 'separator' })
+    items.push({
+      type: 'item',
+      id: 'file.delete',
+      label: file.origin === 'external' ? t('files.remove_from_library') : t('files.delete.label'),
+      icon: <Trash2 size={12} />,
+      enabled: !deleteDisabled,
+      destructive: true,
+      onSelect: () => actions.onDelete(file.id)
+    })
+  }
+
   return (
-    <ContextMenuContent className="min-w-32">
-      {canRename && (
-        <ContextMenuItem onSelect={() => actions.onRename(file.id)}>
-          <ContextMenuItemContent icon={<Pencil size={12} />}>{t('files.rename')}</ContextMenuItemContent>
-        </ContextMenuItem>
-      )}
-      {canShowInFolder && (
-        <ContextMenuItem onSelect={() => actions.onShowInFolder(file.id)}>
-          <ContextMenuItemContent icon={<FolderClosed size={12} />}>{t('files.show_in_folder')}</ContextMenuItemContent>
-        </ContextMenuItem>
-      )}
-      {sourcePath && (
-        <ContextMenuItem onSelect={() => void copyPath(sourcePath)}>
-          <ContextMenuItemContent icon={<Copy size={12} />}>{t('agent.preview_pane.copy_path')}</ContextMenuItemContent>
-        </ContextMenuItem>
-      )}
-      {hasSidebarAction && (
-        <ContextMenuItem onSelect={() => actions.onToggleSidebar(file)}>
-          <ContextMenuItemContent icon={<SidebarShortcutIcon pinned={sidebarPinned} size={12} />}>
-            {t(sidebarPinned ? 'launchpad.unpin_from_sidebar' : 'launchpad.pin_to_sidebar')}
-          </ContextMenuItemContent>
-        </ContextMenuItem>
-      )}
-      {(hasPrimaryAction || hasSidebarAction) && showDelete && <ContextMenuSeparator />}
-      {showDelete && (
-        <ContextMenuItem disabled={deleteDisabled} variant="destructive" onSelect={() => actions.onDelete(file.id)}>
-          <ContextMenuItemContent icon={<Trash2 size={12} />}>
-            {file.origin === 'external' ? t('files.remove_from_library') : t('files.delete.label')}
-          </ContextMenuItemContent>
-        </ContextMenuItem>
-      )}
-    </ContextMenuContent>
+    <CommandContextMenu
+      location="webcontents.context"
+      nativeOnMac
+      presentationMode={isMac ? undefined : 'cherry'}
+      extraItems={items}
+      contentClassName="min-w-32">
+      {children}
+    </CommandContextMenu>
   )
 }

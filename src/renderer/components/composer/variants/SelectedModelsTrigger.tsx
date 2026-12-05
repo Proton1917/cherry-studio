@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next'
 import { Button, Popover, PopoverAnchor, PopoverContent, ScrollArea } from '@cherrystudio/ui'
 import { cn } from '@cherrystudio/ui/lib/utils'
 import ModelAvatar from '@renderer/components/Avatar/ModelAvatar'
+import { ModelPickerTriggerLabel } from '@renderer/components/ModelSelector/ModelPickerTriggerLabel'
 import { getModelDisplayTags, type ModelDisplayTag, ModelTag } from '@renderer/components/tags/Model'
 import { getProviderDisplayName } from '@renderer/hooks/useProvider'
 import { getProviderDisplayNameById } from '@renderer/utils/naming'
@@ -80,9 +81,7 @@ export const SelectedModelsTrigger = ({
   const [popoverOpen, setPopoverOpen] = useState(false)
   const closeTimerRef = useRef<number | null>(null)
   const singleModel = models.length === 1 ? models[0] : undefined
-  const singleModelLabel = singleModel
-    ? `${singleModel.name} | ${getProviderName(singleModel, providers)}`
-    : fallbackLabel
+  const singleModelProvider = singleModel ? getProviderName(singleModel, providers) : undefined
   const selectedModelsLabel = t('models.selection.selected_models')
   const hasSelectionPopover = models.length > 1
   const canShowSelectionPopover = hasSelectionPopover && !suppressSelectionPopover
@@ -211,7 +210,7 @@ export const SelectedModelsTrigger = ({
                 </div>
                 <div className="min-w-0">
                   <div className="flex h-4 min-w-0 items-center">
-                    <span className="truncate font-medium text-[12px] leading-4">{model.name}</span>
+                    <span className="model-display-name truncate font-medium text-[12px] leading-4">{model.name}</span>
                   </div>
                   <div
                     className={cn(
@@ -276,6 +275,8 @@ export const SelectedModelsTrigger = ({
           className={cn('min-w-0', className, iconOnly && hasVisibleTriggerIcon && 'w-8 justify-center px-0')}
           aria-label={ariaLabel ?? selectedModelsLabel}
           {...buttonProps}
+          data-model-picker-trigger="selected"
+          data-model-picker-icon-only={(iconOnly && hasVisibleTriggerIcon) || undefined}
           onClick={handleTriggerClick}
           onFocus={handleTriggerFocus}
           onPointerEnter={handleTriggerPointerEnter}
@@ -291,9 +292,11 @@ export const SelectedModelsTrigger = ({
           ) : (
             <>
               {singleModel ? <ModelAvatar model={singleModel} size={20} /> : null}
-              <span className={cn('max-w-52 truncate', iconOnly && singleModel && 'sr-only')} title={singleModelLabel}>
-                {singleModelLabel}
-              </span>
+              <ModelPickerTriggerLabel
+                name={singleModel?.name ?? fallbackLabel}
+                provider={singleModelProvider}
+                className={cn('max-w-52', iconOnly && singleModel && 'sr-only')}
+              />
             </>
           )}
           <ChevronDown

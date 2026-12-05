@@ -6,9 +6,8 @@ import { CommandContextKeyProvider, CommandProvider } from '@renderer/components
 import { ConversationNotificationRuntime } from '@renderer/components/ConversationNotificationRuntime'
 import { DictationShortcutHost } from '@renderer/components/DictationShortcutHost'
 import { ErrorBoundary } from '@renderer/components/ErrorBoundary'
-import { FileEditSessionProvider } from '@renderer/components/FileEditSessionProvider'
 import { AppShell } from '@renderer/components/layout/AppShell'
-import { TabsProvider } from '@renderer/components/layout/TabsProvider'
+import { WindowPageProvider } from '@renderer/components/layout/WindowPageProvider'
 import { McpInteractionHost } from '@renderer/components/McpInteractionHost'
 import { PopupHost } from '@renderer/components/PopupHost'
 import { ThemeProvider } from '@renderer/components/ThemeProvider'
@@ -20,26 +19,12 @@ import { useAutoReadPreferenceSync } from '@renderer/hooks/useAutoReadPreference
 import { useStorageMonitorNotification } from '@renderer/hooks/useStorageMonitorNotification'
 import { useWindowRuntime } from '@renderer/hooks/useWindowRuntime'
 import { registerImageModeChooser } from '@renderer/services/imageExportModeChooser'
-import { WindowFileEditRecovery } from '@renderer/windows/WindowFileEditRecovery'
 
 import { useAutoBackupEvents } from './hooks/useAutoBackupEvents'
 import { useTopicNamingErrorNotification } from './hooks/useTopicNamingErrorNotification'
 
 const logger = loggerService.withContext('MainApp')
-// Behavior leaf inside the providers: the shared window runtime plus the main-only
-// concerns, then the popup/toast hosts. It sits inside the providers but outside every
-// TabRouter/<Activity>, so these window-scoped subscriptions and DOM sync are never
-// torn down when a background tab hides.
-//
-// useAutoBackupEvents / useStorageMonitorNotification / useTopicNamingErrorNotification are
-// intentionally main-only (update events only reach the main window; the storage warning and
-// topic-naming-failed toast must not duplicate across windows) and intentionally React hooks:
-// they depend on React-visible
-// cache/toast state and manage their own effect cleanup, and the renderer has no
-// service lifecycle container, so a service would only add manual start/stop.
-//
-// Headless: it runs hooks and renders nothing. The popup/toast hosts are explicit
-// siblings in the App JSX below, so a window's host composition is visible there.
+// 窗口级订阅在栏目切换期间持续工作。
 function MainWindowRuntime(): null {
   useWindowRuntime()
   useAutoReadPreferenceSync()
@@ -74,17 +59,16 @@ function MainWindowRuntime(): null {
 
 export function MainWindowContent(): React.ReactElement {
   return (
-    <TabsProvider>
+    <WindowPageProvider>
       <AppShell />
       <MainWindowRuntime />
       <ConversationNotificationRuntime />
       <McpInteractionHost />
       <PopupHost />
       <ToastHost />
-      <WindowFileEditRecovery />
       <DictationShortcutHost />
       <VoicePlaybackHost />
-    </TabsProvider>
+    </WindowPageProvider>
   )
 }
 
@@ -97,13 +81,11 @@ function MainApp(): React.ReactElement {
     <ErrorBoundary fallbackComponent={WindowFatalFallback}>
       <ThemeProvider>
         <CodeStyleProvider>
-          <FileEditSessionProvider>
-            <CommandContextKeyProvider>
-              <CommandProvider>
-                <MainWindowContent />
-              </CommandProvider>
-            </CommandContextKeyProvider>
-          </FileEditSessionProvider>
+          <CommandContextKeyProvider>
+            <CommandProvider>
+              <MainWindowContent />
+            </CommandProvider>
+          </CommandContextKeyProvider>
         </CodeStyleProvider>
       </ThemeProvider>
     </ErrorBoundary>

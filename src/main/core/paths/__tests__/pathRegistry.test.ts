@@ -88,8 +88,12 @@ describe('buildPathRegistry', () => {
         expect(buildPathRegistry()['feature.external_app.native_file']).toBe(
           path.normalize(`/mock/app/resources/binaries/${platform}-${arch}/external-app.node`)
         )
+        expect(buildPathRegistry()['feature.pro_mode.native_file']).toBe(
+          path.normalize(`/mock/app/resources/binaries/${platform}-${arch}/pro-mode.node`)
+        )
       }
       expect(shouldAutoEnsure('feature.external_app.native_file')).toBe(false)
+      expect(shouldAutoEnsure('feature.pro_mode.native_file')).toBe(false)
     }
   )
 
@@ -308,10 +312,6 @@ describe('pathRegistry.shouldAutoEnsure', () => {
 
     it('returns true for the new app.session.cache key', () => {
       expect(shouldAutoEnsure('app.session.cache')).toBe(true)
-    })
-
-    it('returns true for feature.notes.data', () => {
-      expect(shouldAutoEnsure('feature.notes.data')).toBe(true)
     })
 
     it('returns true for feature.files.data', () => {

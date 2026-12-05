@@ -1,5 +1,5 @@
 import { Check, ChevronDown, ChevronUp, CircleHelp } from 'lucide-react'
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -16,13 +16,17 @@ import CopyIcon from '@renderer/components/icons/CopyIcon'
 import { useModelMutations } from '@renderer/hooks/useModel'
 import { useProvider } from '@renderer/hooks/useProvider'
 import { toast } from '@renderer/services/toast'
+import { getProModeDisplayTag } from '@renderer/utils/model/tags'
 import { getDefaultGroupName } from '@renderer/utils/naming'
+import { nearestThinkingOption } from '@shared/ai/reasoning'
 import type { UpdateModelDto } from '@shared/data/api/schemas/models'
 import { type EndpointType, type Model } from '@shared/data/types/model'
 import { parseUniqueModelId } from '@shared/data/types/model'
+import { canConfigureProModeHarness, getProModeHarnessDefault } from '@shared/utils/proMode'
 
 import { useCopyToClipboard } from '../../hooks/useCopyToClipboard'
 import ProviderActions from '../../primitives/ProviderActions'
+import ProviderField from '../../primitives/ProviderField'
 import ProviderSection from '../../primitives/ProviderSection'
 import ProviderSettingsDrawer from '../../primitives/ProviderSettingsDrawer'
 import { drawerClasses, fieldClasses, ProviderHelpText } from '../../primitives/ProviderSettingsPrimitives'
@@ -55,16 +59,6 @@ import type {
   ModelPrimaryType
 } from './types'
 
-const EFFORT_LABEL_KEYS = {
-  minimal: 'assistants.settings.reasoning_effort.minimal',
-  low: 'assistants.settings.reasoning_effort.low',
-  medium: 'assistants.settings.reasoning_effort.medium',
-  high: 'assistants.settings.reasoning_effort.high',
-  xhigh: 'assistants.settings.reasoning_effort.xhigh',
-  max: 'assistants.settings.reasoning_effort.max',
-  ultra: 'assistants.settings.reasoning_effort.ultra'
-} as const
-
 interface EditModelDrawerProps {
   providerId: string
   open: boolean
@@ -74,12 +68,11 @@ interface EditModelDrawerProps {
 
 interface BuildPatchOverrides {
   reasoning?: UpdateModelDto['reasoning']
-  name?: string
-  group?: string
   endpointTypes?: EndpointType[]
   purposeFields?: ModelPurposeFields
   classification?: ModelClassificationState
   supportsStreaming?: boolean
+  proModeHarness?: boolean
   pricing?: Model['pricing']
   contextWindow?: number | null
   maxInputTokens?: number | null
@@ -108,13 +101,21 @@ export default function EditModelDrawer({ providerId, open, model: modelProp, on
   const effortOptions = (model?.reasoning?.selectableEfforts ?? []).filter(
     (effort) => effort !== 'none' && effort !== 'auto'
   )
+  const selectedEffort =
+    defaultEffort === 'none' || defaultEffort === 'auto'
+      ? defaultEffort
+      : defaultEffort && nearestThinkingOption(defaultEffort, effortOptions)
+  const catalogDefaultEffort =
+    model?.userDefaultReasoningEffort === undefined ? model?.reasoning?.defaultEffort : undefined
   const [name, setName] = useState('')
   const [group, setGroup] = useState('')
+  const pendingLabels = useRef<AutoSaveQueueItem | null>(null)
   const [endpointTypes, setEndpointTypes] = useState<EndpointType[]>([])
   const [purposeFields, setPurposeFields] = useState<ModelPurposeFields>({})
   const [showMoreSettings, setShowMoreSettings] = useState(true)
   const [classification, setClassification] = useState<ModelClassificationState>(() => getInitialModelClassification())
   const [supportsStreaming, setSupportsStreaming] = useState<Model['supportsStreaming']>(true)
+  const [proModeHarness, setProModeHarness] = useState<Model['proModeHarness']>()
   const [contextWindow, setContextWindow] = useState<number | null>(null)
   const [maxInputTokens, setMaxInputTokens] = useState<number | null>(null)
   const [maxOutputTokens, setMaxOutputTokens] = useState<number | null>(null)
@@ -137,7 +138,7 @@ export default function EditModelDrawer({ providerId, open, model: modelProp, on
       return
     }
 
-    setDefaultEffort(model.reasoning?.defaultEffort)
+    setDefaultEffort(model.userDefaultReasoningEffort)
     setName(model.name)
     setGroup(model.group ?? '')
     setEndpointTypes(model.endpointTypes?.length ? [...model.endpointTypes] : [])
@@ -150,6 +151,7 @@ export default function EditModelDrawer({ providerId, open, model: modelProp, on
     setShowMoreSettings(true)
     setClassification(getInitialModelClassification(model))
     setSupportsStreaming(model.supportsStreaming)
+    setProModeHarness(model.proModeHarness)
     setContextWindow(model.contextWindow ?? null)
     setMaxInputTokens(model.maxInputTokens ?? null)
     setMaxOutputTokens(model.maxOutputTokens ?? null)
@@ -170,8 +172,6 @@ export default function EditModelDrawer({ providerId, open, model: modelProp, on
         return {}
       }
 
-      const nextName = overrides?.name ?? name
-      const nextGroup = overrides?.group ?? group
       const hasEndpointTypesOverride = overrides != null && Object.hasOwn(overrides, 'endpointTypes')
       const hasPurposeFieldsOverride = overrides != null && Object.hasOwn(overrides, 'purposeFields')
       const hasPricingOverride = overrides != null && Object.hasOwn(overrides, 'pricing')
@@ -211,8 +211,6 @@ export default function EditModelDrawer({ providerId, open, model: modelProp, on
 
       return {
         ...(overrides?.reasoning ? { reasoning: overrides.reasoning } : {}),
-        name: nextName || model.name,
-        group: nextGroup || model.group,
         ...(hasPurposeFieldsOverride && resolvedPurposeFields
           ? { endpointTypes: [...resolvedPurposeFields.endpointTypes] }
           : hasEndpointTypesOverride
@@ -237,7 +235,8 @@ export default function EditModelDrawer({ providerId, open, model: modelProp, on
         ...(hasPurposeFieldsOverride && resolvedPurposeFields
           ? { outputModalities: resolvedPurposeFields.outputModalities }
           : {}),
-        supportsStreaming: overrides?.supportsStreaming ?? supportsStreaming,
+        ...(overrides?.supportsStreaming !== undefined && { supportsStreaming: overrides.supportsStreaming }),
+        ...(overrides?.proModeHarness !== undefined ? { proModeHarness: overrides.proModeHarness } : {}),
         ...(hasContextWindowOverride && nextContextWindow !== undefined ? { contextWindow: nextContextWindow } : {}),
         ...(hasMaxInputTokensOverride && nextMaxInputTokens !== undefined
           ? { maxInputTokens: nextMaxInputTokens }
@@ -248,19 +247,7 @@ export default function EditModelDrawer({ providerId, open, model: modelProp, on
         ...(hasPricingOverride ? { pricing: overrides.pricing } : {})
       }
     },
-    [
-      group,
-      contextWindow,
-      maxInputTokens,
-      maxOutputTokens,
-      mode,
-      model,
-      name,
-      purposeFields,
-      classification,
-      defaultChatEndpoint,
-      supportsStreaming
-    ]
+    [contextWindow, maxInputTokens, maxOutputTokens, mode, model, purposeFields, classification, defaultChatEndpoint]
   )
 
   const processAutoSaveQueue = useCallback(async () => {
@@ -285,18 +272,8 @@ export default function EditModelDrawer({ providerId, open, model: modelProp, on
     }
   }, [handleUpdateModel, t])
 
-  const autoSave = useCallback(
-    (overrides?: BuildPatchOverrides) => {
-      if (!model) {
-        return
-      }
-
-      const { modelId } = parseUniqueModelId(model.id)
-      const item: AutoSaveQueueItem = {
-        providerId: model.providerId ?? providerId,
-        modelId,
-        patch: buildPatch(overrides)
-      }
+  const enqueueSave = useCallback(
+    (item: AutoSaveQueueItem) => {
       const queueKey = `${item.providerId}/${item.modelId}`
       const pendingItem = autoSavePendingItemsRef.current.get(queueKey)
       autoSavePendingItemsRef.current.set(
@@ -305,8 +282,36 @@ export default function EditModelDrawer({ providerId, open, model: modelProp, on
       )
       void processAutoSaveQueue()
     },
-    [buildPatch, model, processAutoSaveQueue, providerId]
+    [processAutoSaveQueue]
   )
+
+  const autoSave = useCallback(
+    (overrides: BuildPatchOverrides) => {
+      if (model) enqueueSave({ ...parseUniqueModelId(model.id), patch: buildPatch(overrides) })
+    },
+    [buildPatch, enqueueSave, model]
+  )
+
+  const editLabel = (field: 'name' | 'group', value: string) => {
+    if (!model) return
+    if (field === 'name') setName(value)
+    else setGroup(value)
+    pendingLabels.current = {
+      ...parseUniqueModelId(model.id),
+      patch: { ...pendingLabels.current?.patch, [field]: value || model[field] }
+    }
+  }
+
+  const commitLabels = useCallback(() => {
+    const edit = pendingLabels.current
+    if (edit) {
+      pendingLabels.current = null
+      enqueueSave(edit)
+    }
+  }, [enqueueSave])
+
+  const commitLabelsOnExit = useEffectEvent(commitLabels)
+  useLayoutEffect(() => () => commitLabelsOnExit(), [model?.id, open])
 
   const handlePricingCommit = useCallback(
     (pricing: NonNullable<Model['pricing']>) => {
@@ -375,6 +380,10 @@ export default function EditModelDrawer({ providerId, open, model: modelProp, on
     return <ProviderSettingsDrawer open={open} onClose={onClose} title={t('models.edit')} />
   }
 
+  const modelForProMode = { ...model, endpointTypes, supportsStreaming: supportsStreaming ?? false, proModeHarness }
+  const proModeTag = getProModeDisplayTag(modelForProMode, provider)
+  const canConfigurePro = canConfigureProModeHarness(provider, modelForProMode)
+
   return (
     <ProviderSettingsDrawer open={open} onClose={onClose} title={t('models.edit')}>
       <form
@@ -412,10 +421,10 @@ export default function EditModelDrawer({ providerId, open, model: modelProp, on
                 setName(value)
                 setGroup(getDefaultGroupName(value))
               }}
-              onNameChange={setName}
-              onNameBlur={() => autoSave({ name })}
-              onGroupChange={setGroup}
-              onGroupBlur={() => autoSave({ group })}
+              onNameChange={(value) => editLabel('name', value)}
+              onNameBlur={commitLabels}
+              onGroupChange={(value) => editLabel('group', value)}
+              onGroupBlur={commitLabels}
               onEndpointTypesChange={(next) => {
                 const nextEndpointTypes = [...next]
                 setEndpointTypes(nextEndpointTypes)
@@ -492,6 +501,18 @@ export default function EditModelDrawer({ providerId, open, model: modelProp, on
                   onCapabilityToggle={handleToggleCapability}
                   onInputModalityToggle={handleToggleInputModality}
                   onReset={handleResetClassification}
+                  nativePro={proModeTag === 'pro-native'}
+                  proHarness={
+                    canConfigurePro
+                      ? {
+                          enabled: proModeHarness ?? getProModeHarnessDefault(model),
+                          onChange: (enabled) => {
+                            setProModeHarness(enabled)
+                            autoSave({ proModeHarness: enabled })
+                          }
+                        }
+                      : undefined
+                  }
                 />
                 <ProviderHelpText className="mt-2">
                   {t('settings.models.edit.classification_save_hint')}
@@ -516,30 +537,43 @@ export default function EditModelDrawer({ providerId, open, model: modelProp, on
 
               {effortOptions.length > 0 && (
                 <div className={drawerClasses.sectionCard}>
-                  <label className="text-sm text-muted-foreground" htmlFor="model-default-reasoning-effort">
-                    {t('settings.models.edit.default_reasoning_effort')}
-                  </label>
-                  <Select
-                    value={defaultEffort}
-                    onValueChange={(value) => {
-                      const effort = effortOptions.find((effort) => effort === value)
-                      if (!effort) return
-                      setDefaultEffort(effort)
-                      autoSave({ reasoning: { defaultEffort: effort } })
-                    }}>
-                    <SelectTrigger
-                      id="model-default-reasoning-effort"
-                      aria-label={t('settings.models.edit.default_reasoning_effort')}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {effortOptions.map((effort) => (
-                        <SelectItem key={effort} value={effort}>
-                          {t(EFFORT_LABEL_KEYS[effort])}
+                  <ProviderField
+                    title={
+                      <label htmlFor="model-default-reasoning-effort">
+                        {t('settings.models.edit.default_reasoning_effort')}
+                      </label>
+                    }
+                    titleClassName={drawerClasses.fieldTitle}>
+                    <Select
+                      value={selectedEffort ?? 'default'}
+                      onValueChange={(value) => {
+                        const effort = effortOptions.find((effort) => effort === value)
+                        if (value !== 'default' && effort === undefined) return
+                        setDefaultEffort(effort)
+                        autoSave({ reasoning: { defaultEffort: effort ?? null } })
+                      }}>
+                      <SelectTrigger
+                        id="model-default-reasoning-effort"
+                        aria-label={t('settings.models.edit.default_reasoning_effort')}
+                        className={drawerClasses.selectTrigger}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className={drawerClasses.selectContent}>
+                        <SelectItem value="default">
+                          {t('library.config.basic.default_value')}
+                          {catalogDefaultEffort && ` · ${catalogDefaultEffort}`}
                         </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                        {(selectedEffort === 'none' || selectedEffort === 'auto') && (
+                          <SelectItem value={selectedEffort}>{selectedEffort}</SelectItem>
+                        )}
+                        {effortOptions.map((effort) => (
+                          <SelectItem key={effort} value={effort}>
+                            {effort}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </ProviderField>
                 </div>
               )}
 

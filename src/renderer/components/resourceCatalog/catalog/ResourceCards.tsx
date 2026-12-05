@@ -3,6 +3,7 @@ import type { KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge, Button } from '@cherrystudio/ui'
+import { assistantAvatarContent } from '@renderer/components/Avatar/AssistantAvatarGlyph'
 import { AssistantAvatarImage } from '@renderer/components/Avatar/AssistantAvatarImage'
 import type { ResourceItem } from '@renderer/types/resourceCatalog'
 import { cn } from '@renderer/utils/style'
@@ -70,7 +71,7 @@ export function ResourceCard({
               src={r.avatarSrc}
               alt={r.name}
               className="size-10 rounded-lg object-cover"
-              fallback={r.avatar}
+              fallback={r.type === 'assistant' ? assistantAvatarContent(r.avatar, 24) : r.avatar}
             />
           </div>
           <div className="min-w-0 flex-1">

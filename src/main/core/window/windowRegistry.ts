@@ -168,20 +168,7 @@ export const WINDOW_TYPE_REGISTRY: Partial<Record<WindowType, WindowTypeMetadata
   // Manual showing also works for pooled standbys whose ready-to-show event has already fired.
   [WindowType.SubWindow]: {
     type: WindowType.SubWindow,
-    lifecycle: 'pooled',
-    poolConfig: {
-      // INVARIANT: this pool is destroy-on-close (standbySize:1 + warmup:'eager', and NO
-      // recycleMaxSize). That is the *only* reason the SubWindow renderer is allowed to be
-      // single-init: SubWindowAppShell opens its tab once (an `initialized` ref guard) and
-      // ignores later WindowManager_Reused events. With no recycleMaxSize, close() always
-      // destroys, so a window is never handed back carrying a *different* tab — every open()
-      // either pops a pristine never-navigated standby or creates fresh. The renderer is NOT
-      // reuse-safe. Do NOT add recycleMaxSize (or otherwise enable recycle) here without first
-      // making the renderer re-initialize on window.reused; otherwise a recycled window would
-      // keep displaying its previous tab.
-      standbySize: 1,
-      warmup: 'eager'
-    },
+    lifecycle: 'default',
     htmlPath: 'windows/subWindow/index.html',
     // preload omitted → defaults to 'preload.js' (full API preload).
     showMode: 'manual',

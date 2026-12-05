@@ -153,7 +153,7 @@ describe('UsageSettings', () => {
     await user.click(screen.getByRole('radio', { name: '最近 90 天' }))
     await user.click(screen.getByRole('combobox', { name: '分组' }))
     await user.click(await screen.findByRole('option', { name: '模型' }))
-    await user.click(screen.getByRole('button', { name: '饼图' }))
+    await user.click(screen.getByRole('radio', { name: '饼图' }))
     await user.click(screen.getByRole('radio', { name: '总计' }))
     await user.click(screen.getByRole('combobox', { name: 'Top' }))
     await user.click(await screen.findByRole('option', { name: '20' }))
@@ -163,7 +163,7 @@ describe('UsageSettings', () => {
 
     expect(screen.getByRole('radio', { name: '最近 90 天' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('combobox', { name: '分组' })).toHaveTextContent('模型')
-    expect(screen.getByRole('button', { name: '饼图' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('radio', { name: '饼图' })).toBeChecked()
     expect(screen.getByRole('radio', { name: '总计' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('combobox', { name: 'Top' })).toHaveTextContent('20')
   })
@@ -187,13 +187,13 @@ describe('UsageSettings', () => {
     }
     render(<UsageSettings />)
 
-    await user.click(screen.getByRole('button', { name: '折线图' }))
+    await user.click(screen.getByRole('radio', { name: '折线图' }))
     await user.click(screen.getByRole('radio', { name: '总计' }))
 
     expect(screen.getByText('总计 · Token')).toBeInTheDocument()
     expect(screen.getByLabelText('总计 · Token')).toHaveTextContent('2400')
-    expect(screen.getByRole('button', { name: '折线图' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: '柱状图' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('radio', { name: '折线图' })).toBeDisabled()
+    expect(screen.getByRole('radio', { name: '柱状图' })).toBeChecked()
 
     await user.click(screen.getByRole('combobox', { name: '指标' }))
     await user.click(await screen.findByRole('option', { name: '请求数' }))
@@ -201,8 +201,8 @@ describe('UsageSettings', () => {
     expect(screen.getByLabelText('总计 · 请求数')).toHaveTextContent('12')
 
     await user.click(screen.getByRole('radio', { name: '按周' }))
-    expect(screen.getByRole('button', { name: '折线图' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: '折线图' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('radio', { name: '折线图' })).toBeEnabled()
+    expect(screen.getByRole('radio', { name: '折线图' })).toBeChecked()
   })
 
   it('waits for aggregate data before showing a zero total', () => {

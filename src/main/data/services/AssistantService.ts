@@ -30,6 +30,7 @@ import type {
   UpdateAssistantDto
 } from '@shared/data/api/schemas/assistants'
 import type { EntitySearchItem } from '@shared/data/api/schemas/search'
+import { DEFAULT_ASSISTANT_EMOJI } from '@shared/data/presets/defaultAssistant'
 import { type Assistant, DEFAULT_ASSISTANT_SETTINGS } from '@shared/data/types/assistant'
 import type { FileEntryId } from '@shared/data/types/file'
 import type { UniqueModelId } from '@shared/data/types/model'
@@ -508,7 +509,7 @@ export class AssistantDataService {
     const insertValues = {
       ...columnDto,
       modelId,
-      emoji: dto.emoji ?? '🌟',
+      emoji: dto.emoji ?? DEFAULT_ASSISTANT_EMOJI,
       settings: dto.settings ?? DEFAULT_ASSISTANT_SETTINGS
     } satisfies Omit<typeof assistantTable.$inferInsert, 'orderKey'>
 

@@ -387,7 +387,6 @@ vi.mock('@renderer/utils/routeTitle', () => ({
       '/app/files': 'Files',
       '/app/code': 'Code',
       '/app/openclaw': 'OpenClaw',
-      '/app/notes': 'Notes',
       '/app/library': 'Library'
     })[path] ?? path
 }))
@@ -500,7 +499,6 @@ vi.mock('react-i18next', () => ({
           'title.code': 'Code',
           'title.files': 'Files',
           'title.knowledge': 'Knowledge',
-          'title.notes': 'Notes',
           'title.openclaw': 'OpenClaw',
           'title.paintings': 'Paintings',
           'title.translate': 'Translate',
@@ -905,9 +903,9 @@ describe('GlobalSearchPanel', () => {
 
     for (const [label, types] of [
       ['Conversation', ['topic']],
-      ['Task', ['session']],
+      ['Assistant', ['assistant']],
       ['Knowledge', ['knowledge-base']],
-      ['Knowledge', ['topic', 'session', 'assistant', 'agent', 'knowledge-base']]
+      ['Knowledge', ['topic', 'assistant', 'knowledge-base']]
     ] as const) {
       const filter = screen.getByRole('button', { name: `Search type: ${label}` })
       await user.click(filter)

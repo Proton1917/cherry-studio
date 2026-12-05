@@ -1,16 +1,6 @@
-import crypto from 'crypto'
-
 import { application } from '@application'
 
-/** Timing-safe string comparison. */
-export const isValidToken = (token: string, apiKey: string): boolean => {
-  const tokenBuf = Buffer.from(token, 'utf8')
-  const keyBuf = Buffer.from(apiKey, 'utf8')
-  if (tokenBuf.length !== keyBuf.length) {
-    return false
-  }
-  return crypto.timingSafeEqual(tokenBuf, keyBuf)
-}
+import { isValidToken } from './token'
 
 export type AuthFailure = { status: 401 | 403; error: string }
 

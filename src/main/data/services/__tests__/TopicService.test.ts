@@ -718,6 +718,9 @@ describe('TopicService', () => {
 
       topicService.delete('topic-trashed', { permanent: true })
 
+      expect(() => topicService.restore('topic-trashed')).toThrow(
+        expect.objectContaining({ code: ErrorCode.NOT_FOUND })
+      )
       expect(await dbh.db.select().from(topicTable)).toHaveLength(0)
     })
 

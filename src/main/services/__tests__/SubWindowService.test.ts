@@ -183,7 +183,7 @@ describe('SubWindowService', () => {
     windowManagerMock.broadcastToType.mockReset()
     windowManagerMock.behavior.setAlwaysOnTop.mockReset()
     ipcApiServiceMock.broadcastToType.mockReset()
-    openTabInMainWindowMock.mockReset()
+    openTabInMainWindowMock.mockReset().mockImplementation((_tab, closeSource) => closeSource?.())
     vi.mocked(BrowserWindow.fromWebContents).mockReset()
 
     svc = new SubWindowService()
@@ -375,7 +375,7 @@ describe('SubWindowService', () => {
     it('closes the detached window after delivering its tab to main', () => {
       windowManagerMock.getWindowType.mockReturnValue(WindowType.SubWindow)
       svc.attachTab(tab, 'sub1')
-      expect(openTabInMainWindowMock).toHaveBeenCalledWith(tab)
+      expect(openTabInMainWindowMock).toHaveBeenCalledWith(tab, expect.any(Function))
       expect(windowManagerMock.close).toHaveBeenCalledWith('sub1')
     })
 

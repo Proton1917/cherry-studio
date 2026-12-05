@@ -1,5 +1,6 @@
 {
   "agent.session.new": "Nowe zadanie",
+  "ai.pro_mode.summary_unavailable": "Wiadomość została dostarczona. Nie udało się utworzyć jej podsumowania.",
   "apiGateway.docs.description": "Zgodne z OpenAI, Anthropic i Gemini API HTTP dla Cherry Studio oraz punkty końcowe specyficzne dla Cherry (modele, bazy wiedzy)",
   "apiGateway.docs.language_switcher_label": "Język dokumentacji",
   "apiGateway.docs.operations.chat_completions": "Utwórz uzupełnienie czatu. Treści żądania i odpowiedzi są zgodne z formatem OpenAI Chat Completions; ustaw `stream: true` dla odpowiedzi strumieniowej.",

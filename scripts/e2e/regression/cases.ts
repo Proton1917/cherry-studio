@@ -9,13 +9,6 @@ export const REGRESSION_CASES = [
     tasks: ['startup-smoke']
   },
   {
-    id: 'N-01',
-    capabilities: [],
-    phase: 'basicFeatures',
-    title: 'Create and save a note',
-    tasks: ['notes', 'notes-smoke']
-  },
-  {
     id: 'M-02',
     capabilities: [],
     phase: 'modelsAndAssistants',
@@ -116,7 +109,7 @@ export const REGRESSION_CASES = [
   { id: 'MP-62', title: 'Fetch link sources', tasks: ['knowledge'], phase: 'knowledge', capabilities: [] },
   {
     id: 'MP-63',
-    title: 'Note sources',
+    title: 'Create and recall text sources directly',
     tasks: ['knowledge'],
     phase: 'knowledge',
     capabilities: []
@@ -303,46 +296,10 @@ export const REGRESSION_CASES = [
   },
   {
     id: 'MP-11',
-    title: 'Notes and export',
-    tasks: ['notes', 'notes-export'],
-    phase: 'notes',
+    title: 'Export a conversation with images',
+    tasks: ['conversation-export'],
+    phase: 'exports',
     capabilities: ['desktopAutomation']
-  },
-  {
-    id: 'MP-74',
-    title: 'Markdown editing, autosave, and conflicts',
-    tasks: ['notes'],
-    phase: 'notes',
-    capabilities: []
-  },
-  {
-    id: 'MP-75',
-    title: 'Drag to import Markdown files or folders',
-    tasks: ['notes'],
-    phase: 'notes',
-    capabilities: []
-  },
-  { id: 'MP-76', title: 'Search notes by name and content', tasks: ['notes'], phase: 'notes', capabilities: [] },
-  {
-    id: 'MP-77',
-    title: 'Export notes to PDF or Word and print',
-    tasks: ['notes'],
-    phase: 'notes',
-    capabilities: ['desktopAutomation']
-  },
-  {
-    id: 'MP-78',
-    title: 'Star and sort notes',
-    tasks: ['notes'],
-    phase: 'notes',
-    capabilities: []
-  },
-  {
-    id: 'MP-79',
-    title: 'Export notes to a knowledge base',
-    tasks: ['notes', 'note-knowledge-export'],
-    phase: 'notes',
-    capabilities: []
   },
   {
     id: 'MP-81',

@@ -167,6 +167,14 @@ export function useModelSelectorData({
   }, [agentOnlyProviderIds, baseModelFilter, includeAgentOnlyModels, models, sortedProviders])
 
   const availableTags = useMemo(() => {
+    if (!showTagFilter || (modelsByProvider.size === 0 && !composition?.actions?.length)) return EMPTY_TAGS
+    const visibleTags = new Set<ModelSelectorTag>()
+    for (const provider of sortedProviders) {
+      for (const model of modelsByProvider.get(provider.id) ?? []) {
+        if (visibilityFilter && !visibilityFilter(model, provider)) continue
+        for (const tag of getModelTags(model, provider)) visibleTags.add(tag)
+      }
+    }
     const providerIds = new Set(sortedProviders.map((provider) => provider.id))
     const providerByIdHasAction = (action: ModelSelectorActionItem) =>
       providerIds.has(action.providerId) ||
@@ -176,21 +184,21 @@ export function useModelSelectorData({
           (group) => group.id === action.groupId && group.providerIds.some((id) => providerIds.has(id))
         )
       )
-    if (modelsByProvider.size === 0 && !composition?.actions?.length) return EMPTY_TAGS
-
-    return MODEL_SELECTOR_TAGS.filter(
-      (tag) =>
-        sortedProviders.some((provider) =>
-          (modelsByProvider.get(provider.id) ?? []).some(
-            (model) => (visibilityFilter?.(model, provider) ?? true) && getModelTags(model, provider).includes(tag)
-          )
-        ) ||
-        (composition?.actions ?? []).some(
-          (action) =>
-            providerByIdHasAction(action) && (actionVisibilityFilter?.(action) ?? true) && action.tags.includes(tag)
-        )
-    )
-  }, [actionVisibilityFilter, composition, getModelTags, modelsByProvider, sortedProviders, visibilityFilter])
+    for (const action of composition?.actions ?? []) {
+      if (providerByIdHasAction(action) && (actionVisibilityFilter?.(action) ?? true)) {
+        for (const tag of action.tags) visibleTags.add(tag)
+      }
+    }
+    return MODEL_SELECTOR_TAGS.filter((tag) => visibleTags.has(tag))
+  }, [
+    actionVisibilityFilter,
+    composition,
+    getModelTags,
+    modelsByProvider,
+    showTagFilter,
+    sortedProviders,
+    visibilityFilter
+  ])
 
   const selectableModelsById = useMemo(() => {
     const entries = [...modelsByProvider.values()].flat().map((model) => [model.id, model] as const)
@@ -381,11 +389,13 @@ export function useModelSelectorData({
         trailing: groupPresentation?.trailing
       })
       items.push(
-        ...(searchText.length === 0
+        ...(searchText.length === 0 && (composition?.getModelPresentation || group.actions.length > 0)
           ? sortBy(
               rows,
               (item) =>
-                (item.type === 'model' ? getModelPresentation(item.model, item.provider).priority : item.priority) ?? 0
+                (item.type === 'model'
+                  ? composition?.getModelPresentation?.(item.model, item.provider)?.priority
+                  : item.priority) ?? 0
             )
           : rows)
       )
@@ -404,7 +414,6 @@ export function useModelSelectorData({
     actionVisibilityFilter,
     selectedTags,
     getDisplayGroupId,
-    getModelPresentation,
     pinnedIds,
     searchFilter,
     selectableModelsById,

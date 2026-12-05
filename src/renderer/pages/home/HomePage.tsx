@@ -3,6 +3,7 @@ import type { FC, HTMLAttributes } from 'react'
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { GlassSelection } from '@cherrystudio/ui/components/primitives/glass-selection'
 import { cacheService } from '@data/CacheService'
 import { usePreference } from '@data/hooks/usePreference'
 import { loggerService } from '@logger'
@@ -198,11 +199,11 @@ const HomePage: FC = () => {
     clearActiveTopic()
     void navigate({ to: '/app/chat', search: {}, replace: true })
   }, [activeTopicId, routeTopicId, clearActiveTopic, navigate])
-  const pendingLocalPermanentDeleteIdRef = useRef<string | null>(null)
-  const [pendingLocalPermanentDeleteId, setPendingLocalPermanentDeleteId] = useState<string | null>(null)
-  const onLocalPermanentDeletePendingChange = useCallback((id: string | null) => {
-    pendingLocalPermanentDeleteIdRef.current = id
-    setPendingLocalPermanentDeleteId(id)
+  const pendingLocalRemovalIdRef = useRef<string | null>(null)
+  const [pendingLocalRemovalId, setPendingLocalRemovalId] = useState<string | null>(null)
+  const onLocalTopicRemovalPendingChange = useCallback((id: string | null) => {
+    pendingLocalRemovalIdRef.current = id
+    setPendingLocalRemovalId(id)
   }, [])
   // The URL-bound topic no longer exists: its by-id query settled with NOT_FOUND (deleted while
   // this tab was dormant, or a rotted deep link). Recovery is a plain replace-navigation back
@@ -211,14 +212,14 @@ const HomePage: FC = () => {
     if (!routeTopicId || activeTopicId !== routeTopicId) return
     if (activeTopic || isActiveTopicLoading) return
     if (!isDataApiNotFoundError(activeTopicError)) return
-    if (pendingLocalPermanentDeleteIdRef.current === routeTopicId) return
+    if (pendingLocalRemovalIdRef.current === routeTopicId) return
     reenterChatRoute()
   }, [
     activeTopic,
     activeTopicError,
     activeTopicId,
     isActiveTopicLoading,
-    pendingLocalPermanentDeleteId,
+    pendingLocalRemovalId,
     reenterChatRoute,
     routeTopicId
   ])
@@ -643,7 +644,7 @@ const HomePage: FC = () => {
             onClose={closeHistoryRecords}
             onRecordSelect={handleHistoryRecordsTopicSelect}
             onActiveRecordChange={handleHistoryActiveTopicChange}
-            onLocalPermanentDeletePendingChange={onLocalPermanentDeletePendingChange}
+            onLocalPermanentDeletePendingChange={onLocalTopicRemovalPendingChange}
             toolbarLeading={<ConversationBackButton onClick={closeSurface} />}
           />
         )
@@ -697,7 +698,7 @@ const HomePage: FC = () => {
       clearActiveTopic={clearActiveTopicAndCloseResourceView}
       setActiveTopic={setActiveTopicAndCloseResourceView}
       onNewTopic={handleCreateEmptyTopic}
-      onLocalPermanentDeletePendingChange={onLocalPermanentDeletePendingChange}
+      onLocalTopicArchivePendingChange={onLocalTopicRemovalPendingChange}
       onSetPanePosition={isWindowFrame ? undefined : setTopicListPosition}
       panePosition={topicListPosition}
       revealRequest={topicRevealRequest}
@@ -708,18 +709,22 @@ const HomePage: FC = () => {
       assistantList
     ) : (
       <div className="flex h-full min-h-0 flex-col">
-        <div className="mx-2 flex shrink-0 gap-1 border-b border-border py-2">
+        <GlassSelection
+          orientation="horizontal"
+          value={leftTab}
+          className="mx-2 flex shrink-0 gap-1 border-b border-border py-2">
           {(['assistants', 'topics'] as const).map((tab) => (
             <button
               key={tab}
               type="button"
+              data-glass-choice={tab}
               aria-pressed={leftTab === tab}
               className={cn('flex-1 rounded-md py-1.5 text-sm hover:bg-accent', leftTab === tab && 'bg-accent')}
               onClick={() => setLeftTab(tab)}>
               {t(tab === 'assistants' ? 'assistants.abbr' : 'chat.input.reference_panel.topic.title')}
             </button>
           ))}
-        </div>
+        </GlassSelection>
         <div className="min-h-0 flex-1">{leftTab === 'assistants' ? assistantList : topicList}</div>
       </div>
     )

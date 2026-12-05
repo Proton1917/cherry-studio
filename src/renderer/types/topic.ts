@@ -1,3 +1,5 @@
+import type { UniqueModelId } from '@shared/data/types/model'
+
 import type { Message } from './newMessage'
 
 export enum TopicType {
@@ -15,6 +17,7 @@ export type Topic = {
    * callers should branch on `undefined` and fall back to UI defaults.
    */
   assistantId: string | undefined
+  modelId?: UniqueModelId
   name: string
   lastActivityAt: string
   createdAt: string

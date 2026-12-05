@@ -435,27 +435,13 @@ const latexBracketBlockMath: Construct = {
   name: 'latexBracketBlockMath',
   concrete: true,
   tokenize: function tokenizeLatexBracketBlockMath(effects, ok, nok) {
-    let indentation = 0
     let depth = 1
 
     return start
 
     function start(code: number | null): State | undefined {
-      effects.enter('latexBracketMath')
-      return linePrefix(code)
-    }
-
-    function linePrefix(code: number | null): State | undefined {
-      if (code === SPACE && indentation < 3) {
-        indentation += 1
-        effects.consume(code)
-        return linePrefix
-      }
-      return openingMarker(code)
-    }
-
-    function openingMarker(code: number | null): State | undefined {
       if (code !== BACKSLASH) return nok(code)
+      effects.enter('latexBracketMath')
       effects.consume(code)
       return openingBracket
     }
@@ -619,9 +605,11 @@ const latexEnvironmentMath: Construct = {
 
 const latexMathSyntax: MicromarkExtension = {
   flowInitial: {
-    [BACKSLASH]: latexBracketBlockMath,
     [DOLLAR]: [latexDirectMath, latexMultilineDollarMath],
-    [SPACE]: [latexDirectMath, latexMultilineDollarMath, latexBracketBlockMath]
+    [SPACE]: [latexDirectMath, latexMultilineDollarMath]
+  },
+  flow: {
+    [BACKSLASH]: latexBracketBlockMath
   },
   text: {
     [BACKSLASH]: [latexDelimitedMath, latexEnvironmentMath]

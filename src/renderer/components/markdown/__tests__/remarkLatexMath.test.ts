@@ -130,6 +130,43 @@ describe('remarkLatexMath', () => {
   })
 
   it.each([
+    ['static', Markdown],
+    ['streaming', StreamingMarkdown]
+  ] as const)('renders prose-adjacent bracket equations in %s Markdown', (_label, Renderer) => {
+    const first = String.raw`\frac{1}{2}`
+    const matrix = ['J', '=', String.raw`\begin{pmatrix}1&0\\0&1\end{pmatrix}`].join('\n')
+    const source = [
+      '第一条公式。',
+      '\\[',
+      first,
+      '\\]',
+      '矩阵如下。',
+      '\\[',
+      matrix,
+      '\\]',
+      '',
+      '后续小节',
+      '=',
+      '',
+      '公式之后的正文。'
+    ].join('\n')
+    const { container } = render(
+      createElement(Renderer, {
+        id: 'prose-adjacent-bracket-math',
+        plugins: { ...defaultMarkdownPlugins, math: withMath({ singleDollar: false }) },
+        remarkPlugins: [remarkLatexMath],
+        parseMarkdownIntoBlocksFn: createLatexMarkdownBlockParser(),
+        children: source
+      })
+    )
+
+    expect(
+      [...container.querySelectorAll('.katex-display annotation')].map((node) => node.textContent?.trim())
+    ).toEqual([first, matrix])
+    expect([...container.querySelectorAll('h1,h2,h3,h4,h5,h6')].map((node) => node.textContent)).toEqual(['后续小节'])
+  })
+
+  it.each([
     'equation',
     'equation*',
     'align',

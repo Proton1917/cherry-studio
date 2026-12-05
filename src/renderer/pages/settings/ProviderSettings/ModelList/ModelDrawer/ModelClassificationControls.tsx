@@ -2,8 +2,12 @@ import { ArrowUpDown, Boxes, BrainCircuit, Ear, Eye, Image, RotateCcw, Type, Vid
 import type { ComponentType } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@cherrystudio/ui'
-import { drawerClasses } from '@renderer/pages/settings/ProviderSettings/primitives/ProviderSettingsPrimitives'
+import { Button, SegmentedControl, Switch } from '@cherrystudio/ui'
+import { ProModeTag } from '@renderer/components/tags/Model/ProModeTag'
+import {
+  drawerClasses,
+  ProviderHelpText
+} from '@renderer/pages/settings/ProviderSettings/primitives/ProviderSettingsPrimitives'
 import { cn } from '@renderer/utils/style'
 import { MODALITY, MODEL_CAPABILITY } from '@shared/data/types/model'
 
@@ -16,6 +20,8 @@ interface ModelClassificationControlsProps {
   onCapabilityToggle: (capability: ModelCapabilityToggle) => void
   onInputModalityToggle: (modality: ModelInputModality) => void
   onReset?: () => void
+  nativePro?: boolean
+  proHarness?: { enabled: boolean; onChange: (enabled: boolean) => void }
 }
 
 interface ClassificationOption<T extends string> {
@@ -76,7 +82,9 @@ export function ModelClassificationControls({
   onPrimaryTypeChange,
   onCapabilityToggle,
   onInputModalityToggle,
-  onReset
+  onReset,
+  nativePro,
+  proHarness
 }: ModelClassificationControlsProps) {
   const { t } = useTranslation()
 
@@ -99,16 +107,24 @@ export function ModelClassificationControls({
             </Button>
           ) : null}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {MODEL_TYPE_OPTIONS.map((option) => (
-            <OptionButton
-              key={option.value}
-              option={option}
-              selected={value.primaryType === option.value}
-              onClick={() => onPrimaryTypeChange(option.value)}
-            />
-          ))}
-        </div>
+        <SegmentedControl<ModelPrimaryType | ''>
+          size="sm"
+          aria-label={t('settings.models.add.model_type.label')}
+          className="max-w-full overflow-x-auto"
+          value={value.primaryType ?? ''}
+          onValueChange={(type) => {
+            if (type) onPrimaryTypeChange(type)
+          }}
+          options={MODEL_TYPE_OPTIONS.map(({ value, label, icon: Icon }) => ({
+            value,
+            label: (
+              <>
+                <Icon className="size-3.5" aria-hidden />
+                {t(label)}
+              </>
+            )
+          }))}
+        />
       </div>
 
       <div className="space-y-2" role="group" aria-label={t('settings.models.add.capabilities.label')}>
@@ -122,7 +138,23 @@ export function ModelClassificationControls({
               onClick={() => onCapabilityToggle(option.value)}
             />
           ))}
+          {nativePro && <ProModeTag tag="pro-native" showLabel />}
         </div>
+        {proHarness && (
+          <div className="flex items-start justify-between gap-3 pt-1">
+            <div className="min-w-0">
+              <div className={drawerClasses.fieldTitle}>{t('models.type.pro_harness')}</div>
+              <ProviderHelpText>{t('settings.models.edit.pro_harness.help')}</ProviderHelpText>
+            </div>
+            <Switch
+              size="sm"
+              className="mt-0.5 shrink-0"
+              aria-label={t('models.type.pro_harness')}
+              checked={proHarness.enabled}
+              onCheckedChange={proHarness.onChange}
+            />
+          </div>
+        )}
       </div>
 
       <div className="space-y-2" role="group" aria-label={t('settings.models.add.input_modalities.label')}>

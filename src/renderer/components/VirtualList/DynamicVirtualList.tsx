@@ -185,6 +185,9 @@ export interface DynamicVirtualListProps<T> extends InheritedVirtualizerOptions 
    */
   estimateSize: (index: number) => number
 
+  /** 使用 estimateSize 返回的逐项尺寸布局，跳过 DOM 测量。 */
+  fixedItemSizes?: boolean
+
   /**
    * Sticky item predicate, cannot be used with rangeExtractor
    */
@@ -275,6 +278,7 @@ function DynamicVirtualList<T>(props: DynamicVirtualListProps<T>) {
     children,
     size,
     estimateSize,
+    fixedItemSizes = false,
     isSticky,
     keepMountedIndexes = [],
     getItemDepth,
@@ -497,7 +501,7 @@ function DynamicVirtualList<T>(props: DynamicVirtualListProps<T>) {
   const hasFixedItemSize = horizontal
     ? itemContainerStyle?.width !== undefined
     : itemContainerStyle?.height !== undefined
-  const measureItemElement = hasFixedItemSize ? undefined : virtualizer.measureElement
+  const measureItemElement = fixedItemSizes || hasFixedItemSize ? undefined : virtualizer.measureElement
 
   const viewportProps = {
     ...scrollerProps,
@@ -561,6 +565,7 @@ function DynamicVirtualList<T>(props: DynamicVirtualListProps<T>) {
 
           const style: React.CSSProperties = {
             ...itemContainerStyle,
+            ...(fixedItemSizes && (horizontal ? { width: virtualItem.size } : { height: virtualItem.size })),
             position: isItemClamped ? 'sticky' : 'absolute',
             top: horizontal || !isItemClamped ? 0 : stickyOffset,
             left: horizontal && isItemClamped ? stickyOffset : 0,

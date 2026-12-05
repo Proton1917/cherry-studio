@@ -545,7 +545,10 @@ vi.mock('react-i18next', async (importOriginal) => {
           'settings.scheduledTasks.title': 'Scheduled Tasks',
           'settings.title': 'Settings'
         })[key] ??
-        (key.startsWith('agent.memory.') || key.startsWith('library.config.dialogs.edit.')
+        (key.startsWith('agent.memory.') ||
+        key.startsWith('library.config.dialogs.edit.') ||
+        key === 'common.prompt' ||
+        key === 'library.config.basic.mcp_mode'
           ? memoryI18n.t(key, typeof fallbackOrOptions === 'object' ? fallbackOrOptions : {})
           : undefined) ??
         (typeof fallbackOrOptions === 'string' ? fallbackOrOptions : undefined) ??
@@ -743,13 +746,8 @@ function settingsLink() {
   return screen.getByRole('button', { name: 'Open model settings' })
 }
 
-/** Opens a settings row's sub-page by the row's label. */
-async function openSubPage(user: ReturnType<typeof userEvent.setup>, label: string) {
-  await user.click(screen.getByRole('button', { name: new RegExp(`^${label}:`) }))
-}
-
-async function back(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: 'Back' }))
+async function openAssistantTab(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(screen.getByRole('tab', { name }))
 }
 
 async function expectVariablesHelpOnOpen() {
@@ -924,10 +922,10 @@ describe('edit dialogs', () => {
     }
     render(<Host />)
     const editParameter = async (value: string) => {
-      await openSubPage(user, 'Custom parameters')
+      await openAssistantTab(user, 'Model')
       await user.clear(screen.getByRole('textbox', { name: 'Parameter value: stop' }))
       await user.type(screen.getByRole('textbox', { name: 'Parameter value: stop' }), value)
-      await back(user)
+      await openAssistantTab(user, 'Basic')
     }
     await editParameter('TEMP')
     await user.click(settingsLink())
@@ -1237,10 +1235,11 @@ describe('edit dialogs', () => {
     const onOpenChange = vi.fn()
     render(<AssistantEditDialog open resource={ASSISTANT} onOpenChange={onOpenChange} />)
 
+    const title = screen.getByRole('heading', { name: 'Edit Assistant' })
     openGroupSelect()
     await screen.findByRole('option', { name: 'personal' })
-    fireEvent.pointerDown(screen.getByText('Answers'))
-    fireEvent.click(screen.getByText('Answers'))
+    fireEvent.pointerDown(title)
+    fireEvent.click(title)
 
     await waitFor(() => expect(screen.queryByRole('option', { name: 'personal' })).not.toBeInTheDocument())
     expect(onOpenChange).not.toHaveBeenCalledWith(false)
@@ -1251,11 +1250,10 @@ describe('edit dialogs', () => {
   // The heartbeat is turned off by its switch, so an emptied interval is a retype,
   // not a value — a persisted 0 would be a heartbeat interval of zero minutes.
 
-  it('saves the Assistant reply language from the Answers card, starting from no constraint', async () => {
-    render(<AssistantEditDialog open resource={ASSISTANT} onOpenChange={vi.fn()} />)
+  it('saves the assistant reply language from model settings, starting from no constraint', async () => {
+    render(<AssistantEditDialog open resource={ASSISTANT} onOpenChange={vi.fn()} initialTab="advanced" />)
 
-    const answers = await screen.findByRole('region', { name: 'Answers' })
-    const select = within(answers).getByRole('combobox', { name: 'Reply language' })
+    const select = screen.getByRole('combobox', { name: 'Reply language' })
     expect(select).toHaveTextContent('No constraint')
     fireEvent.click(select)
     fireEvent.click(await screen.findByRole('option', { name: 'Follow global' }))
@@ -1269,19 +1267,17 @@ describe('edit dialogs', () => {
     const user = userEvent.setup()
     render(<AssistantEditDialog open resource={ASSISTANT} onOpenChange={vi.fn()} />)
 
-    await openSubPage(user, 'Knowledge')
+    await openAssistantTab(user, 'Knowledge')
     await user.click(await screen.findByRole('switch', { name: 'Knowledge One' }))
-    await back(user)
 
-    // The server list only exists for manual mode.
-    expect(screen.queryByRole('button', { name: /^MCP servers:/ })).not.toBeInTheDocument()
-    const mcpModeGroup = screen.getByRole('radiogroup', { name: 'MCP' })
+    await openAssistantTab(user, 'MCP')
+    expect(screen.queryByRole('switch', { name: 'MCP One' })).not.toBeInTheDocument()
+    const mcpModeGroup = screen.getByRole('radiogroup', { name: 'MCP Mode' })
     expect(within(mcpModeGroup).getByRole('radio', { name: 'Auto' })).toHaveAttribute('aria-checked', 'true')
     await user.click(within(mcpModeGroup).getByRole('radio', { name: 'Manual' }))
-    await openSubPage(user, 'MCP servers')
     await user.click(screen.getByRole('switch', { name: 'MCP One' }))
-    await back(user)
 
+    await openAssistantTab(user, 'Model')
     await user.click(screen.getByRole('switch', { name: 'Temperature' }))
     // Edits across pages may land in more than one debounced save; together they persist all of them.
     await waitFor(() => {
@@ -1312,10 +1308,9 @@ describe('edit dialogs', () => {
           }
         }}
         onOpenChange={vi.fn()}
+        initialTab="advanced"
       />
     )
-
-    fireEvent.click(screen.getByRole('button', { name: /^Custom parameters:/ }))
 
     expect(await screen.findByRole('textbox', { name: 'Parameter value: stop' })).toHaveValue('END')
     expect(screen.getByRole('spinbutton', { name: 'Parameter value' })).toHaveValue('0')
@@ -1337,10 +1332,9 @@ describe('edit dialogs', () => {
           }
         }}
         onOpenChange={vi.fn()}
+        initialTab="advanced"
       />
     )
-
-    fireEvent.click(screen.getByRole('button', { name: /^Custom parameters:/ }))
 
     const input = await screen.findByRole('spinbutton', { name: 'Parameter value: temperature' })
     await user.clear(input)
@@ -1351,9 +1345,7 @@ describe('edit dialogs', () => {
   })
 
   it('names the context override for what it does and states what is inherited while off', async () => {
-    render(<AssistantEditDialog open resource={ASSISTANT} onOpenChange={vi.fn()} />)
-
-    fireEvent.click(screen.getByRole('button', { name: /^Custom context:/ }))
+    render(<AssistantEditDialog open resource={ASSISTANT} onOpenChange={vi.fn()} initialTab="advanced" />)
 
     // The switch overrides the globals — it does not turn context management
     // off, so it must not be named after the feature.
@@ -1368,7 +1360,7 @@ describe('edit dialogs', () => {
     expect(await screen.findByLabelText('Tool-output truncation threshold')).toBeInTheDocument()
   })
 
-  it('restores the same custom context settings after turning them off and reopening the page', async () => {
+  it('restores the same custom context settings after leaving and returning to the Model tab', async () => {
     const user = userEvent.setup()
     const contextSettings = {
       truncateThreshold: 8000,
@@ -1382,13 +1374,13 @@ describe('edit dialogs', () => {
       />
     )
 
-    await openSubPage(user, 'Custom context')
+    await openAssistantTab(user, 'Model')
     await user.click(screen.getByRole('switch', { name: 'Customize context management' }))
     await waitFor(() =>
       expect(updateAssistantMock).toHaveBeenCalledWith({ body: { settings: { contextSettings: null } } })
     )
-    await back(user)
-    await openSubPage(user, 'Custom context')
+    await openAssistantTab(user, 'Basic')
+    await openAssistantTab(user, 'Model')
     await user.click(screen.getByRole('switch', { name: 'Customize context management' }))
 
     await waitFor(() =>
@@ -1399,9 +1391,7 @@ describe('edit dialogs', () => {
   // The compression trigger is a three-state override: empty means inherit, and the
   // unit is a standing label on the field rather than part of any value.
   it('offers the compression trigger as an inheritable field carrying its unit', async () => {
-    render(<AssistantEditDialog open resource={ASSISTANT} onOpenChange={vi.fn()} />)
-
-    fireEvent.click(screen.getByRole('button', { name: /^Custom context:/ }))
+    render(<AssistantEditDialog open resource={ASSISTANT} onOpenChange={vi.fn()} initialTab="advanced" />)
 
     fireEvent.click(await screen.findByRole('switch', { name: 'Customize context management' }))
     const compress = await screen.findByRole('switch', { name: 'Compress the context when it fills up' })
@@ -1415,9 +1405,9 @@ describe('edit dialogs', () => {
   })
 
   it('expresses "no message limit" as an empty named field rather than a second switch', async () => {
-    render(<AssistantEditDialog open resource={ASSISTANT} onOpenChange={vi.fn()} />)
+    render(<AssistantEditDialog open resource={ASSISTANT} onOpenChange={vi.fn()} initialTab="advanced" />)
 
-    fireEvent.click(screen.getByRole('button', { name: /^Custom context:/ }))
+    fireEvent.click(await screen.findByRole('switch', { name: 'Customize context management' }))
 
     const input = await screen.findByLabelText('Recent messages kept')
     // No stored override → unlimited, shown as an empty field with a placeholder.
@@ -1439,6 +1429,7 @@ describe('edit dialogs', () => {
           settings: { ...ASSISTANT.settings, maxTokens: 0, enableMaxTokens: false }
         }}
         onOpenChange={vi.fn()}
+        initialTab="advanced"
       />
     )
 
@@ -1465,6 +1456,7 @@ describe('edit dialogs', () => {
           settings: { ...ASSISTANT.settings, enableMaxTokens: true }
         }}
         onOpenChange={vi.fn()}
+        initialTab="advanced"
       />
     )
 
@@ -1494,6 +1486,7 @@ describe('edit dialogs', () => {
           }
         }}
         onOpenChange={vi.fn()}
+        initialTab="advanced"
       />
     )
 
@@ -1526,7 +1519,7 @@ describe('edit dialogs', () => {
     )
   })
 
-  it('finishes polishing off-page and restores the Assistant prompt when returning', async () => {
+  it('finishes polishing while another tab is active and restores the prompt when returning', async () => {
     const user = userEvent.setup()
     const generation = Promise.withResolvers<string>()
     fetchGenerateMock.mockReturnValueOnce(generation.promise)
@@ -1536,12 +1529,12 @@ describe('edit dialogs', () => {
     const polishButton = screen.getByRole('button', { name: POLISH_PROMPT_BUTTON })
 
     await user.click(polishButton)
-    await back(user)
+    await openAssistantTab(user, 'Basic')
     generation.resolve('Polished assistant prompt')
     await waitFor(() =>
       expect(updateAssistantMock).toHaveBeenCalledWith({ body: { prompt: 'Polished assistant prompt' } })
     )
-    await openSubPage(user, 'System Prompt')
+    await openAssistantTab(user, 'Prompt')
     expect(screen.getByLabelText('Prompt editor')).toHaveValue('Polished assistant prompt')
     expect(fetchGenerateMock).toHaveBeenCalledWith({
       prompt: expect.any(String),
@@ -1579,46 +1572,30 @@ describe('edit dialogs', () => {
     expect(screen.getByRole('button', { name: POLISH_PROMPT_BUTTON })).toBeInTheDocument()
   })
 
-  it('allows closing and page navigation while an assistant prompt action is in flight', async () => {
+  it('allows switching tabs and closing while an assistant prompt action is in flight', async () => {
     fetchGenerateMock.mockReturnValueOnce(new Promise<string>(() => undefined))
     const onOpenChange = vi.fn()
+    const user = userEvent.setup()
     render(<AssistantEditDialog open resource={ASSISTANT} onOpenChange={onOpenChange} initialTab="prompt" />)
 
-    fireEvent.click(screen.getByRole('button', { name: POLISH_PROMPT_BUTTON }))
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    await user.click(screen.getByRole('button', { name: POLISH_PROMPT_BUTTON }))
+    await openAssistantTab(user, 'Basic')
+    expect(screen.getByRole('tabpanel', { name: 'Basic' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Close' }))
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
-    expect(screen.getByRole('heading', { name: 'Edit Assistant' })).toBeInTheDocument()
   })
 
-  // AC1: the Agent dialog opens on its settings page; runtime, plan model, and small model are gone.
-
-  // AC3: the counting rules — tool gating, builtin skills, live knowledge bases, no browser server.
-
-  // Catches a request queued in this window, which a detached window's main-window composer never receives.
-
-  // AC4: an emptied Agent name says it is required and is never sent.
-
-  // AC10: each existing deep-link ID still opens the page the Spec maps it to.
-
-  // AC1: one settings page carries the identity block above the cards, with nothing to go back to.
-  it('opens the assistant on its settings page with avatar, name, description, model, and cards', () => {
+  it('opens the basic tab with the current assistant and model', () => {
     render(<AssistantEditDialog open resource={ASSISTANT} onOpenChange={vi.fn()} />)
 
-    expect(screen.getByRole('heading', { name: 'Edit Assistant' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Pick avatar' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Name')).toHaveValue(ASSISTANT.name)
-    expect(screen.getByLabelText('Description')).toHaveValue(ASSISTANT.description)
-    expect(screen.getByRole('button', { name: 'Model' })).toHaveTextContent('Old Model')
-    for (const section of ['Capabilities', 'Answers', 'Advanced']) {
-      expect(screen.getByRole('region', { name: section })).toBeInTheDocument()
-    }
+    const basic = within(screen.getByRole('tabpanel', { name: 'Basic' }))
+    expect(basic.getByLabelText('Name')).toHaveValue(ASSISTANT.name)
+    expect(basic.getByLabelText('Description')).toHaveValue(ASSISTANT.description)
+    expect(basic.getByRole('button', { name: 'Model' })).toHaveTextContent('Old Model')
   })
 
-  // AC2: a sub-page's back returns to the settings page inside the dialog and keeps unsaved edits.
-  it('returns from a sub-page to the settings page without closing or losing edits', async () => {
+  it('keeps edits when switching away from and back to the Basic tab', async () => {
     const user = userEvent.setup()
     const onOpenChange = vi.fn()
     render(<AssistantEditDialog open resource={ASSISTANT} onOpenChange={onOpenChange} />)
@@ -1626,9 +1603,9 @@ describe('edit dialogs', () => {
     await user.clear(screen.getByLabelText('Name'))
     await user.type(screen.getByLabelText('Name'), 'Draft name')
     await user.type(screen.getByLabelText('Description'), ' draft')
-    await openSubPage(user, 'System Prompt')
-    expect(screen.getByRole('heading', { name: 'System Prompt' })).toBeInTheDocument()
-    await back(user)
+    await openAssistantTab(user, 'Prompt')
+    expect(screen.getByRole('tabpanel', { name: 'Prompt' })).toBeVisible()
+    await openAssistantTab(user, 'Basic')
 
     expect(screen.getByRole('heading', { name: 'Edit Assistant' })).toBeInTheDocument()
     expect(screen.getByLabelText('Name')).toHaveValue('Draft name')
@@ -1636,8 +1613,8 @@ describe('edit dialogs', () => {
     expect(onOpenChange).not.toHaveBeenCalledWith(false)
   })
 
-  // AC3: knowledge counts only bases that still exist; MCP leaves out the browser server.
-  it('summarizes linked knowledge bases and enabled MCP servers on the assistant rows', () => {
+  it('shows saved knowledge and MCP selections while filtering out the internal browser server', async () => {
+    const user = userEvent.setup()
     knowledgeBasesState.current = [
       { id: 'kb-1', name: 'Knowledge One', itemCount: 3 },
       { id: 'kb-2', name: 'Knowledge Two', itemCount: 1 }
@@ -1664,8 +1641,13 @@ describe('edit dialogs', () => {
     }
     render(<AssistantEditDialog open resource={resource} onOpenChange={vi.fn()} />)
 
-    expect(screen.getByRole('button', { name: 'Knowledge: Linked 1 / 2' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'MCP servers: Enabled 1 / 1' })).toBeInTheDocument()
+    await openAssistantTab(user, 'Knowledge')
+    expect(screen.getByRole('switch', { name: 'Knowledge One' })).toBeChecked()
+    expect(screen.getByRole('switch', { name: 'Knowledge Two' })).not.toBeChecked()
+
+    await openAssistantTab(user, 'MCP')
+    expect(screen.getByRole('switch', { name: 'MCP One' })).toBeChecked()
+    expect(screen.queryByRole('switch', { name: BuiltinMcpServerNames.browser })).not.toBeInTheDocument()
   })
 
   // AC4: an emptied name says it is required and is never sent.
@@ -1680,26 +1662,23 @@ describe('edit dialogs', () => {
     expect(updateAssistantMock).not.toHaveBeenCalled()
   })
 
-  // AC10: each existing deep-link ID still opens the page the Spec maps it to.
   it.each([
-    [undefined, 'Edit Assistant'],
-    ['basic', 'Edit Assistant'],
-    ['prompt', 'System Prompt'],
-    ['tools.builtin', 'Edit Assistant'],
+    ['basic', 'Basic'],
+    ['prompt', 'Prompt'],
+    ['tools.builtin', 'Basic'],
     ['tools.knowledge', 'Knowledge'],
-    ['tools.mcp', 'Edit Assistant'],
-    ['advanced', 'Edit Assistant'],
-    ['memory', 'Edit Assistant']
-  ])('opens the assistant deep link %s on the %s page', (initialTab, title) => {
+    ['tools.mcp', 'MCP'],
+    ['advanced', 'Model']
+  ])('opens the assistant deep link %s on the %s tab', (initialTab, title) => {
     render(<AssistantEditDialog open resource={ASSISTANT} onOpenChange={vi.fn()} initialTab={initialTab} />)
 
-    expect(screen.getByRole('heading', { name: title })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: title, selected: true })).toBeVisible()
+    expect(screen.getByRole('tabpanel', { name: title })).toBeVisible()
   })
 
-  it('binds an MCP server from the shared list in assistant and agent editing', async () => {
-    render(<AssistantEditDialog open resource={ASSISTANT} onOpenChange={vi.fn()} />)
-    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'MCP' })).getByRole('radio', { name: 'Manual' }))
-    fireEvent.click(screen.getByRole('button', { name: /^MCP servers:/ }))
+  it('binds an MCP server in manual mode from the assistant MCP tab', async () => {
+    render(<AssistantEditDialog open resource={ASSISTANT} onOpenChange={vi.fn()} initialTab="tools.mcp" />)
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'MCP Mode' })).getByRole('radio', { name: 'Manual' }))
     expect(screen.getByRole('switch', { name: 'MCP One' })).not.toBeChecked()
 
     fireEvent.click(screen.getByRole('switch', { name: 'MCP One' }))

@@ -1,4 +1,4 @@
-import { Check, Copy, Image, NotebookPen, Volume2 } from 'lucide-react'
+import { Check, Copy, Image, Volume2 } from 'lucide-react'
 import type { Ref } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -19,7 +19,6 @@ type Props = {
   translating: boolean
   copied: boolean
   onCopy: () => void
-  onExportToNotes: () => void
   onScroll: () => void
 }
 
@@ -30,7 +29,6 @@ const TranslateOutputPane = ({
   translating,
   copied,
   onCopy,
-  onExportToNotes,
   onScroll
 }: Props) => {
   const { t } = useTranslation()
@@ -148,14 +146,6 @@ const TranslateOutputPane = ({
           aria-busy={copyingImage}
           className="ml-1">
           <Image size={14} />
-        </IconButton>
-        <IconButton
-          size="sm"
-          onClick={onExportToNotes}
-          disabled={!translatedContent.trim()}
-          aria-label={t('notes.save')}
-          className="ml-1">
-          <NotebookPen size={14} />
         </IconButton>
       </div>
     </div>

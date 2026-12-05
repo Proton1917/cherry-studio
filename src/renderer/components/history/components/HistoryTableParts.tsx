@@ -295,7 +295,7 @@ export function HistoryActionContextMenu<TContext = unknown>({
   }, [actions, runAction])
 
   return (
-    <CommandContextMenu location="webcontents.context" extraItems={extraItems} contentClassName={className}>
+    <CommandContextMenu location="webcontents.context" nativeOnMac extraItems={extraItems} contentClassName={className}>
       {children}
     </CommandContextMenu>
   )

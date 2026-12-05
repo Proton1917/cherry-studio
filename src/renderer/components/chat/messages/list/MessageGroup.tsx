@@ -419,10 +419,7 @@ const MessageGroup = ({
             key={message.id}
             trigger={gridPopoverTrigger}
             content={
-              <SelectionContextMenu
-                openBrowserUrl={actions.openBrowserUrl}
-                quoteTopicId={quoteTopicId}
-                replyDisabled={isMultiSelectMode}>
+              <SelectionContextMenu messageBody openBrowserUrl={actions.openBrowserUrl} quoteTopicId={quoteTopicId}>
                 <MessageWrapper
                   tabIndex={0}
                   data-message-id={message.id}
@@ -446,7 +443,6 @@ const MessageGroup = ({
     },
     [
       actions.openBrowserUrl,
-      isMultiSelectMode,
       quoteTopicId,
       isGrid,
       isGrouped,

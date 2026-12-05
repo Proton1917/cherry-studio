@@ -50,6 +50,7 @@ export const aiUsageRecordTable = sqliteTable(
     requestCount: integer().notNull(),
     messageKind: text().$type<AiUsageRecordMessageKind>(),
     messageId: text(),
+    chatTopicId: text(),
 
     providerId: text(),
     providerName: text(),
@@ -93,6 +94,9 @@ export const aiUsageRecordTable = sqliteTable(
     uniqueIndex('ai_usage_record_request_id_idx').on(t.requestId),
     index('ai_usage_record_created_at_idx').on(t.createdAt),
     index('ai_usage_record_message_created_idx').on(t.messageKind, t.messageId, t.createdAt),
+    index('ai_usage_record_chat_topic_idx')
+      .on(t.chatTopicId)
+      .where(sql`${t.chatTopicId} IS NOT NULL`),
     index('ai_usage_record_provider_created_idx').on(t.providerId, t.createdAt),
     index('ai_usage_record_model_created_idx').on(t.modelId, t.createdAt),
     index('ai_usage_record_api_key_created_idx').on(t.apiKeyId, t.createdAt),

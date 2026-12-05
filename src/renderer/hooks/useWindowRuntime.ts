@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { cacheService } from '@data/CacheService'
 import { usePreference } from '@data/hooks/usePreference'
 import { loggerService } from '@logger'
+import { forgetPurgedTopicScrollAnchors } from '@renderer/components/chat/messages/list/useScrollPositionMemory'
 import { useCommandHandler } from '@renderer/hooks/command'
-import { useConversationTabTitleChangeSync } from '@renderer/hooks/tab'
 import { useCustomCss } from '@renderer/hooks/useCustomCss'
 import { useLanguageSync } from '@renderer/hooks/useLanguageSync'
 import useMacTransparentWindow from '@renderer/hooks/useMacTransparentWindow'
@@ -117,8 +117,9 @@ export function useWindowRuntime(): void {
     shouldHandleKeyEvent: (event) => !event.defaultPrevented
   })
 
+  useIpcOn('trash.topics.purged', forgetPurgedTopicScrollAnchors)
+
   // Each BrowserWindow has its own SWR cache, so both keep their own invalidation.
   useTopicAutoRenameSync()
   // Relabels tabs bound to a renamed conversation, whichever window renamed it.
-  useConversationTabTitleChangeSync()
 }

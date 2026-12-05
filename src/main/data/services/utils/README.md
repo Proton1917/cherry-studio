@@ -199,6 +199,8 @@ Resolves provider-registry paths for the v2 runtime. Remote snapshots may overri
 
 - `OVERRIDE_MANIFEST` — completion marker written last by `providerRegistrySnapshot.ts`.
 - `readActiveOverrideManifest()` — returns a complete, compatible snapshot manifest or `null`.
+- `resolveBundledRegistryPaths()` — returns the packaged paths for all three files.
+- `resolveOverrideRegistryPaths()` — resolves the active models and overrides together, with bundled providers.
 - `resolveRegistryPaths()` — builds the mixed-trust `RegistryPaths`: bundled providers plus atomic model metadata.
 
 **Design boundaries:**

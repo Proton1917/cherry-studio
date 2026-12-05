@@ -306,8 +306,9 @@ export function GroupHeader({ group, className, ref, style, onContextMenu, ...pr
   )
   const headerContent = (
     <div
+      data-resource-current={showsSelectedSurface || undefined}
       className={cn(
-        'relative flex w-full items-center gap-1.5 transition-[color] duration-150',
+        'mac-resource-row relative flex w-full items-center gap-1.5 transition-[color] duration-150',
         hasLeadingSlot ? 'px-1.5' : 'px-2.5',
         RESOURCE_LIST_VISUAL_ROW_CLASS,
         RESOURCE_LIST_INTERACTIVE_ROW_CLASS,
@@ -400,6 +401,7 @@ export function GroupHeader({ group, className, ref, style, onContextMenu, ...pr
       )}
       {groupHeaderAction && (
         <div
+          data-resource-list-group-actions="true"
           className={cn(
             '-ml-1.5 pointer-events-none grid shrink-0 grid-cols-[0fr] opacity-0 transition-[grid-template-columns,opacity] duration-150 motion-reduce:transition-none',
             !hasLeadingSlot && '-mr-1',
@@ -440,7 +442,7 @@ export function GroupHeader({ group, className, ref, style, onContextMenu, ...pr
     <CommandFocusScope rootRef={headerRef} context={{ 'resource.focused': true }}>
       <GroupHeaderPermanentDelete group={group} />
       {hasGroupHeaderContextMenu ? (
-        <CommandContextMenu location="webcontents.context" getExtraItems={resolveHeaderContextMenuItems}>
+        <CommandContextMenu location="webcontents.context" nativeOnMac getExtraItems={resolveHeaderContextMenuItems}>
           {header}
         </CommandContextMenu>
       ) : (

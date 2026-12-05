@@ -168,6 +168,7 @@ const toNativePopupMenuItem = (item: CommandContextMenuItem): NativePopupMenuIte
       label: item.label,
       enabled: item.enabled,
       checked: item.checked,
+      ...(typeof item.description === 'string' && { toolTip: item.description }),
       shortcutLabel: item.shortcutLabel,
       accelerator: item.accelerator
     }
@@ -178,6 +179,7 @@ const toNativePopupMenuItem = (item: CommandContextMenuItem): NativePopupMenuIte
       type: 'submenu',
       label: item.label,
       enabled: item.enabled !== false,
+      ...(typeof item.description === 'string' && { toolTip: item.description }),
       children: item.children.map(toNativePopupMenuItem)
     }
   }
@@ -362,8 +364,19 @@ export function CommandMenuItems({
   )
 }
 
-type CommandContextMenuProps = {
+type CommandMenuPresentationProps = {
   location: MenuLocation
+  presentationMode?: MenuPresentationMode
+  nativeOnMac?: boolean
+}
+
+function useResolvedMenuPresentationMode({ location, presentationMode, nativeOnMac }: CommandMenuPresentationProps) {
+  const preferredMode = useCommandMenuPresentationMode()
+  const mode = presentationMode ?? (nativeOnMac && isMac ? 'native' : (preferredMode ?? 'cherry'))
+  return resolveMenuPresentationMode(location, mode)
+}
+
+type CommandContextMenuProps = CommandMenuPresentationProps & {
   children: React.ReactNode
   contentClassName?: string
   disabled?: boolean
@@ -372,6 +385,8 @@ type CommandContextMenuProps = {
   extraItems?: readonly CommandContextMenuExtraItem[]
   pendingExtraItems?: readonly CommandContextMenuExtraItem[]
   getExtraItems?: CommandContextMenuExtraItemsResolver
+  getNativeItems?: (event: React.MouseEvent) => readonly CommandContextMenuExtraItem[] | undefined
+  deferActionsUntilClosed?: boolean
 }
 
 function useResolveExtraItemShortcutLabels() {
@@ -590,10 +605,9 @@ function CherryDynamicContextMenu({
 }
 
 export function CommandContextMenu(props: CommandContextMenuProps): React.ReactNode {
-  const preferredMode = useCommandMenuPresentationMode()
-  const mode = resolveMenuPresentationMode(props.location, preferredMode ?? 'cherry')
+  const mode = useResolvedMenuPresentationMode(props)
 
-  if (!hasStaticMenuContributions(props.location) && mode === 'cherry') {
+  if (!props.getNativeItems && !hasStaticMenuContributions(props.location) && mode === 'cherry') {
     return <CherryDynamicContextMenu {...props} />
   }
 
@@ -610,7 +624,10 @@ function FullCommandContextMenu({
   renderIcon,
   extraItems = EMPTY_EXTRA_ITEMS,
   pendingExtraItems,
-  getExtraItems
+  getExtraItems,
+  getNativeItems,
+  deferActionsUntilClosed,
+  nativeOnMac
 }: CommandContextMenuProps & { mode: MenuPresentationMode }): React.ReactNode {
   const [cherryOpen, setCherryOpen] = useState(false)
   const [resolvedExtraItems, setResolvedExtraItems] = useState<readonly CommandContextMenuExtraItem[] | null>(null)
@@ -619,6 +636,7 @@ function FullCommandContextMenu({
   const cherryOpenRef = useRef(false)
   const runtime = useCommandRuntime()
   const beginNativeRequest = useNativeMenuRequest()
+  const deferNativeActions = deferActionsUntilClosed || (isMac && nativeOnMac)
   const model = useResolvedCommandMenu(location)
   const commandItems = useMemo(() => removeEmptySeparators(model.items), [model.items])
   const pendingItems = pendingExtraItems ?? extraItems
@@ -631,7 +649,7 @@ function FullCommandContextMenu({
     () => combineContextMenuItems(commandItems, displayedExtraItems),
     [commandItems, displayedExtraItems]
   )
-  const hasLazyExtraItems = Boolean(getExtraItems)
+  const hasLazyExtraItems = Boolean(getExtraItems || getNativeItems)
   const hasStaticCommandItems = commandItems.length > 0
 
   const closeEmptyLazyOpen = useCallback(() => {
@@ -746,11 +764,7 @@ function FullCommandContextMenu({
   const handleCherrySelectItem = useCloseBeforeAction(handleCherryOpenChange)
 
   const handleNativeContextMenu = useCallback(
-    (event: React.MouseEvent) => {
-      if (mode !== 'native') {
-        return
-      }
-
+    (event: React.MouseEvent, overrideItems?: readonly CommandContextMenuExtraItem[]) => {
       event.preventDefault()
       event.stopPropagation()
 
@@ -765,7 +779,7 @@ function FullCommandContextMenu({
 
       let nativeExtraItems: MaybePromise<readonly CommandContextMenuExtraItem[]>
       try {
-        nativeExtraItems = resolveExtraItems(event)
+        nativeExtraItems = overrideItems ?? resolveExtraItems(event)
       } catch (error) {
         logger.error('Failed to resolve command menu extra items', error as Error)
         nativeExtraItems = EMPTY_EXTRA_ITEMS
@@ -782,10 +796,11 @@ function FullCommandContextMenu({
           }
 
           const nativeExtraItems = resolveExtraItemShortcutLabels(resolvedNativeExtraItems)
-          const nativeItems = combineContextMenuItems(commandItems, nativeExtraItems)
+          const nativeItems = overrideItems ? nativeExtraItems : combineContextMenuItems(commandItems, nativeExtraItems)
           const nativeModel: NativePopupMenuModel<CommandId> = {
             location,
-            items: nativeItems.map(toNativePopupMenuItem)
+            items: nativeItems.map(toNativePopupMenuItem),
+            ...(deferNativeActions && { deferActionsUntilClosed: true })
           }
 
           if (!nativeModel.items.length) {
@@ -816,8 +831,22 @@ function FullCommandContextMenu({
           }
         })
     },
-    [beginNativeRequest, commandItems, location, mode, onOpenChange, resolveExtraItemShortcutLabels, resolveExtraItems]
+    [
+      beginNativeRequest,
+      commandItems,
+      deferNativeActions,
+      location,
+      onOpenChange,
+      resolveExtraItemShortcutLabels,
+      resolveExtraItems
+    ]
   )
+
+  const handleContextMenu = (event: React.MouseEvent) => {
+    const nativeItems = getNativeItems?.(event)
+    if (nativeItems || mode === 'native') handleNativeContextMenu(event, nativeItems)
+    else handleCherryContextMenu(event)
+  }
 
   if (disabled || (!combinedItems.length && !hasLazyExtraItems)) {
     return <>{children}</>
@@ -825,7 +854,7 @@ function FullCommandContextMenu({
 
   if (mode === 'native') {
     return (
-      <span className="contents" onContextMenu={handleNativeContextMenu}>
+      <span className="contents" onContextMenu={handleContextMenu}>
         {children}
       </span>
     )
@@ -833,7 +862,7 @@ function FullCommandContextMenu({
 
   return (
     <ContextMenu open={cherryOpen} onOpenChange={handleCherryOpenChange}>
-      <ContextMenuTrigger asChild onContextMenu={handleCherryContextMenu}>
+      <ContextMenuTrigger asChild onContextMenu={handleContextMenu}>
         {children}
       </ContextMenuTrigger>
       {combinedItems.length > 0 && (
@@ -999,8 +1028,7 @@ function CommandDropdownExtraItemView({
  * to native) anchors a native OS popup at the trigger's bounding rect. Use this
  * for "more" buttons so they share the same menu pipeline as right-click.
  */
-type CommandPopupMenuProps = {
-  location: MenuLocation
+type CommandPopupMenuProps = CommandMenuPresentationProps & {
   children: React.ReactNode
   align?: 'start' | 'center' | 'end'
   side?: 'top' | 'right' | 'bottom' | 'left'
@@ -1013,7 +1041,6 @@ type CommandPopupMenuProps = {
   renderIcon?: CommandIconRenderer
   extraItems?: readonly CommandContextMenuExtraItem[]
   getExtraItems?: () => readonly CommandContextMenuExtraItem[]
-  presentationMode?: MenuPresentationMode
   deferActionsUntilClosed?: boolean
 }
 
@@ -1167,8 +1194,7 @@ function CherryDynamicPopupMenu({
 }
 
 export function CommandPopupMenu(props: CommandPopupMenuProps): React.ReactNode {
-  const preferredMode = useCommandMenuPresentationMode()
-  const mode = resolveMenuPresentationMode(props.location, props.presentationMode ?? preferredMode ?? 'cherry')
+  const mode = useResolvedMenuPresentationMode(props)
 
   if (!hasStaticMenuContributions(props.location) && mode === 'cherry') {
     return <CherryDynamicPopupMenu {...props} />
@@ -1192,10 +1218,12 @@ function FullCommandPopupMenu({
   renderIcon,
   extraItems = EMPTY_EXTRA_ITEMS,
   getExtraItems,
-  deferActionsUntilClosed = false
+  deferActionsUntilClosed = false,
+  nativeOnMac
 }: CommandPopupMenuProps & { mode: MenuPresentationMode }): React.ReactNode {
   const runtime = useCommandRuntime()
   const beginNativeRequest = useNativeMenuRequest()
+  const deferNativeActions = deferActionsUntilClosed || (isMac && nativeOnMac)
   const model = useResolvedCommandMenu(location)
   const [internalOpen, setInternalOpen] = useState(defaultOpen ?? false)
   const currentOpen = open ?? internalOpen
@@ -1247,7 +1275,11 @@ function FullCommandPopupMenu({
       const anchor = { x: Math.round(rect.left), y: Math.round(rect.bottom) }
       const nativeItems = activeCombinedItems.map(toNativePopupMenuItem)
       if (!nativeItems.length) return
-      const model: NativePopupMenuModel<CommandId> = { location, items: nativeItems }
+      const model: NativePopupMenuModel<CommandId> = {
+        location,
+        items: nativeItems,
+        ...(deferNativeActions && { deferActionsUntilClosed: true })
+      }
       const request = beginNativeRequest(event.target)
       onOpenChange?.(true)
       try {
@@ -1268,6 +1300,7 @@ function FullCommandPopupMenu({
       beginNativeRequest,
       combinedItems,
       commandItems,
+      deferNativeActions,
       decorateExtraItems,
       decoratedExtraItems,
       getExtraItems,

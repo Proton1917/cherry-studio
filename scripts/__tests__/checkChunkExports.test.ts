@@ -2,8 +2,6 @@
  * Contract for the main-build chunk guard: reading a member the target chunk never
  * exports must fail the build, and both real export forms rolldown emits must pass.
  *
- * CI does not run `electron-vite build`, so without this the guard's regexes can rot
- * against a rolldown output change and every check still goes green.
  */
 import { describe, expect, it } from 'vitest'
 
@@ -34,7 +32,7 @@ const run = (bundle: Record<string, string>) => {
         throw new Error(message)
       }
     },
-    {},
+    { format: 'cjs' },
     Object.fromEntries(Object.entries(bundle).map(([fileName, code]) => [fileName, { type: 'chunk', code }]))
   )
 }
@@ -59,5 +57,33 @@ describe('chunkExportGuardPlugin', () => {
         'target.js': 'Object.defineProperty(exports, "createOpenAI", { get: function() { return null; } });'
       })
     ).not.toThrow()
+  })
+
+  it('checks cross-chunk reads in a compressed mixed declaration', () => {
+    expect(() =>
+      run({
+        'facade.js': 'const e=require(`./target.js`),t={ready:true};exports.ready=t.ready,exports.run=e.run;',
+        'target.js': 'Object.defineProperty(exports,`default`,{enumerable:!0,get:function(){return 1}});'
+      })
+    ).toThrow('facade.js reads "run" from target.js, which does not export it')
+  })
+
+  it('accepts compressed getters and follows lexical bindings through nested functions', () => {
+    expect(() =>
+      run({
+        'facade.js':
+          'const e=require(`./target.js`);exports.run=()=>e[`run`];function f(e){return e.local}function g(require){const e=require(`./other.js`);return e.local}',
+        'target.js': 'Object.defineProperty(exports,`run`,{enumerable:!0,get:function(){return 1}});'
+      })
+    ).not.toThrow()
+  })
+
+  it('ignores a shadowed exports object and a shadowed defineProperty function', () => {
+    expect(() =>
+      run({
+        'facade.js': 'let t=require(`./target.js`);exports.run=t.run;',
+        'target.js': 'function f(exports){exports.run=1}function g(Object){Object.defineProperty(exports,`run`,{})}'
+      })
+    ).toThrow('facade.js reads "run" from target.js, which does not export it')
   })
 })

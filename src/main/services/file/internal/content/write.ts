@@ -12,8 +12,6 @@
  * trusted for the OCC compare (file-manager-architecture.md §4.4 trust boundary).
  */
 
-import { realpath } from 'node:fs/promises'
-
 import { loggerService } from '@logger'
 import { logFailure } from '@main/core/logger/logFailure'
 import type { AtomicWriteStream } from '@main/utils/file'
@@ -28,7 +26,7 @@ import {
 import type { ContentHash, FileEntryId } from '@shared/data/types/file'
 import { fileErrorCodes } from '@shared/ipc/errors/file'
 import { IpcError } from '@shared/ipc/errors/IpcError'
-import { AbsoluteFilePathSchema, type AbsoluteFilePath } from '@shared/types/file'
+import type { AbsoluteFilePath } from '@shared/types/file'
 
 import { classifyFileFailure } from '../../failureFacts'
 import { ContentCommittedMetadataPendingError, type FileVersion, StaleVersionError } from '../../FileManager'
@@ -112,20 +110,17 @@ export async function writeIfUnchanged(
   id: FileEntryId,
   data: string | Uint8Array,
   expected: FileVersion,
-  expectedContentHash?: ContentHash,
-  expectedPath?: AbsoluteFilePath
+  expectedContentHash?: ContentHash
 ): Promise<FileVersion> {
   return deps.contentWriteLock.runExclusive(id, async () => {
     const entry = deps.fileEntryService.getById(id)
     try {
-      const address = resolvePhysicalPath(entry)
-      const physical = expectedPath === undefined ? address : AbsoluteFilePathSchema.parse(await realpath(address))
+      const physical = resolvePhysicalPath(entry)
       const prepared = await prepareAtomicWrite(physical, data)
       try {
         return await runPathMutationExclusive(async () => {
-          const currentAddress = resolvePhysicalPath(deps.fileEntryService.getById(id))
-          const currentPath = expectedPath === undefined ? currentAddress : await realpath(currentAddress)
-          if (currentPath !== physical || (expectedPath !== undefined && currentPath !== expectedPath)) {
+          const currentPath = resolvePhysicalPath(deps.fileEntryService.getById(id))
+          if (currentPath !== physical) {
             throw new IpcError(fileErrorCodes.EDIT_TARGET_CHANGED, 'Editing target changed')
           }
           await assertPathVersionUnchanged(physical, expected, expectedContentHash)

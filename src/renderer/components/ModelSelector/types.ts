@@ -30,6 +30,7 @@ interface ModelSelectorCommonProps {
   portalContainer?: HTMLElement | null
   allowPresentationSwitch?: boolean
   mountStrategy?: ModelSelectorMountStrategy
+  preloadData?: boolean
   multiSelectMode?: boolean
   defaultMultiSelectMode?: boolean
   onMultiSelectModeChange?: (enabled: boolean) => void

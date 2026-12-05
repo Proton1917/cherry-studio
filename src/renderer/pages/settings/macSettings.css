@@ -1,0 +1,91 @@
+body[os='mac'] [data-ui='settings.view'] {
+  --mac-settings-canvas: rgb(from var(--background) r g b / 1);
+  --mac-settings-navigation: color-mix(in srgb, var(--mac-settings-canvas) 94%, var(--foreground));
+  --mac-settings-group: color-mix(in srgb, var(--mac-settings-canvas) 96%, var(--foreground));
+  --mac-settings-rule: color-mix(in srgb, var(--foreground) 13%, transparent);
+  --mac-settings-hover: color-mix(in srgb, var(--foreground) 7%, transparent);
+  --mac-settings-selected: #0066d5;
+  --mac-settings-selected-text: #fff;
+
+  background-color: var(--mac-settings-canvas);
+}
+
+@supports (color: AccentColor) and (color: AccentColorText) {
+  body[os='mac'] [data-ui='settings.view'] {
+    --mac-settings-selected: color-mix(in srgb, AccentColor 90%, black);
+    --mac-settings-selected-text: AccentColorText;
+  }
+}
+
+body[os='mac'] [data-ui='settings.view'] :is([data-ui='settings.navigation'], .mac-settings-submenu) {
+  background-color: var(--mac-settings-navigation);
+  border-color: var(--mac-settings-rule);
+}
+
+body[os='mac']
+  [data-ui='settings.view']
+  :is([data-ui='settings.navigation'], .mac-settings-submenu)
+  [data-slot='menu-item'] {
+  border-radius: 6px;
+}
+
+body[os='mac']
+  [data-ui='settings.view']
+  :is([data-ui='settings.navigation'], .mac-settings-submenu)
+  [data-slot='menu-item']:hover {
+  background-color: var(--mac-settings-hover);
+}
+
+body[os='mac']
+  [data-ui='settings.view']
+  :is([data-ui='settings.navigation'], .mac-settings-submenu)
+  [data-slot='menu-item'][data-active='true'] {
+  background-color: var(--mac-settings-selected);
+  color: var(--mac-settings-selected-text);
+  font-weight: 500;
+}
+
+body[os='mac'] [data-ui='settings.view'] [data-settings-group='card'] {
+  --settings-group-background: var(--mac-settings-group);
+
+  border-color: transparent;
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+body[os='mac']
+  [data-ui='settings.view']
+  [data-settings-group='card']
+  > [role='separator'][aria-orientation='horizontal'] {
+  margin-block: 6px;
+  border-color: var(--mac-settings-rule);
+}
+
+body[os='mac']
+  [data-ui='settings.view']
+  :is([data-settings-model-controls] button:not([data-model-picker-trigger]), .mac-settings-search-button) {
+  border-color: transparent;
+  border-radius: 5px;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+body[os='mac']
+  [data-ui='settings.view']
+  :is([data-settings-model-controls] button:not([data-model-picker-trigger]), .mac-settings-search-button):is(
+    :hover,
+    [data-state='open']
+  ) {
+  background-color: var(--mac-settings-hover);
+}
+
+body[os='mac']
+  [data-ui='settings.view']
+  :is(
+    :is([data-ui='settings.navigation'], .mac-settings-submenu) [data-slot='menu-item'],
+    [data-settings-model-controls] button,
+    .mac-settings-search-button
+  ):focus-visible {
+  outline: 2px solid var(--mac-settings-selected);
+  outline-offset: 1px;
+}

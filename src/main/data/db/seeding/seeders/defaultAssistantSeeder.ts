@@ -9,22 +9,13 @@ import { insertWithOrderKey } from '@data/services/utils/orderKey'
 import { DEFAULT_ASSISTANT_SEED, getDefaultAssistantNameForLocale } from '@shared/data/presets/defaultAssistant'
 
 import type { DbType, ISeeder } from '../../types'
-import { hashObject } from '../hashObject'
 
 export class DefaultAssistantSeeder implements ISeeder {
   readonly name = 'defaultAssistant'
   readonly description = 'Insert the default assistant and an empty topic for new users'
   readonly executionPolicy = 'bootstrap-only' as const
-  readonly version: string
-
-  constructor() {
-    this.version = hashObject({
-      assistant: DEFAULT_ASSISTANT_SEED,
-      topic: { name: '', empty: true },
-      freshGuard: 'bootstrap-only; no active assistant/topic/message',
-      localizedName: 'preferredSystemLanguages[0]; zh=>Cherry 助手; other=>Cherie'
-    })
-  }
+  // 初始化记录采用固定版本，启动完成后的跳过规则由 bootstrap-only 管理。
+  readonly version = '1'
 
   run(db: DbType): void {
     db.transaction((tx) => {

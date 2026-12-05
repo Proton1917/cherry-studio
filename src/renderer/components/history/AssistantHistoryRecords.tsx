@@ -19,7 +19,6 @@ import { useAssistantTopicsSource } from '@renderer/hooks/resourceViewSources'
 import { useAssistants } from '@renderer/hooks/useAssistant'
 import { useConversationNavigation } from '@renderer/hooks/useConversationNavigation'
 import { useCurrentDayStart } from '@renderer/hooks/useCurrentDayStart'
-import { useNotesSettings } from '@renderer/hooks/useNotesSettings'
 import { useOptimisticResourceName } from '@renderer/hooks/useOptimisticResourceName'
 import { usePins } from '@renderer/hooks/usePins'
 import {
@@ -115,7 +114,6 @@ const AssistantHistoryRecords = ({
   const { assistants } = useAssistants()
   const [assistantIconType] = usePreference('assistant.icon_type')
   const [defaultModelId] = usePreference('chat.default_model_id')
-  const { notesPath } = useNotesSettings()
   const {
     updateTopic: patchTopic,
     deleteTopic: deleteTopicById,
@@ -413,7 +411,6 @@ const AssistantHistoryRecords = ({
           await handlePinTopic(topic)
         },
         onStartRename: () => undefined,
-        notesPath,
         t,
         topic,
         topicsLength: topics.length
@@ -426,7 +423,6 @@ const AssistantHistoryRecords = ({
       handleClearMessages,
       handleDeleteTopicFromMenu,
       handlePinTopic,
-      notesPath,
       t,
       topics.length
     ]

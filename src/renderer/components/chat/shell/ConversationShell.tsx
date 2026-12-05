@@ -73,8 +73,8 @@ export default function ConversationShell({
       id={id}
       data-ui="chat.view"
       className={cn(
-        'relative flex h-full min-h-0 flex-1 overflow-hidden bg-background',
-        !isWindow && 'rounded-tl-[10px] rounded-bl-[10px]',
+        'relative flex h-full min-h-0 min-w-0 flex-1 bg-background',
+        isWindow ? 'overflow-hidden' : 'rounded-tl-[10px] rounded-bl-[10px]',
         className
       )}>
       <QuickPanelProvider>

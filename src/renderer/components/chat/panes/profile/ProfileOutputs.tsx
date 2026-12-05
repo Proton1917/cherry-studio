@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import useSWR from 'swr'
 
 import { Button, Skeleton } from '@cherrystudio/ui'
+import { SegmentedControl } from '@cherrystudio/ui/components/primitives/segmented-control'
 import { loggerService } from '@logger'
 import { useDataChange, useQuery } from '@renderer/data/hooks/useDataApi'
 import { ipcApi } from '@renderer/ipc'
@@ -136,20 +137,15 @@ function OutputsList({
   return (
     <>
       <div className="flex items-center gap-1">
-        {FILTERS.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={filter === option.value}
-            onClick={() => onFilterChange(option.value)}
-            className={cn(
-              'h-6 rounded-md px-2.5 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
-              filter === option.value ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground'
-            )}>
-            {t(option.label)}
-          </button>
-        ))}
-        <span className="ml-auto pr-1 text-foreground-tertiary text-xs">
+        <SegmentedControl<OutputsFilter>
+          size="sm"
+          aria-label={t('chat.profile_pane.tabs.outputs')}
+          className="min-w-0 overflow-x-auto"
+          value={filter}
+          onValueChange={onFilterChange}
+          options={FILTERS.map((option) => ({ ...option, label: t(option.label) }))}
+        />
+        <span className="ml-auto shrink-0 pr-1 text-foreground-tertiary text-xs">
           {t('chat.profile_pane.outputs.count', { count: list.counts[filter] })}
           {list.counts[filter] > ARTIFACT_LIST_LIMIT
             ? ` · ${t('chat.profile_pane.outputs.latest_shown', { count: ARTIFACT_LIST_LIMIT })}`

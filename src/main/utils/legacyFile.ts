@@ -14,21 +14,7 @@ import type { FileMetadata } from '@shared/data/types/legacyFile'
 import type { FileType } from '@shared/types/file'
 import { FILE_TYPE } from '@shared/types/file'
 import { MB } from '@shared/utils/constants'
-import {
-  audioExts,
-  documentExts,
-  imageExts,
-  sanitizeFilename,
-  textExts,
-  validateFileName,
-  videoExts
-} from '@shared/utils/file'
-
-// Re-export the promoted utilities so existing import sites
-// (`@main/utils/legacyFile → sanitizeFilename / validateFileName`) keep working.
-// SoT lives in `@shared/utils/file` (filename topic); callers migrate to the
-// shared path opportunistically.
-export { sanitizeFilename, validateFileName } from '@shared/utils/file'
+import { audioExts, documentExts, imageExts, textExts, videoExts } from '@shared/utils/file'
 
 const logger = loggerService.withContext('Utils:File')
 
@@ -252,45 +238,6 @@ export async function base64Image(file: FileMetadata): Promise<{ mime: string; b
     base64,
     data: `data:${mime};base64,${base64}`
   }
-}
-
-/**
- * 文件名唯一性约束
- * @param baseDir 基础目录
- * @param fileName 文件名
- * @param isFile 是否为文件
- * @returns 唯一的文件名
- */
-export function getName(baseDir: string, fileName: string, isFile: boolean): string {
-  // 首先清理文件名
-  const baseName = sanitizeFilename(fileName)
-  let candidate = isFile ? baseName + '.md' : baseName
-  let counter = 1
-
-  while (fs.existsSync(path.join(baseDir, candidate))) {
-    candidate = isFile ? `${baseName}${counter}.md` : `${baseName}${counter}`
-    counter++
-  }
-
-  return isFile ? candidate.slice(0, -3) : candidate
-}
-
-/**
- * 文件名合法性检查
- * @param fileName 文件名
- * @throws 如果文件名不合法则抛出异常
- * @returns 合法的文件名
- */
-export function checkName(fileName: string): string {
-  const baseName = path.basename(fileName)
-  const validation = validateFileName(baseName)
-  if (!validation.valid) {
-    // 自动清理非法字符，而不是抛出错误
-    const sanitized = sanitizeFilename(baseName)
-    logger.warn(`File name contains invalid characters, auto-sanitized: "${baseName}" -> "${sanitized}"`)
-    return sanitized
-  }
-  return baseName
 }
 
 /**

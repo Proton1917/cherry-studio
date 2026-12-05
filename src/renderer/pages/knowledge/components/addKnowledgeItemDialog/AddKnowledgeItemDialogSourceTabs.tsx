@@ -1,22 +1,17 @@
 import type { KnowledgeItemType } from '@shared/data/types/knowledge'
 
 import type { KnowledgeUrlEntry } from '../../utils/parseKnowledgeUrls'
-import NoteSourceContent from './sources/NoteSourceContent'
+import NoteCreateContent from './sources/NoteCreateContent'
 import UrlSourceContent from './sources/UrlSourceContent'
-import type { NoteDraft, NoteItem, NoteSourceMode } from './types'
+import type { NoteDraft } from './types'
 
 interface AddKnowledgeItemDialogSourceTabsProps {
   activeSource: KnowledgeItemType
-  noteMode: NoteSourceMode
-  selectedNotes: NoteItem[]
   noteDraft: NoteDraft
   urlValid: KnowledgeUrlEntry[]
   urlErrors: KnowledgeUrlEntry[]
   disabled: boolean
   urlValue: string
-  onNoteModeChange: (mode: NoteSourceMode) => void
-  onNoteToggle: (note: NoteItem) => void
-  onNoteSelectionChange: (notes: NoteItem[]) => void
   onNoteDraftTitleChange: (title: string) => void
   onNoteDraftContentChange: (content: string) => void
   onUrlValueChange: (value: string) => void
@@ -24,16 +19,11 @@ interface AddKnowledgeItemDialogSourceTabsProps {
 
 const AddKnowledgeItemDialogSourceTabs = ({
   activeSource,
-  noteMode,
-  selectedNotes,
   noteDraft,
   urlValue,
   urlValid,
   urlErrors,
   disabled,
-  onNoteModeChange,
-  onNoteToggle,
-  onNoteSelectionChange,
   onNoteDraftTitleChange,
   onNoteDraftContentChange,
   onUrlValueChange
@@ -43,15 +33,10 @@ const AddKnowledgeItemDialogSourceTabs = ({
     switch (source) {
       case 'note':
         return (
-          <NoteSourceContent
-            mode={noteMode}
-            onModeChange={onNoteModeChange}
-            selectedNotes={selectedNotes}
-            onToggle={onNoteToggle}
-            onSelectionChange={onNoteSelectionChange}
+          <NoteCreateContent
             draft={noteDraft}
-            onDraftTitleChange={onNoteDraftTitleChange}
-            onDraftContentChange={onNoteDraftContentChange}
+            onTitleChange={onNoteDraftTitleChange}
+            onContentChange={onNoteDraftContentChange}
           />
         )
       case 'url':

@@ -191,17 +191,19 @@ describe('ModelSettings', () => {
     harness.onDefaultModelSelected.mockResolvedValue(undefined)
   })
 
-  it('shows quick-model explanations through one help entry', async () => {
+  it('shows model descriptions on the page and keeps the quick-model advisory in its info tooltip', async () => {
     const user = userEvent.setup()
     const { container } = render(<ModelSettings />)
     const row = container.querySelector<HTMLElement>('#setting-model-quick-model')!
-    const help = within(row).getAllByRole('img')
+    const info = within(row).getByRole('img', { name: 'settings.models.quick_model.tooltip' })
 
-    expect(help).toHaveLength(1)
-    await user.hover(help[0])
+    expect(screen.getByText('settings.models.default_assistant_model_description')).toBeVisible()
+    expect(within(row).getByText('settings.models.quick_model.description')).toBeVisible()
+    expect(screen.getByText('settings.models.translate_model_description')).toBeVisible()
+    expect(screen.getByText('settings.models.painting_model_description')).toBeVisible()
+    await user.hover(info)
     const tooltip = await screen.findByRole('tooltip', {}, { timeout: 2500 })
-    expect(tooltip).toHaveTextContent('settings.models.quick_model.description')
-    expect(tooltip).toHaveTextContent('settings.models.quick_model.tooltip')
+    expect(tooltip).toHaveTextContent(/^settings\.models\.quick_model\.tooltip$/)
   })
 
   it('loads each optional settings panel only when that panel is activated', async () => {

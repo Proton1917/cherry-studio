@@ -19,7 +19,7 @@ export const assistantTable = sqliteTable(
     name: text().notNull(),
     // Type-level empty: DB DEFAULT is the single source of truth
     prompt: text().notNull().default(''),
-    // Product-chosen value: AssistantService.create() supplies '🌟' (see spec § DB defaults are near-permanent)
+    // 创建助手时由服务层提供默认头像。
     emoji: text().notNull(),
     // Type-level empty: DB DEFAULT is the single source of truth
     description: text().notNull().default(''),

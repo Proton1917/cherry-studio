@@ -15,7 +15,6 @@ vi.mock('@renderer/i18n/resolver', () => ({
         'title.files': '文件',
         'title.code': 'Code',
         'code.api_gateway.title': '统一网关',
-        'title.notes': '笔记',
         'settings.about.releases.title': '更新日志',
         'title.settings': '设置'
       }

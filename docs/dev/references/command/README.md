@@ -169,8 +169,10 @@ surface integration and retained-tab activation.
   combines them with Electron roles and custom entries.
 - `CommandContextMenu` and `CommandPopupMenu` combine resolved command
   contributions with caller-provided custom items.
-- `menu.presentation_mode` selects Cherry or native rendering for eligible
-  renderer menus. `app.menu` and `tray.menu` always resolve to native mode.
+- `menu.presentation_mode` provides the default for eligible renderer menus.
+  Action-only menus can opt into native presentation on macOS with `nativeOnMac`.
+  Explicit `presentationMode` overrides an opt-in. `app.menu` and `tray.menu`
+  always resolve to native mode.
 - For a native popup, main-process commands execute in `CommandService`;
   renderer commands and custom item IDs are returned to the renderer caller.
   Renderer adapters retain the invoking scope, target element and renderer

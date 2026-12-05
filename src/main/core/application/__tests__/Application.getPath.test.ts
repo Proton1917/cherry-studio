@@ -34,7 +34,7 @@ vi.mock('@main/core/paths/pathRegistry', async () => {
       Object.freeze({
         // Cherry-owned directories (eligible for auto-ensure)
         'feature.files.data': resolvePath('/mock/userData/Data/Files'),
-        'feature.notes.data': resolvePath('/mock/userData/Data/Notes'),
+        'feature.knowledgebase.data': resolvePath('/mock/userData/Data/KnowledgeBase'),
         'cherry.bin': resolvePath('/mock/home/.cherrystudio/bin'),
         // Cherry-owned files (auto-ensure dirname only)
         'feature.mcp.memory_file': resolvePath('/mock/home/.cherrystudio/config/memory.json'),
@@ -122,14 +122,14 @@ describe('Application.getPath', () => {
 
   describe('lazy auto-ensure', () => {
     it('mkdirs the base directory on first access of a directory key', () => {
-      app.getPath('feature.notes.data')
+      app.getPath('feature.knowledgebase.data')
       expect(fs.mkdirSync).toHaveBeenCalledTimes(1)
-      expect(fs.mkdirSync).toHaveBeenCalledWith(resolvePath('/mock/userData/Data/Notes'), { recursive: true })
+      expect(fs.mkdirSync).toHaveBeenCalledWith(resolvePath('/mock/userData/Data/KnowledgeBase'), { recursive: true })
     })
 
     it('does not mkdir on the second access of the same key (cache hit)', () => {
-      app.getPath('feature.notes.data')
-      app.getPath('feature.notes.data')
+      app.getPath('feature.knowledgebase.data')
+      app.getPath('feature.knowledgebase.data')
       // Cached after the first call — second call must skip mkdir entirely.
       expect(fs.mkdirSync).toHaveBeenCalledTimes(1)
     })
@@ -205,12 +205,14 @@ describe('Application.getPath', () => {
     })
 
     it('isolates the cache per key (two distinct keys each get their own mkdir)', () => {
-      app.getPath('feature.notes.data')
+      app.getPath('feature.knowledgebase.data')
       app.getPath('feature.files.data')
       // Two distinct keys → two distinct mkdir calls; the cache for one
       // must not suppress the other.
       expect(fs.mkdirSync).toHaveBeenCalledTimes(2)
-      expect(fs.mkdirSync).toHaveBeenNthCalledWith(1, resolvePath('/mock/userData/Data/Notes'), { recursive: true })
+      expect(fs.mkdirSync).toHaveBeenNthCalledWith(1, resolvePath('/mock/userData/Data/KnowledgeBase'), {
+        recursive: true
+      })
       expect(fs.mkdirSync).toHaveBeenNthCalledWith(2, resolvePath('/mock/userData/Data/Files'), { recursive: true })
     })
   })

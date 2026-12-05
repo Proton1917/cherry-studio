@@ -34,6 +34,7 @@ import type { ConversationCenterSlot, PaneManualToggleSignal } from '@renderer/t
 import type { Citation } from '@renderer/types/message'
 import type { Topic } from '@renderer/types/topic'
 import { formatErrorMessageWithPrefix } from '@renderer/utils/error'
+import { isMac } from '@renderer/utils/platform'
 
 import ChatContent from './ChatContent'
 import ChatNavbar from './components/ChatNavbar'
@@ -55,7 +56,7 @@ function ChatTopBarControls(props: ChatTopBarControlsProps) {
   const { iconOnly } = useConversationTopBarPortalLayout()
   const profilePane = useProfilePaneToggle()
 
-  return (
+  const controls = (
     <ChatConversationControls
       {...props}
       side="bottom"
@@ -63,6 +64,12 @@ function ChatTopBarControls(props: ChatTopBarControlsProps) {
       onAvatarClick={profilePane?.toggle}
       avatarActive={profilePane?.active}
     />
+  )
+
+  return isMac ? (
+    <div className="mac-glass-toolbar mac-glass-chat-controls flex min-w-0 items-center gap-1.5">{controls}</div>
+  ) : (
+    controls
   )
 }
 
@@ -115,7 +122,8 @@ const Chat: FC<Props> = (props) => {
   const citationPanelCitations =
     citationPanelState && citationPanelState.topicId === activeTopicId ? citationPanelState.citations : null
   const assistantContext = useAssistant(activeTopic?.assistantId, {
-    loadDefaultModel: Boolean(activeTopic)
+    loadDefaultModel: Boolean(activeTopic),
+    topicModelId: activeTopic?.modelId
   })
   const [conversationControlsSnapshot, setConversationControlsSnapshot] =
     useState<ChatConversationControlsSnapshot | null>(null)
@@ -245,7 +253,6 @@ const Chat: FC<Props> = (props) => {
     centerSurface?.content ??
     (activeTopic ? (
       <ChatContent
-        key={activeTopic.id}
         topic={activeTopic}
         onOpenCitationsPanel={handleOpenCitationsPanel}
         onNewTopic={props.onNewTopic}
@@ -264,8 +271,15 @@ const Chat: FC<Props> = (props) => {
       // the empty center rather than spinning forever. Same split as AgentChat.
       <ConversationCenterState state={props.topicPending ? 'loading' : 'empty'} />
     ))
-  // ChatContent is keyed by topic; keep width-derived layout state outside that remount boundary.
   const center = <ChatLayoutModeProvider>{centerContent}</ChatLayoutModeProvider>
+  const conversationActions = (
+    <>
+      {props.resourcePaneCount && <ResourcePaneCountButton {...props.resourcePaneCount} />}
+      <TopicRightPane.Shortcuts
+        browserEnabled={!!assistantContext.assistant && assistantContext.assistant.settings.enableBrowser !== false}
+      />
+    </>
+  )
 
   return (
     <ConversationShell
@@ -284,6 +298,7 @@ const Chat: FC<Props> = (props) => {
             conversationControls={
               activeTopic ? (
                 <ChatTopBarControls
+                  preloadModelOptions={isActiveTab}
                   assistantId={assistantContext.assistant?.id ?? null}
                   assistantName={
                     assistantContext.assistant?.name ??
@@ -333,14 +348,13 @@ const Chat: FC<Props> = (props) => {
       }
       topRightTool={
         showConversation ? (
-          <>
-            {props.resourcePaneCount && <ResourcePaneCountButton {...props.resourcePaneCount} />}
-            <TopicRightPane.Shortcuts
-              browserEnabled={
-                !!assistantContext.assistant && assistantContext.assistant.settings.enableBrowser !== false
-              }
-            />
-          </>
+          isMac ? (
+            <div className="mac-glass-toolbar mac-glass-chat-actions flex items-center gap-0.5">
+              {conversationActions}
+            </div>
+          ) : (
+            conversationActions
+          )
         ) : undefined
       }
       showTopRightToolWhenPaneOpen
@@ -360,10 +374,7 @@ const Chat: FC<Props> = (props) => {
       rightPane={<TopicRightPane.Viewport onLocateMessage={setBranchLocateMessageId} />}
       centerId={centerSurface?.id ?? (showConversation ? 'chat-main' : undefined)}
       centerRef={centerSurface?.ref ?? (showConversation ? mainRef : undefined)}
-      centerClassName={
-        centerSurface?.className ??
-        (showConversation ? 'transform-[translateZ(0)] relative justify-between' : undefined)
-      }
+      centerClassName={centerSurface?.className ?? (showConversation ? 'relative justify-between' : undefined)}
     />
   )
 }

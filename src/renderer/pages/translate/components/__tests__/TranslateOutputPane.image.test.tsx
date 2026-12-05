@@ -28,7 +28,6 @@ const props = () => ({
   translating: false,
   copied: false,
   onCopy: vi.fn(),
-  onExportToNotes: vi.fn(),
   onScroll: vi.fn()
 })
 const button = () => screen.getByRole('button', { name: 'preview.copy.image' })

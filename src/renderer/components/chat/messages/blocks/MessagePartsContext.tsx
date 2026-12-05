@@ -9,7 +9,7 @@ import type { ReactNode } from 'react'
 import { createContext, use, useMemo } from 'react'
 
 import { type MessagePartRows, messagePartsAt } from '@renderer/utils/message/messagePartRows'
-import type { CherryMessagePart } from '@shared/data/types/message'
+import type { CherryMessagePart, CherryUIMessageMetadata } from '@shared/data/types/message'
 
 // Parts Context — primary message rendering data source
 // ============================================================================
@@ -19,6 +19,13 @@ import type { CherryMessagePart } from '@shared/data/types/message'
  * Null when no parts provider is present.
  */
 export const PartsContext = createContext<MessagePartRows | null>(null)
+
+export const ReasoningHeaderContext = createContext<{
+  proMode?: boolean
+  status?: CherryUIMessageMetadata['status']
+  thinkingTokens?: CherryUIMessageMetadata['thinkingTokens']
+  legacyDurationMs?: number
+}>({})
 
 type PartsMap = MessagePartRows | null
 const EMPTY_MESSAGE_PARTS: CherryMessagePart[] = []

@@ -6,7 +6,6 @@ sources:
   - src/main/core/preboot/legacyUpgradeGate.ts
   - src/main/data/failureFacts.ts
   - src/main/services/file/failureFacts.ts
-  - src/main/services/file/FileEditService.ts
   - src/main/services/file/system.ts
   - src/main/services/file/internal/content
   - src/main/services/file/internal/entry/rename.ts
@@ -133,13 +132,6 @@ unexpected faults are recorded. Entry reads and conditional writes classify with
 the resolved entry origin; rename collisions retain `EEXIST`. Copy distinguishes
 a missing or unreadable managed source from an external destination failure;
 source probes that cannot establish readability retain managed-file reporting.
-File editing classifies original filesystem errors and domain `FILE_EDIT_*`
-codes in `FileEditService`; IPC normalization retains that classification's
-reporting ownership. Each lease retains whether its target is an external file
-or managed storage. This includes external library entries and read/write
-requests carrying only an `editId`. Missing, permission-denied, read-only and
-full-disk external targets stay local, while the same managed-storage failures
-and generic editing I/O failures remain eligible.
 Clipboard copying also classifies the original filesystem error with the entry's
 storage origin before returning `FILE_COPY_TARGET_UNAVAILABLE`. Missing or
 permission-denied external targets stay local; managed-storage and unexpected

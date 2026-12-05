@@ -4,6 +4,8 @@ import * as React from 'react'
 
 import { cn } from '@cherrystudio/ui/lib/utils'
 
+import { GlassSelection } from './glass-selection'
+
 const TabsContext = React.createContext<{
   variant?: 'default' | 'line' | 'underline' | 'workflow'
   orientation?: 'horizontal' | 'vertical'
@@ -63,14 +65,23 @@ const tabsListVariants = cva('inline-flex items-center justify-center', {
   }
 })
 
-function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
+function TabsList({ className, children, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
   const { variant, orientation } = React.use(TabsContext)
-  return (
+  const renderList = (content: React.ReactNode) => (
     <TabsPrimitive.List
       data-slot="tabs-list"
+      data-variant={variant}
       className={cn(tabsListVariants({ variant, orientation }), className)}
-      {...props}
-    />
+      {...props}>
+      {content}
+    </TabsPrimitive.List>
+  )
+  return variant === 'default' && orientation === 'horizontal' ? (
+    <GlassSelection orientation="horizontal" nativeInteraction renderRoot={renderList}>
+      {children}
+    </GlassSelection>
+  ) : (
+    renderList(children)
   )
 }
 
@@ -157,6 +168,7 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
   return (
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
+      data-glass-choice={variant === 'default' && orientation === 'horizontal' ? props.value : undefined}
       className={cn(tabsTriggerVariants({ variant, orientation }), className)}
       {...props}
     />

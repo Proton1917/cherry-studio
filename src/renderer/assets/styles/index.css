@@ -6,12 +6,17 @@
  * unlayered. Every layer loses to unlayered styles (user custom CSS) for
  * normal declarations — see docs/dev/references/components/ui-semantic-contract.md. Must be
  * declared before any stylesheet loads; tailwind.css repeats it for windows
- * that skip this file.
+ * that skip this file. The window HTML establishes this order before split CSS loads.
  */
-@layer properties, theme, base, components, utilities, app;
+@import './layer-order.css';
 
 /* @import './color.css'; */
 @import './font.css' layer(app);
+@import '../../components/layout/GlassSelection.css' layer(app);
+@import './mac-materials.css' layer(app);
+@import './mac-overlay-motion.css' layer(app);
+@import './mac-chat-toolbars.css' layer(app);
+@import './resource-navigation.css' layer(app);
 @import './markdown.css' layer(app);
 @import './scrollbar.css' layer(app);
 @import './container.css' layer(app);

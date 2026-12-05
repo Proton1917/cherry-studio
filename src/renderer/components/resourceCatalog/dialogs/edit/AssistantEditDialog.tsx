@@ -1,5 +1,5 @@
 import { Sparkles, Trash2 } from 'lucide-react'
-import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { useForm, type UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
@@ -8,6 +8,7 @@ import {
   FormControl,
   FormField,
   FormItem,
+  FormLabel,
   FormMessage,
   Input,
   InputGroup,
@@ -23,9 +24,9 @@ import {
   SelectValue,
   Slider,
   Switch,
+  TabsContent,
   Textarea
 } from '@cherrystudio/ui'
-import { cn } from '@cherrystudio/ui/lib/utils'
 import { usePreference } from '@data/hooks/usePreference'
 import { loggerService } from '@logger'
 import { CreateGroupDialog } from '@renderer/components/CreateGroupDialog'
@@ -34,8 +35,6 @@ import PromptEditorField from '@renderer/components/PromptEditorField'
 import { useAssistantMutationsById } from '@renderer/hooks/resourceCatalog'
 import { useCloseBeforeAction } from '@renderer/hooks/useCloseBeforeAction'
 import { useGroupMutations, useGroups } from '@renderer/hooks/useGroups'
-import { useKnowledgeBases } from '@renderer/hooks/useKnowledgeBase'
-import { useMcpServers } from '@renderer/hooks/useMcpServer'
 import { usePromptProcessor } from '@renderer/hooks/usePromptProcessor'
 import { toast } from '@renderer/services/toast'
 import { MCP_MODE_OPTIONS, RESOURCE_PROMPT_POLISH_SYSTEM_PROMPT } from '@renderer/utils/resourceCatalog'
@@ -53,27 +52,22 @@ import {
 } from '@shared/data/types/contextSettings'
 import type { Model, UniqueModelId } from '@shared/data/types/model'
 import { clampThresholdPercent } from '@shared/utils/contextSettings'
-import { isBrowserMcpServer } from '@shared/utils/mcp'
 import { isNonChatModel } from '@shared/utils/model'
 
 import { AssistantAvatarPicker } from '../components/AssistantAvatarPicker'
-import {
-  EditDialogPageShell,
-  EditIdentityHeader,
-  SettingsLinkButton,
-  settingsPillClassName,
-  SettingsRow,
-  SettingsSection
-} from '../components/EditDialogPages'
+import { AssistantEditDialogShell, type AssistantEditDialogTab } from '../components/AssistantEditDialogShell'
 import {
   CompactModelField,
   EDIT_DIALOG_PROMPT_MAX_HEIGHT,
   EDIT_DIALOG_PROMPT_MIN_HEIGHT,
   type EditDialogBaseProps,
+  editDialogFormRowClassName,
+  editDialogFormRowLabelClassName,
   FieldLabelWithHelp,
   type ModelLabels,
   PromptVariablesPopover,
   setFormValues,
+  TextInputField,
   useDebouncedAutoSave
 } from '../components/EditDialogShared'
 import { GroupSelector } from '../components/GroupSelector'
@@ -81,7 +75,6 @@ import { KnowledgeCapabilityList } from '../components/KnowledgeCapabilityList'
 import { McpCapabilityList } from '../components/McpCapabilityList'
 import { usePromptPolish } from '../components/PromptPolishActions'
 import { ReplyLanguageSelect } from '../components/ReplyLanguageSelect'
-import { countSummary, type EditPage, type EditSubPage, resolveInitialEditPage } from './editPages'
 
 export type AssistantEditDialogResource = Parameters<typeof initialAssistantFormState>[0]
 
@@ -121,13 +114,22 @@ type AssistantEditFormValues = {
 
 type CustomParameter = AssistantFormState['customParameters'][number]
 type CustomParameterType = CustomParameter['type']
+type AssistantTab = 'basic' | 'advanced' | 'prompt' | 'tools.knowledge' | 'tools.mcp'
 
 const logger = loggerService.withContext('AssistantEditDialog')
 const UI_DEFAULT_MAX_TOKENS = 4096
-const ASSISTANT_SUB_PAGES = new Set<EditSubPage>(['prompt', 'knowledge', 'mcp', 'context', 'parameters'])
 
-// The prototype lists the default (auto) first and disabled last.
-const MCP_MODE_ORDER: AssistantFormState['mcpMode'][] = ['auto', 'manual', 'disabled']
+function resolveAssistantTab(tab?: string): AssistantTab {
+  switch (tab) {
+    case 'advanced':
+    case 'prompt':
+    case 'tools.knowledge':
+    case 'tools.mcp':
+      return tab
+    default:
+      return 'basic'
+  }
+}
 
 function defaultValuesForAssistant(resource: AssistantEditDialogResource): AssistantEditFormValues {
   const form = initialAssistantFormState(resource)
@@ -235,7 +237,7 @@ function AssistantEditDialogContent({
   initialTab
 }: EditDialogBaseProps & { resource: AssistantEditDialogResource }) {
   const { t } = useTranslation()
-  const [page, setPage] = useState<EditPage>(() => resolveInitialEditPage('assistant', initialTab, ASSISTANT_SUB_PAGES))
+  const [activeTab, setActiveTab] = useState<AssistantTab>(() => resolveAssistantTab(initialTab))
   const [createGroupDialogOpen, setCreateGroupDialogOpen] = useState(false)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [dialogContentElement, setDialogContentElement] = useState<HTMLDivElement | null>(null)
@@ -250,6 +252,13 @@ function AssistantEditDialogContent({
   const { groups, isLoading: isGroupsLoading, error: groupsError } = useGroups('assistant')
   const { createGroup } = useGroupMutations('assistant')
   const { updateAssistant } = useAssistantMutationsById(resource.id)
+  const tabs: AssistantEditDialogTab[] = [
+    { id: 'basic', label: t('library.config.dialogs.edit.basic_tab') },
+    { id: 'advanced', label: t('common.model') },
+    { id: 'prompt', label: t('common.prompt') },
+    { id: 'tools.knowledge', label: t('library.config.dialogs.edit.knowledge_tab') },
+    { id: 'tools.mcp', label: t('library.config.agent.section.tools.tab.mcp') }
+  ]
   const saveIntent = useMemo(() => {
     return diffAssistantSaveIntent(buildAssistantFormState(formBaseline, values), formBaseline, resource)
   }, [formBaseline, resource, values])
@@ -273,7 +282,7 @@ function AssistantEditDialogContent({
     formBaselineRef.current = initialAssistantFormState(resource)
     setFormBaseline(formBaselineRef.current)
     form.clearErrors()
-    setPage(resolveInitialEditPage('assistant', initialTab, ASSISTANT_SUB_PAGES))
+    setActiveTab(resolveAssistantTab(initialTab))
     setConfirmDiscard(false)
     setCreateGroupDialogOpen(false)
     setModelLabels(modelLabelsForAssistant(resource))
@@ -398,38 +407,23 @@ function AssistantEditDialogContent({
     }
     setFormValues(form, patch)
   }
-  const pageTitles: Record<EditPage, string> = {
-    settings: t('library.config.dialogs.edit.assistant_title'),
-    prompt: t('library.config.prompt.label'),
-    knowledge: t('library.config.dialogs.edit.knowledge_tab'),
-    mcp: t('library.config.dialogs.edit.page.mcp'),
-    context: t('library.config.dialogs.edit.page.context'),
-    parameters: t('library.config.basic.custom_params'),
-    tools: '',
-    skills: '',
-    channels: '',
-    tasks: '',
-    heartbeat: '',
-    memory: ''
-  }
-
   return (
-    <EditDialogPageShell
+    <AssistantEditDialogShell
+      activeTab={activeTab}
       form={form}
       open={open}
+      onActiveTabChange={(tab) => setActiveTab(resolveAssistantTab(tab))}
       onOpenChange={handleOpenChange}
       guardDismiss={Boolean(saveIntent)}
-      page={page}
-      title={pageTitles[page]}
-      onBack={page === 'settings' ? undefined : () => setPage('settings')}
-      fill={page === 'prompt'}
+      tabs={tabs}
+      title={t('library.config.dialogs.edit.assistant_title')}
       rootError={rootError}
       setDialogContentElement={setDialogContentElement}>
-      {page === 'settings' ? (
-        <div className="flex flex-col gap-5">
-          <EditIdentityHeader
-            form={form}
-            avatar={
+      <TabsContent value="basic" forceMount hidden={activeTab !== 'basic'} className="m-0">
+        <div className="divide-y divide-border-subtle border-b border-border-subtle [&>*:first-child]:pt-0">
+          <div className={editDialogFormRowClassName}>
+            <span className={editDialogFormRowLabelClassName}>{t('common.avatar')}</span>
+            <div>
               <AssistantAvatarPicker
                 key={`${resource.id}:${open}`}
                 assistantId={resource.id}
@@ -437,66 +431,65 @@ function AssistantEditDialogContent({
                 avatarSrc={resource.avatarSrc}
                 ariaLabel={t('library.config.dialogs.create.avatar_aria')}
                 portalContainer={dialogContentElement}
-                size="lg"
+                size="sm"
               />
-            }
-            namePlaceholder={t('library.config.basic.field.name.placeholder')}
-            descriptionPlaceholder={t('library.config.basic.field.description.placeholder')}
-            model={
-              <CompactModelField
-                form={form}
-                name="modelId"
-                label={t('common.model')}
-                allowClear
-                filter={modelFilter}
-                isModelDisabled={isModelDisabled}
-                portalContainer={dialogContentElement}
-                modelLabels={modelLabels}
-                setModelLabels={setModelLabels}
-                onModelChange={handleAssistantModelChange}
-                onSettingsNavigate={closeBeforeAction}
-                layout="chip"
-                triggerClassName="w-auto max-w-56"
-              />
-            }
-          />
-          <AssistantSettingsCards
+            </div>
+          </div>
+          <TextInputField
             form={form}
+            name="name"
+            label={t('common.name')}
+            placeholder={t('library.config.basic.field.name.placeholder')}
+            required
+            layout="row"
+          />
+          <TextInputField
+            form={form}
+            name="description"
+            label={t('common.description')}
+            placeholder={t('library.config.basic.field.description.placeholder')}
+            layout="row"
+          />
+          <CompactModelField
+            form={form}
+            name="modelId"
+            label={t('common.model')}
+            allowClear
+            filter={modelFilter}
+            isModelDisabled={isModelDisabled}
             portalContainer={dialogContentElement}
-            groups={groups}
-            groupsLoading={isGroupsLoading}
-            groupsError={groupsError}
-            onCreateGroup={() => setCreateGroupDialogOpen(true)}
-            onOpen={setPage}
+            modelLabels={modelLabels}
+            setModelLabels={setModelLabels}
+            onModelChange={handleAssistantModelChange}
+            onSettingsNavigate={closeBeforeAction}
+            layout="row"
+            triggerClassName="h-9 rounded-md border border-input bg-transparent px-3 hover:bg-accent/50"
+          />
+          <FormField
+            control={form.control}
+            name="groupId"
+            render={({ field }) => (
+              <FormItem className={editDialogFormRowClassName}>
+                <FormLabel className={editDialogFormRowLabelClassName}>{t('library.config.basic.group')}</FormLabel>
+                <GroupSelector
+                  value={field.value}
+                  onChange={field.onChange}
+                  groups={groups}
+                  isLoading={isGroupsLoading}
+                  error={groupsError}
+                  portalContainer={dialogContentElement}
+                  onCreateGroup={() => setCreateGroupDialogOpen(true)}
+                  triggerClassName="h-9 rounded-md border border-input bg-transparent px-3 shadow-none hover:bg-accent/50 focus-visible:ring-1 focus-visible:ring-ring/40"
+                />
+                <FormMessage className="col-start-2" />
+              </FormItem>
+            )}
           />
         </div>
-      ) : null}
-      {open ? (
-        <AssistantPromptField
-          visible={page === 'prompt'}
-          form={form}
-          resource={resource}
-          modelName={modelLabels.modelId}
-          portalContainer={dialogContentElement}
-        />
-      ) : null}
-      {page === 'knowledge' ? (
-        <KnowledgeCapabilityList
-          selectedIds={values.knowledgeBaseIds}
-          onSelectedIdsChange={(ids) => form.setValue('knowledgeBaseIds', ids, { shouldDirty: true })}
-          portalContainer={dialogContentElement}
-        />
-      ) : null}
-      {page === 'mcp' ? (
-        <McpCapabilityList
-          selectedIds={values.mcpServerIds}
-          onSelectedIdsChange={(ids) => form.setValue('mcpServerIds', ids, { shouldDirty: true })}
-          emptyLabel={t('library.config.tools.empty_title')}
-          portalContainer={dialogContentElement}
-        />
-      ) : null}
-      {page === 'context' ? (
-        <AssistantContextPage
+      </TabsContent>
+      <TabsContent value="advanced" forceMount hidden={activeTab !== 'advanced'} className="m-0">
+        <AssistantModelFields form={form} portalContainer={dialogContentElement} />
+        <AssistantContextFields
           contextInitializedRef={contextInitializedRef}
           form={form}
           modelFilter={modelFilter}
@@ -505,20 +498,43 @@ function AssistantEditDialogContent({
           modelLabels={modelLabels}
           setModelLabels={setModelLabels}
         />
-      ) : null}
-      {page === 'parameters' ? (
-        <FormField
-          control={form.control}
-          name="customParameters"
-          render={({ field }) => (
-            <CustomParametersField
-              value={field.value}
-              onChange={(customParameters) => field.onChange(customParameters)}
-              portalContainer={dialogContentElement}
-            />
-          )}
+        <div className="border-t border-border-subtle pt-4">
+          <FormField
+            control={form.control}
+            name="customParameters"
+            render={({ field }) => (
+              <CustomParametersField
+                value={field.value}
+                onChange={(customParameters) => field.onChange(customParameters)}
+                portalContainer={dialogContentElement}
+              />
+            )}
+          />
+        </div>
+      </TabsContent>
+      <TabsContent
+        value="prompt"
+        forceMount
+        hidden={activeTab !== 'prompt'}
+        className="m-0 flex h-full min-h-0 flex-col">
+        <AssistantPromptField
+          visible={open && activeTab === 'prompt'}
+          form={form}
+          resource={resource}
+          modelName={modelLabels.modelId}
+          portalContainer={dialogContentElement}
         />
-      ) : null}
+      </TabsContent>
+      <TabsContent value="tools.knowledge" className="m-0">
+        <KnowledgeCapabilityList
+          selectedIds={values.knowledgeBaseIds}
+          onSelectedIdsChange={(ids) => form.setValue('knowledgeBaseIds', ids, { shouldDirty: true })}
+          portalContainer={dialogContentElement}
+        />
+      </TabsContent>
+      <TabsContent value="tools.mcp" className="m-0">
+        <AssistantMcpFields form={form} portalContainer={dialogContentElement} />
+      </TabsContent>
       <CreateGroupDialog
         open={createGroupDialogOpen}
         onCreate={handleCreateGroup}
@@ -527,7 +543,7 @@ function AssistantEditDialogContent({
       {confirmDiscard && (
         <DiscardChangesDialog onCancel={() => setConfirmDiscard(false)} onDiscard={() => onOpenChange(false)} />
       )}
-    </EditDialogPageShell>
+    </AssistantEditDialogShell>
   )
 }
 
@@ -601,265 +617,228 @@ function AssistantPromptField({
   )
 }
 
-function AssistantSettingsCards({
+function AssistantMcpFields({
   form,
-  portalContainer,
-  groups,
-  groupsLoading,
-  groupsError,
-  onCreateGroup,
-  onOpen
+  portalContainer
 }: {
   form: UseFormReturn<AssistantEditFormValues>
   portalContainer: HTMLElement | null
-  groups: ReturnType<typeof useGroups>['groups']
-  groupsLoading: ReturnType<typeof useGroups>['isLoading']
-  groupsError: ReturnType<typeof useGroups>['error']
-  onCreateGroup: () => void
-  onOpen: (page: EditPage) => void
+}) {
+  const { t } = useTranslation()
+  const mcpMode = form.watch('mcpMode')
+  const mcpServerIds = form.watch('mcpServerIds')
+  const browserLabel = t('settings.browser.title')
+  const mcpModeLabel = t('library.config.basic.mcp_mode')
+
+  return (
+    <div className="grid gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-[13px] text-foreground">{mcpModeLabel}</span>
+        <SegmentedControl<AssistantFormState['mcpMode']>
+          size="sm"
+          className="shrink-0"
+          aria-label={mcpModeLabel}
+          value={mcpMode}
+          onValueChange={(value) => form.setValue('mcpMode', value, { shouldDirty: true })}
+          options={MCP_MODE_OPTIONS.map(({ id, labelKey }) => ({ value: id, label: t(labelKey) }))}
+        />
+      </div>
+      <div className="flex items-center justify-between gap-3 border-t border-border-subtle pt-4">
+        <FieldLabelWithHelp
+          label={browserLabel}
+          help={t('library.config.dialogs.edit.browser_hint')}
+          formLabel={false}
+        />
+        <Switch
+          size="sm"
+          aria-label={browserLabel}
+          checked={form.watch('enableBrowser')}
+          onCheckedChange={(checked) => form.setValue('enableBrowser', checked, { shouldDirty: true })}
+        />
+      </div>
+      {mcpMode === 'manual' && (
+        <McpCapabilityList
+          selectedIds={mcpServerIds}
+          onSelectedIdsChange={(ids) => form.setValue('mcpServerIds', ids, { shouldDirty: true })}
+          emptyLabel={t('library.config.tools.empty_title')}
+          portalContainer={portalContainer}
+        />
+      )}
+    </div>
+  )
+}
+
+function AssistantModelFields({
+  form,
+  portalContainer
+}: {
+  form: UseFormReturn<AssistantEditFormValues>
+  portalContainer: HTMLElement | null
 }) {
   const { t } = useTranslation()
   const values = form.watch()
-  const { bases } = useKnowledgeBases()
-  const { mcpServers } = useMcpServers()
-  const servers = mcpServers.filter((server) => !isBrowserMcpServer(server))
-  const linkedBases = bases.filter((base) => values.knowledgeBaseIds.includes(base.id)).length
-  const enabledServers = servers.filter((server) => values.mcpServerIds.includes(server.id)).length
-  const set = <K extends keyof AssistantEditFormValues>(key: K, value: AssistantEditFormValues[K]) =>
-    form.setValue(key, value as never, { shouldDirty: true })
   const modelDefault = t('library.config.basic.default_value')
   const labels = {
-    knowledge: t('library.config.dialogs.edit.knowledge_tab'),
-    mcp: t('library.config.agent.section.tools.tab.mcp'),
-    mcpServers: t('library.config.dialogs.edit.page.mcp'),
-    browser: t('settings.browser.title'),
     temperature: t('library.config.basic.temperature'),
     topP: t('library.config.basic.top_p'),
     maxTokens: t('library.config.basic.max_tokens'),
     stream: t('library.config.basic.stream_output'),
-    maxToolCalls: t('library.config.basic.max_tool_calls'),
-    context: t('library.config.dialogs.edit.page.context'),
-    parameters: t('library.config.basic.custom_params'),
-    prompt: t('library.config.prompt.label'),
-    group: t('library.config.basic.group')
+    maxToolCalls: t('library.config.basic.max_tool_calls')
   }
-  const contextSummary =
-    values.contextMaxMessages !== null
-      ? t('library.config.dialogs.edit.context.recent', { count: values.contextMaxMessages })
-      : values.contextOverrideEnabled
-        ? t('library.config.dialogs.edit.context.custom')
-        : t('library.config.dialogs.edit.context.global')
+  const set = <K extends keyof AssistantEditFormValues>(key: K, value: AssistantEditFormValues[K]) =>
+    form.setValue(key, value as never, { shouldDirty: true })
 
   return (
-    <div className="flex flex-col gap-5">
-      <SettingsSection title={t('library.config.dialogs.edit.section.capabilities')}>
-        <SettingsRow label={labels.knowledge}>
-          <SettingsLinkButton
-            label={labels.knowledge}
-            summary={countSummary(t, 'linked', linkedBases, bases.length)}
-            onClick={() => onOpen('knowledge')}
+    <div className="divide-y divide-border-subtle [&>*:first-child]:pt-0 [&>*]:py-4">
+      <ToggleFieldGroup
+        label={labels.temperature}
+        valueLabel={values.enableTemperature ? values.temperature.toFixed(1) : modelDefault}
+        description={t('library.config.basic.field.temperature.hint')}
+        enabled={values.enableTemperature}
+        onEnabledChange={(checked) => set('enableTemperature', checked)}>
+        <Slider
+          min={0}
+          max={2}
+          step={0.1}
+          aria-label={labels.temperature}
+          value={[values.temperature]}
+          marks={[
+            { value: 0, label: t('library.config.basic.precise') },
+            { value: 1, label: '1' },
+            { value: 2, label: t('library.config.basic.creative') }
+          ]}
+          onValueChange={([value]) => set('temperature', value)}
+        />
+      </ToggleFieldGroup>
+      <ToggleFieldGroup
+        label={labels.topP}
+        valueLabel={values.enableTopP ? values.topP.toFixed(2) : modelDefault}
+        description={t('library.config.basic.field.top_p.hint')}
+        enabled={values.enableTopP}
+        onEnabledChange={(checked) => set('enableTopP', checked)}>
+        <Slider
+          min={0}
+          max={1}
+          step={0.05}
+          aria-label={labels.topP}
+          value={[values.topP]}
+          marks={[
+            { value: 0, label: '0' },
+            { value: 0.5, label: '0.5' },
+            { value: 1, label: '1' }
+          ]}
+          onValueChange={([value]) => set('topP', value)}
+        />
+      </ToggleFieldGroup>
+      <ToggleFieldGroup
+        label={labels.maxTokens}
+        valueLabel={values.enableMaxTokens ? undefined : modelDefault}
+        description={t('library.config.basic.field.max_tokens.hint')}
+        enabled={values.enableMaxTokens}
+        onEnabledChange={(checked) => set('enableMaxTokens', checked)}
+        control={
+          <InputNumber
+            min={1}
+            max={Number.MAX_SAFE_INTEGER}
+            step={1}
+            aria-label={t('library.config.dialogs.edit.value_label', { name: labels.maxTokens })}
+            className="h-8 w-full rounded-lg px-2.5"
+            value={values.maxTokens}
+            onBlur={(value) => set('maxTokens', typeof value === 'number' && value > 0 ? value : UI_DEFAULT_MAX_TOKENS)}
           />
-        </SettingsRow>
-        <SettingsRow label={labels.mcp}>
-          <SegmentedControl<AssistantFormState['mcpMode']>
-            size="sm"
-            aria-label={labels.mcp}
-            value={values.mcpMode}
-            onValueChange={(value) => set('mcpMode', value)}
-            options={MCP_MODE_ORDER.map((id) => ({
-              value: id,
-              label: t(MCP_MODE_OPTIONS.find((mode) => mode.id === id)!.labelKey)
-            }))}
+        }
+      />
+      <div className="flex items-center justify-between gap-3">
+        <FieldLabelWithHelp
+          label={labels.stream}
+          help={t('library.config.basic.field.stream_output.hint')}
+          formLabel={false}
+        />
+        <Switch
+          size="sm"
+          aria-label={labels.stream}
+          checked={values.streamOutput}
+          onCheckedChange={(checked) => set('streamOutput', checked)}
+        />
+      </div>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 [&>input]:col-span-2 [&>input]:mt-2">
+        <span className="text-[13px] text-foreground">{t('library.config.agent.field.language.label')}</span>
+        <ReplyLanguageSelect
+          value={{ languageMode: values.languageMode, languageCustom: values.languageCustom }}
+          onChange={(patch) => setFormValues<AssistantEditFormValues>(form, patch)}
+          portalContainer={portalContainer}
+          triggerClassName="w-auto"
+        />
+      </div>
+      <ToggleFieldGroup
+        label={labels.maxToolCalls}
+        valueLabel={
+          values.enableMaxToolCalls
+            ? undefined
+            : t('library.config.basic.max_tool_calls_default', { count: DEFAULT_ASSISTANT_SETTINGS.maxToolCalls })
+        }
+        description={t('library.config.basic.field.max_tool_calls.hint', {
+          limit: DEFAULT_ASSISTANT_SETTINGS.maxToolCalls
+        })}
+        enabled={values.enableMaxToolCalls}
+        onEnabledChange={(checked) => set('enableMaxToolCalls', checked)}
+        control={
+          <InputNumber
+            min={MIN_TOOL_CALLS}
+            max={MAX_TOOL_CALLS}
+            step={1}
+            aria-label={t('library.config.dialogs.edit.value_label', { name: labels.maxToolCalls })}
+            className="h-8 w-full rounded-lg px-2.5"
+            value={values.maxToolCalls}
+            onBlur={(value) =>
+              set(
+                'maxToolCalls',
+                typeof value === 'number' && value > 0 ? value : DEFAULT_ASSISTANT_SETTINGS.maxToolCalls
+              )
+            }
           />
-        </SettingsRow>
-        {values.mcpMode === 'manual' ? (
-          <SettingsRow label={labels.mcpServers}>
-            <SettingsLinkButton
-              label={labels.mcpServers}
-              summary={countSummary(t, 'enabled', enabledServers, servers.length)}
-              onClick={() => onOpen('mcp')}
-            />
-          </SettingsRow>
-        ) : null}
-        <SettingsRow label={labels.browser} hint={t('library.config.dialogs.edit.browser_hint')}>
-          <Switch
-            size="sm"
-            aria-label={labels.browser}
-            checked={values.enableBrowser}
-            onCheckedChange={(checked) => set('enableBrowser', checked)}
-          />
-        </SettingsRow>
-      </SettingsSection>
+        }
+      />
+    </div>
+  )
+}
 
-      <SettingsSection title={t('library.config.dialogs.edit.section.answers')}>
-        <SettingsRow
-          label={labels.temperature}
-          hint={values.enableTemperature ? values.temperature.toFixed(1) : modelDefault}
-          below={
-            values.enableTemperature ? (
-              <Slider
-                min={0}
-                max={2}
-                step={0.1}
-                value={[values.temperature]}
-                marks={[
-                  { value: 0, label: t('library.config.basic.precise') },
-                  { value: 1, label: '1' },
-                  { value: 2, label: t('library.config.basic.creative') }
-                ]}
-                onValueChange={([value]) => set('temperature', value)}
-              />
-            ) : null
-          }>
-          <Switch
-            size="sm"
-            aria-label={labels.temperature}
-            checked={values.enableTemperature}
-            onCheckedChange={(checked) => set('enableTemperature', checked)}
-          />
-        </SettingsRow>
-        <SettingsRow
-          label={labels.topP}
-          hint={values.enableTopP ? values.topP.toFixed(2) : modelDefault}
-          below={
-            values.enableTopP ? (
-              <Slider
-                min={0}
-                max={1}
-                step={0.05}
-                value={[values.topP]}
-                marks={[
-                  { value: 0, label: '0' },
-                  { value: 0.5, label: '0.5' },
-                  { value: 1, label: '1' }
-                ]}
-                onValueChange={([value]) => set('topP', value)}
-              />
-            ) : null
-          }>
-          <Switch
-            size="sm"
-            aria-label={labels.topP}
-            checked={values.enableTopP}
-            onCheckedChange={(checked) => set('enableTopP', checked)}
-          />
-        </SettingsRow>
-        <SettingsRow label={labels.maxTokens} hint={values.enableMaxTokens ? undefined : modelDefault}>
-          {values.enableMaxTokens ? (
-            <InputNumber
-              min={1}
-              max={Number.MAX_SAFE_INTEGER}
-              step={1}
-              aria-label={t('library.config.dialogs.edit.value_label', { name: labels.maxTokens })}
-              className="h-8 w-24 rounded-lg px-2.5"
-              value={values.maxTokens}
-              onBlur={(value) =>
-                set('maxTokens', typeof value === 'number' && value > 0 ? value : UI_DEFAULT_MAX_TOKENS)
-              }
-            />
-          ) : null}
-          <Switch
-            size="sm"
-            aria-label={labels.maxTokens}
-            checked={values.enableMaxTokens}
-            onCheckedChange={(checked) => set('enableMaxTokens', checked)}
-          />
-        </SettingsRow>
-        <SettingsRow label={labels.stream}>
-          <Switch
-            size="sm"
-            aria-label={labels.stream}
-            checked={values.streamOutput}
-            onCheckedChange={(checked) => set('streamOutput', checked)}
-          />
-        </SettingsRow>
-        {/* The "Other language…" input spans the next grid row, under the name and the select. */}
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-1.5 [&>input]:col-span-2 [&>input]:mt-2">
-          <span className="text-foreground text-sm">{t('library.config.agent.field.language.label')}</span>
-          <ReplyLanguageSelect
-            value={{ languageMode: values.languageMode, languageCustom: values.languageCustom }}
-            onChange={(patch) => setFormValues<AssistantEditFormValues>(form, patch)}
-            portalContainer={portalContainer}
-            triggerClassName={cn(settingsPillClassName, 'w-auto')}
-          />
+function ToggleFieldGroup({
+  label,
+  valueLabel,
+  description,
+  enabled,
+  onEnabledChange,
+  control,
+  children
+}: {
+  label: string
+  valueLabel?: string
+  description: string
+  enabled: boolean
+  onEnabledChange: (checked: boolean) => void
+  control?: ReactNode
+  children?: ReactNode
+}) {
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <FieldLabelWithHelp label={label} help={description} formLabel={false} />
+          {valueLabel && <span className="text-xs text-muted-foreground">{valueLabel}</span>}
         </div>
-        <SettingsRow
-          label={labels.maxToolCalls}
-          hint={
-            values.enableMaxToolCalls
-              ? undefined
-              : t('library.config.basic.max_tool_calls_default', { count: DEFAULT_ASSISTANT_SETTINGS.maxToolCalls })
-          }>
-          {values.enableMaxToolCalls ? (
-            <InputNumber
-              min={MIN_TOOL_CALLS}
-              max={MAX_TOOL_CALLS}
-              step={1}
-              aria-label={t('library.config.dialogs.edit.value_label', { name: labels.maxToolCalls })}
-              className="h-8 w-24 rounded-lg px-2.5"
-              value={values.maxToolCalls}
-              onBlur={(value) =>
-                set(
-                  'maxToolCalls',
-                  typeof value === 'number' && value > 0 ? value : DEFAULT_ASSISTANT_SETTINGS.maxToolCalls
-                )
-              }
-            />
-          ) : null}
-          <Switch
-            size="sm"
-            aria-label={labels.maxToolCalls}
-            checked={values.enableMaxToolCalls}
-            onCheckedChange={(checked) => set('enableMaxToolCalls', checked)}
-          />
-        </SettingsRow>
-        <SettingsRow label={labels.context}>
-          <SettingsLinkButton label={labels.context} summary={contextSummary} onClick={() => onOpen('context')} />
-        </SettingsRow>
-        <SettingsRow label={labels.parameters}>
-          <SettingsLinkButton
-            label={labels.parameters}
-            summary={
-              values.customParameters.length
-                ? t('library.config.dialogs.edit.parameters_count', { count: values.customParameters.length })
-                : t('library.config.dialogs.edit.count.none')
-            }
-            onClick={() => onOpen('parameters')}
-          />
-        </SettingsRow>
-      </SettingsSection>
-
-      <SettingsSection title={t('library.config.dialogs.edit.advanced_tab')}>
-        <SettingsRow label={labels.prompt}>
-          <SettingsLinkButton
-            label={labels.prompt}
-            summary={
-              values.prompt.trim()
-                ? t('library.config.dialogs.edit.prompt_filled')
-                : t('library.config.dialogs.edit.prompt_empty')
-            }
-            onClick={() => onOpen('prompt')}
-          />
-        </SettingsRow>
-        <SettingsRow label={labels.group}>
-          <GroupSelector
-            value={values.groupId}
-            onChange={(groupId) => set('groupId', groupId)}
-            groups={groups}
-            isLoading={groupsLoading}
-            error={groupsError}
-            portalContainer={portalContainer}
-            onCreateGroup={onCreateGroup}
-            triggerClassName={cn(settingsPillClassName, 'w-auto')}
-          />
-        </SettingsRow>
-      </SettingsSection>
+        <div className="flex shrink-0 items-center gap-3">
+          {enabled && control && <div className="w-36">{control}</div>}
+          <Switch size="sm" checked={enabled} onCheckedChange={onEnabledChange} aria-label={label} />
+        </div>
+      </div>
+      {enabled && children && <div className="mt-3 pb-2">{children}</div>}
     </div>
   )
 }
 
 /** Message count plus the context override (compression and truncation), seeded from the globals. */
-function AssistantContextPage({
+function AssistantContextFields({
   contextInitializedRef,
   form,
   modelFilter,
@@ -884,7 +863,7 @@ function AssistantContextPage({
   const [globalCompressThreshold] = usePreference('chat.context_settings.compress.threshold_percent')
 
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-4 border-t border-border-subtle py-4">
       <ContextManagementFields
         contextInitializedRef={contextInitializedRef}
         form={form}

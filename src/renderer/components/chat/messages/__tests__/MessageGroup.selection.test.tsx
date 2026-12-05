@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -57,7 +57,7 @@ function renderGrid() {
   return render(
     <CommandSharedPreferencesContext value={{ menuPresentationMode: 'cherry', shortcutPreferences: {} }}>
       <MessageListProvider value={value}>
-        <SelectionContextMenu>
+        <SelectionContextMenu messageBody>
           <MessageGroup messages={value.state.messages} />
         </SelectionContextMenu>
       </MessageListProvider>
@@ -99,14 +99,27 @@ describe('grid reply selection through a portal', () => {
 
     const reply = within(expanded).getByText('Model A reply')
     await selectText(reply)
-    await user.click(await screen.findByRole('button', { name: 'common.copy' }))
-    expect(await navigator.clipboard.readText()).toBe('Model A reply')
     expect(window.getSelection()?.toString()).toBe('Model A reply')
+    expect(screen.queryByRole('button', { name: 'common.copy' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    fireEvent.contextMenu(reply)
+    fireEvent.pointerUp(reply, { button: 2 })
+    const menu = await screen.findByRole('menu')
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent)
+    ).toEqual(['common.copy', 'chat.message.quote'])
+    await user.click(within(menu).getByRole('menuitem', { name: 'common.copy' }))
+    await waitFor(async () => expect(await navigator.clipboard.readText()).toBe('Model A reply'))
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
     expect(expanded).toBeInTheDocument()
 
     await selectText(reply)
-    await user.click(await screen.findByRole('button', { name: 'chat.message.quote' }))
-    expect(window.api.quoteToMainWindow).toHaveBeenCalledWith('Model A reply')
+    fireEvent.contextMenu(reply)
+    fireEvent.pointerUp(reply, { button: 2 })
+    await user.click(await screen.findByRole('menuitem', { name: 'chat.message.quote' }))
+    await waitFor(() => expect(window.api.quoteToMainWindow).toHaveBeenCalledWith('Model A reply'))
     expect(expanded).toBeInTheDocument()
 
     await selectText(screen.getByText('Unrelated content'))

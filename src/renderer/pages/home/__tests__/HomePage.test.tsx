@@ -308,7 +308,6 @@ vi.mock('react-i18next', async (importOriginal) => ({
   useTranslation: () => ({
     t: (key: string) =>
       ({
-        'chat.home.welcome_title': 'Welcome',
         'chat.topics.title': '对话',
         'common.back': 'Back',
         'common.loading': 'Loading...'
@@ -498,15 +497,15 @@ vi.mock('../Tabs/components/topics', () => ({
     assistantIdFilter,
     assistantTopicsSource,
     presentation,
-    onLocalPermanentDeletePendingChange
+    onLocalTopicArchivePendingChange
   }: {
     assistantIdFilter?: string | null
     assistantTopicsSource?: unknown
     presentation?: string
-    onLocalPermanentDeletePendingChange?: (id: string | null) => void
+    onLocalTopicArchivePendingChange?: (id: string | null) => void
   }) => {
     homeMocks.topicPanelTopicsSource = assistantTopicsSource
-    homeMocks.sidebarOnPending = onLocalPermanentDeletePendingChange
+    homeMocks.sidebarOnPending = onLocalTopicArchivePendingChange
 
     return (
       <div
@@ -1912,7 +1911,7 @@ describe('HomePage', () => {
     expect(homeMocks.navigate).not.toHaveBeenCalledWith({ to: '/app/chat', search: {}, replace: true })
   })
 
-  it('keeps the classic sidebar topic when NOT_FOUND arrives before permanent delete settles', async () => {
+  it('keeps the classic sidebar topic when NOT_FOUND arrives before the local archive settles', async () => {
     homeMocks.entryTopic = { ...historyTopic, id: 'topic-a', name: 'Active topic' }
     homeMocks.routeSearch = { topicId: 'topic-a' }
     homeMocks.activeTopicSource = 'query'

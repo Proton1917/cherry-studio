@@ -10,7 +10,6 @@ import type { FileProcessingTask } from '@shared/data/types/fileProcessing'
 import type { Currency } from '@shared/data/types/model'
 import type { CherryCloudPlanModel } from '@shared/ipc/schemas/cherryCloud'
 import type { AutoBackupEvent, AutoBackupType } from '@shared/types/backup'
-import type { AbsoluteFilePath } from '@shared/types/file'
 import type { SelectionAgentCapsule } from '@shared/types/selection'
 import type { StorageHealth } from '@shared/types/storageMonitor'
 
@@ -160,9 +159,6 @@ export type UseCacheSchema = {
   // Knowledge recall test query history (session-only)
   'knowledge.recall.search_queries': Record<string, string[]>
 
-  // Notes page state
-  'notes.active_file_path': AbsoluteFilePath | undefined
-
   // Topic management
   'topic.renaming': string[]
   'topic.newly_renamed': string[]
@@ -242,7 +238,6 @@ export const DefaultUseCache: UseCacheSchema = {
   'ui.window.agent.session.expansion.agent': null,
   'ui.window.agent.session.expansion.workdir': null,
   'knowledge.recall.search_queries': {},
-  'notes.active_file_path': undefined,
 
   // Topic management
   'topic.renaming': [],
@@ -424,13 +419,7 @@ export type RendererPersistCacheSchema = {
   // Set by the composer's "don't ask again" when another surface replaces a non-empty draft.
   'ui.composer.prefill_confirm_hidden': boolean
   'ui.browser.last_urls': Record<string, string>
-  'ui.tab.pinned_tabs': CacheValueTypes.Tab[]
-  // Open (unpinned) tabs and the active tab id, persisted so the tab session is restored on
-  // restart. Main window only — written from TabsContext, gated on includePinnedTabs.
-  'ui.tab.normal_tabs': CacheValueTypes.Tab[]
-  'ui.tab.active_tab_id': string
   'ui.global_search.recent_items': CacheValueTypes.GlobalSearchRecentEntry[]
-  'ui.sidebar.docked_tabs': CacheValueTypes.Tab[]
   'ui.sidebar.width': number
   'ui.chat.sidebar.width': number
   'ui.chat.artifact_pane.width': number
@@ -514,11 +503,7 @@ export const DefaultRendererPersistCache: RendererPersistCacheSchema = {
   'ui.browser.import_prompt_hidden': false,
   'ui.composer.prefill_confirm_hidden': false,
   'ui.browser.last_urls': {},
-  'ui.tab.pinned_tabs': [],
-  'ui.tab.normal_tabs': [],
-  'ui.tab.active_tab_id': '',
   'ui.global_search.recent_items': [],
-  'ui.sidebar.docked_tabs': [],
   'ui.sidebar.width': 50, // keep in sync with SIDEBAR_ICON_WIDTH (renderer Sidebar/constants.ts)
   'ui.chat.sidebar.width': 275,
   'ui.chat.artifact_pane.width': 280,

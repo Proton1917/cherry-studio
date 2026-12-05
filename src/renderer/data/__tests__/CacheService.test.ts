@@ -120,7 +120,7 @@ describe('renderer CacheService equality semantics', () => {
     it('retains identity and skips notifications for equal persist ingress', async () => {
       const persisted = localStorage.getItem('cs_cache_persist')
       const service = await createService()
-      const key = 'ui.tab.pinned_tabs'
+      const key = 'ui.global_search.recent_items'
       try {
         service.setPersist(key, [])
         const original = service.getPersist(key)
@@ -164,20 +164,20 @@ describe('renderer CacheService equality semantics', () => {
 
     it('skips persist save when array value has same content (new reference)', async () => {
       const service = await createService()
-      const key = 'ui.tab.pinned_tabs'
+      const key = 'ui.global_search.recent_items'
 
-      service.setPersist(key, [{ id: 't1' }] as any)
+      service.setPersist(key, [{ kind: 'route', url: '/app/chat', title: 'Chat', lastAccessTime: 1 }])
       broadcastSync.mockClear()
 
-      service.setPersist(key, [{ id: 't1' }] as any) // new ref, same content
+      service.setPersist(key, [{ kind: 'route', url: '/app/chat', title: 'Chat', lastAccessTime: 1 }]) // new ref, same content
       expect(broadcastSync).not.toHaveBeenCalled()
     })
 
     it('broadcasts when array content actually changes', async () => {
       const service = await createService()
-      const key = 'ui.tab.pinned_tabs'
+      const key = 'ui.global_search.recent_items'
 
-      service.setPersist(key, [{ id: 't1' }] as any)
+      service.setPersist(key, [{ kind: 'route', url: '/app/chat', title: 'Chat', lastAccessTime: 1 }])
       broadcastSync.mockClear()
 
       service.setPersist(key, [{ id: 't1' }, { id: 't2' }] as any)

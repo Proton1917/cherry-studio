@@ -8,6 +8,7 @@ import { messageTable } from '@data/db/schemas/message'
 import { topicTable } from '@data/db/schemas/topic'
 import { DefaultAssistantSeeder } from '@data/db/seeding/seeders/defaultAssistantSeeder'
 import { generateOrderKeyBetween } from '@data/services/utils/orderKey'
+import { DEFAULT_ASSISTANT_EMOJI } from '@shared/data/presets/defaultAssistant'
 import { DEFAULT_ASSISTANT_SETTINGS } from '@shared/data/types/assistant'
 
 describe('DefaultAssistantSeeder', () => {
@@ -24,7 +25,7 @@ describe('DefaultAssistantSeeder', () => {
 
     const [assistant] = await dbh.db.select().from(assistantTable).limit(1)
     expect(assistant?.id).toMatch(UUID_V4_PATTERN)
-    expect(assistant).toMatchObject({ modelId: null, name: 'Cherie' })
+    expect(assistant).toMatchObject({ modelId: null, name: 'Cherie', emoji: DEFAULT_ASSISTANT_EMOJI })
 
     const [topic] = await dbh.db.select().from(topicTable).limit(1)
     expect(topic?.id).toMatch(UUID_V4_PATTERN)

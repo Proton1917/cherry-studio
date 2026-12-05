@@ -33,7 +33,6 @@ import type { KnowledgeSchemas } from './knowledges'
 import type { McpServerSchemas } from './mcpServers'
 import type { MessageSchemas } from './messages'
 import type { ModelSchemas } from './models'
-import type { NoteSchemas } from './notes'
 import type { NotificationSchemas } from './notifications'
 import type { PaintingsSchemas } from './paintings'
 import type { PinSchemas } from './pins'
@@ -68,7 +67,6 @@ export type ApiSchemas = AssertValidSchemas<
     FileSchemas &
     McpServerSchemas &
     KnowledgeSchemas &
-    NoteSchemas &
     NotificationSchemas &
     ArchiveSchemas &
     AssistantSchemas &

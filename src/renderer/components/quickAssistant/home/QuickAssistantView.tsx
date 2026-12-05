@@ -287,16 +287,16 @@ const QuickAssistantView: FC<QuickAssistantViewProps> = ({ draggable = false, wi
     return out
   }, [userMessages, allAssistants, activeMessageId, isPending])
 
-  const messageItems = useMemo(
-    () =>
-      displayMessages.map((message) =>
-        toMessageListItem(message, {
-          assistantId: currentAssistant?.id,
-          topicId: temporaryTopicId ?? ''
-        })
-      ),
-    [currentAssistant?.id, displayMessages, temporaryTopicId]
-  )
+  const messageItems = useMemo(() => {
+    const userMessagesById = new Map(userMessages.map((message) => [message.id, message]))
+    return displayMessages.map((message) =>
+      toMessageListItem(message, {
+        assistantId: currentAssistant?.id,
+        parent: userMessagesById.get(message.metadata?.parentId ?? ''),
+        topicId: temporaryTopicId ?? ''
+      })
+    )
+  }, [currentAssistant?.id, displayMessages, temporaryTopicId, userMessages])
 
   const latestAssistantUIMsg = useMemo(() => allAssistants[allAssistants.length - 1], [allAssistants])
 

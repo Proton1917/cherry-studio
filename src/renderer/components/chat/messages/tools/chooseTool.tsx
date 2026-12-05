@@ -55,39 +55,20 @@ const isAgentTool = (toolName: string) => {
   return false
 }
 
-export function chooseTool(toolResponse: NormalToolResponse): React.ReactNode | null {
+function getToolRenderer(toolResponse: NormalToolResponse) {
   const toolName = toolResponse.tool.name
-  if (getAutomationReplKind(toolResponse.tool)) return <MessageAutomationRepl toolResponse={toolResponse} />
-  if (isMetaToolName(toolName)) {
-    return <MessageMetaTool toolResponse={toolResponse} />
-  }
+  if (getAutomationReplKind(toolResponse.tool)) return MessageAutomationRepl
+  if (isMetaToolName(toolName)) return MessageMetaTool
 
   // In-process cherry-tools (web/knowledge/memory) carry short wire names, not the `mcp__` prefix.
-  if (toolName === KB_SEARCH_TOOL_NAME) {
-    return <MessageKnowledgeSearchToolTitle toolResponse={toolResponse} />
-  }
+  if (toolName === KB_SEARCH_TOOL_NAME) return MessageKnowledgeSearchToolTitle
   if (toolName === WEB_SEARCH_TOOL_NAME || toolName === PROVIDER_WEB_SEARCH_TOOL_NAME) {
-    return <MessageWebSearchToolTitle toolResponse={toolResponse} />
+    return MessageWebSearchToolTitle
   }
-  if (isGenerateImageToolName(toolName)) {
-    return <MessageGenerateImageToolTitle toolResponse={toolResponse} />
-  }
-  // Short-name tools without a bespoke card render through the standard agent tool-call card.
-  if (CHERRY_AGENT_TOOL_NAMES.has(toolName)) {
-    return (
-      <Suspense fallback={null}>
-        <AgentExecutionTimeline toolResponse={toolResponse} />
-      </Suspense>
-    )
-  }
+  if (isGenerateImageToolName(toolName)) return MessageGenerateImageToolTitle
 
-  if (isAskUserQuestionToolName(toolName)) {
-    return (
-      <Suspense fallback={null}>
-        <AgentExecutionTimeline toolResponse={toolResponse} />
-      </Suspense>
-    )
-  }
+  // Short-name tools without a bespoke card render through the standard agent tool-call card.
+  if (CHERRY_AGENT_TOOL_NAMES.has(toolName) || isAskUserQuestionToolName(toolName)) return AgentExecutionTimeline
 
   // Historical `builtin_*` prefix kept for messages already stored in DB.
   if (toolName.startsWith(builtinToolsPrefix)) {
@@ -95,20 +76,31 @@ export function chooseTool(toolResponse: NormalToolResponse): React.ReactNode | 
     switch (suffix) {
       case 'web_search':
       case 'web_search_preview':
-        return <MessageWebSearchToolTitle toolResponse={toolResponse} />
+        return MessageWebSearchToolTitle
       case 'knowledge_search':
-        return <MessageKnowledgeSearchToolTitle toolResponse={toolResponse} />
+        return MessageKnowledgeSearchToolTitle
       default:
         return null
     }
   }
 
-  if (isAgentTool(toolName) || toolResponse.tool.type === 'provider') {
+  if (isAgentTool(toolName) || toolResponse.tool.type === 'provider') return AgentExecutionTimeline
+  return null
+}
+
+export function canRenderMessageToolResponse(toolResponse: NormalToolResponse) {
+  return getToolRenderer(toolResponse) !== null
+}
+
+export function chooseTool(toolResponse: NormalToolResponse): React.ReactNode | null {
+  const ToolRenderer = getToolRenderer(toolResponse)
+  if (!ToolRenderer) return null
+  if (ToolRenderer === AgentExecutionTimeline) {
     return (
       <Suspense fallback={null}>
         <AgentExecutionTimeline toolResponse={toolResponse} />
       </Suspense>
     )
   }
-  return null
+  return <ToolRenderer toolResponse={toolResponse} />
 }

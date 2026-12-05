@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react'
 
 import { useGroups } from '@renderer/hooks/useGroups'
 import type { ResourceItem, ResourceType, SortKey } from '@renderer/types/resourceCatalog'
+import { DEFAULT_ASSISTANT_EMOJI } from '@shared/data/presets/defaultAssistant'
 import type { Assistant } from '@shared/data/types/assistant'
 import type { Prompt } from '@shared/data/types/prompt'
 
@@ -71,7 +72,7 @@ export function useResourceLibrary({
         type: 'assistant',
         name: a.name,
         description: a.description || '',
-        avatar: a.emoji || '💬',
+        avatar: a.emoji || DEFAULT_ASSISTANT_EMOJI,
         avatarSrc: a.avatarSrc,
         // Embedded by AssistantService.list through ModelService; null when the
         // bound model row was removed.

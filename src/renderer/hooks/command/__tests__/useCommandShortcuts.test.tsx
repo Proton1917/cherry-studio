@@ -73,12 +73,12 @@ describe('useCommandShortcuts', () => {
     const { result } = renderHook(() => useCommandShortcuts())
 
     await act(async () => {
-      await result.current.updatePreference('shortcut.tab.next', { enabled: false })
+      await result.current.updatePreference('shortcut.topic.next', { enabled: false })
     })
 
     expect(mocks.setValues).toHaveBeenCalledWith({
-      'tab.next': {
-        binding: ['Ctrl', 'Tab'],
+      'topic.next': {
+        binding: ['CommandOrControl', 'Alt', 'Down'],
         enabled: false
       }
     })
@@ -88,11 +88,11 @@ describe('useCommandShortcuts', () => {
     const { result } = renderHook(() => useCommandShortcuts())
 
     await act(async () => {
-      await result.current.updatePreference('shortcut.tab.next', { binding: ['CommandOrControl', 'Alt', 'Tab'] })
+      await result.current.updatePreference('shortcut.topic.next', { binding: ['CommandOrControl', 'Alt', 'Tab'] })
     })
 
     expect(mocks.setValues).toHaveBeenCalledWith({
-      'tab.next': {
+      'topic.next': {
         binding: ['CommandOrControl', 'Alt', 'Tab'],
         enabled: true
       }

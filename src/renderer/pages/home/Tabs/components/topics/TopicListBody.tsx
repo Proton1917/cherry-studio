@@ -12,7 +12,6 @@ import type {
   TopicMoveAssistantTarget
 } from '@renderer/components/chat/actions/topicContextMenuActions'
 import { useTopicMenuActions } from '@renderer/components/chat/actions/useTopicMenuActions'
-import { useOptionalRightPanelActions, useOptionalRightPanelState } from '@renderer/components/chat/panes/Shell'
 import {
   CONVERSATION_ROW_STATUS_TITLE_CLASS,
   ConversationRowStatus,
@@ -90,7 +89,6 @@ interface TopicListBodyProps {
   displayMode: TopicDisplayMode
   exportMenuOptions: TopicExportMenuOptions
   listRef: RefObject<HTMLDivElement | null>
-  notesPath: string
   onAutoRename: (topic: Topic) => Promise<void>
   onClearMessages: (topic: Topic) => void
   onDeleteFromMenu: (topic: Topic) => Promise<void>
@@ -108,7 +106,7 @@ interface TopicListBodyProps {
   variant: TopicListBodyVariant
 }
 
-type TopicRowSharedProps = Omit<TopicListBodyProps, 'activeTopic' | 'listRef' | 'variant'>
+type TopicRowSharedProps = Omit<TopicListBodyProps, 'activeTopic' | 'listRef' | 'onSwitchTopic' | 'variant'>
 
 export function TopicListBody(props: TopicListBodyProps) {
   const { t } = useTranslation()
@@ -118,7 +116,6 @@ export function TopicListBody(props: TopicListBodyProps) {
     displayMode,
     exportMenuOptions,
     listRef,
-    notesPath,
     onAutoRename,
     onClearMessages,
     onDeleteFromMenu,
@@ -141,7 +138,6 @@ export function TopicListBody(props: TopicListBodyProps) {
       assistantMoveTargets,
       displayMode,
       exportMenuOptions,
-      notesPath,
       onAutoRename,
       onClearMessages,
       onDeleteFromMenu,
@@ -152,7 +148,6 @@ export function TopicListBody(props: TopicListBodyProps) {
       onToggleSidebar,
       onRequestTopicImageAction,
       onSetPanePosition,
-      onSwitchTopic,
       panePosition,
       sidebarTopicFavoriteIdSet,
       topicsLength
@@ -161,7 +156,6 @@ export function TopicListBody(props: TopicListBodyProps) {
       assistantMoveTargets,
       displayMode,
       exportMenuOptions,
-      notesPath,
       onAutoRename,
       onClearMessages,
       onDeleteFromMenu,
@@ -172,7 +166,6 @@ export function TopicListBody(props: TopicListBodyProps) {
       onToggleSidebar,
       onRequestTopicImageAction,
       onSetPanePosition,
-      onSwitchTopic,
       panePosition,
       sidebarTopicFavoriteIdSet,
       topicsLength
@@ -222,7 +215,6 @@ const TopicRow = memo(function TopicRow({
   displayMode,
   exportMenuOptions,
   isActive,
-  notesPath,
   onAutoRename,
   onClearMessages,
   onDeleteFromMenu,
@@ -233,7 +225,6 @@ const TopicRow = memo(function TopicRow({
   onToggleSidebar,
   onRequestTopicImageAction,
   onSetPanePosition,
-  onSwitchTopic,
   panePosition,
   sidebarTopicFavoriteIdSet,
   topic,
@@ -242,13 +233,10 @@ const TopicRow = memo(function TopicRow({
 }: TopicRowProps) {
   const { t } = useTranslation()
   const { isRenaming, isNewlyRenamed } = useTopicRenameState(topic.id)
-  const rightPanelState = useOptionalRightPanelState()
-  const rightPanelActions = useOptionalRightPanelActions()
   const actions = useResourceListActions()
   const rowState = useResourceListRowState(topic.id)
   const streamStatus = useTopicListStreamStatus(topic.id)
-  const topicDisplayName = topic.name.trim() ? topic.name : t('chat.conversation.new')
-  const topicName = topicDisplayName.replace('`', '')
+  const topicName = topic.name.trim() ? topic.name : t('chat.conversation.new')
   // The row truncates its title, so the hover card carries the full name plus when the
   // conversation was last active.
   const hoverCard = (
@@ -291,7 +279,6 @@ const TopicRow = memo(function TopicRow({
     isArchiveBlocked,
     isActiveInCurrentTab: isActive,
     isRenaming,
-    notesPath,
     assistantMoveTargets,
     onAutoRename,
     onClearMessages,
@@ -313,15 +300,7 @@ const TopicRow = memo(function TopicRow({
   })
 
   const row = (
-    <ResourceList.Item
-      item={topic}
-      data-testid="topic-list-row"
-      className="relative"
-      style={{ cursor: 'pointer' }}
-      onClick={() => {
-        if (rightPanelState?.maximized) rightPanelActions?.minimize()
-        onSwitchTopic(topic)
-      }}>
+    <ResourceList.Item item={topic} data-testid="topic-list-row" className="relative">
       {showLeadingSlot && <ResourceList.ItemLeadingSlot className="relative" />}
       <ResourceList.RenameField
         item={topic}

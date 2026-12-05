@@ -1,5 +1,6 @@
 {
   "agent.session.new": "Nueva tarea",
+  "ai.pro_mode.summary_unavailable": "El mensaje se entregó. No se pudo generar su resumen.",
   "apiGateway.docs.description": "API HTTP de Cherry Studio compatible con OpenAI, Anthropic y Gemini, más los endpoints propios de Cherry (modelos, bases de conocimiento)",
   "apiGateway.docs.language_switcher_label": "Idioma de la documentación",
   "apiGateway.docs.operations.chat_completions": "Crea una respuesta de chat. El cuerpo de la petición y de la respuesta sigue el formato de OpenAI Chat Completions; con `stream: true` la salida es incremental.",

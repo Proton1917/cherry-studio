@@ -1,5 +1,6 @@
 {
   "agent.session.new": "งานใหม่",
+  "ai.pro_mode.summary_unavailable": "ส่งข้อความแล้ว แต่สร้างสรุปข้อความไม่ได้",
   "apiGateway.docs.description": "HTTP API ที่เข้ากันได้กับ OpenAI, Anthropic และ Gemini สำหรับ Cherry Studio พร้อมด้วยเอนด์พอยต์เฉพาะของ Cherry (โมเดล, ความรู้)",
   "apiGateway.docs.language_switcher_label": "ภาษาของเอกสาร",
   "apiGateway.docs.operations.chat_completions": "สร้าง Chat Completion คำขอและเนื้อหาการตอบสนองเป็นไปตามรูปแบบ OpenAI Chat Completions ตั้งค่า `stream: true` สำหรับเอาต์พุตแบบเพิ่มทีละส่วน",

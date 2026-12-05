@@ -372,7 +372,7 @@ type PersistPrev<K extends Parameters<typeof usePersistCache>[0]> = Parameters<U
 
 // Representative value types
 type SelectedIds = InferUseCacheValue<'chat.selected_message_ids'> // string[]
-type PinnedTabs = RendererPersistCacheSchema['ui.tab.pinned_tabs']
+type RecentItems = RendererPersistCacheSchema['ui.global_search.recent_items']
 type GatewayRunning = InferSharedCacheValue<'feature.api_gateway.running'> // boolean
 type JobProgress = InferSharedCacheValue<'jobs.progress.job-1'> // { progress: number, ... }
 
@@ -397,7 +397,7 @@ describe('readonly updater (static guarantees)', () => {
     it('shallow only — array elements are NOT deep-frozen', () => {
       // Element type stays the mutable value's element (we intentionally avoid a
       // recursive DeepReadonly, which caused filter/map assignability friction).
-      expectTypeOf<PersistPrev<'ui.tab.pinned_tabs'>[number]>().toEqualTypeOf<PinnedTabs[number]>()
+      expectTypeOf<PersistPrev<'ui.global_search.recent_items'>[number]>().toEqualTypeOf<RecentItems[number]>()
     })
   })
 

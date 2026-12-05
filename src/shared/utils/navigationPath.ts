@@ -41,7 +41,6 @@ const KNOWN_NAVIGATION_ROUTES = [
   '/app/marketplace',
   '/app/translate',
   '/app/files',
-  '/app/notes',
   '/app/knowledge',
   '/app/code',
   '/app/launchpad',

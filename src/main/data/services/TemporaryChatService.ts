@@ -1,10 +1,8 @@
 /**
  * TemporaryChatService — in-memory backend for temporary chats.
  *
- * A temporary chat behaves like a regular topic + message conversation but
- * never touches SQLite until the user explicitly persists it. Data lives in
- * Maps on the main process and is discarded on delete, persist, or process
- * exit.
+ * 临时话题和消息保存在主进程内存中，用户可将它们转为持久会话。
+ * 用量记录按临时话题关联，关闭话题后保留每日汇总。
  *
  * Simplifications relative to the persistent topic / message API:
  * - Linear messages (no branching / siblings / activeNodeId).
@@ -18,6 +16,7 @@ import { v4 as uuidv4, v7 as uuidv7 } from 'uuid'
 import { application } from '@application'
 import { topicTable } from '@data/db/schemas/topic'
 import { loggerService } from '@logger'
+import { generatedImageFileIds } from '@main/ai/messages/generatedImageFiles'
 import type { Disposable } from '@main/core/lifecycle'
 import { DataApiErrorFactory } from '@shared/data/api/errors'
 import type { CreateMessageDto } from '@shared/data/api/schemas/messages'
@@ -28,6 +27,7 @@ import type { Topic } from '@shared/data/types/topic'
 import { applyMaxMessagesWindow } from '@shared/utils/contextSettings'
 
 import { aiUsageRecordService, mergeMessageUsageProjection } from './AiUsageRecordService'
+import { fileEntryService } from './FileEntryService'
 import { messageService } from './MessageService'
 import { topicService } from './TopicService'
 import { isConversationActivityRole } from './utils/activityTime'
@@ -74,22 +74,26 @@ function rowToMessage(row: TemporaryMessageRow): Message {
 export class TemporaryChatService {
   private topics = new Map<string, TemporaryTopicRow>()
   private messages = new Map<string, TemporaryMessageRow[]>()
-  private avatarRetentions = new Map<string, Map<FileEntryId, Disposable>>()
+  private fileRetentions = new Map<string, Map<FileEntryId, Disposable>>()
 
   retainAvatar(topicId: string, fileId: FileEntryId | undefined): void {
     if (!fileId) return
     if (!this.topics.has(topicId)) throw DataApiErrorFactory.notFound('TemporaryTopic', topicId)
-    let retained = this.avatarRetentions.get(topicId)
+    this.retainFile(topicId, fileId)
+  }
+
+  private retainFile(topicId: string, fileId: FileEntryId): void {
+    let retained = this.fileRetentions.get(topicId)
     if (!retained) {
       retained = new Map()
-      this.avatarRetentions.set(topicId, retained)
+      this.fileRetentions.set(topicId, retained)
     }
     if (!retained.has(fileId)) retained.set(fileId, application.get('FileManager').retainTemporaryEntry(fileId))
   }
 
-  private releaseAvatars(topicId: string): void {
-    for (const retention of this.avatarRetentions.get(topicId)?.values() ?? []) retention.dispose()
-    this.avatarRetentions.delete(topicId)
+  private releaseFiles(topicId: string): void {
+    for (const retention of this.fileRetentions.get(topicId)?.values() ?? []) retention.dispose()
+    this.fileRetentions.delete(topicId)
   }
 
   createTopic(dto: CreateTopicDto): Topic {
@@ -113,14 +117,20 @@ export class TemporaryChatService {
     return rowToTopic(row)
   }
 
-  deleteTopic(id: string): void {
+  deleteTopic(id: string): boolean {
     if (!this.topics.has(id)) {
       throw DataApiErrorFactory.notFound('TemporaryTopic', id)
     }
-    this.releaseAvatars(id)
+    const database = application.get('DbService')
+    const deletedUsage = database.withWriteTx((tx) => aiUsageRecordService.closeTemporaryChatUsageTx(tx, id))
     this.topics.delete(id)
     this.messages.delete(id)
+    this.releaseFiles(id)
+    if (deletedUsage > 0) {
+      aiUsageRecordService.notifyChatUsagePurged()
+    }
     logger.info('Deleted temporary topic', { id })
+    return deletedUsage > 0
   }
 
   appendMessage(topicId: string, dto: CreateMessageDto, messageId?: string): Message {
@@ -177,6 +187,10 @@ export class TemporaryChatService {
       throw DataApiErrorFactory.notFound('TemporaryTopic', topicId)
     }
     this.retainAvatar(topicId, row.messageSnapshot?.avatarFileId)
+    for (const id of generatedImageFileIds(row.data)) {
+      const file = fileEntryService.findById(id)
+      if (file?.origin === 'internal' && file.cleanupPolicy === 'delete_when_unreferenced') this.retainFile(topicId, id)
+    }
     list.push(row)
     const topic = this.topics.get(topicId)
     if (topic && isConversationActivityRole(row.role)) {
@@ -283,6 +297,7 @@ export class TemporaryChatService {
           })
           .where(eq(topicTable.id, topic.id))
           .run()
+        aiUsageRecordService.clearTemporaryChatUsageMarkerTx(tx, topic.id)
       })
     } catch (err) {
       // Transaction failed: restore the snapshot so the user can retry.
@@ -291,7 +306,7 @@ export class TemporaryChatService {
       throw err
     }
 
-    this.releaseAvatars(topicId)
+    this.releaseFiles(topicId)
     topicService.notifyReadModelChange([topicId], 'membership')
 
     // Promotion never creates or repairs facts. Rebuild the materialized

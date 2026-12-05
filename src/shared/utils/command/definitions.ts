@@ -169,7 +169,7 @@ export const COMMAND_DEFINITIONS = [
     keybinding: {
       // Registered (not editable) so the fixed accelerator participates in the
       // shared conflict model; the native close role performs the action.
-      defaultBinding: ['CommandOrControl', 'Shift', 'W'],
+      defaultBinding: { default: ['CommandOrControl', 'Shift', 'W'], darwin: ['CommandOrControl', 'W'] },
       editable: false,
       // The app menu that owns this accelerator exists on macOS only.
       supportedPlatforms: ['darwin']
@@ -394,120 +394,12 @@ export const COMMAND_DEFINITIONS = [
   }),
   defineCommand({
     id: 'tab.close',
-    titleKey: 'settings.shortcuts.close_tab',
+    titleKey: 'settings.shortcuts.close_window',
     categoryKey: 'settings.shortcuts.general',
     scope: 'renderer',
     keybinding: {
-      defaultBinding: ['CommandOrControl', 'W']
-    }
-  }),
-  defineCommand({
-    id: 'tab.open_1',
-    titleKey: 'settings.shortcuts.number_keys.tabs',
-    categoryKey: 'settings.shortcuts.general',
-    scope: 'renderer',
-    keybinding: {
-      defaultBinding: { default: ['Alt', '1'], darwin: ['Ctrl', '1'] },
-      when: '!webview.focused'
-    }
-  }),
-  defineCommand({
-    id: 'tab.open_2',
-    titleKey: 'settings.shortcuts.number_keys.tabs',
-    categoryKey: 'settings.shortcuts.general',
-    scope: 'renderer',
-    keybinding: {
-      defaultBinding: { default: ['Alt', '2'], darwin: ['Ctrl', '2'] },
-      when: '!webview.focused'
-    }
-  }),
-  defineCommand({
-    id: 'tab.open_3',
-    titleKey: 'settings.shortcuts.number_keys.tabs',
-    categoryKey: 'settings.shortcuts.general',
-    scope: 'renderer',
-    keybinding: {
-      defaultBinding: { default: ['Alt', '3'], darwin: ['Ctrl', '3'] },
-      when: '!webview.focused'
-    }
-  }),
-  defineCommand({
-    id: 'tab.open_4',
-    titleKey: 'settings.shortcuts.number_keys.tabs',
-    categoryKey: 'settings.shortcuts.general',
-    scope: 'renderer',
-    keybinding: {
-      defaultBinding: { default: ['Alt', '4'], darwin: ['Ctrl', '4'] },
-      when: '!webview.focused'
-    }
-  }),
-  defineCommand({
-    id: 'tab.open_5',
-    titleKey: 'settings.shortcuts.number_keys.tabs',
-    categoryKey: 'settings.shortcuts.general',
-    scope: 'renderer',
-    keybinding: {
-      defaultBinding: { default: ['Alt', '5'], darwin: ['Ctrl', '5'] },
-      when: '!webview.focused'
-    }
-  }),
-  defineCommand({
-    id: 'tab.open_6',
-    titleKey: 'settings.shortcuts.number_keys.tabs',
-    categoryKey: 'settings.shortcuts.general',
-    scope: 'renderer',
-    keybinding: {
-      defaultBinding: { default: ['Alt', '6'], darwin: ['Ctrl', '6'] },
-      when: '!webview.focused'
-    }
-  }),
-  defineCommand({
-    id: 'tab.open_7',
-    titleKey: 'settings.shortcuts.number_keys.tabs',
-    categoryKey: 'settings.shortcuts.general',
-    scope: 'renderer',
-    keybinding: {
-      defaultBinding: { default: ['Alt', '7'], darwin: ['Ctrl', '7'] },
-      when: '!webview.focused'
-    }
-  }),
-  defineCommand({
-    id: 'tab.open_8',
-    titleKey: 'settings.shortcuts.number_keys.tabs',
-    categoryKey: 'settings.shortcuts.general',
-    scope: 'renderer',
-    keybinding: {
-      defaultBinding: { default: ['Alt', '8'], darwin: ['Ctrl', '8'] },
-      when: '!webview.focused'
-    }
-  }),
-  defineCommand({
-    id: 'tab.open_9',
-    titleKey: 'settings.shortcuts.number_keys.tabs',
-    categoryKey: 'settings.shortcuts.general',
-    scope: 'renderer',
-    keybinding: {
-      defaultBinding: { default: ['Alt', '9'], darwin: ['Ctrl', '9'] },
-      when: '!webview.focused'
-    }
-  }),
-  defineCommand({
-    id: 'tab.next',
-    titleKey: 'settings.shortcuts.next_tab',
-    categoryKey: 'settings.shortcuts.general',
-    scope: 'renderer',
-    keybinding: {
-      // macOS reserves Cmd+Tab for the system app switcher.
-      defaultBinding: { default: ['CommandOrControl', 'Tab'], darwin: ['Ctrl', 'Tab'] }
-    }
-  }),
-  defineCommand({
-    id: 'tab.prev',
-    titleKey: 'settings.shortcuts.prev_tab',
-    categoryKey: 'settings.shortcuts.general',
-    scope: 'renderer',
-    keybinding: {
-      defaultBinding: { default: ['CommandOrControl', 'Shift', 'Tab'], darwin: ['Ctrl', 'Shift', 'Tab'] }
+      defaultBinding: ['CommandOrControl', 'W'],
+      supportedPlatforms: ['win32', 'linux']
     }
   })
 ] as const satisfies readonly CommandDefinition[]
