@@ -4,6 +4,7 @@ import { type UseFormReturn, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
 import { Button, EmojiAvatar } from '@cherrystudio/ui'
+import { assistantAvatarContent } from '@renderer/components/Avatar/AssistantAvatarGlyph'
 import { AssistantAvatarImage } from '@renderer/components/Avatar/AssistantAvatarImage'
 import type { AutoConfigProgressView } from '@renderer/hooks/resourceCatalog'
 import { useKnowledgeBases } from '@renderer/hooks/useKnowledgeBase'
@@ -48,7 +49,7 @@ function ResultAvatar({
               size={84}
               fontSize={42}
               className="shrink-0 cursor-default rounded-[28%] border border-border hover:opacity-100">
-              {avatar}
+              {assistantAvatarContent(avatar, 60)}
             </EmojiAvatar>
           }
         />

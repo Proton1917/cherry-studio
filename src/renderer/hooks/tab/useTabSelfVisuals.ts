@@ -33,7 +33,7 @@ export function useTabSelfVisuals({
   const currentTabId = useCurrentTabId()
   const tabsContext = useOptionalTabsContext()
   const updateTab = tabsContext?.updateTab
-  const currentTab = tabsContext?.tabs.find((tab) => tab.id === currentTabId)
+  const currentTab = tabsContext?.activeTab
 
   useEffect(() => {
     if (!currentTabId || !updateTab || !currentTab) return

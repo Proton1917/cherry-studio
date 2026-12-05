@@ -14,7 +14,7 @@ const logger = loggerService.withContext('SubWindowControls')
 
 export const SubWindowControls = () => {
   const { t } = useTranslation()
-  const { tabs, activeTabId } = useTabs()
+  const { activeTab: tab } = useTabs()
   const [pinned, setPinned] = useState(false)
 
   const handleTogglePin = async () => {
@@ -24,7 +24,7 @@ export const SubWindowControls = () => {
   }
 
   const handleBackToMain = () => {
-    const tab = tabs.find((tabItem) => tabItem.id === activeTabId) ?? tabs[0]
+
     if (!tab) return
     ipcApi.request('tab.attach', tab).catch((err) => {
       logger.error('Back to main window failed', err as Error)

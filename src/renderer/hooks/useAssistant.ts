@@ -227,7 +227,10 @@ export function useAssistants() {
  * `keepPreviousData` behavior at the query boundary, so this hook only exposes
  * the source data for the current id.
  */
-export function useAssistant(id: string | null | undefined, options: { loadDefaultModel?: boolean } = {}) {
+export function useAssistant(
+  id: string | null | undefined,
+  options: { loadDefaultModel?: boolean; topicModelId?: UniqueModelId } = {}
+) {
   const { assistant, isLoading, error } = useAssistantApiById(id ?? undefined)
   const { updateAssistant: patchAssistant } = useAssistantMutations()
   const [defaultModelId] = usePreference('chat.default_model_id')
@@ -243,7 +246,9 @@ export function useAssistant(id: string | null | undefined, options: { loadDefau
   providersRef.current = providers
 
   const modelId =
-    assistant?.modelId ?? (!id && shouldLoadDefaultModel ? (defaultModelId as UniqueModelId | null) : undefined)
+    options.topicModelId ??
+    assistant?.modelId ??
+    (!id && shouldLoadDefaultModel ? (defaultModelId as UniqueModelId | null) : undefined)
   const { model, isLoading: isModelLoading } = useModelById(modelId)
   const isModelPending = (!!id && isLoading) || (!!modelId && isModelLoading)
   const isModelMissing = !isModelPending && !model

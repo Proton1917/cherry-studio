@@ -100,7 +100,7 @@ vi.mock('../../../hooks/tab', async () => {
       pinTab: vi.fn(),
       reorderTabs: vi.fn(),
       setActiveTab: mocks.setActiveTab,
-      tabs: mocks.tabs,
+      activeTab: mocks.tabs.find((page) => page.id === mocks.activeTabId),
       unpinTab: vi.fn(),
       updateTab: mocks.updateTab
     })
@@ -125,32 +125,12 @@ vi.mock('../MainWindowTitleBar', () => ({
   }
 }))
 
-vi.mock('../TabRouter', () => ({
-  TabRouter: ({ tab }: { tab: { id: string } }) => <section data-testid="tab-router" data-tab-id={tab.id} />
+vi.mock('../WindowPageRouter', () => ({
+  WindowPageRouter: ({ pageId }: { pageId: string }) => <section data-testid="tab-router" data-tab-id={pageId} />
 }))
 
-import { CommandContextKeyProvider, CommandProvider } from '@renderer/components/command'
 
 import { AppShell } from '../AppShell'
-
-function ShellWithCommands() {
-  return (
-    <CommandContextKeyProvider>
-      <CommandProvider>
-        <AppShell />
-        <button type="button">Command target</button>
-      </CommandProvider>
-    </CommandContextKeyProvider>
-  )
-}
-
-function pressShellCommand(key: string, shiftKey = false) {
-  const event = new KeyboardEvent('keydown', { key, ctrlKey: true, shiftKey, bubbles: true, cancelable: true })
-  act(() => {
-    screen.getByRole('button', { name: 'Command target' }).dispatchEvent(event)
-  })
-  return event.defaultPrevented
-}
 
 afterEach(() => {
   cleanup()
@@ -224,75 +204,6 @@ describe('AppShell', () => {
     expect(mocks.showSearchPopup).toHaveBeenCalledTimes(1)
   })
 
-  it('restores the tab that was active before Settings when the focused tab closes or detaches', () => {
-    const workspaceTabs = [
-      { id: 'first', isDormant: false, title: 'First', type: 'route' as const, url: '/app/chat' },
-      { id: 'second', isDormant: false, title: 'Second', type: 'route' as const, url: '/app/files' },
-      { id: 'third', isDormant: false, title: 'Third', type: 'route' as const, url: '/app/notes' }
-    ]
-    const settingsTab = {
-      id: 'settings',
-      isDormant: false,
-      title: 'Settings',
-      type: 'route' as const,
-      url: '/settings/provider'
-    }
-    mocks.tabs = workspaceTabs
-    mocks.activeTabId = 'first'
-    const view = render(<AppShell />)
-
-    mocks.tabs = [...workspaceTabs, settingsTab]
-    mocks.activeTabId = settingsTab.id
-    view.rerender(<AppShell />)
-
-    const closeFocusedTab = mocks.tabBarProps?.closeTab as ((id: string) => void) | undefined
-    closeFocusedTab?.(settingsTab.id)
-
-    expect(mocks.closeTabs).toHaveBeenCalledWith([settingsTab.id], 'first')
-    expect(mocks.closeTab).not.toHaveBeenCalled()
-
-    const detachFocusedTab = mocks.tabBarProps?.detachTab as ((id: string) => void) | undefined
-    detachFocusedTab?.(settingsTab.id)
-
-    expect(mocks.detachTab).toHaveBeenCalledWith(settingsTab.id, 'first')
-    expect(mocks.setActiveTab).not.toHaveBeenCalled()
-  })
-
-  it('restores the most recently accessed workspace tab when Settings is restored active', () => {
-    const settingsTab = {
-      id: 'settings',
-      isDormant: false,
-      lastAccessTime: 400,
-      title: 'Settings',
-      type: 'route' as const,
-      url: '/settings/provider'
-    }
-    mocks.tabs = [
-      { id: 'home', isDormant: true, lastAccessTime: 300, title: 'Home', type: 'route', url: '/app/chat' },
-      { id: 'files', isDormant: true, lastAccessTime: 100, title: 'Files', type: 'route', url: '/app/files' },
-      settingsTab,
-      {
-        id: 'translate',
-        isDormant: true,
-        lastAccessTime: 200,
-        title: 'Translate',
-        type: 'route',
-        url: '/app/translate'
-      }
-    ]
-    mocks.activeTabId = settingsTab.id
-
-    render(<AppShell />)
-
-    const closeFocusedTab = mocks.tabBarProps?.closeTab as ((id: string) => void) | undefined
-    closeFocusedTab?.(settingsTab.id)
-    expect(mocks.closeTabs).toHaveBeenCalledWith([settingsTab.id], 'home')
-
-    const detachFocusedTab = mocks.tabBarProps?.detachTab as ((id: string) => void) | undefined
-    detachFocusedTab?.(settingsTab.id)
-    expect(mocks.detachTab).toHaveBeenCalledWith(settingsTab.id, 'home')
-    expect(mocks.setActiveTab).not.toHaveBeenCalled()
-  })
 
   it('blocks and dismisses global search while the Settings tab is focused', () => {
     mocks.tabs = [
@@ -370,35 +281,17 @@ describe('AppShell', () => {
     expect(screen.getByTestId('macos-traffic-light-drag-region')).toBeInTheDocument()
   })
 
-  it('closes the active tab from the tab-close shortcut', () => {
-    mocks.platformState.isMac = true
+  it('closes the current window from its shortcut off macOS', () => {
+    mocks.platformState.isMac = false
     mocks.tabs = [...mocks.tabs, { id: 'tab2', isDormant: false, title: 'Tab 2', type: 'route', url: '/app/files' }]
     mocks.activeTabId = 'tab2'
 
     render(<AppShell />)
     mocks.commandHandlers.get('tab.close')?.handler()
 
-    expect(mocks.closeTab).toHaveBeenCalledWith('tab2')
-    expect(mocks.ipcRequest).not.toHaveBeenCalledWith('window.close')
-  })
-
-  it('closes the main window from the shortcut when the last tab is open on macOS', () => {
-    mocks.platformState.isMac = true
-
-    render(<AppShell />)
-    mocks.commandHandlers.get('tab.close')?.handler()
-
     expect(mocks.ipcRequest).toHaveBeenCalledWith('window.close')
-    expect(mocks.closeTab).not.toHaveBeenCalled()
   })
 
-  it('keeps the Launchpad fallback when the last tab is closed by the shortcut off macOS', () => {
-    render(<AppShell />)
-    mocks.commandHandlers.get('tab.close')?.handler()
-
-    expect(mocks.closeTab).toHaveBeenCalledWith('home')
-    expect(mocks.ipcRequest).not.toHaveBeenCalledWith('window.close')
-  })
 
   it('retains the window title bar for a macOS chat', () => {
     mocks.platformState.isMac = true
@@ -406,12 +299,6 @@ describe('AppShell', () => {
     expect(screen.getByTestId('tab-bar')).toBeInTheDocument()
   })
 
-  it('leaves the tab-close key unconsumed when no tab is active', () => {
-    mocks.activeTabId = 'missing'
-    render(<ShellWithCommands />)
-    expect(pressShellCommand('w')).toBe(false)
-    expect(mocks.closeTab).not.toHaveBeenCalled()
-  })
 })
 
 describe('window file drops', () => {

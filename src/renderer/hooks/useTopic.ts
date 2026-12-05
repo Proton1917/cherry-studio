@@ -29,7 +29,6 @@ import {
   useWriteCache
 } from '@data/hooks/useDataApi'
 import { loggerService } from '@logger'
-import { useCloseConversationTabs } from '@renderer/hooks/tab'
 import { ipcApi, useIpcOn } from '@renderer/ipc'
 import { EVENT_NAMES, EventEmitter } from '@renderer/services/EventService'
 import type { Topic as RendererTopic } from '@renderer/types/topic'
@@ -100,6 +99,7 @@ export function mapApiTopicToRendererTopic(t: Topic): RendererTopic {
   return {
     id: t.id,
     assistantId: t.assistantId,
+    modelId: t.modelId,
     name: t.name ?? '',
     lastActivityAt: t.lastActivityAt,
     createdAt: t.createdAt,
@@ -307,7 +307,6 @@ export function useTopicMutations() {
   const { t } = useTranslation()
   const invalidate = useInvalidateCache()
   const writeCache = useWriteCache()
-  const closeConversationTabs = useCloseConversationTabs()
 
   const { trigger: createTrigger, isLoading: isCreating } = useMutation('POST', '/topics', {
     refresh: ['/topics']
@@ -387,11 +386,10 @@ export function useTopicMutations() {
         return outcome
       }
 
-      closeConversationTabs('assistants', outcome.deletedIds)
       logger.info(options?.permanent ? 'Permanently deleted topic' : 'Moved topic to Recycle Bin', { id: topicId })
       return outcome
     },
-    [closeConversationTabs, deleteTrigger, invalidate, t]
+    [deleteTrigger, invalidate, t]
   )
 
   const restoreTopic = useCallback(
@@ -407,22 +405,20 @@ export function useTopicMutations() {
     async (ids: string[]): Promise<DeleteTopicsResult> => {
       const result = await ipcApi.request('trash.topic.archive', { topicIds: ids })
       await invalidate(['/topics', '/pins'])
-      closeConversationTabs('assistants', result.deletedIds)
       logger.info('Deleted topics', { count: result.deletedCount })
       return result
     },
-    [closeConversationTabs, invalidate]
+    [invalidate]
   )
 
   const deleteTopicsByAssistantId = useCallback(
     async (assistantId: string): Promise<DeleteTopicsResult> => {
       const result = await ipcApi.request('trash.assistant_topics.archive', { assistantId })
       await invalidate(['/topics', '/pins'])
-      closeConversationTabs('assistants', result.deletedIds)
       logger.info('Deleted assistant topics', { assistantId, count: result.deletedCount })
       return result
     },
-    [closeConversationTabs, invalidate]
+    [invalidate]
   )
 
   /**

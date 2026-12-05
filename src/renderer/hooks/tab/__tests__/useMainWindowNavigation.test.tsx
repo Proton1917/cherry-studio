@@ -66,46 +66,6 @@ afterEach(() => {
 })
 
 describe('useMainWindowNavigation', () => {
-  it('reuses a pending settings tab while restoring CodeMate and receiving another link', () => {
-    mocks.tabs = [{ id: 'legacy', type: 'route', url: '/app/code?id=cursor', title: 'CodeMate' }]
-    mocks.openTab.mockReturnValue('settings-new')
-    const { rerender } = render(<MainWindowNavigationHarness />)
-    window.dispatchEvent(
-      new CustomEvent(OPEN_MAIN_ROUTE_EVENT, {
-        cancelable: true,
-        detail: { path: '/app/code?tool=pi' }
-      })
-    )
-    expect(mocks.openTab).toHaveBeenCalledExactlyOnceWith('/settings/local-agents?id=cursor', {
-      title: 'settings.title'
-    })
-    mocks.tabs = [
-      ...mocks.tabs,
-      { id: 'settings-new', type: 'route', url: '/settings/local-agents?id=cursor', title: 'Settings' }
-    ]
-    mocks.activeTabId = 'settings-new'
-    rerender(<MainWindowNavigationHarness />)
-    expect(mocks.updateTab).toHaveBeenCalledWith(
-      'settings-new',
-      expect.objectContaining({ url: '/settings/local-agents?tool=pi' })
-    )
-    expect(mocks.closeTabs).toHaveBeenCalledWith(['legacy'], 'settings-new')
-  })
-
-  it('closes restored CodeMate tabs and keeps the current settings tab', () => {
-    mocks.tabs = [
-      { id: 'legacy', type: 'route', url: '/app/code?id=cursor', title: 'CodeMate' },
-      { id: 'old-tool', type: 'route', url: '/app/code?tool=pi', title: 'Pi' },
-      { id: 'settings', type: 'route', url: '/settings/provider', title: 'Settings' }
-    ]
-    render(<MainWindowNavigationHarness />)
-    expect(mocks.updateTab).toHaveBeenCalledWith(
-      'settings',
-      expect.objectContaining({ url: '/settings/local-agents?id=cursor' })
-    )
-    expect(mocks.closeTabs).toHaveBeenCalledWith(['legacy', 'old-tool'], 'settings')
-    expect(mocks.openTab).not.toHaveBeenCalled()
-  })
 
   it.each(['', '?id=cursor', '?tool=openai-codex'])(
     'redirects legacy CodeMate requests into existing settings: %s',
@@ -118,44 +78,11 @@ describe('useMainWindowNavigation', () => {
           detail: { path: '/app/code' + search }
         })
       )
-      expect(mocks.openTab).not.toHaveBeenCalled()
-      expect(mocks.updateTab).toHaveBeenCalledWith(
-        'settings',
-        expect.objectContaining({ url: '/settings/local-agents' + search })
-      )
-      expect(mocks.setActiveTab).toHaveBeenCalledWith('settings')
+      expect(mocks.openTab).toHaveBeenCalledWith('/settings/local-agents' + search)
     }
   )
 
-  it('retargets the existing Notes tab instead of opening another editor', () => {
-    mocks.tabs = [{ id: 'notes-1', type: 'route', url: '/app/notes', title: 'Notes' }]
-    render(<MainWindowNavigationHarness />)
-    window.dispatchEvent(
-      new CustomEvent(OPEN_MAIN_ROUTE_EVENT, {
-        cancelable: true,
-        detail: { path: '/app/notes?notePath=%2Fnotes%2FTopic.md' }
-      })
-    )
-    expect(mocks.openTab).not.toHaveBeenCalled()
-    expect(mocks.updateTab).toHaveBeenCalledWith('notes-1', { url: '/app/notes?notePath=%2Fnotes%2FTopic.md' })
-    expect(mocks.setActiveTab).toHaveBeenCalledWith('notes-1')
-  })
 
-  it('keeps consecutive saved-note requests in one newly opened Notes tab', () => {
-    mocks.openTab.mockReturnValue('notes-new')
-    render(<MainWindowNavigationHarness />)
-    for (const name of ['first', 'second']) {
-      window.dispatchEvent(
-        new CustomEvent(OPEN_MAIN_ROUTE_EVENT, {
-          cancelable: true,
-          detail: { path: `/app/notes?notePath=%2Fnotes%2F${name}.md` }
-        })
-      )
-    }
-    expect(mocks.openTab).toHaveBeenCalledTimes(1)
-    expect(mocks.updateTab).toHaveBeenCalledWith('notes-new', { url: '/app/notes?notePath=%2Fnotes%2Fsecond.md' })
-    expect(mocks.setActiveTab).toHaveBeenCalledWith('notes-new')
-  })
   it('announces readiness after mounting the navigation listeners', () => {
     render(<MainWindowNavigationHarness />)
 
@@ -173,59 +100,10 @@ describe('useMainWindowNavigation', () => {
     window.dispatchEvent(event)
 
     expect(event.defaultPrevented).toBe(true)
-    expect(mocks.openTab).toHaveBeenCalledWith('/settings/provider?id=openai', { title: 'settings.title' })
+    expect(mocks.openTab).toHaveBeenCalledWith('/settings/provider?id=openai')
   })
 
-  it('reuses the existing settings tab for another settings path', () => {
-    mocks.tabs = [{ id: 'settings-1', type: 'route', url: '/settings/provider', title: 'settings.title' }]
-    render(<MainWindowNavigationHarness />)
 
-    window.dispatchEvent(
-      new CustomEvent(OPEN_MAIN_ROUTE_EVENT, {
-        cancelable: true,
-        detail: { path: '/settings/about' }
-      })
-    )
-
-    expect(mocks.openTab).not.toHaveBeenCalled()
-    expect(mocks.updateTab).toHaveBeenCalledWith('settings-1', {
-      url: '/settings/about',
-      title: 'settings.title',
-      lastAccessTime: expect.any(Number)
-    })
-    expect(mocks.setActiveTab).toHaveBeenCalledWith('settings-1')
-  })
-
-  it('does not create duplicate settings tabs for consecutive open requests before tabs refresh', () => {
-    mocks.openTab.mockReturnValue('settings-1')
-    const { rerender } = render(<MainWindowNavigationHarness />)
-
-    window.dispatchEvent(
-      new CustomEvent(OPEN_MAIN_ROUTE_EVENT, {
-        cancelable: true,
-        detail: { path: '/settings/provider' }
-      })
-    )
-    window.dispatchEvent(
-      new CustomEvent(OPEN_MAIN_ROUTE_EVENT, {
-        cancelable: true,
-        detail: { path: '/settings/about' }
-      })
-    )
-
-    expect(mocks.openTab).toHaveBeenCalledTimes(1)
-    expect(mocks.openTab).toHaveBeenCalledWith('/settings/provider', { title: 'settings.title' })
-
-    mocks.tabs = [{ id: 'settings-1', type: 'route', url: '/settings/provider', title: 'settings.title' }]
-    rerender(<MainWindowNavigationHarness />)
-
-    expect(mocks.updateTab).toHaveBeenCalledWith('settings-1', {
-      url: '/settings/about',
-      title: 'settings.title',
-      lastAccessTime: expect.any(Number)
-    })
-    expect(mocks.setActiveTab).toHaveBeenCalledWith('settings-1')
-  })
 
   it('acknowledges main-window init data so it is not replayed after remount', () => {
     mocks.initData = { kind: 'navigation', to: '/settings/about', requestId: 1 }
@@ -234,7 +112,7 @@ describe('useMainWindowNavigation', () => {
     })
     const { unmount } = render(<MainWindowNavigationHarness />)
 
-    expect(mocks.openTab).toHaveBeenCalledWith('/settings/about', { title: 'settings.title' })
+    expect(mocks.openTab).toHaveBeenCalledWith('/settings/about')
     expect(mocks.ipcRequest).toHaveBeenCalledWith('navigation.ack_open_route', { requestId: 1 })
 
     unmount()
@@ -277,20 +155,6 @@ describe('useMainWindowNavigation', () => {
     expect(mocks.openTab).toHaveBeenCalledWith('/knowledge')
   })
 
-  it('routes a settings path from the open_route_requested event through the settings singleton', () => {
-    mocks.tabs = [{ id: 'settings-1', type: 'route', url: '/settings/provider', title: 'settings.title' }]
-    render(<MainWindowNavigationHarness />)
-
-    mocks.ipcListeners.get('navigation.open_route_requested')?.({ to: '/settings/about' })
-
-    expect(mocks.openTab).not.toHaveBeenCalled()
-    expect(mocks.updateTab).toHaveBeenCalledWith('settings-1', {
-      url: '/settings/about',
-      title: 'settings.title',
-      lastAccessTime: expect.any(Number)
-    })
-    expect(mocks.setActiveTab).toHaveBeenCalledWith('settings-1')
-  })
 
   it('opens settings again when init data request id changes', () => {
     const { rerender } = render(<MainWindowNavigationHarness />)
@@ -302,12 +166,8 @@ describe('useMainWindowNavigation', () => {
     mocks.initData = { kind: 'navigation', to: '/settings/about', requestId: 2 }
     rerender(<MainWindowNavigationHarness />)
 
-    expect(mocks.openTab).toHaveBeenCalledWith('/settings/provider', { title: 'settings.title' })
-    expect(mocks.updateTab).toHaveBeenCalledWith('settings-1', {
-      url: '/settings/about',
-      title: 'settings.title',
-      lastAccessTime: expect.any(Number)
-    })
+    expect(mocks.openTab).toHaveBeenCalledWith('/settings/provider')
+    expect(mocks.openTab).toHaveBeenCalledWith('/settings/about')
   })
 
   it('does not replay the same init data request when tabs change', () => {

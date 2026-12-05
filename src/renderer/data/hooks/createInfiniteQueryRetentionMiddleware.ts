@@ -38,12 +38,15 @@ export function createInfiniteQueryRetentionMiddleware(options: InfiniteQueryRet
       const managedFetcher =
         enabled && fetcher
           ? (...args: unknown[]) => {
-              const finishRequest = manager.beginRequest(cache, infiniteKey, unstable_serialize(args[0] as Key))
+              const pageKey = unstable_serialize(args[0] as Key)
+              const finishRequest = manager.beginRequest(cache, infiniteKey, pageKey)
               try {
                 return Promise.resolve(fetcher(...args)).then(
                   (result) => {
                     finishRequest()
-                    return result
+                    // 复用内容相等的页对象，让分页键与聚合键共享消息正文。
+                    const previous = cache.get(pageKey)?.data
+                    return previous !== undefined && config.compare?.(previous, result) ? previous : result
                   },
                   (error) => {
                     finishRequest(false)

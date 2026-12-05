@@ -2,68 +2,26 @@ import { createContext, use } from 'react'
 
 import type { Tab } from '@shared/data/cache/cacheValueTypes'
 
-/**
- * Options for opening a tab
- */
-export interface OpenTabOptions {
-  /** New tab position (defaults to immediately after the active tab). */
-  position?: 'after-active' | 'end'
-  /** Force open a new tab even if one with the same URL exists */
-  forceNew?: boolean
-  /** Tab title (defaults to URL path) */
+export type OpenTabOptions = {
   title?: string
-  /** Custom tab ID (auto-generated if not provided) */
-  id?: string
-  /** 页面标题显示的专用图标。 */
   icon?: string
-  /** Optional tab metadata copied into the newly-created tab. */
   metadata?: Tab['metadata']
-  /**
-   * Materialize the tab as pinned. Set when a detached sub-window re-creates a tab
-   * from its init payload so the pinned state survives the detach → re-attach round-trip.
-   */
-  isPinned?: boolean
 }
 
 export interface TabsContextValue {
-  // State
-  tabs: Tab[]
-  activeTabId: string
   activeTab: Tab | undefined
-  isLoading: boolean
-
-  // Basic operations
-  addTab: (tab: Tab) => void
-  closeTab: (id: string) => void
-  /** Close tabs in one batch; `activateId` designates the surviving tab to activate when the active tab is closed. */
-  closeTabs: (ids: readonly string[], activateId?: string) => void
-  setActiveTab: (id: string) => void
-  updateTab: (id: string, updates: Partial<Tab>) => void
-
-  // High-level Tab operations
   openTab: (url: string, options?: OpenTabOptions) => string
-
-  // Pin operations
-  pinTab: (id: string) => void
-  unpinTab: (id: string) => void
-
-  // Drag and drop
-  reorderTabs: (type: 'pinned' | 'normal', oldIndex: number, newIndex: number) => void
-
-  // Detach
-  detachTab: (tabId: string, activateId?: string) => void
-
-  // Attach (from detached window)
-  attachTab: (tabData: Tab) => void
+  updateTab: (id: string, updates: Partial<Tab>) => void
+  closeTab: (id: string) => void
+  detachTab: (id: string) => void
+  attachTab: (page: Tab) => void
 }
 
 export const TabsContext = createContext<TabsContextValue | null>(null)
 
 export function useTabsContext() {
   const context = use(TabsContext)
-  if (!context) {
-    throw new Error('useTabsContext must be used within a TabsProvider')
-  }
+  if (!context) throw new Error('Window navigation requires a page provider')
   return context
 }
 

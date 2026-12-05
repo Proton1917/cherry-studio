@@ -4,6 +4,7 @@ import { dataApiService } from '@data/DataApiService'
 import { useInvalidateCache } from '@renderer/data/hooks/useDataApi'
 import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
+import { DEFAULT_ASSISTANT_EMOJI } from '@shared/data/presets/defaultAssistant'
 import type { InputFor } from '@shared/ipc/types'
 
 import { AvatarPicker } from './AvatarPicker'
@@ -84,6 +85,7 @@ export function AssistantAvatarPicker({
       onEmojiChange={(next) => void save({ kind: 'emoji', emoji: next }, true)}
       onUpload={(file) => void save(file)}
       onReset={() => void save({ kind: 'default' })}
+      onChooseDefault={() => void save({ kind: 'emoji', emoji: DEFAULT_ASSISTANT_EMOJI })}
       ariaLabel={ariaLabel}
       pending={pending}
       portalContainer={portalContainer}

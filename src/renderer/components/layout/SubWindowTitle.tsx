@@ -8,8 +8,8 @@ import { TabIcon } from './TabIcon'
  * title bar. Reads the tab directly — its title/icon are kept in sync by the hosted page.
  */
 export const SubWindowTitle = ({ className }: { className?: string }) => {
-  const { tabs, activeTabId } = useTabs()
-  const tab = tabs.find((tabItem) => tabItem.id === activeTabId) ?? tabs[0]
+  const { activeTab: tab } = useTabs()
+
   if (!tab) return null
 
   return (

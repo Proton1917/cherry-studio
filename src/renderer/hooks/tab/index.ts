@@ -1,10 +1,3 @@
-export {
-  type CloseConversationTabs,
-  CloseConversationTabsContext,
-  findClosableConversationTabIds,
-  useCloseConversationTabs
-} from './useCloseConversationTabs'
-export { useConversationTabTitleChangeSync } from './useConversationTabTitleChangeSync'
 export { useConversationNavigationOwner } from './useConversationNavigationOwner'
 export { TabIdContext, TabRouteActiveContext, useCurrentTab, useCurrentTabId, useIsActiveTab } from './useCurrentTab'
 export { useMainWindowNavigation } from './useMainWindowNavigation'

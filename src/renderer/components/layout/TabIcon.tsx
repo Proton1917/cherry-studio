@@ -2,6 +2,7 @@ import { Globe } from 'lucide-react'
 import { type FC, useState } from 'react'
 
 import { Avatar, AvatarFallback, AvatarImage, EmojiIcon } from '@cherrystudio/ui'
+import { AssistantAvatarGlyph, isDefaultAssistantAvatar } from '@renderer/components/Avatar/AssistantAvatarGlyph'
 import { cn } from '@renderer/utils/style'
 import { TAB_ICON_EMOJI_PREFIX } from '@renderer/utils/tabIcons'
 
@@ -26,7 +27,12 @@ export const TabIcon: FC<{ tab: Tab; size: number; className?: string }> = ({ ta
   if (icon && !icon.startsWith('cli:')) {
     // Per-entity emoji (chat assistant / agent avatar), stored as `emoji:<glyph>`.
     if (icon.startsWith(TAB_ICON_EMOJI_PREFIX)) {
-      return <EmojiIcon emoji={icon.slice(TAB_ICON_EMOJI_PREFIX.length)} size={size} className={className} />
+      const emoji = icon.slice(TAB_ICON_EMOJI_PREFIX.length)
+      return isDefaultAssistantAvatar(emoji) ? (
+        <AssistantAvatarGlyph emoji={emoji} size={size} className={className} />
+      ) : (
+        <EmojiIcon emoji={emoji} size={size} className={className} />
+      )
     }
     return (
       <img

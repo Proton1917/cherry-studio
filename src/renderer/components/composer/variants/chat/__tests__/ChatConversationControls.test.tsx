@@ -3,9 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { ChatConversationControls } from '../ChatConversationControls'
 
-vi.mock('@renderer/components/cherryCloud/CherryCloudModelSelector', () => ({
-  CherryCloudModelSelector: ({ trigger }: { trigger: React.ReactNode }) => trigger
-}))
+vi.unmock('@cherrystudio/ui')
 
 const renderControls = (props: { assistantEmoji?: string; assistantAvatarSrc?: string; onAvatarClick?: () => void }) =>
   render(

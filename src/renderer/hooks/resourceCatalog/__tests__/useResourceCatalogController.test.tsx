@@ -20,7 +20,6 @@ const controllerMocks = vi.hoisted(() => ({
   createAgent: vi.fn(),
   createAssistant: vi.fn(),
   createGroup: vi.fn(),
-  closeConversationTabs: vi.fn(),
   duplicateAssistant: vi.fn(),
   groups: [] as Array<{
     id: string
@@ -64,9 +63,6 @@ vi.mock('@renderer/data/hooks/useDataApi', () => ({
   useInvalidateCache: () => controllerMocks.invalidate
 }))
 
-vi.mock('@renderer/hooks/tab', () => ({
-  useCloseConversationTabs: () => controllerMocks.closeConversationTabs
-}))
 
 vi.mock('@renderer/ipc', () => ({
   ipcApi: { request: controllerMocks.ipcRequest }

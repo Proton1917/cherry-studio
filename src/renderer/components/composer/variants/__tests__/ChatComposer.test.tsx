@@ -24,7 +24,6 @@ import type * as SharedModelUtils from '@shared/utils/model'
 
 import type * as ComposerSurfaceModule from '../../ComposerSurface'
 import type { ComposerSurfaceProps } from '../../ComposerSurface'
-import type { ComposerSuggestionItem } from '../../quickPanel'
 import type { ComposerSerializedToken } from '../../tokens'
 import type { ComposerToolFooterAction } from '../../toolLauncher'
 import ChatComposer, { ChatHomeComposer, ChatPlacementComposer } from '../ChatComposer'
@@ -48,7 +47,6 @@ const mocks = vi.hoisted(() => ({
   replaceDraft: vi.fn(),
   toggleExpanded: vi.fn(),
   getDraft: vi.fn(),
-  getNoteReferenceItems: vi.fn(async (): Promise<ComposerSuggestionItem[]> => []),
   reconcileTokens: vi.fn(),
   commandHandlers: new Map<string, () => void>(),
   commandOptions: new Map<string, { enabled?: boolean }>(),
@@ -233,12 +231,6 @@ vi.mock('@renderer/components/composer/ComposerSurface', () => {
     }
   }
 })
-
-vi.mock('../chat/useNoteReferenceMentionItems', () => ({
-  useNoteReferenceMentionItems: () => ({
-    getItems: mocks.getNoteReferenceItems
-  })
-}))
 
 vi.mock('@renderer/services/EventService', () => ({
   EVENT_NAMES: {
@@ -751,7 +743,7 @@ describe('ChatComposer', () => {
     vi.mocked(cacheService.getCasual).mockReset()
     vi.mocked(cacheService.setCasual).mockReset()
     mocks.createTopic.mockReset()
-    mocks.updateTopic.mockReset()
+    mocks.updateTopic.mockReset().mockResolvedValue(undefined)
     mocks.setModel.mockReset()
     mocks.setModel.mockResolvedValue(undefined)
     mocks.setDefaultModel.mockReset()
@@ -780,8 +772,6 @@ describe('ChatComposer', () => {
     mocks.toggleExpanded.mockReset()
     mocks.getDraft.mockReset()
     mocks.getDraft.mockReturnValue({ text: 'original draft', tokens: [] })
-    mocks.getNoteReferenceItems.mockReset()
-    mocks.getNoteReferenceItems.mockResolvedValue([])
     mocks.reconcileTokens.mockReset()
     mocks.reconcileTokens.mockImplementation((draftTokens: readonly ComposerSerializedToken[]) => {
       const knowledgeTokenIds = new Set(
@@ -922,7 +912,7 @@ describe('ChatComposer', () => {
     // The notice explains the block; a send-blocked toast would repeat it.
     expect(mocks.surfaceProps?.sendBlockedReason).toBeUndefined()
     render(<>{mocks.surfaceProps?.queueContent}</>)
-    expect(screen.getByRole('button', { name: 'settings.subscription.go_to_subscribe' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'chat.input.quota_notice.switch_model' })).toBeInTheDocument()
   })
 
   it('suggests a subscription after a provider ran out of quota, until the user sends or moves to Cherry Cloud', () => {
@@ -1126,21 +1116,16 @@ describe('ChatComposer', () => {
     })
   })
 
-  it('includes Notes results in the chat @ reference source', async () => {
-    const noteItem: ComposerSuggestionItem = {
-      id: 'note-reference:/notes/Daily.md',
-      label: 'Daily',
-      command: vi.fn()
-    }
-    mocks.getNoteReferenceItems.mockResolvedValue([noteItem])
+  it('offers topic references in the chat @ menu', async () => {
     MockDataApiUtils.setCustomResponse('/search/entities', 'GET', { groups: [] })
 
     render(<ChatComposer topic={topic} onSend={vi.fn()} />)
 
     const source = mocks.surfaceProps?.suggestionSources?.find((candidate) => candidate.char === '@')
-    expect(source?.title).toBe('chat.input.reference_panel.title')
-    await expect(source?.items({ query: 'daily', editor: {} as never })).resolves.toEqual([noteItem])
-    expect(mocks.getNoteReferenceItems).toHaveBeenCalledWith({ query: 'daily', editor: {} })
+    expect(source?.title).toBe('chat.input.reference_panel.topic.title')
+    await expect(source?.items({ query: 'daily', editor: {} as never })).resolves.toMatchObject([
+      { disabled: true, label: 'chat.input.reference_panel.topic.no_results.label' }
+    ])
   })
 
   it('exposes context usage as a focusable meter', () => {
@@ -1531,12 +1516,12 @@ describe('ChatComposer', () => {
     expect(mocks.updateTopic).toHaveBeenCalledWith('topic-1', { assistantId: 'assistant-2' })
   })
 
-  it('updates the assistant model from the composer toolbar', () => {
+  it('saves the selected model on the current topic from the composer toolbar', () => {
     render(<ChatComposer topic={topic} onSend={vi.fn()} />)
 
     fireEvent.click(screen.getByText('select model 2'))
 
-    expect(mocks.setModel).toHaveBeenCalledWith(modelB, {})
+    expect(mocks.updateTopic).toHaveBeenCalledWith(topic.id, { modelId: modelB.id })
   })
 
   it('filters reranker models from the composer model selector', () => {
@@ -1546,9 +1531,6 @@ describe('ChatComposer', () => {
 
     expect(mocks.modelSelectorProps.at(-1)?.filter?.(rerankerModel)).toBe(false)
   })
-
-  // The composer no longer duplicates the web-search reconciliation: `setModel` does it with an
-  // ungated providers list, while the composer's own list is deferred and empty here.
 
   it('uses mentioned-model multi-select when requested by the composer toolbar', () => {
     render(<ChatComposer topic={topic} onSend={vi.fn()} useMentionedModelSelector />)
@@ -1598,7 +1580,7 @@ describe('ChatComposer', () => {
     })
   })
 
-  it('sets the assistant model from the first mentioned model before sending when multi-selecting without a configured model', async () => {
+  it('sends to both selected models when the assistant has no configured model', async () => {
     mocks.assistant = {
       ...mocks.assistant,
       modelId: null
@@ -1616,7 +1598,6 @@ describe('ChatComposer', () => {
 
     await mocks.surfaceProps?.onSendDraft({ text: 'hello', tokens: [] })
 
-    expect(mocks.setModel).toHaveBeenCalledWith(model, {})
     expect(onSend).toHaveBeenCalledWith(
       'hello',
       expect.objectContaining({
@@ -1625,12 +1606,12 @@ describe('ChatComposer', () => {
     )
   })
 
-  it('updates the assistant model from the home model selector in single-select mode', () => {
+  it('saves a single selection on the current topic from the home selector', () => {
     render(<ChatHomeComposer topic={topic} onSend={vi.fn()} />)
 
     fireEvent.click(screen.getByText('select model 2'))
 
-    expect(mocks.setModel).toHaveBeenCalledWith(modelB, {})
+    expect(mocks.updateTopic).toHaveBeenCalledWith(topic.id, { modelId: modelB.id })
     expect(mocks.setMentionedModels).toHaveBeenCalledWith([modelB])
   })
 
@@ -3438,7 +3419,7 @@ describe('ChatComposer', () => {
     expect(mocks.setMentionedModels).toHaveBeenCalledWith([modelB])
     expect(screen.getByTestId('model-selector')).toHaveAttribute('data-value-count', '1')
     expect(screen.getByTestId('composer-below-controls')).toHaveTextContent('Model B')
-    expect(mocks.setModel).toHaveBeenCalledWith(modelB, {})
+    expect(mocks.updateTopic).toHaveBeenCalledWith(topic.id, { modelId: modelB.id })
 
     mocks.model = undefined
     mocks.modelPending = true

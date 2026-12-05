@@ -6,6 +6,7 @@ import type { CustomTagProps } from '../CustomTag'
 import { AudioTag } from './AudioTag'
 import { EmbeddingTag } from './EmbeddingTag'
 import { FreeTag } from './FreeTag'
+import { ProModeTag } from './ProModeTag'
 import { ReasoningTag } from './ReasoningTag'
 import { RerankerTag } from './RerankerTag'
 import { ToolsCallingTag } from './ToolsCallingTag'
@@ -20,7 +21,6 @@ export {
   MODEL_DISPLAY_TAGS,
   type ModelDisplayCapabilityTag,
   type ModelDisplayTag,
-  type ModelDisplayTagSource,
   modelMatchesDisplayTag,
   type ModelTagVisibilityOptions
 } from '@renderer/utils/model'
@@ -44,9 +44,12 @@ const MODEL_TAG_COMPONENTS = {
   embedding: EmbeddingTag,
   rerank: RerankerTag,
   free: FreeTag
-} satisfies Record<ModelDisplayTag, ComponentType<ModelTagComponentProps>>
+} satisfies Record<Exclude<ModelDisplayTag, 'pro-native' | 'pro-harness'>, ComponentType<ModelTagComponentProps>>
 
 export function ModelTag({ tag, size = 12, showTooltip, showLabel = false, ...restProps }: ModelTagProps) {
+  if (tag === 'pro-native' || tag === 'pro-harness') {
+    return <ProModeTag tag={tag} size={size} showTooltip={showTooltip} showLabel={showLabel} {...restProps} />
+  }
   const TagComponent = MODEL_TAG_COMPONENTS[tag]
 
   return <TagComponent size={size} showTooltip={showTooltip} showLabel={showLabel} {...restProps} />

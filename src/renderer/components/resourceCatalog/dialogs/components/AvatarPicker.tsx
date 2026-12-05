@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Button, EmojiAvatar, Popover, PopoverContent, PopoverTrigger, Tooltip } from '@cherrystudio/ui'
 import { cn } from '@cherrystudio/ui/lib/utils'
+import { assistantAvatarContent, AssistantAvatarGlyph } from '@renderer/components/Avatar/AssistantAvatarGlyph'
 import { AssistantAvatarImage } from '@renderer/components/Avatar/AssistantAvatarImage'
 import { EmojiPicker } from '@renderer/components/EmojiPicker'
 
@@ -58,6 +59,7 @@ type AvatarPickerProps = {
   onUpload: (file: File) => void
   /** Removes the image; offered only while there is one. */
   onReset: () => void
+  onChooseDefault?: () => void
   ariaLabel: string
   disabled?: boolean
   /** Locks the popover while the caller is applying a change. */
@@ -96,6 +98,7 @@ export function AvatarPicker({
   onEmojiChange,
   onUpload,
   onReset,
+  onChooseDefault,
   ariaLabel,
   disabled,
   pending = false,
@@ -135,7 +138,7 @@ export function AvatarPicker({
                 size={avatarSize}
                 fontSize={fontSize}
                 className={cn(radius, 'border border-border', avatarClassName)}>
-                {emoji}
+                {assistantAvatarContent(emoji, fontSize * 1.5)}
               </EmojiAvatar>
             }
           />
@@ -164,6 +167,11 @@ export function AvatarPicker({
           <div className="flex items-center justify-between gap-2 px-3 pt-3">
             <span className="font-medium text-foreground text-sm">{ariaLabel}</span>
             <div className="flex items-center">
+              {onChooseDefault && (
+                <HeaderAction label={t('common.default')} onClick={onChooseDefault}>
+                  <AssistantAvatarGlyph size={16} />
+                </HeaderAction>
+              )}
               {imageSrc ? (
                 <HeaderAction label={t('library.config.dialogs.create.avatar_remove_image')} onClick={onReset}>
                   <RotateCcw className="size-4" />

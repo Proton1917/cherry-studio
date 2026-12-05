@@ -65,6 +65,7 @@ export function useStreamCommands(topicId: string, onError?: (error: Error) => v
         mentionedModelIds: body.mentionedModels,
         reasoningEffort: body.reasoningEffort,
         serviceTier: body.serviceTier,
+        ...(body.proModeModelId && { proModeModelId: body.proModeModelId }),
         ...(body.fastMode ? { fastMode: true } : {}),
         ...(body.followUp ? { followUp: true } : {})
       })
@@ -81,6 +82,7 @@ export function useStreamCommands(topicId: string, onError?: (error: Error) => v
         mentionedModelIds: body.mentionedModels,
         reasoningEffort: body.reasoningEffort,
         serviceTier: body.serviceTier,
+        ...(body.proModeModelId && { proModeModelId: body.proModeModelId }),
         ...(body.fastMode ? { fastMode: true } : {})
       })
     },

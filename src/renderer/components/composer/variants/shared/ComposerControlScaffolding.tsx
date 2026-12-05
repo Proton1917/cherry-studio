@@ -42,6 +42,7 @@ export const ComposerToolMenuControls = ({
 
 /** Toolbar (top) layout: variant-specific context controls + the shared tool menu. */
 export const ComposerToolbarControls = ({
+  className,
   inputAdapter,
   renderContextControls,
   unifiedPanelControl,
@@ -49,6 +50,7 @@ export const ComposerToolbarControls = ({
   leading,
   showToolMenu = true
 }: {
+  className?: string
   inputAdapter?: QuickPanelInputAdapter
   renderContextControls: RenderContextControls
   unifiedPanelControl?: ComposerUnifiedPanelControl
@@ -61,7 +63,7 @@ export const ComposerToolbarControls = ({
 
   if (toolMenuPlacement === 'beforeContext') {
     return (
-      <div ref={toolbarRef} className={cn(COMPOSER_TOOLBAR_CLASS, 'w-full')}>
+      <div ref={toolbarRef} className={cn(COMPOSER_TOOLBAR_CLASS, 'w-full', className)}>
         {leading}
         <ComposerToolMenuControls
           inputAdapter={inputAdapter}
@@ -74,7 +76,7 @@ export const ComposerToolbarControls = ({
   }
 
   return (
-    <div ref={toolbarRef} className={cn(COMPOSER_TOOLBAR_CLASS, 'w-full')}>
+    <div ref={toolbarRef} className={cn(COMPOSER_TOOLBAR_CLASS, 'w-full', className)}>
       {leading}
       {contextControls}
       <ComposerToolMenuControls
