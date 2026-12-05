@@ -114,17 +114,7 @@ const api = {
     listDirectory: (dirPath: string, options?: DirectoryListOptions) =>
       ipcRenderer.invoke(IpcChannel.File_ListDirectory, dirPath, options),
     listDirectoryEntries: (dirPath: string, options?: DirectoryListOptions): Promise<DirectoryEntry[]> =>
-      ipcRenderer.invoke(IpcChannel.File_ListDirectoryEntries, dirPath, options),
-    checkFileName: (dirPath: string, fileName: string, isFile: boolean) =>
-      ipcRenderer.invoke(IpcChannel.File_CheckFileName, dirPath, fileName, isFile),
-    validateNotesDirectory: (dirPath: string) => ipcRenderer.invoke(IpcChannel.File_ValidateNotesDirectory, dirPath),
-    // Legacy file-watcher bindings (`startFileWatcher` / `stopFileWatcher`
-    // / `pauseFileWatcher` / `resumeFileWatcher` / `onFileChange`) and
-    // `getDirectoryStructure` were removed alongside the Notes migration
-    // to `DirectoryTreeBuilder` (see docs/dev/references/file/directory-tree.md).
-    // mutations via `window.api.tree.onMutation` instead.
-    batchUploadMarkdown: (filePaths: string[], targetPath: string) =>
-      ipcRenderer.invoke(IpcChannel.File_BatchUploadMarkdown, filePaths, targetPath)
+      ipcRenderer.invoke(IpcChannel.File_ListDirectoryEntries, dirPath, options)
   },
   fs: {
     read: (pathOrUrl: string, encoding?: BufferEncoding) => ipcRenderer.invoke(IpcChannel.Fs_Read, pathOrUrl, encoding),

@@ -25,19 +25,10 @@ const items = [
   { id: 'older', name: 'Older conversation', group: 'recent' }
 ]
 const tabs: TabsContextValue = {
-  tabs: [],
-  activeTabId: 'chat',
   activeTab: undefined,
-  isLoading: false,
-  addTab: vi.fn(),
   closeTab: vi.fn(),
-  closeTabs: vi.fn(),
-  setActiveTab: vi.fn(),
   updateTab: vi.fn(),
   openTab: () => 'tab',
-  pinTab: vi.fn(),
-  unpinTab: vi.fn(),
-  reorderTabs: vi.fn(),
   detachTab: vi.fn(),
   attachTab: vi.fn()
 }
@@ -89,7 +80,7 @@ function Page({
 }
 function Root({ children, active = 'chat' }: { children: ReactNode; active?: string }) {
   return (
-    <TabsContext value={{ ...tabs, activeTabId: active }}>
+    <TabsContext value={{ ...tabs, activeTab: { id: active, url: '/app/chat', type: 'route', title: '' } }}>
       <CommandContextKeyProvider>
         <CommandProvider>{children}</CommandProvider>
       </CommandContextKeyProvider>

@@ -223,10 +223,7 @@ class DirectoryTreeBuilderImpl implements DirectoryTreeBuilder {
       }
     }
 
-    // Let scan failures propagate. Swallowing them resolves file.tree.create
-    // with an empty tree — indistinguishable from "the directory is genuinely
-    // empty" to the renderer, which produces a silent regression (the user
-    // sees zero notes when ripgrep is missing or the root is unreadable).
+    // 扫描失败应由界面呈现为错误，空结果代表目录确实为空。
     let paths: string[]
     try {
       paths = await searchListDirectory(this.rootPath, {

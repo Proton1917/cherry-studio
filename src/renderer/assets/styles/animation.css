@@ -225,8 +225,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-selector-shell-content].animation-selector-shell-content,
-  [data-selector-shell-content].animation-selector-shell-content > .animation-selector-shell-panel {
+  [data-selector-shell-content].animation-selector-shell-content[data-state],
+  [data-selector-shell-content].animation-selector-shell-content[data-state] > .animation-selector-shell-panel {
     transform: none;
     animation: none;
   }

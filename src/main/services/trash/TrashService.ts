@@ -7,6 +7,7 @@ import type { DeleteAssistantResult } from '@shared/data/api/schemas/assistants'
 import { isTerminalStatus, type TerminalJobStatus } from '@shared/data/api/schemas/jobs'
 import type { DeleteTopicsResult } from '@shared/data/api/schemas/topics'
 
+import { reclaimPurgedTopics } from './reclaimPurgedTopics'
 import { trashPurgeJobHandler } from './trashPurgeJobHandler'
 
 const logger = loggerService.withContext('TrashService')
@@ -42,6 +43,9 @@ export class TrashService extends BaseService {
   }
 
   protected onReady(): void {
+    void reclaimPurgedTopics().catch((error) =>
+      logger.warn('Pending topic cleanup will retry on archive purge', { error })
+    )
     const jobManager = application.get('JobManager')
     // Idempotent boot registration: registerJobSchedule persists a row per
     // call, so only register when no 'trash.purge' schedule exists yet.
@@ -107,9 +111,11 @@ export class TrashService extends BaseService {
 
   async deleteActiveTopicsPermanently(topicIds: string[]): Promise<DeleteTopicsResult> {
     const ids = [...new Set(topicIds)].sort()
-    return this.withTopicLocks(ids, () => {
+    return this.withTopicLocks(ids, async () => {
       this.assertTopicsSettled(ids)
-      return topicService.deleteByIds(ids, { permanent: true, targetState: 'active' })
+      const result = topicService.deleteByIds(ids, { permanent: true, targetState: 'active' })
+      await reclaimPurgedTopics(result.deletedIds)
+      return result
     })
   }
 
@@ -126,12 +132,14 @@ export class TrashService extends BaseService {
   }
 
   async deleteActiveAssistantPermanently(assistantId: string, deleteTopics: boolean): Promise<DeleteAssistantResult> {
-    return this.withStableAssistantTopics(assistantId, () =>
-      assistantDataService.delete(assistantId, { permanent: true, targetState: 'active', deleteTopics })
-    )
+    return this.withStableAssistantTopics(assistantId, async () => {
+      const result = assistantDataService.delete(assistantId, { permanent: true, targetState: 'active', deleteTopics })
+      if (result.deletedTopicIds?.length) await reclaimPurgedTopics(result.deletedTopicIds)
+      return result
+    })
   }
 
-  private async withStableAssistantTopics<T>(assistantId: string, archive: () => T): Promise<T> {
+  private async withStableAssistantTopics<T>(assistantId: string, archive: () => T | Promise<T>): Promise<T> {
     for (;;) {
       const topicIds = topicService.listActiveIdsByAssistant(assistantId)
       const result = await this.withTopicLocks(topicIds, async () => {

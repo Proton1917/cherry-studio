@@ -172,7 +172,7 @@ describe('ModelSpeedControl UI', () => {
 
     fireEvent.click(offButton)
 
-    expect(screen.getByTestId('model-speed-effort-label')).toHaveTextContent('assistants.settings.reasoning_effort.off')
+    expect(screen.getByTestId('model-speed-effort-label')).toHaveTextContent('none')
   })
 
   it('offers Ultra as the highest reasoning level for GPT-6 Astra', async () => {
@@ -201,9 +201,7 @@ describe('ModelSpeedControl UI', () => {
 
     expect(screen.getByTestId('reasoning-slider')).toHaveAttribute('data-max', '5')
     await userEvent.click(screen.getByTestId('select-slider-max'))
-    expect(screen.getByTestId('model-speed-effort-label')).toHaveTextContent(
-      'assistants.settings.reasoning_effort.ultra'
-    )
+    expect(screen.getByTestId('model-speed-effort-label')).toHaveTextContent('ultra')
   })
 
   it("displays a stored Default at the model's declared default without changing its submitted value", () => {
@@ -236,16 +234,12 @@ describe('ModelSpeedControl UI', () => {
     expect(screen.queryByTestId('reasoning-slider')).not.toBeInTheDocument()
     expect(screen.getByTestId('reasoning-menu')).toHaveAttribute('data-value', 'default')
     expect(screen.getByRole('radio', { name: 'assistants.settings.reasoning_effort.default' })).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: 'assistants.settings.reasoning_effort.off' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('radio', { name: 'assistants.settings.reasoning_effort.auto' }))
+    expect(screen.getByRole('radio', { name: 'none' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: 'auto' }))
 
     expect(screen.getByTestId('reasoning-menu')).toHaveAttribute('data-value', 'auto')
     expect(screen.queryByRole('button', { name: 'common.reset' })).not.toBeInTheDocument()
-    await waitFor(() =>
-      expect(screen.getByTestId('model-speed-effort-label')).toHaveTextContent(
-        'assistants.settings.reasoning_effort.auto'
-      )
-    )
+    await waitFor(() => expect(screen.getByTestId('model-speed-effort-label')).toHaveTextContent('auto'))
   })
 
   it('restores provider Default after selecting an explicit slider tier', async () => {
@@ -257,9 +251,7 @@ describe('ModelSpeedControl UI', () => {
     )
     await user.click(screen.getByTestId('select-slider-max'))
 
-    expect(screen.getByRole('button', { name: 'agent.speed.title' })).toHaveTextContent(
-      'assistants.settings.reasoning_effort.max'
-    )
+    expect(screen.getByRole('button', { name: 'agent.speed.title' })).toHaveTextContent('max')
     expect(screen.getByTestId('reasoning-slider')).toHaveAttribute('data-value', '5')
 
     await user.click(screen.getByRole('button', { name: 'assistants.settings.reasoning_effort.default' }))
@@ -391,11 +383,17 @@ describe('ModelSpeedControl service tiers', () => {
     }
   }
 
-  it('renders the four Groq tiers as an accessible vertical radio group and persists a selection', async () => {
+  it('offers the four Groq tiers in one radio group and persists a selection', async () => {
     render(<ControlledServiceTier model={groqModel} initialTier="auto" />)
 
     const group = screen.getByRole('radiogroup', { name: 'agent.speed.service_tier.label' })
     expect(group).toHaveAttribute('data-value', 'auto')
+    expect(Array.from(group.querySelectorAll('[role=radio]'), (item) => item.getAttribute('aria-label'))).toEqual([
+      'agent.speed.service_tier.standard',
+      'agent.speed.service_tier.auto',
+      'agent.speed.service_tier.fast',
+      'agent.speed.service_tier.flex'
+    ])
 
     await userEvent.click(screen.getByRole('radio', { name: 'agent.speed.service_tier.fast' }))
     expect(group).toHaveAttribute('data-value', 'fast')

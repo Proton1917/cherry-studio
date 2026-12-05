@@ -1,8 +1,8 @@
 import type { TFunction } from 'i18next'
-import { Bot, Check } from 'lucide-react'
+import { Check } from 'lucide-react'
 import type { ReactNode } from 'react'
 
-import { EmojiIcon } from '@cherrystudio/ui'
+import { AssistantAvatarGlyph } from '@renderer/components/Avatar/AssistantAvatarGlyph'
 import { AssistantAvatarImage } from '@renderer/components/Avatar/AssistantAvatarImage'
 import ModelAvatar from '@renderer/components/Avatar/ModelAvatar'
 import type { ActionDescriptor, ResolvedAction } from '@renderer/components/chat/actions/actionTypes'
@@ -31,19 +31,6 @@ function buildModelAvatarModel(uniqueModelId: unknown, modelName: string | null 
 }
 
 const RESOURCE_ICON_SIZE = 24
-const RESOURCE_GLYPH_SIZE = 14
-
-function renderFallbackAssistantIcon(emoji: string | null | undefined, size: number, glyphSize: number) {
-  return emoji ? (
-    <EmojiIcon emoji={emoji} size={size} />
-  ) : (
-    <span
-      className="flex items-center justify-center rounded-full bg-background-subtle"
-      style={{ width: size, height: size }}>
-      <Bot size={glyphSize} />
-    </span>
-  )
-}
 
 /**
  * @param size - Rendered icon size; the sidebar renders smaller rows than the rails.
@@ -52,8 +39,7 @@ export function renderAssistantEntityIcon(
   iconType: AssistantIconType,
   assistant: { emoji?: string | null; avatarSrc?: string; modelId?: string | null; modelName?: string | null },
   fallbackModelId?: string | null,
-  size: number = RESOURCE_ICON_SIZE,
-  fallbackGlyphSize: number = RESOURCE_GLYPH_SIZE
+  size: number = RESOURCE_ICON_SIZE
 ) {
   if (iconType === 'none') return undefined
 
@@ -68,7 +54,7 @@ export function renderAssistantEntityIcon(
       alt=""
       size={size}
       className="rounded-full object-cover"
-      fallback={renderFallbackAssistantIcon(assistant.emoji, size, fallbackGlyphSize)}
+      fallback={<AssistantAvatarGlyph emoji={assistant.emoji} size={size} />}
     />
   )
 }

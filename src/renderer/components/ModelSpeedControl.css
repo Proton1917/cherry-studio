@@ -1,3 +1,111 @@
+.model-speed-trigger,
+.model-speed-popover {
+  font-family: var(--font-family-system);
+}
+
+body.light :is(.model-speed-trigger, .model-speed-popover) {
+  color-scheme: light;
+}
+
+body.dark :is(.model-speed-trigger, .model-speed-popover) {
+  color-scheme: dark;
+}
+
+.model-speed-gauge-needle {
+  transform-origin: 12px 14px;
+  transition: transform 180ms ease-out;
+}
+
+.model-speed-popover {
+  --effort-stop-inset: 9px;
+  --primary: light-dark(#377ef7, #78a9ff);
+  --ring: var(--primary);
+}
+
+.model-speed-effort-labels {
+  margin-inline: var(--effort-stop-inset);
+}
+
+.model-speed-effort-marks {
+  inset-inline: var(--effort-stop-inset);
+}
+
+body[os='mac'] .model-speed-popover {
+  --effort-control-height: 56px;
+  --effort-fill-height: 38px;
+  --effort-thumb-size: 32px;
+  --effort-stop-inset: calc(var(--effort-control-height) / 2);
+  --effort-slider-inset: calc((var(--effort-control-height) - var(--effort-thumb-size)) / 2);
+}
+
+body[os='mac'] .model-speed-effort-control {
+  height: var(--effort-control-height);
+  border-radius: 999px;
+  background: linear-gradient(160deg, var(--mac-glass-glint), transparent 62%), var(--mac-glass-track-fill);
+  box-shadow: var(--mac-glass-rim);
+}
+
+body[os='mac'] .model-speed-effort-slider {
+  --primary: light-dark(#008bce, #00a9f2);
+  height: 100%;
+  width: auto;
+  margin-inline: var(--effort-slider-inset);
+}
+
+body[os='mac'] .model-speed-effort-slider::before {
+  position: absolute;
+  inset: 0 calc(0px - var(--effort-slider-inset));
+  border-radius: 999px;
+  content: '';
+}
+
+/* 轨道两端与 Radix 滑钮的中心对齐，填充再向两侧各延伸一个半径。 */
+body[os='mac'] .model-speed-effort-slider [data-slot='slider-track'] {
+  height: var(--effort-fill-height);
+  margin-inline: calc(var(--effort-thumb-size) / 2);
+  overflow: visible;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+body[os='mac'] .model-speed-effort-slider [data-slot='slider-range'] {
+  margin-inline: calc(var(--effort-fill-height) / -2);
+  overflow: hidden;
+  border-radius: 999px;
+  background-color: var(--primary);
+}
+
+body[os='mac'] .model-speed-effort-slider > span:has(> [data-slot='slider-thumb']) {
+  z-index: 2;
+}
+
+body[os='mac'] .model-speed-effort-slider [data-slot='slider-thumb'] {
+  width: var(--effort-thumb-size);
+  height: var(--effort-thumb-size);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 16%);
+}
+
+body[os='mac'] .model-speed-effort-marks {
+  z-index: 1;
+}
+
+body[os='mac'] [data-slot='model-speed-effort-step'] {
+  width: 8px;
+  height: 8px;
+  background-color: color-mix(in srgb, var(--foreground) 30%, transparent);
+}
+
+body[os='mac'] [data-slot='model-speed-effort-step'][data-filled='true'] {
+  background-color: rgb(255 255 255 / 36%);
+}
+
+body[os='mac'] .model-speed-effort-splash {
+  inset-inline-end: var(--effort-stop-inset);
+}
+
 .model-speed-effort-slider [data-slot='slider-range']::before,
 .model-speed-effort-slider [data-slot='slider-range']::after {
   content: '';
@@ -26,6 +134,80 @@
 
 .model-speed-effort-slider-peak [data-slot='slider-range']::before {
   opacity: 1;
+}
+
+.model-speed-popover .model-speed-effort-slider:not(.model-speed-effort-slider-pro) [data-slot='slider-range']::before {
+  background: var(--primary);
+}
+
+.model-speed-pro-label {
+  color: light-dark(#7436bd, #d3b4ff);
+}
+
+.model-speed-effort-slider-pro [data-slot='slider-track'] {
+  background-color: light-dark(#eee6ff, #36264d);
+}
+
+.model-speed-effort-slider-pro [data-slot='slider-range']::before {
+  background: linear-gradient(100deg, #377ef7, #7360ff 65%, #9750f4);
+  opacity: 1;
+}
+
+.model-speed-effort-slider-pro [data-slot='slider-range']::after {
+  opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .model-speed-effort-slider-pro-enter [data-slot='slider-range']::before {
+    background-image:
+      linear-gradient(105deg, transparent 20%, #ffffff45 43%, #ffffffa3 50%, #ffffff45 57%, transparent 80%),
+      linear-gradient(100deg, #377ef7, #7360ff 65%, #9750f4);
+    background-size:
+      40% 100%,
+      100% 100%;
+    background-repeat: no-repeat;
+    animation: model-speed-pro-sheen 520ms ease-out both;
+  }
+
+  .model-speed-pro-sparks::before {
+    content: '';
+    position: absolute;
+    inset: -9px auto auto -9px;
+    width: 18px;
+    height: 18px;
+    border: 1.5px solid #c8a9ff;
+    border-radius: 50%;
+    animation: model-speed-pro-halo 560ms ease-out both;
+  }
+
+  .model-speed-pro-sparks > span {
+    background: #be98ff;
+    box-shadow: 0 0 3px #b783ff;
+  }
+}
+
+@keyframes model-speed-pro-sheen {
+  from {
+    background-position:
+      -70% 0,
+      center;
+  }
+  to {
+    background-position:
+      170% 0,
+      center;
+  }
+}
+
+@keyframes model-speed-pro-halo {
+  from {
+    opacity: 0.95;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.95);
+  }
 }
 
 .model-speed-effort-slider-peak [data-slot='slider-range']::after {
@@ -108,6 +290,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .model-speed-gauge-needle {
+    transition: none;
+  }
+
   .model-speed-effort-splash {
     display: none;
   }

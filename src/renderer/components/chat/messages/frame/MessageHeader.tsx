@@ -6,11 +6,15 @@ import { useTranslation } from 'react-i18next'
 
 import { Checkbox, Tooltip } from '@cherrystudio/ui'
 import { useIcon } from '@cherrystudio/ui/icons'
+import { assistantAvatarContent, isDefaultAssistantAvatar } from '@renderer/components/Avatar/AssistantAvatarGlyph'
 import ModelAvatar from '@renderer/components/Avatar/ModelAvatar'
+import { ProModeTag } from '@renderer/components/tags/Model/ProModeTag'
 import { useTheme } from '@renderer/hooks/useTheme'
 import type { Model } from '@renderer/types/model'
 import { getModelLogoRef } from '@renderer/utils/model'
 import { firstLetter, removeLeadingEmoji } from '@renderer/utils/naming'
+import { DEFAULT_ASSISTANT_EMOJI, LEGACY_DEFAULT_ASSISTANT_EMOJI } from '@shared/data/presets/defaultAssistant'
+import { isOpenAIProModelId } from '@shared/utils/openAIProMode'
 
 import {
   useMessageListActions,
@@ -21,7 +25,11 @@ import {
 } from '../MessageListProvider'
 import { defaultMessageRenderConfig, type MessageListItem } from '../types'
 import { getMessageListItemModel } from '../utils/messageListItem'
-import MessageAvatar, { MESSAGE_MODEL_AVATAR_ICON_CLASS, MessageAvatarFrame } from './MessageAvatar'
+import MessageAvatar, {
+  MESSAGE_AVATAR_SIZE,
+  MESSAGE_MODEL_AVATAR_ICON_CLASS,
+  MessageAvatarFrame
+} from './MessageAvatar'
 import MessageTokens from './MessageTokens'
 
 interface Props {
@@ -122,6 +130,10 @@ const MessageHeader: FC<Props> = memo(
     const messageModel = useMemo(() => getMessageListItemModel(message), [message])
     const displayModel = messageModel ?? model
     const displayModelName = displayModel?.name || displayModel?.id
+    const modelDisplayLabel =
+      message.proMode && messageModel && isOpenAIProModelId(messageModel.id)
+        ? displayModelName?.replace(/[\s_-]+Pro$/i, '')
+        : displayModelName
     const ModelIcon = useIcon(useMemo(() => getModelLogoRef(displayModel), [displayModel]))
 
     // Names remain historical; adapters may supply current avatars for authors that still exist.
@@ -132,12 +144,19 @@ const MessageHeader: FC<Props> = memo(
     const snapshotAvatarSrc = authorSnapshot?.avatarFileId
       ? meta.assistantAvatarSources?.get(authorSnapshot.avatarFileId)
       : undefined
+    const authorEmoji =
+      authorSnapshot?.emoji === LEGACY_DEFAULT_ASSISTANT_EMOJI &&
+      !authorSnapshot.avatarFileId &&
+      authorSnapshot.id === assistantProfile?.id &&
+      isDefaultAssistantAvatar(assistantProfile?.avatar)
+        ? DEFAULT_ASSISTANT_EMOJI
+        : authorSnapshot?.emoji
     const avatarSource = authorSnapshot
-      ? (meta.authorAvatars?.get(authorSnapshot.id) ?? snapshotAvatarSrc ?? authorSnapshot.emoji)
+      ? (meta.authorAvatars?.get(authorSnapshot.id) ?? snapshotAvatarSrc ?? authorEmoji)
       : assistantProfile?.avatar
     const [failedAvatarKey, setFailedAvatarKey] = useState<string>()
     const avatarKey = `${message.id}:${avatarSource}`
-    const authorAvatar = failedAvatarKey === avatarKey ? authorSnapshot?.emoji : avatarSource
+    const authorAvatar = failedAvatarKey === avatarKey ? authorEmoji : avatarSource
     const getUserName = useCallback(() => {
       if (message.role === 'system') return t('chat.message.system')
       if (message.role === 'assistant') {
@@ -172,7 +191,8 @@ const MessageHeader: FC<Props> = memo(
     ) : authorAvatar ? (
       <MessageAvatar
         avatar={authorAvatar}
-        fallback={authorSnapshot?.emoji || avatarName}
+        assistantAvatar
+        fallback={assistantAvatarContent(authorEmoji || avatarName, MESSAGE_AVATAR_SIZE)}
         onErrorCapture={() => setFailedAvatarKey(avatarKey)}
       />
     ) : ModelIcon ? (
@@ -231,7 +251,16 @@ const MessageHeader: FC<Props> = memo(
                   <span aria-hidden="true" className="shrink-0">
                     <ModelAvatar className="rounded-full" model={displayModel} size={16} />
                   </span>
-                  <span className="truncate">{displayModelName}</span>
+                  <span
+                    className="truncate"
+                    title={modelDisplayLabel !== displayModelName ? displayModelName : undefined}>
+                    {modelDisplayLabel}
+                  </span>
+                  {message.proMode && (
+                    <span data-message-pro-badge className="inline-flex shrink-0">
+                      <ProModeTag size={9} />
+                    </span>
+                  )}
                 </span>
               )}
               {isGroupContextMessage && (

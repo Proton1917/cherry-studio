@@ -9,7 +9,6 @@ import {
   Languages,
   ListChecks,
   Menu,
-  NotebookPen,
   Save,
   Split,
   ThumbsUp,
@@ -315,10 +314,6 @@ registerCommand('message.saveKnowledge', async ({ actions, messageForExport }) =
   await actions.saveToKnowledge?.(messageForExport)
 })
 
-registerCommand('message.exportNotes', async ({ actions, messageForExport }) => {
-  await actions.exportToNotes?.(messageForExport)
-})
-
 registerCommand('message.copyPlainText', async ({ actions, messageForExport, t }) => {
   const { messageToPlainText } = await import('@renderer/utils/export')
   await actions.copyText?.(await messageToPlainText(messageForExport), {
@@ -495,17 +490,6 @@ registerToolbarAction({
 })
 
 registerToolbarAction({
-  id: 'notes',
-  commandId: 'message.exportNotes',
-  label: ({ t }) => t('notes.save'),
-  icon: <NotebookPen size={15} />,
-  availability: toolbarAvailability(
-    'notes',
-    ({ actions, isAssistantMessage }) => isAssistantMessage && !!actions.exportToNotes
-  )
-})
-
-registerToolbarAction({
   id: 'delete',
   renderToolbar: renderDeleteToolbarAction,
   commandId: 'message.delete',
@@ -618,13 +602,6 @@ registerAction({
       label: ({ t }) => t('chat.save.file.title'),
       order: 10,
       availability: ({ actions }) => !!actions.saveTextFile
-    },
-    {
-      id: 'save.notes',
-      commandId: 'message.exportNotes',
-      label: ({ t }) => t('notes.save'),
-      order: 20,
-      availability: ({ actions, isAssistantMessage }) => isAssistantMessage && !!actions.exportToNotes
     },
     {
       id: 'save.knowledge',

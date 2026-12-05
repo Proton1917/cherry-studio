@@ -1,4 +1,3 @@
-import { CallToolResultSchema } from '@modelcontextprotocol/core'
 import { ShieldCheck } from 'lucide-react'
 import { parse as parsePartialJson } from 'partial-json'
 import type { ComponentPropsWithoutRef, FC } from 'react'
@@ -26,9 +25,10 @@ import { getEffectiveStatus, SkeletonSpan, ToolStatusIndicator, TruncatedIndicat
 import { ToolApprovalOutcome } from '../shared/ToolApprovalOutcome'
 import { ToolDisclosure, type ToolDisclosureItem } from '../shared/ToolDisclosure'
 import { ToolResultLinkList } from '../shared/ToolResultLinkList'
-import { getToolResultLinks, type ToolResultLinkData } from '../shared/toolResultLinks'
+import type { ToolResultLinkData } from '../shared/toolResultLinks'
 import { truncateOutput } from '../shared/truncateOutput'
 import { useToolOutputReference } from '../useToolResponsePreview'
+import { extractPreviewContent } from './extractPreviewContent'
 
 interface Props {
   toolResponse: McpToolResponse
@@ -191,83 +191,6 @@ const MessageMcpTool: FC<Props> = ({ toolResponse }) => {
       <ToolApprovalOutcome approval={toolResponse.approval} />
     </ToolContainer>
   )
-}
-
-type ExtractedContent = {
-  text: string
-  images: Array<{ src: string }>
-  links: ToolResultLinkData[]
-}
-
-/**
- * Extract preview content from MCP tool response using SDK schema
- */
-export const extractPreviewContent = (response: unknown): ExtractedContent => {
-  if (!response) return { text: '', images: [], links: [] }
-
-  // Agent results may already have been unwrapped by the message adapter.
-  const isUnwrapped = Array.isArray(response)
-  const candidate = isUnwrapped ? { content: response } : response
-  const hasMcpContent =
-    typeof candidate === 'object' && candidate !== null && Object.prototype.hasOwnProperty.call(candidate, 'content')
-  const result = hasMcpContent ? CallToolResultSchema.safeParse(candidate) : null
-  // Keep the JSON fallback for unwrapped results the image preview cannot fully display.
-  if (
-    result?.success &&
-    (!isUnwrapped ||
-      (result.data.content.some((item) => item.type === 'image') &&
-        result.data.content.every((item) => item.type === 'image' || item.type === 'text')))
-  ) {
-    const contents = result.data.content
-    if (contents.length === 0) return { text: '', images: [], links: [] }
-
-    const textParts: string[] = []
-    const images: Array<{ src: string }> = []
-    const links: ToolResultLinkData[] = []
-    for (const content of contents) {
-      switch (content.type) {
-        case 'text':
-          if (content.text) {
-            const textLinks = getToolResultLinks(content)
-            if (textLinks) {
-              for (const link of textLinks) links.push(link)
-              break
-            }
-            try {
-              const parsed = JSON.parse(content.text)
-              textParts.push(JSON.stringify(parsed, null, 2))
-            } catch {
-              textParts.push(content.text)
-            }
-          }
-          break
-        case 'image':
-          if (content.data) {
-            images.push({ src: `data:${content.mimeType ?? 'image/png'};base64,${content.data}` })
-          }
-          break
-        case 'resource':
-          textParts.push(`[Resource: ${content.resource?.uri ?? 'unknown'}]`)
-          break
-        case 'resource_link': {
-          if (content.mimeType?.startsWith('image/') && content.uri.startsWith('cherry-media://tool-result/')) {
-            images.push({ src: content.uri })
-            break
-          }
-          const resourceLinks = getToolResultLinks(content)
-          if (resourceLinks) links.push(...resourceLinks)
-          else textParts.push(content.uri)
-          break
-        }
-      }
-    }
-    return { text: textParts.join('\n\n'), images, links }
-  }
-
-  // Fallback: return JSON string for unknown format
-  const text = JSON.stringify(response, null, 2)
-  const links = getToolResultLinks({ type: 'text', text: typeof response === 'string' ? response : text })
-  return { text: links ? '' : text, images: [], links: links ?? [] }
 }
 
 const truncateArgText = (text: string): string => {

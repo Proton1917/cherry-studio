@@ -17,10 +17,12 @@ import {
   DropdownMenuTrigger,
   Tooltip
 } from '@cherrystudio/ui'
+import { type CommandContextMenuExtraItem, CommandPopupMenu } from '@renderer/components/command'
 import { cn } from '@renderer/utils/style'
 import type { ConversationListSort, ConversationListSortBy } from '@shared/data/types/conversationList'
 
 import { ResourceList } from './ResourceList'
+import { useResourceListSectionToggle } from './ResourceListContext'
 
 type ConversationListOption<TMode extends string> = {
   label: string
@@ -44,6 +46,7 @@ type ConversationListOptionsMenuProps<TMode extends string> = {
   historyAction?: ConversationListMenuAction
   manageAction?: ConversationListMenuAction
   mode: TMode
+  native?: boolean
   onChange: (mode: TMode) => void
   options: readonly ConversationListOption<TMode>[]
   sectionToggle?: ConversationListSectionToggle
@@ -64,6 +67,7 @@ export function ConversationListOptionsMenu<TMode extends string>({
   historyAction,
   manageAction,
   mode,
+  native = false,
   onChange,
   options,
   sectionToggle,
@@ -74,10 +78,104 @@ export function ConversationListOptionsMenu<TMode extends string>({
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [skipExitAnimation, setSkipExitAnimation] = useState(false)
+  const nativeSectionToggle = useResourceListSectionToggle(native ? sectionToggle?.ids : undefined)
   const selectedOption = options.find((option) => option.value === mode)
   const runAfterMenuClose = (action: () => void) => {
     setOpen(false)
     window.setTimeout(action, 0)
+  }
+
+  const changeSortBy = (by: ConversationListSortBy) => {
+    onSortChange(by === 'orderKey' ? { by } : { by, direction: sort.by === 'orderKey' ? 'desc' : sort.direction })
+  }
+
+  if (native) {
+    const directionItems: CommandContextMenuExtraItem[] =
+      sort.by === 'orderKey'
+        ? []
+        : [
+            { type: 'separator' },
+            ...(['desc', 'asc'] as const).map((direction) => ({
+              type: 'item' as const,
+              id: `direction:${direction}`,
+              label: t(direction === 'desc' ? 'chat.list.sort.descending' : 'chat.list.sort.ascending'),
+              checked: sort.direction === direction,
+              onSelect: () => onSortChange({ ...sort, direction })
+            }))
+          ]
+    const items: CommandContextMenuExtraItem[] = [
+      {
+        type: 'submenu',
+        id: 'grouping',
+        label: title,
+        children: options.map((option) => ({
+          type: 'item',
+          id: `grouping:${option.value}`,
+          label: option.label,
+          checked: option.value === mode,
+          onSelect: () => onChange(option.value)
+        }))
+      },
+      {
+        type: 'submenu',
+        id: 'sorting',
+        label: t('chat.list.sort.title'),
+        children: [
+          ...SORT_OPTIONS.map((by) => ({
+            type: 'item' as const,
+            id: `sorting:${by}`,
+            label: t(SORT_LABEL_KEYS[by]),
+            checked: by === sort.by,
+            onSelect: () => changeSortBy(by)
+          })),
+          ...directionItems
+        ]
+      }
+    ]
+    if (nativeSectionToggle && sectionToggle) {
+      items.push({
+        type: 'item',
+        id: 'toggle-groups',
+        label: nativeSectionToggle.hasExpandedGroup ? sectionToggle.collapseLabel : sectionToggle.expandLabel,
+        enabled: nativeSectionToggle.enabled,
+        onSelect: nativeSectionToggle.toggle
+      })
+    }
+    if (historyAction || manageAction) items.push({ type: 'separator' })
+    for (const [id, action] of [
+      ['history', historyAction],
+      ['manage', manageAction]
+    ] as const) {
+      if (action) {
+        items.push({
+          type: 'item',
+          id,
+          label: action.label,
+          checked: action.active || undefined,
+          onSelect: action.onSelect
+        })
+      }
+    }
+
+    return (
+      <Tooltip title={t('chat.list.options')} delay={500}>
+        <CommandPopupMenu
+          location="webcontents.context"
+          presentationMode="native"
+          deferActionsUntilClosed
+          extraItems={items}
+          onOpenChange={setOpen}>
+          <ResourceList.HeaderActionButton
+            type="button"
+            aria-label={t('chat.list.options')}
+            aria-haspopup="menu"
+            aria-expanded={open}
+            data-state={open ? 'open' : 'closed'}>
+            <MoreHorizontal className="block" />
+          </ResourceList.HeaderActionButton>
+        </CommandPopupMenu>
+      </Tooltip>
+    )
   }
 
   const renderAction = (action: ConversationListMenuAction) => (
@@ -146,18 +244,7 @@ export function ConversationListOptionsMenu<TMode extends string>({
             <DropdownMenuSubContent>
               <DropdownMenuRadioGroup value={sort.by} aria-label={t('chat.list.sort.title')}>
                 {SORT_OPTIONS.map((by) => (
-                  <DropdownMenuRadioItem
-                    key={by}
-                    value={by}
-                    onSelect={() =>
-                      runAfterMenuClose(() =>
-                        onSortChange(
-                          by === 'orderKey'
-                            ? { by }
-                            : { by, direction: sort.by === 'orderKey' ? 'desc' : sort.direction }
-                        )
-                      )
-                    }>
+                  <DropdownMenuRadioItem key={by} value={by} onSelect={() => runAfterMenuClose(() => changeSortBy(by))}>
                     {t(SORT_LABEL_KEYS[by])}
                   </DropdownMenuRadioItem>
                 ))}

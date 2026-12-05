@@ -1,5 +1,4 @@
-/* Same statement as index.css; repeated here for windows that only load this file. */
-@layer properties, theme, base, components, utilities, app;
+@import './layer-order.css';
 
 @import 'tailwindcss';
 @import 'tw-animate-css';

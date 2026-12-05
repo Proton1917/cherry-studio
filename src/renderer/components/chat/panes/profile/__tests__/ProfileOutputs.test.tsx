@@ -132,7 +132,7 @@ describe('Profile Outputs tab', () => {
     renderInRightPane(<AssistantProfilePane assistantId={assistant.id} />)
     openOutputsTab()
 
-    expect(screen.getByText('Page · from “New task”')).toBeInTheDocument()
+    expect(screen.getByText('Page · from “Default Conversation”')).toBeInTheDocument()
   })
 
   it('filters by kind and counts the outputs of that kind', () => {
@@ -140,9 +140,9 @@ describe('Profile Outputs tab', () => {
     renderInRightPane(<AssistantProfilePane assistantId={assistant.id} />)
     openOutputsTab()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Media' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Media' }))
 
-    expect(screen.getByRole('button', { name: 'Media' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('radio', { name: 'Media' })).toBeChecked()
     expect(screen.getByText('diff.png')).toBeInTheDocument()
     expect(screen.queryByText('PR review report')).not.toBeInTheDocument()
     expect(screen.getByText('1 item')).toBeInTheDocument()

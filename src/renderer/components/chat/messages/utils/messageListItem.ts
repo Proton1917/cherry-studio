@@ -10,12 +10,14 @@ import {
   type UniqueModelId
 } from '@shared/data/types/model'
 import { hasClearContextPart } from '@shared/data/types/uiParts'
+import { isProReasoningMessage } from '@shared/utils/proMode'
 
 import type { MessageListItem } from '../types'
 
 export interface MessageListItemContext {
   assistantId?: string
   topicId: string
+  parent?: CherryUIMessage
 }
 
 function statsFromMetadata(metadata: CherryUIMessage['metadata']): MessageStats | undefined {
@@ -63,6 +65,8 @@ export function toMessageListItem(message: CherryUIMessage, ctx: MessageListItem
     siblingsGroupId: metadata.siblingsGroupId,
     isActiveBranch: metadata.isActiveBranch,
     stats: statsFromMetadata(message.metadata),
+    proMode: message.role === 'assistant' ? isProReasoningMessage(message, ctx.parent) : undefined,
+    thinkingTokens: message.role === 'assistant' ? metadata.thinkingTokens : undefined,
     localTurnUsage: metadata.localTurnUsage,
     delivery: metadata.delivery,
     turnOrigin: metadata.turnOrigin

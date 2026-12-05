@@ -417,17 +417,20 @@ describe('install-provider-registry-readable', () => {
     expect(mockMainLoggerService.warn).toHaveBeenCalledTimes(2)
   })
 
-  it('logs the structured cause when the seeder falls back to in-bundle providers', () => {
+  it('reports a bundled provider failure discovered by the seeder', () => {
     vi.useFakeTimers()
     const providersPath = path.join(bundledRoot, 'providers.json')
     writeFileSync(providersPath, '{')
     expect(new PresetProviderSeeder().version).toBe(`${bundledCatalog.providers.version}:1`)
-    expect(mockMainLoggerService.warn).toHaveBeenCalledExactlyOnceWith('Using the in-bundle provider registry', {
-      file: 'providers.json',
-      path: providersPath,
-      message: `Failed to load registry file: ${providersPath}`,
-      cause: 'SyntaxError'
-    })
+    expect(providerRegistryService.getRegistryFallbacks()).toEqual([
+      {
+        file: 'providers.json',
+        path: providersPath,
+        namespace: 'bundled',
+        message: `Failed to load registry file: ${providersPath}`,
+        cause: 'SyntaxError'
+      }
+    ])
   })
 
   it('passes a healthy portable build in temp and records portable and temp evidence in the warning', async () => {

@@ -14,6 +14,7 @@ import {
   KbdGroup,
   SegmentedControl
 } from '@cherrystudio/ui'
+import { GlassSelection } from '@cherrystudio/ui/components/primitives/glass-selection'
 import { cacheService } from '@data/CacheService'
 import { dataApiService } from '@data/DataApiService'
 import { usePersistCache } from '@data/hooks/useCache'
@@ -30,6 +31,7 @@ import {
   type GroupedVirtualListGroup
 } from '@renderer/components/VirtualList'
 import { useTabs } from '@renderer/hooks/tab'
+import { requestConversationLocate } from '@renderer/hooks/useConversationLocateRequest'
 import { useConversationNavigation } from '@renderer/hooks/useConversationNavigation'
 import { mapApiTopicToRendererTopic } from '@renderer/hooks/useTopic'
 import { EVENT_NAMES, EventEmitter } from '@renderer/services/EventService'
@@ -522,6 +524,7 @@ export function GlobalSearchPanel({ onClose }: GlobalSearchPanelProps) {
         onClose()
         return
       }
+      requestConversationLocate(targetTabId, topicId, messageId)
       emitResourceListReveal({ source: 'assistants', tabId: targetTabId })
       window.requestAnimationFrame(() => {
         emitGlobalSearchSelection(
@@ -962,21 +965,24 @@ export function GlobalSearchPanel({ onClose }: GlobalSearchPanelProps) {
               </>
             ) : (
               <>
-                {SEARCH_FILTERS.map((filterOption) => (
-                  <Button
-                    key={filterOption}
-                    type="button"
-                    variant="ghost"
-                    aria-label={`${t('globalSearch.filters.label')}: ${t(getFilterLabelKey(filterOption))}`}
-                    aria-pressed={filter === filterOption}
-                    onClick={() => handleFilterSelect(filterOption)}
-                    className={cn(
-                      'h-7 rounded-[8px] px-2 font-medium text-muted-foreground text-xs hover:bg-muted/50 hover:text-foreground',
-                      filter === filterOption && 'bg-muted text-foreground hover:bg-muted'
-                    )}>
-                    {t(getFilterLabelKey(filterOption))}
-                  </Button>
-                ))}
+                <GlassSelection orientation="horizontal" value={filter} className="flex items-center gap-2">
+                  {SEARCH_FILTERS.map((filterOption) => (
+                    <Button
+                      key={filterOption}
+                      type="button"
+                      variant="ghost"
+                      aria-label={`${t('globalSearch.filters.label')}: ${t(getFilterLabelKey(filterOption))}`}
+                      aria-pressed={filter === filterOption}
+                      data-glass-choice={filterOption}
+                      onClick={() => handleFilterSelect(filterOption)}
+                      className={cn(
+                        'h-7 rounded-[8px] px-2 font-medium text-muted-foreground text-xs hover:bg-muted/50 hover:text-foreground',
+                        filter === filterOption && 'bg-muted text-foreground hover:bg-muted'
+                      )}>
+                      {t(getFilterLabelKey(filterOption))}
+                    </Button>
+                  ))}
+                </GlassSelection>
                 <TimeFilterDropdown timeFilter={timeFilter} panelMode={panelMode} onSelect={handleTimeFilterSelect} />
               </>
             )}

@@ -1,0 +1,198 @@
+@keyframes mac-overlay-enter {
+  from {
+    opacity: var(--mac-overlay-start-opacity, 0);
+    transform: translate3d(var(--mac-overlay-x), var(--mac-overlay-y), 0) scale(var(--mac-overlay-start-scale));
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes mac-overlay-exit {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translate3d(calc(var(--mac-overlay-x) * 0.5), calc(var(--mac-overlay-y) * 0.5), 0)
+      scale(var(--mac-overlay-end-scale));
+  }
+}
+
+@keyframes mac-dialog-enter {
+  from {
+    opacity: 0;
+    scale: 0.98;
+  }
+
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes mac-dialog-exit {
+  from {
+    opacity: 1;
+    scale: 1;
+  }
+
+  to {
+    opacity: 0;
+    scale: 0.985;
+  }
+}
+
+body[os='mac'] [data-selector-shell-content].animation-selector-shell-content:not(.model-picker) {
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+
+  > [data-selector-shell-panel] {
+    border-color: var(--mac-glass-edge);
+    background-color: var(--mac-glass-menu);
+    backdrop-filter: var(--mac-glass-filter);
+    box-shadow:
+      inset 0 1px 0 var(--mac-glass-highlight),
+      0 6px 22px var(--mac-glass-shadow);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body[os='mac'] {
+    --mac-overlay-open-curve: cubic-bezier(0.16, 1, 0.3, 1);
+    --mac-overlay-close-curve: cubic-bezier(0.4, 0, 0.8, 0.8);
+  }
+
+  body[os='mac']
+    :is(
+      [data-slot='popover-content'],
+      [data-slot='select-content'],
+      [data-slot='dropdown-menu-content'],
+      [data-slot='dropdown-menu-sub-content'],
+      [data-slot='context-menu-content'],
+      [data-slot='context-menu-sub-content'],
+      [data-slot='hover-card-content'],
+      [data-slot='tooltip-content']
+    ) {
+    --mac-overlay-x: 0px;
+    --mac-overlay-y: 0px;
+    --mac-overlay-travel: 6px;
+    --mac-overlay-start-scale: 0.95;
+    --mac-overlay-end-scale: 0.98;
+    --mac-overlay-open-duration: 200ms;
+    --mac-overlay-close-duration: 110ms;
+
+    &[data-side='top'] {
+      --mac-overlay-y: var(--mac-overlay-travel);
+    }
+
+    &[data-side='bottom'] {
+      --mac-overlay-y: calc(-1 * var(--mac-overlay-travel));
+    }
+
+    &[data-side='left'] {
+      --mac-overlay-x: var(--mac-overlay-travel);
+    }
+
+    &[data-side='right'] {
+      --mac-overlay-x: calc(-1 * var(--mac-overlay-travel));
+    }
+
+    &:is(
+      [data-slot='dropdown-menu-sub-content'],
+      [data-slot='context-menu-sub-content'],
+      [data-slot='hover-card-content']
+    ) {
+      --mac-overlay-travel: 4px;
+      --mac-overlay-start-scale: 0.97;
+      --mac-overlay-open-duration: 175ms;
+    }
+
+    &[data-slot='tooltip-content'] {
+      --mac-overlay-travel: 2px;
+      --mac-overlay-start-scale: 0.99;
+      --mac-overlay-end-scale: 1;
+      --mac-overlay-open-duration: 125ms;
+      --mac-overlay-close-duration: 80ms;
+    }
+
+    &:is(:not([data-selector-shell-content]), .model-picker):is(
+        [data-state='open'],
+        [data-state='instant-open'],
+        [data-state='delayed-open']
+      ) {
+      animation: mac-overlay-enter var(--mac-overlay-open-duration) var(--mac-overlay-open-curve) both;
+    }
+
+    &:is(:not([data-selector-shell-content]), .model-picker)[data-state='closed'] {
+      animation: mac-overlay-exit var(--mac-overlay-close-duration) var(--mac-overlay-close-curve) both;
+    }
+  }
+
+  /* 选择器外层负责淡入淡出，内层沿实际弹出方向移动。 */
+  body[os='mac'] [data-selector-shell-content].animation-selector-shell-content:not(.model-picker)[data-state='open'] {
+    --selector-shell-enter-x: var(--mac-overlay-x);
+    --selector-shell-enter-y: var(--mac-overlay-y);
+    animation-timing-function: var(--mac-overlay-open-curve);
+    animation-duration: var(--mac-overlay-open-duration);
+
+    > .animation-selector-shell-panel {
+      animation-timing-function: var(--mac-overlay-open-curve);
+      animation-duration: var(--mac-overlay-open-duration);
+    }
+  }
+
+  body[os='mac']
+    [data-selector-shell-content].animation-selector-shell-content:not(.model-picker)[data-state='closed'] {
+    animation-timing-function: var(--mac-overlay-close-curve);
+    animation-duration: var(--mac-overlay-close-duration);
+
+    > .animation-selector-shell-panel {
+      animation-timing-function: var(--mac-overlay-close-curve);
+      animation-duration: var(--mac-overlay-close-duration);
+    }
+  }
+
+  body[os='mac'] .model-picker[data-selector-shell-content][data-state] > .animation-selector-shell-panel {
+    animation: none;
+  }
+
+  body[os='mac'] .model-picker[data-slot='popover-content'] {
+    --mac-overlay-start-opacity: 0.9;
+  }
+
+  body[os='mac'] [data-slot='dialog-content'][data-state='open'] {
+    animation: mac-dialog-enter 260ms var(--mac-overlay-open-curve) both;
+  }
+
+  body[os='mac'] [data-slot='dialog-content'][data-state='closed'] {
+    animation: mac-dialog-exit 200ms var(--mac-overlay-close-curve) both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[os='mac']
+    :is(
+      [data-slot='popover-content'],
+      [data-slot='select-content'],
+      [data-slot='dropdown-menu-content'],
+      [data-slot='dropdown-menu-sub-content'],
+      [data-slot='context-menu-content'],
+      [data-slot='context-menu-sub-content'],
+      [data-slot='hover-card-content'],
+      [data-slot='tooltip-content'],
+      [data-slot='dialog-content'],
+      [data-slot='dialog-overlay']
+    ) {
+    animation: none;
+  }
+
+  body[os='mac'] [data-slot='tooltip-content'][data-state='closed'] {
+    visibility: hidden;
+  }
+}

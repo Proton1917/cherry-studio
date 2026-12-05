@@ -1,5 +1,5 @@
-import { Copy, NotebookPen, Quote, Reply } from 'lucide-react'
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Copy, Quote, Reply } from 'lucide-react'
+import { type ReactNode, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button, Popover, PopoverAnchor, PopoverContent, Textarea } from '@cherrystudio/ui'
@@ -12,10 +12,8 @@ interface TextSelectionToolbarProps {
   children: ReactNode
   onCopy: (selection: Selection) => void
   onQuote: (selection: Selection) => void
-  onSaveToNotes: (selection: Selection) => void
   onStartReply: (selection: Selection) => ReturnType<typeof createQuoteToken> | null
   onSaveReply?: (text: string, quote: ReturnType<typeof createQuoteToken>) => boolean
-  isSavingNote: boolean
 }
 
 const SCOPE_SELECTOR = '[data-selection-actions-scope]'
@@ -33,14 +31,40 @@ function getScopedSelection(scope: HTMLDivElement | null) {
   return isInScope(range.startContainer) && isInScope(range.endContainer) ? selection : null
 }
 
+function useQuoteSelection(
+  scopeRef: RefObject<HTMLDivElement | null>,
+  onQuote: (selection: Selection) => void,
+  enabled = true
+) {
+  useCommandHandler(
+    'chat.message.quote_selection',
+    () => {
+      const selection = getScopedSelection(scopeRef.current)
+      if (selection) onQuote(selection)
+    },
+    {
+      enabled: () => enabled && !!getScopedSelection(scopeRef.current),
+      shouldHandleKeyEvent: (event) => !event.defaultPrevented && !event.repeat
+    }
+  )
+}
+
+export function MessageSelectionScope({ children, onQuote }: Pick<TextSelectionToolbarProps, 'children' | 'onQuote'>) {
+  const scopeRef = useRef<HTMLDivElement>(null)
+  useQuoteSelection(scopeRef, onQuote)
+  return (
+    <div ref={scopeRef} className="contents" data-selection-actions-scope>
+      {children}
+    </div>
+  )
+}
+
 export function TextSelectionToolbar({
   children,
   onCopy,
   onQuote,
-  onSaveToNotes,
   onStartReply,
-  onSaveReply,
-  isSavingNote
+  onSaveReply
 }: TextSelectionToolbarProps) {
   const { t } = useTranslation()
   const scopeRef = useRef<HTMLDivElement>(null)
@@ -169,10 +193,14 @@ export function TextSelectionToolbar({
     setAnchor(null)
   }
 
-  useCommandHandler('chat.message.quote_selection', () => runAction(onQuote), {
-    enabled: () => Boolean(anchor && !reply && getScopedSelection(scopeRef.current)),
-    shouldHandleKeyEvent: (event) => !event.defaultPrevented && !event.repeat
-  })
+  useQuoteSelection(
+    scopeRef,
+    (selection) => {
+      onQuote(selection)
+      setAnchor(null)
+    },
+    Boolean(anchor && !reply)
+  )
 
   const focusReply = useCallback((element: HTMLTextAreaElement | null) => {
     element?.focus({ preventScroll: true })
@@ -274,15 +302,6 @@ export function TextSelectionToolbar({
                     {t('chat.message.reply')}
                   </Button>
                 )}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={isSavingNote}
-                  onClick={() => runAction(onSaveToNotes)}>
-                  <NotebookPen aria-hidden="true" />
-                  {t('notes.save')}
-                </Button>
               </>
             )}
           </PopoverContent>

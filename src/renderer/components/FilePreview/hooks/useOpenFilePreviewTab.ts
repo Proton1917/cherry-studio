@@ -11,20 +11,20 @@ import {
 import type { AbsoluteFilePath } from '@shared/types/file'
 
 type OpenFilePreviewTab = (filePath: AbsoluteFilePath, fileName?: string, sourceLocation?: FileSourceLocation) => string
-type FilePreviewTabsContext = Pick<TabsContextValue, 'openTab' | 'tabs' | 'updateTab'>
+type FilePreviewTabsContext = Pick<TabsContextValue, 'openTab' | 'activeTab' | 'updateTab'>
 
 function useOpenFilePreviewTabFromContext(tabsContext: FilePreviewTabsContext | null): OpenFilePreviewTab {
   const openTab = tabsContext?.openTab
-  const tabs = tabsContext?.tabs
+  const current = tabsContext?.activeTab
   const updateTab = tabsContext?.updateTab
 
   return useCallback(
     (filePath: AbsoluteFilePath, fileName?: string, sourceLocation?: FileSourceLocation) => {
-      if (!openTab || !tabs || !updateTab) throw new Error('File preview tabs are unavailable')
+      if (!openTab || !updateTab) throw new Error('File preview tabs are unavailable')
 
       const target = createFilePreviewTabTarget(filePath)
       const title = fileName || target.title
-      const existingTab = tabs.find((tab) => tab.type === 'route' && tab.url === target.url)
+      const existingTab = current?.url === target.url ? current : undefined
 
       if (existingTab) {
         const tabId = openTab(target.url, { title })
@@ -46,7 +46,7 @@ function useOpenFilePreviewTabFromContext(tabsContext: FilePreviewTabsContext | 
         }
       })
     },
-    [openTab, tabs, updateTab]
+    [openTab, current, updateTab]
   )
 }
 

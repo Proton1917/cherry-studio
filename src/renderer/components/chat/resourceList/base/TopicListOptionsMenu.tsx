@@ -2,6 +2,7 @@ import { Bot, History } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { usePreference } from '@renderer/data/hooks/usePreference'
+import { isMac } from '@renderer/utils/platform'
 import type { TopicDisplayMode } from '@shared/data/preference/preferenceTypes'
 
 import { ConversationListOptionsMenu } from './ConversationListOptionsMenu'
@@ -36,6 +37,7 @@ export function TopicListOptionsMenu({
 
   return (
     <ConversationListOptionsMenu
+      native={isMac}
       sort={sort}
       onSortChange={(next) => {
         void setSort(next)

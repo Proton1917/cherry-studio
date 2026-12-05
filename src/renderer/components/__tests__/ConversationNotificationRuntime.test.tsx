@@ -36,19 +36,10 @@ vi.mock('@renderer/services/toast', () => ({
 
 function tabsContext(activeTab?: TabsContextValue['activeTab']): TabsContextValue {
   return {
-    tabs: activeTab ? [activeTab] : [],
-    activeTabId: activeTab?.id ?? '',
     activeTab,
-    isLoading: false,
-    addTab: vi.fn(),
     closeTab: vi.fn(),
-    closeTabs: vi.fn(),
-    setActiveTab: vi.fn(),
     updateTab: vi.fn(),
     openTab: vi.fn(() => 'new-tab'),
-    pinTab: vi.fn(),
-    unpinTab: vi.fn(),
-    reorderTabs: vi.fn(),
     detachTab: vi.fn(),
     attachTab: vi.fn()
   }

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 import { setupTestDatabase } from '@test-helpers/db'
+import { MockApplicationUtils } from '@test-mocks/main/application'
 import { MockMainDbServiceUtils } from '@test-mocks/main/DbService'
 import { mockMainLoggerService } from '@test-mocks/MainLoggerService'
 import { eq } from 'drizzle-orm'
@@ -12,6 +13,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { application } from '@application'
 import { fileEntryTable } from '@data/db/schemas/file'
 import { fileEntryService } from '@data/services/FileEntryService'
+import { messageService } from '@data/services/MessageService'
+import { paintingService } from '@data/services/PaintingService'
+import { TemporaryChatService } from '@data/services/TemporaryChatService'
 import { BaseService } from '@main/core/lifecycle'
 
 vi.mock('@application', async () => {
@@ -37,6 +41,7 @@ describe('FileManager temporary retention', () => {
   })
 
   afterEach(async () => {
+    MockApplicationUtils.resetServices()
     await rm(root, { recursive: true, force: true })
   })
 
@@ -246,5 +251,90 @@ describe('FileManager temporary retention', () => {
     expect(() => files.retainTemporaryEntry(entry.id)).toThrow()
     await files.permanentDelete(entry.id)
     expect(() => files.retainTemporaryEntry(entry.id)).toThrow()
+  })
+
+  it('reclaims chat-generated images after the last owner and preserves saved images', async () => {
+    MockApplicationUtils.setService('FileManager', files)
+    const chats = new TemporaryChatService()
+    const chat = chats.createTopic({ name: 'Generated illustrations' })
+    const otherChat = chats.createTopic({ name: 'Shared illustration' })
+    const makeImage = async (
+      name: string,
+      cleanupPolicy: 'manual' | 'delete_when_unreferenced' = 'delete_when_unreferenced'
+    ) => {
+      const image = await files.createInternalEntry({
+        source: 'bytes',
+        data: Buffer.from(
+          '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1"/></svg>'
+        ),
+        name,
+        ext: 'svg',
+        cleanupPolicy
+      })
+      db.db
+        .update(fileEntryTable)
+        .set({ createdAt: Date.now() - 7_200_000 })
+        .where(eq(fileEntryTable.id, image.id))
+        .run()
+      return image
+    }
+    const [generated, shared, saved, legacy, privateImage] = await Promise.all([
+      makeImage('generated'),
+      makeImage('shared'),
+      makeImage('saved'),
+      makeImage('legacy', 'manual'),
+      makeImage('private')
+    ])
+    paintingService.create({
+      providerId: 'paint',
+      prompt: 'Saved illustration',
+      files: { input: [], output: [saved.id] }
+    })
+    const normal = chats.appendMessage(chat.id, {
+      role: 'assistant',
+      data: {
+        parts: [
+          {
+            type: 'dynamic-tool',
+            toolName: 'generate_image',
+            toolCallId: 'images',
+            state: 'output-available',
+            input: { prompt: 'Generate illustrations' },
+            output: [generated, shared, saved, legacy].map(({ id, name }) => ({ id, name }))
+          }
+        ]
+      }
+    })
+    const pro = chats.appendMessage(chat.id, {
+      role: 'assistant',
+      data: {
+        parts: [{ type: 'text', text: 'The final illustration is complete.' }],
+        proMode: true,
+        proGeneratedImageFileIds: [privateImage.id]
+      }
+    })
+    const copy = chats.appendMessage(otherChat.id, {
+      role: 'assistant',
+      data: { proGeneratedImageFileIds: [shared.id] }
+    })
+    const generatedPath = files.getPhysicalPath(generated.id)
+    const privatePath = files.getPhysicalPath(privateImage.id)
+    expect((await files.runEntryCleanup()).deleted).toBe(0)
+
+    chats.persist(chat.id)
+    chats.persist(otherChat.id)
+    expect((await files.runEntryCleanup()).deleted).toBe(0)
+
+    messageService.delete(normal.id)
+    messageService.delete(pro.id)
+    expect((await files.runEntryCleanup()).deleted).toBe(2)
+    await expect(access(generatedPath)).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(access(privatePath)).rejects.toMatchObject({ code: 'ENOENT' })
+    for (const image of [shared, saved, legacy])
+      await expect(access(files.getPhysicalPath(image.id))).resolves.toBeUndefined()
+
+    messageService.delete(copy.id)
+    expect((await files.runEntryCleanup()).deleted).toBe(1)
+    expect(fileEntryService.findById(shared.id)).toBeNull()
   })
 })

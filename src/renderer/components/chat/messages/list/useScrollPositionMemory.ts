@@ -11,10 +11,8 @@
  *   - `resolveRestoreTarget` derives WHERE to restore as a single virtua
  *     `scrollToIndex` target (item + alignment + offset).
  * The hook is just the glue that runs them at the right lifecycle moment.
- * Restoring always goes through `scrollToIndex` (never raw `scrollTop`) so
- * virtua's lazy measurement converges on both the saved anchor and the bottom
- * — a one-shot `scrollTop = scrollHeight - clientHeight` cannot reach the true
- * bottom of an unmeasured list, which is what left fresh topics short.
+ * 保存的阅读位置由 Virtua 根据消息索引和测量结果恢复。位于底部时先滚到当前
+ * 底边，后续由跟随状态根据内容尺寸贴近底边。
  *
  * Saves are suppressed from mount until the initial restore has settled, so
  * mount-time/layout scroll events can't overwrite the value we are about to
@@ -26,6 +24,8 @@ import type { VListHandle } from 'virtua'
 
 import { cacheService } from '@data/CacheService'
 import type { ChatScrollAnchor } from '@shared/data/cache/cacheValueTypes'
+
+import { getRealBottom } from './scrollGeometry'
 
 export type { ChatScrollAnchor }
 
@@ -128,6 +128,12 @@ export interface ScrollPositionMemory {
 
 const cacheKeyFor = (topicId: string) => `chat.scroll_anchor.${topicId}` as const
 const SAVE_THROTTLE_MS = 200
+const activeScrollAnchorWriters = new Set<(topicIds: readonly string[]) => void>()
+
+export function forgetPurgedTopicScrollAnchors({ topicIds }: { topicIds: readonly string[] }): void {
+  for (const stopWriting of activeScrollAnchorWriters) stopWriting(topicIds)
+  for (const topicId of topicIds) cacheService.delete(cacheKeyFor(topicId))
+}
 
 export function useScrollPositionMemory(inputs: ScrollPositionMemoryInputs): ScrollPositionMemory {
   // Keep the latest inputs addressable from the stable callbacks/effect.
@@ -138,10 +144,22 @@ export function useScrollPositionMemory(inputs: ScrollPositionMemoryInputs): Scr
   const suppressSaveRef = useRef(true)
   const didRestoreRef = useRef(false)
   const lastSaveAtRef = useRef(0)
+  const purgedTopicRef = useRef<string | undefined>(undefined)
+
+  useEffect(() => {
+    const stopWriting = (topicIds: readonly string[]) => {
+      const topicId = inputsRef.current.topicId
+      if (topicId && topicIds.includes(topicId)) purgedTopicRef.current = topicId
+    }
+    activeScrollAnchorWriters.add(stopWriting)
+    return () => {
+      activeScrollAnchorWriters.delete(stopWriting)
+    }
+  }, [])
 
   const save = useCallback((immediate = false) => {
     const i = inputsRef.current
-    if (suppressSaveRef.current || !i.topicId) return
+    if (suppressSaveRef.current || !i.topicId || purgedTopicRef.current === i.topicId) return
     const el = i.scrollerRef.current
     const handle = i.vlistHandleRef.current
     if (!el || !handle || i.isAnimating()) return
@@ -162,38 +180,35 @@ export function useScrollPositionMemory(inputs: ScrollPositionMemoryInputs): Scr
   const ready = inputs.itemCount > 0
   useEffect(() => {
     if (didRestoreRef.current || !ready) return
-    didRestoreRef.current = true
 
-    const i = inputsRef.current
-    const saved = i.topicId ? cacheService.get(cacheKeyFor(i.topicId)) : null
-    const target = resolveRestoreTarget(saved, i.findDataIndexByKey, i.itemCount - 1, i.bottomPadding)
-
-    let settleRaf = 0
-    const raf = requestAnimationFrame(() => {
+    let settleFrame = 0
+    const restoreFrame = requestAnimationFrame(() => {
+      didRestoreRef.current = true
+      const i = inputsRef.current
       if (!i.shouldRestore()) {
         suppressSaveRef.current = false
         return
       }
+      const saved = i.topicId ? cacheService.get(cacheKeyFor(i.topicId)) : null
+      const target = resolveRestoreTarget(saved, i.findDataIndexByKey, i.itemCount - 1, i.bottomPadding)
       const el = i.scrollerRef.current
       const handle = i.vlistHandleRef.current
-      if (target.align === 'end') i.enterFollowingAfterRestore()
-      else i.enterReadingForRestore()
-      if (handle) {
-        handle.scrollToIndex(target.index, { align: target.align, offset: target.offset })
-      } else if (el && target.align === 'end') {
-        el.scrollTop = Math.max(0, el.scrollHeight - el.clientHeight)
+      if (target.align === 'end') {
+        i.enterFollowingAfterRestore()
+        if (el) el.scrollTop = getRealBottom(el)
+      } else {
+        i.enterReadingForRestore()
+        handle?.scrollToIndex(target.index, { align: target.align, offset: target.offset })
       }
-      // Let the programmatic scroll flush (virtua's scrollToIndex measures then
-      // re-positions) before re-enabling saves.
-      settleRaf = requestAnimationFrame(() => {
+      // 等 Virtua 应用滚动目标后，再保存当前阅读位置。
+      settleFrame = requestAnimationFrame(() => {
         if (target.align === 'start') i.settleReadingRestore()
         suppressSaveRef.current = false
       })
     })
-
     return () => {
-      cancelAnimationFrame(raf)
-      if (settleRaf) cancelAnimationFrame(settleRaf)
+      cancelAnimationFrame(restoreFrame)
+      cancelAnimationFrame(settleFrame)
     }
   }, [ready])
 

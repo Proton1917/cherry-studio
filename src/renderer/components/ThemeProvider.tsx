@@ -1,6 +1,7 @@
 import type { PropsWithChildren } from 'react'
 import React, { useEffect, useState } from 'react'
 
+import { GlassControlsContext } from '@cherrystudio/ui/components/primitives/glass-selection'
 import { usePreference } from '@data/hooks/usePreference'
 import { loggerService } from '@logger'
 import { ThemeContext } from '@renderer/hooks/useTheme'
@@ -101,7 +102,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
 
   return (
     <ThemeContext value={{ theme: actualTheme, settedTheme: settedTheme, toggleTheme, setTheme: setSettedTheme }}>
-      {children}
+      <GlassControlsContext value={isMac}>{children}</GlassControlsContext>
     </ThemeContext>
   )
 }

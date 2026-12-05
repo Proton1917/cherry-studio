@@ -9,6 +9,8 @@ import { topicService } from '@data/services/TopicService'
 import { loggerService } from '@logger'
 import type { JobHandlerFor } from '@main/core/job/types'
 
+import { reclaimPurgedTopics } from './reclaimPurgedTopics'
+
 declare module '@main/core/job/jobRegistry' {
   interface JobRegistry {
     /** Trash retention purge. `emptyAll: true` = "empty trash now" (ignores retention). */
@@ -141,6 +143,12 @@ export const trashPurgeJobHandler: JobHandlerFor<'trash.purge'> = {
     // disk residue is picked up by the next purge run's sweeps.
     ctx.signal.throwIfAborted()
     let reclaimed = true
+    try {
+      await reclaimPurgedTopics()
+    } catch (error) {
+      reclaimed = false
+      logger.warn('Pending topic cleanup will retry on archive purge', { error })
+    }
     try {
       const report = await application.get('FileManager').runSweep()
       // The sweep aborts itself when the residue looks like a restore, and caps entry

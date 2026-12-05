@@ -20,13 +20,7 @@ type ResourceListActionContextMenuProps<T extends ResourceListItemBase, TActionC
 const EMPTY_ACTIONS: readonly ResolvedAction[] = []
 const EMPTY_EXTRA_ITEMS: readonly CommandContextMenuExtraItem[] = []
 
-/**
- * Resource-list (topics, agent sessions, …) row context menu, rendered through the
- * command system's CommandContextMenu so it honors the `menu.presentation_mode`
- * preference (Cherry vs Native). Actions map to extra items; an action's inline
- * confirm becomes a `ConfirmActionPopup` that runs the action in-dialog (a native
- * OS menu cannot host an inline dialog).
- */
+/** 资源列表的行菜单使用现有命令菜单，需要确认的动作由 ConfirmActionPopup 执行。 */
 export function ResourceListActionContextMenu<T extends ResourceListItemBase, TActionContext = unknown>({
   actions,
   getActions,
@@ -81,6 +75,7 @@ export function ResourceListActionContextMenu<T extends ResourceListItemBase, TA
   return (
     <CommandContextMenu
       location="webcontents.context"
+      nativeOnMac
       onOpenChange={onContextMenuOpenChange}
       extraItems={getActions ? EMPTY_EXTRA_ITEMS : extraItems}
       getExtraItems={getActions ? getExtraItems : undefined}>

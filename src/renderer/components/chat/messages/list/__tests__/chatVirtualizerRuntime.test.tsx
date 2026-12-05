@@ -225,6 +225,12 @@ function installQueuedAnimationFrame(): { restore(): void; tick(frames?: number)
   }
 }
 
+function positionScrollerAfterRestore(raf: ReturnType<typeof installQueuedAnimationFrame>, scroller: HTMLElement) {
+  const readingOffset = scroller.scrollTop
+  raf.tick(2)
+  scroller.scrollTop = readingOffset
+}
+
 describe('useChatVirtualizerRuntime', () => {
   afterEach(() => {
     document.getSelection()?.removeAllRanges()
@@ -1355,7 +1361,7 @@ describe('useChatVirtualizerRuntime', () => {
       setElementMetric(scroller, 'scrollHeight', () => scrollHeight)
       setElementMetric(scroller, 'clientHeight', () => 400)
       runtime!.vlistHandleRef.current = createHandle(scroller)
-      raf.tick(60)
+      positionScrollerAfterRestore(raf, scroller)
 
       act(() => runtime!.takeUserControl('user-scrolled-up'))
       scrollHeight = 1400
@@ -1405,7 +1411,7 @@ describe('useChatVirtualizerRuntime', () => {
       setElementMetric(scroller, 'scrollHeight', () => scrollHeight)
       setElementMetric(scroller, 'clientHeight', () => 400)
       runtime!.vlistHandleRef.current = createHandle(scroller)
-      raf.tick(60)
+      positionScrollerAfterRestore(raf, scroller)
 
       act(() => runtime!.takeUserControl('user-scrolled-up'))
       scrollHeight = 1000
@@ -1472,7 +1478,7 @@ describe('useChatVirtualizerRuntime', () => {
       setElementMetric(scroller, 'scrollHeight', () => scrollHeight)
       setElementMetric(scroller, 'clientHeight', () => 400)
       runtime!.vlistHandleRef.current = createHandle(scroller)
-      raf.tick(60)
+      positionScrollerAfterRestore(raf, scroller)
 
       act(() => runtime!.takeUserControl('user-scrolled-up'))
       scrollHeight = 1000
@@ -1527,7 +1533,7 @@ describe('useChatVirtualizerRuntime', () => {
       setElementMetric(scroller, 'scrollHeight', () => scrollHeight)
       setElementMetric(scroller, 'clientHeight', () => 400)
       runtime!.vlistHandleRef.current = createHandle(scroller)
-      raf.tick(60)
+      positionScrollerAfterRestore(raf, scroller)
 
       act(() => runtime!.takeUserControl('user-scrolled-up'))
       expect(scrollTop).toBe(300)
@@ -1946,7 +1952,7 @@ describe('useChatVirtualizerRuntime', () => {
       Object.defineProperty(scroller, 'scrollHeight', { configurable: true, get: () => 2000 })
       Object.defineProperty(scroller, 'clientHeight', { configurable: true, get: () => 400 })
       runtime!.vlistHandleRef.current = createHandle(scroller)
-      raf.tick(60)
+      positionScrollerAfterRestore(raf, scroller)
 
       // The user takes control while reading mid-list; the freeze anchors here.
       act(() => runtime!.takeUserControl('user-scrolled-up'))
@@ -2431,7 +2437,7 @@ describe('useChatVirtualizerRuntime', () => {
       setElementMetric(scroller, 'clientHeight', () => 400)
       setElementMetric(scroller, 'scrollHeight', () => 2000)
       runtime!.vlistHandleRef.current = createHandle(scroller)
-      raf.tick(60)
+      positionScrollerAfterRestore(raf, scroller)
 
       act(() => runtime!.takeUserControl('user-scrolled-up'))
       view.rerender(<RuntimeDomProbe items={['message-a']} onRuntime={(nextRuntime) => (runtime = nextRuntime)} />)
@@ -2756,7 +2762,7 @@ describe('useChatVirtualizerRuntime', () => {
       Object.defineProperty(scroller, 'scrollHeight', { configurable: true, get: () => scrollHeight })
       Object.defineProperty(scroller, 'clientHeight', { configurable: true, get: () => 400 })
       runtime!.vlistHandleRef.current = createHandle(scroller)
-      raf.tick(60)
+      positionScrollerAfterRestore(raf, scroller)
 
       // Held mid-stream after a direct interaction.
       act(() => runtime!.takeUserControl('user-scrolled-up'))
@@ -3341,7 +3347,7 @@ describe('useChatVirtualizerRuntime', () => {
       setElementMetric(scroller, 'clientHeight', () => 400)
       setElementMetric(scroller, 'scrollHeight', () => 2000)
       runtime!.vlistHandleRef.current = createHandle(scroller)
-      raf.tick(60)
+      positionScrollerAfterRestore(raf, scroller)
 
       // Establish the offset that the runtime would already know from the
       // browser's normal scroll event stream before this keyboard gesture.
@@ -3407,7 +3413,7 @@ describe('useChatVirtualizerRuntime', () => {
       setElementMetric(scroller, 'clientHeight', () => 400)
       setElementMetric(scroller, 'scrollHeight', () => 2000)
       runtime!.vlistHandleRef.current = createHandle(scroller)
-      raf.tick(60)
+      positionScrollerAfterRestore(raf, scroller)
 
       act(() => {
         runtime!.markUserInput()
@@ -3517,7 +3523,7 @@ describe('useChatVirtualizerRuntime', () => {
       Object.defineProperty(scroller, 'scrollHeight', { configurable: true, get: () => scrollHeight })
       Object.defineProperty(scroller, 'clientHeight', { configurable: true, get: () => 400 })
       runtime!.vlistHandleRef.current = createHandle(scroller)
-      raf.tick(60)
+      positionScrollerAfterRestore(raf, scroller)
 
       // Enter reading mode — the viewport freezes at scrollTop 500.
       act(() => runtime!.takeUserControl('user-scrolled-up'))
@@ -3568,7 +3574,7 @@ describe('useChatVirtualizerRuntime', () => {
       Object.defineProperty(scroller, 'scrollHeight', { configurable: true, get: () => 2000 })
       Object.defineProperty(scroller, 'clientHeight', { configurable: true, get: () => 400 })
       runtime!.vlistHandleRef.current = createHandle(scroller)
-      raf.tick(60)
+      positionScrollerAfterRestore(raf, scroller)
 
       act(() => runtime!.takeUserControl('user-scrolled-up'))
 
@@ -3619,7 +3625,7 @@ describe('useChatVirtualizerRuntime', () => {
       Object.defineProperty(scroller, 'scrollHeight', { configurable: true, get: () => 2000 })
       Object.defineProperty(scroller, 'clientHeight', { configurable: true, get: () => 400 })
       runtime!.vlistHandleRef.current = createHandle(scroller)
-      raf.tick(60)
+      positionScrollerAfterRestore(raf, scroller)
 
       act(() => runtime!.takeUserControl('user-scrolled-up'))
       act(() => runtime!.armAutoscrollCandidate())
@@ -3668,7 +3674,7 @@ describe('useChatVirtualizerRuntime', () => {
       Object.defineProperty(scroller, 'scrollHeight', { configurable: true, get: () => scrollHeight })
       Object.defineProperty(scroller, 'clientHeight', { configurable: true, get: () => 400 })
       runtime!.vlistHandleRef.current = createHandle(scroller)
-      raf.tick(60)
+      positionScrollerAfterRestore(raf, scroller)
 
       act(() => runtime!.takeUserControl('user-scrolled-up'))
       act(() => runtime!.armAutoscrollCandidate())

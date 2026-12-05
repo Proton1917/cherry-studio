@@ -119,6 +119,7 @@ export type SelectorShellProps = {
   align?: PopoverContentProps['align']
   sideOffset?: PopoverContentProps['sideOffset']
   contentHeight?: number | string
+  fitContent?: boolean
   maxContentHeight?: number | string
   portalContainer?: PopoverContentProps['portalContainer']
   mountStrategy?: SelectorShellMountStrategy
@@ -203,6 +204,7 @@ export function SelectorShell({
   align = 'start',
   sideOffset = 4,
   contentHeight,
+  fitContent = false,
   maxContentHeight,
   portalContainer,
   mountStrategy = 'destroy',
@@ -215,6 +217,7 @@ export function SelectorShell({
   const {
     forceMount,
     hidden,
+    onEscapeKeyDown,
     onInteractOutside,
     onOpenAutoFocus,
     onKeyDown,
@@ -223,10 +226,14 @@ export function SelectorShell({
     ...restContentProps
   } = contentProps ?? {}
   const isDialog = presentation === 'dialog'
+  const fitPopoverContent = fitContent && !isDialog
+  const heightLimit = toCssSize(maxContentHeight ?? contentHeight)
   const presentationRef = useRef(presentation)
   presentationRef.current = presentation
   const [dialogElement, setDialogElement] = useState<HTMLDivElement | null>(null)
   const contentRef = useRef<HTMLDivElement | null>(null)
+  const popoverTriggerRef = useRef<HTMLButtonElement>(null)
+  const restoreFocusAfterEscapeRef = useRef(false)
   const [contentElement, setContentElementState] = useState<HTMLDivElement | null>(null)
   const searchRef = useRef<HTMLDivElement | null>(null)
   const filterRef = useRef<HTMLDivElement | null>(null)
@@ -441,7 +448,18 @@ export function SelectorShell({
   }, [])
 
   useLayoutEffect(() => {
-    if (open) openedAtRef.current = performance.now()
+    if (open) {
+      openedAtRef.current = performance.now()
+      restoreFocusAfterEscapeRef.current = false
+      return
+    }
+
+    if (!restoreFocusAfterEscapeRef.current) return
+    restoreFocusAfterEscapeRef.current = false
+    const activeElement = document.activeElement
+    if (activeElement === document.body || contentRef.current?.contains(activeElement)) {
+      popoverTriggerRef.current?.focus({ preventScroll: true })
+    }
   }, [open])
 
   const shouldRenderContent = mountStrategy === 'lazy-keep' ? open || hasOpened : true
@@ -459,7 +477,8 @@ export function SelectorShell({
     <div
       ref={setPanelElement}
       className={cn(
-        'flex h-full max-h-[inherit] w-full flex-col overflow-hidden rounded-lg border-[0.5px] border-border bg-popover pt-1 shadow-lg',
+        'flex max-h-[inherit] w-full flex-col overflow-hidden rounded-lg border-[0.5px] border-border bg-popover pt-1 shadow-lg',
+        !fitPopoverContent && 'h-full',
         !isDialog && SELECTOR_PANEL_ANIMATION_CLASS
       )}
       data-selector-shell-panel="true">
@@ -474,7 +493,6 @@ export function SelectorShell({
               type="text"
               ref={setSearchInputElement}
               value={search.value}
-              autoFocus={search.autoFocus ?? true}
               spellCheck={search.spellCheck ?? false}
               placeholder={search.placeholder}
               aria-activedescendant={search.activeDescendant}
@@ -620,7 +638,7 @@ export function SelectorShell({
             onOpenAutoFocus={(event) => {
               if (search && search.autoFocus !== false) {
                 event.preventDefault()
-                internalSearchInputRef.current?.focus()
+                internalSearchInputRef.current?.focus({ preventScroll: true })
               }
               onOpenAutoFocus?.(event)
             }}
@@ -636,7 +654,9 @@ export function SelectorShell({
         </Dialog>
       ) : (
         <Popover open={open} onOpenChange={onOpenChange}>
-          <PopoverTrigger asChild>{triggerNode}</PopoverTrigger>
+          <PopoverTrigger ref={popoverTriggerRef} asChild>
+            {triggerNode}
+          </PopoverTrigger>
           {canRenderContent ? (
             <PopoverContent
               side={side}
@@ -651,11 +671,20 @@ export function SelectorShell({
               style={{
                 width: toCssSize(width),
                 maxWidth: 'var(--radix-popover-content-available-width)',
-                height: toCssSize(contentHeight),
-                maxHeight: toCssSize(maxContentHeight),
+                height: fitPopoverContent ? undefined : toCssSize(contentHeight),
+                maxHeight:
+                  fitPopoverContent && heightLimit
+                    ? `min(${heightLimit}, var(--radix-popover-content-available-height, ${heightLimit}))`
+                    : toCssSize(maxContentHeight),
                 ...style
               }}
+              onEscapeKeyDown={(event) => {
+                onEscapeKeyDown?.(event)
+                // 常驻的弹出层关闭时仍保留焦点作用域，由关闭状态触发 Esc 的焦点恢复。
+                if (shouldForceMount && !event.defaultPrevented) restoreFocusAfterEscapeRef.current = true
+              }}
               onInteractOutside={(event) => {
+                restoreFocusAfterEscapeRef.current = false
                 const originalEvent = event.detail?.originalEvent
                 const originalTarget = (originalEvent?.target ?? event.target) as Element | null
                 if (originalTarget?.closest?.('[data-entity-context-menu-root]')) {
@@ -670,7 +699,7 @@ export function SelectorShell({
               onOpenAutoFocus={(event) => {
                 if (search && search.autoFocus !== false) {
                   event.preventDefault()
-                  internalSearchInputRef.current?.focus()
+                  internalSearchInputRef.current?.focus({ preventScroll: true })
                 }
                 onOpenAutoFocus?.(event)
               }}

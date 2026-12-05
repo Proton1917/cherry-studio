@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@renderer/hooks/tab', () => ({
   useOptionalTabsContext: () => mocks.optionalTabsContext,
-  useTabs: () => ({ openTab: mocks.openTab, tabs: mocks.tabs, updateTab: mocks.updateTab })
+  useTabs: () => ({ openTab: mocks.openTab, activeTab: mocks.tabs[0], updateTab: mocks.updateTab })
 }))
 
 import { useOpenFilePreviewTab, useOptionalOpenFilePreviewTab } from '../useOpenFilePreviewTab'

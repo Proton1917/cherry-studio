@@ -349,7 +349,7 @@ export function NotificationCenterProvider({ children }: { children: ReactNode }
     if (!value) setRequestedId(null)
   }
   const tabs = useOptionalTabsContext()
-  const page = `${tabs?.activeTabId}:${tabs?.tabs.find((tab) => tab.id === tabs.activeTabId)?.url}`
+  const page = `${tabs?.activeTab?.id}:${tabs?.activeTab?.url}`
   const [openedPage, setOpenedPage] = useState(page)
   if (page !== openedPage) {
     setOpenedPage(page)

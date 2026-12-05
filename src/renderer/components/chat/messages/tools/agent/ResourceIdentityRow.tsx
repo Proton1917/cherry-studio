@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmojiAvatar } from '@cherrystudio/ui'
+import { assistantAvatarContent } from '@renderer/components/Avatar/AssistantAvatarGlyph'
 import { AssistantAvatarImage } from '@renderer/components/Avatar/AssistantAvatarImage'
 import { DEFAULT_ASSISTANT_CREATE_AVATAR } from '@shared/ai/assistantCreateDto'
 
@@ -18,6 +19,7 @@ export function ResourceAvatar({
   size: number
 }) {
   const fallbackEmoji = kind === 'agent' ? '✨' : DEFAULT_ASSISTANT_CREATE_AVATAR
+  const avatarEmoji = emoji || fallbackEmoji
   return (
     <AssistantAvatarImage
       src={avatarSrc}
@@ -29,7 +31,7 @@ export function ResourceAvatar({
           size={size}
           fontSize={Math.round(size * 0.53)}
           className="shrink-0 cursor-default rounded-lg border border-border-subtle bg-background hover:opacity-100">
-          {emoji || fallbackEmoji}
+          {kind === 'assistant' ? assistantAvatarContent(avatarEmoji, size * 0.75) : avatarEmoji}
         </EmojiAvatar>
       }
     />

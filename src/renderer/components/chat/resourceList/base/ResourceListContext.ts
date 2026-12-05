@@ -318,6 +318,30 @@ export function useResourceListView<T extends ResourceListItemBase = ResourceLis
   return view as unknown as ResourceListView<T>
 }
 
+export function useResourceListSectionToggle(sectionIds: readonly string[] | undefined) {
+  if (!sectionIds?.length) return null
+  const actions = use(ResourceListActionsContext)
+  const view = use(ResourceListViewContext)
+  if (!actions || !view) {
+    throw new Error('ResourceList compound components must be rendered inside ResourceList.Provider')
+  }
+
+  const sectionIdSet = new Set(sectionIds)
+  const sections = view.sections.filter(({ section }) => sectionIdSet.has(section.id))
+  const groups = sections.flatMap((section) => section.groups)
+  const expandedGroupIds = groups.filter((group) => !group.collapsed).map(({ group }) => group.id)
+  const hasExpandedGroup = expandedGroupIds.length > 0
+
+  return {
+    hasExpandedGroup,
+    enabled: groups.length > 0,
+    toggle: () => {
+      if (hasExpandedGroup) actions.collapseGroups(expandedGroupIds)
+      else actions.expandGroups([...sections.map(({ section }) => section.id), ...groups.map(({ group }) => group.id)])
+    }
+  }
+}
+
 export function useResourceListRowState(itemId: string): ResourceListRowStateSnapshot {
   const store = useResourceListUiStore()
   const subscribe = useCallback((listener: () => void) => store.subscribeRow(itemId, listener), [itemId, store])

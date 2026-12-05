@@ -235,16 +235,16 @@ export function GlobalSearchMessagePreviewPanel({
   )
   const partsByMessageId = useMemo(() => uiMessagesToPartsMap(messages), [messages])
   const previewTopic = useMemo(() => getPreviewTopic(target), [target])
-  const messageItems = useMemo(
-    () =>
-      messages.map((message) =>
-        toMessageListItem(message, {
-          assistantId: target.assistantId,
-          topicId: previewTopic.id
-        })
-      ),
-    [messages, previewTopic.id, target]
-  )
+  const messageItems = useMemo(() => {
+    const messagesById = new Map(messages.map((message) => [message.id, message]))
+    return messages.map((message) =>
+      toMessageListItem(message, {
+        assistantId: target.assistantId,
+        parent: messagesById.get(message.metadata?.parentId ?? ''),
+        topicId: previewTopic.id
+      })
+    )
+  }, [messages, previewTopic.id, target.assistantId])
   const isLoading = isTopicLoading
   const isLoadingMore = isTopicRefreshing && messages.length > 0
   const error = topicError

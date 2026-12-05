@@ -7,7 +7,7 @@ export const MODEL_SELECTOR_ROW_CLASS =
   'group relative flex h-8 w-full items-center gap-1 rounded-[10px] px-2 py-1 text-left text-xs transition-[color]'
 
 export const MODEL_SELECTOR_ROW_ACTION_BUTTON_CLASS =
-  'flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 shadow-none transition hover:bg-accent hover:text-accent-foreground hover:opacity-100! group-hover:opacity-60 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent'
+  'flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 shadow-none transition hover:bg-accent hover:text-accent-foreground hover:opacity-100! group-hover:opacity-60 disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent'
 
 export const MODEL_SELECTOR_ROW_PINNED_ACTION_BUTTON_CLASS = '-rotate-45 opacity-100'
 export const MODEL_SELECTOR_ROW_ACTIVE_ACTION_COLOR_CLASS = 'text-foreground!'
@@ -53,6 +53,7 @@ export function ModelSelectorRow({
 }: ModelSelectorRowProps) {
   const { className: rootClassName, ...restRootProps } = rootProps ?? {}
   const { className: optionClassName, onClick: onOptionClick, ...restOptionProps } = optionProps ?? {}
+  const onRootClick = restRootProps.onClick ?? props.onClick
 
   return (
     <div
@@ -64,11 +65,25 @@ export function ModelSelectorRow({
         selected && 'bg-accent/70 text-accent-foreground',
         !selected && !disabled && focused && 'bg-accent/60',
         !selected && !disabled && !focused && 'text-foreground hover:bg-accent/60',
+        !disabled && onSelect && 'cursor-pointer',
         disabled && 'cursor-not-allowed text-muted-foreground opacity-50',
         className,
         rootClassName
       )}
-      data-model-selector-row>
+      data-model-selector-row
+      onClick={(event) => {
+        // 选项内容负责自身点击，外层只处理行边距和装饰所在的区域。
+        const target = event.target
+        if (
+          !disabled &&
+          !event.defaultPrevented &&
+          target instanceof Element &&
+          !target.closest('[data-model-selector-option], button, [role="button"]')
+        ) {
+          onSelect?.()
+        }
+        onRootClick?.(event)
+      }}>
       {showSelectedIndicator ? (
         <span
           aria-hidden="true"
@@ -77,6 +92,7 @@ export function ModelSelectorRow({
       ) : null}
       <div
         {...restOptionProps}
+        data-model-selector-option
         role={optionProps?.role ?? 'option'}
         aria-selected={optionProps?.['aria-selected'] ?? selected}
         aria-disabled={optionProps?.['aria-disabled'] ?? (disabled || undefined)}

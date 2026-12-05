@@ -10,7 +10,7 @@ const originalScrollTo = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 
 let headerHeight = 120
 const resizeCallbacks = new Map<Element, Set<() => void>>()
 
-function Page() {
+function Page({ fixedByIndex = false }: { fixedByIndex?: boolean }) {
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
   const listRef = useRef<DynamicVirtualListRef>(null)
   return (
@@ -24,8 +24,9 @@ function Page() {
         externalScrollElement={viewport}
         list={items}
         role="list"
-        estimateSize={() => 50}
-        itemContainerStyle={{ height: 50 }}
+        estimateSize={(index) => (fixedByIndex ? (index % 2 === 0 ? 28 : 36) : 50)}
+        fixedItemSizes={fixedByIndex}
+        itemContainerStyle={fixedByIndex ? undefined : { height: 50 }}
         overscan={0}>
         {(item) => <div role="listitem">{item}</div>}
       </DynamicVirtualList>
@@ -108,5 +109,16 @@ describe('DynamicVirtualList with a parent viewport', () => {
     expect(screen.getByRole('region', { name: 'Provider settings' }).scrollTop).toBe(2300)
     expect(screen.getByText('Model 40')).toBeInTheDocument()
     expect(screen.queryByText('Model 39')).not.toBeInTheDocument()
+  })
+
+  it('scrolls to the correct model when fixed rows have different heights', async () => {
+    const user = userEvent.setup()
+    render(<Page fixedByIndex />)
+
+    await user.click(screen.getByRole('button', { name: 'Go to model 40' }))
+
+    expect(screen.getByRole('region', { name: 'Provider settings' }).scrollTop).toBe(1400)
+    expect(screen.getByText('Model 40').closest('[data-index]')).toHaveStyle({ height: '28px' })
+    expect(screen.getByText('Model 41').closest('[data-index]')).toHaveStyle({ height: '36px' })
   })
 })

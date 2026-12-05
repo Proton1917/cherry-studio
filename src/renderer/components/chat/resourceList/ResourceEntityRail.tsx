@@ -243,7 +243,12 @@ export function ResourceEntityRail<T extends ResourceEntityRailItem, TActionCont
             <ResourceList.ItemActions onClick={(event) => event.stopPropagation()}>
               {hasVisibleMenuActions && (
                 <Tooltip title={t('common.more')} delay={500}>
-                  <CommandPopupMenu location="webcontents.context" extraItems={extraItems} align="end" side="bottom">
+                  <CommandPopupMenu
+                    location="webcontents.context"
+                    nativeOnMac
+                    extraItems={extraItems}
+                    align="end"
+                    side="bottom">
                     <ResourceList.GroupHeaderActionButton
                       type="button"
                       aria-label={t('common.more')}

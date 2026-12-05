@@ -601,7 +601,7 @@ describe('ModelSelector', () => {
     expect(mocks.openSettingsTab).toHaveBeenCalledWith(expectedPath)
   })
 
-  it('exposes the whole model name through a tooltip instead of a native title', () => {
+  it('renders the full model name before any tooltip opens', () => {
     const longName = 'Deepseek: DeepSeek: DeepSeek V4.1 Flash (1017)'
     const item = makeModelItem(`openai::${longName}`)
     mocks.useModelSelectorData.mockReturnValue(
@@ -614,7 +614,8 @@ describe('ModelSelector', () => {
 
     render(<ModelSelector open multiple={false} trigger={<button type="button">open</button>} onSelect={vi.fn()} />)
 
-    expect(within(screen.getByRole('option')).getByTestId('tooltip')).toHaveAttribute('data-title', longName)
+    expect(within(screen.getByRole('option')).getByText(longName)).toBeInTheDocument()
+    expect(screen.queryByRole('tooltip')).toBeNull()
   })
 
   it('shows an empty result when no models match', () => {

@@ -101,6 +101,7 @@ const MultiSelectActionPopup: FC<Props> = ({
             <Tooltip content={t('chat.topics.export.title')}>
               <CommandPopupMenu
                 location="webcontents.context"
+                nativeOnMac
                 extraItems={exportItems}
                 align="center"
                 side="top"

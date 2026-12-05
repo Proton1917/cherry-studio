@@ -12,6 +12,8 @@ import type { Provider } from '@shared/data/types/provider'
 import type { ModelSelectorModelItem } from './types'
 import { getProviderDisplayName } from './utils'
 
+import './ModelSelector.css'
+
 type HoverCardPortalContainer = ComponentPropsWithoutRef<typeof HoverCardContent>['portalContainer']
 type HoverCardSide = NonNullable<ComponentPropsWithoutRef<typeof HoverCardContent>['side']>
 type HorizontalHoverCardSide = Extract<HoverCardSide, 'left' | 'right'>
@@ -22,19 +24,6 @@ const DETAIL_CARD_TARGET_WIDTH = 336
 const DETAIL_CARD_SIDE_OFFSET = 8
 const DETAIL_CARD_COLLISION_PADDING = 12
 const DETAIL_CARD_OPEN_DELAY = 1500
-
-const REASONING_EFFORT_LABEL_KEYS: Record<string, string> = {
-  auto: 'assistants.settings.reasoning_effort.auto',
-  default: 'assistants.settings.reasoning_effort.default',
-  high: 'assistants.settings.reasoning_effort.high',
-  low: 'assistants.settings.reasoning_effort.low',
-  max: 'assistants.settings.reasoning_effort.max',
-  medium: 'assistants.settings.reasoning_effort.medium',
-  minimal: 'assistants.settings.reasoning_effort.minimal',
-  none: 'assistants.settings.reasoning_effort.off',
-  ultra: 'assistants.settings.reasoning_effort.ultra',
-  xhigh: 'assistants.settings.reasoning_effort.xhigh'
-}
 
 const IMAGE_MODE_LABEL_KEYS: Record<string, string> = {
   edit: 'paintings.mode.edit',
@@ -103,10 +92,6 @@ function compactList(values: readonly string[] | undefined, limit = 3): string |
   return restCount > 0 ? `${visibleValues.join(', ')} +${restCount}` : visibleValues.join(', ')
 }
 
-function formatReasoningEfforts(values: readonly string[] | undefined, t: TFunction): string | undefined {
-  return values?.map((value) => t(REASONING_EFFORT_LABEL_KEYS[value] ?? value)).join(', ')
-}
-
 function formatImageGenerationModes(model: Model, t: TFunction): string | undefined {
   const modes = Object.keys(model.imageGeneration?.modes ?? {})
   return compactList(modes.map((mode) => t(IMAGE_MODE_LABEL_KEYS[mode] ?? mode)))
@@ -141,10 +126,9 @@ export function ModelSelectorDetailCardContent({
   description?: ReactNode
 }) {
   const { t } = useTranslation()
-  const reasoningEfforts = formatReasoningEfforts(
-    (model ? deriveThinkingOptions(model) : undefined)?.filter((option) => option !== 'default'),
-    t
-  )
+  const reasoningEfforts = (model ? deriveThinkingOptions(model) : undefined)
+    ?.filter((option) => option !== 'default')
+    .join(', ')
   const imageModes = model ? formatImageGenerationModes(model, t) : undefined
   const hasTokenDetails =
     model && (model.contextWindow != null || model.maxInputTokens != null || model.maxOutputTokens != null)
@@ -154,7 +138,7 @@ export function ModelSelectorDetailCardContent({
   return (
     <div className="max-h-[min(420px,70vh,var(--radix-hover-card-content-available-height,70vh))] overflow-auto p-3">
       <div className="min-w-0 space-y-1">
-        <div className="break-words text-sm font-medium text-foreground">{name}</div>
+        <div className="model-display-name break-words text-sm font-medium text-foreground">{name}</div>
         {hasDescription ? <div className="text-muted-foreground text-xs">{description}</div> : null}
       </div>
 
@@ -268,7 +252,7 @@ export function ModelSelectorHoverCard({
         sideOffset={DETAIL_CARD_SIDE_OFFSET}
         collisionPadding={DETAIL_CARD_COLLISION_PADDING}
         portalContainer={portalContainer ?? undefined}
-        className="w-84 max-w-(--radix-hover-card-content-available-width) p-0">
+        className="model-picker-detail w-84 max-w-(--radix-hover-card-content-available-width) p-0">
         {content}
       </HoverCardContent>
     </HoverCard>

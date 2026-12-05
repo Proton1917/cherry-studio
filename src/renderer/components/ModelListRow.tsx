@@ -36,7 +36,7 @@ export default function ModelListRow({ ref, model, detail, children, className }
             <AvatarFallback className="rounded-[inherit]">{model.name[0]?.toUpperCase()}</AvatarFallback>
           </Avatar>
         )}
-        <span className="min-w-0 truncate text-sm font-normal select-text" title={model.name}>
+        <span className="model-display-name min-w-0 truncate text-sm font-normal select-text" title={model.name}>
           {model.name}
         </span>
         {detail && (

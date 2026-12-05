@@ -160,6 +160,10 @@ export function AssistantResourceList({
     () => rendererTopics.map((topic) => (topicPinnedIdSet.has(topic.id) ? { ...topic, pinned: true } : topic)),
     [rendererTopics, topicPinnedIdSet]
   )
+  const assistantIdsWithTopics = useMemo(
+    () => new Set(rendererTopics.map((topic) => topic.assistantId)),
+    [rendererTopics]
+  )
   const topicsRef = useRef(topics)
   const assistantsRef = useRef(assistants)
   const assistantArchiveLock = useRef(false)
@@ -409,11 +413,11 @@ export function AssistantResourceList({
     ]
   )
 
-  const refreshAfterRestore = useCallback(async () => {
+  const refreshAssistantResources = useCallback(async () => {
     const outcomes = await Promise.allSettled([refreshAssistants(), refreshTopics()])
     for (const outcome of outcomes) {
       if (outcome.status === 'rejected') {
-        logger.warn('Failed to refresh Assistant resources after restore from classic-layout rail', {
+        logger.warn('Failed to refresh Assistant resources from the classic-layout rail', {
           err: outcome.reason
         })
       }
@@ -427,27 +431,33 @@ export function AssistantResourceList({
       assistantArchiveLock.current = true
       setDeletingAssistantId(assistantId)
       try {
-        await deleteAssistant(assistantId, { deleteTopics: false })
-        showRecycleBinUndo({
-          itemName: assistant.name,
-          onUndo: () =>
-            restoreRecycleBinItem({
-              id: assistantId,
-              restore: restoreAssistant,
-              getActive: (id) => dataApiService.get(`/assistants/${id}`),
-              refresh: refreshAfterRestore
-            })
+        const result = await deleteAssistant(assistantId, { deleteTopics: false }).catch((err: unknown) => {
+          if (!isTrashTargetNotFoundError(err)) throw err
+          return { deleted: false }
         })
-        await refreshAfterRestore()
+        if (result.deleted) {
+          showRecycleBinUndo({
+            itemName: assistant.name,
+            onUndo: () =>
+              restoreRecycleBinItem({
+                id: assistantId,
+                restore: restoreAssistant,
+                getActive: (id) => dataApiService.get(`/assistants/${id}`),
+                refresh: refreshAssistantResources
+              })
+          })
+        } else {
+          toast.info(t('recycle_bin.already_moved'))
+        }
+        await refreshAssistantResources()
       } catch (err) {
-        if (isTrashTargetNotFoundError(err)) toast.info(t('recycle_bin.already_moved'))
-        else toast.error(formatErrorMessageWithPrefix(err, t('common.error')))
+        toast.error(formatErrorMessageWithPrefix(err, t('common.error')))
       } finally {
         assistantArchiveLock.current = false
         setDeletingAssistantId(null)
       }
     },
-    [deleteAssistant, refreshAfterRestore, restoreAssistant, t]
+    [deleteAssistant, refreshAssistantResources, restoreAssistant, t]
   )
 
   const getContextMenuActions = useCallback(
@@ -477,13 +487,17 @@ export function AssistantResourceList({
           icon: <SidebarShortcutIcon size={14} pinned={sidebarPinned} />,
           order: 22
         }),
-        buildResolvedResourceEntityMenuAction({
-          id: ASSISTANT_ENTITY_CLEAR_TOPICS_ACTION_ID,
-          label: t('assistants.clear.menu_title'),
-          icon: <BrushCleaning size={14} />,
-          order: 25,
-          availability: { visible: true, enabled: !clearingTopicsAssistantId && !deletingAssistantId }
-        }),
+        ...(assistantIdsWithTopics.has(item.id)
+          ? [
+              buildResolvedResourceEntityMenuAction({
+                id: ASSISTANT_ENTITY_CLEAR_TOPICS_ACTION_ID,
+                label: t('assistants.clear.menu_title'),
+                icon: <BrushCleaning size={14} />,
+                order: 25,
+                availability: { visible: true, enabled: !clearingTopicsAssistantId && !deletingAssistantId }
+              })
+            ]
+          : []),
         buildResolvedIconTypeMenuAction(
           ASSISTANT_ENTITY_ICON_TYPE_ACTION_ID,
           t('assistants.icon.type'),
@@ -510,6 +524,7 @@ export function AssistantResourceList({
     },
     [
       assistantIconType,
+      assistantIdsWithTopics,
       assistantPinnedIdSet,
       clearingTopicsAssistantId,
       deletingAssistantId,
