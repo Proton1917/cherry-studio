@@ -29,6 +29,7 @@ export class MessageServiceBackend implements PersistenceBackend<'sqlite'> {
 
   async persistAssistant(input: PersistAssistantInput): Promise<{ messageId: string }> {
     const { finalMessage, status, runtimeStats } = input
+    const { proMode, proGeneratedImageFileIds, thinkingTokens } = finalMessage?.metadata ?? {}
     // Offload oversized tool outputs BEFORE the synchronous finalize tx (the
     // FileManager write is async); the tx then writes the envelope data and
     // its tool_output file refs together.
@@ -36,6 +37,9 @@ export class MessageServiceBackend implements PersistenceBackend<'sqlite'> {
     const saved = messageService.finalizeAssistantMessage(this.opts.assistantMessageId, {
       data: {
         parts,
+        ...(proMode !== undefined && { proMode }),
+        ...(proGeneratedImageFileIds?.length && { proGeneratedImageFileIds }),
+        ...(thinkingTokens && { thinkingTokens }),
         ...(this.opts.turnOptions ? { turnOptions: this.opts.turnOptions } : {})
       },
       status,

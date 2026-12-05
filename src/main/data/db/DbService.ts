@@ -6,6 +6,7 @@ import { drizzle } from 'drizzle-orm/better-sqlite3'
 
 import { application } from '@application'
 import { registerSqliteFunctions } from '@data/db/sqliteFunctions'
+import { aiUsageRecordService } from '@data/services/AiUsageRecordService'
 import { loggerService } from '@logger'
 import { DIAGNOSTICS_ENABLED, SLOW_THRESHOLD_MS } from '@main/core/diagnostics'
 import { BaseService, ErrorHandling, Injectable, Priority, ServicePhase } from '@main/core/lifecycle'
@@ -18,9 +19,13 @@ import { checkpointTruncateAssert } from './restore/checkpoint'
 import { snapshotTo } from './restore/snapshot'
 import { seeders } from './seeding/seederRegistry'
 import { SeedRunner } from './seeding/SeedRunner'
+import { SpaceReclaimer } from './spaceReclaim'
 import type { DbOrTx, DbType } from './types'
 
 const logger = loggerService.withContext('DbService')
+const RECLAIM_DEBOUNCE_MS = 5_000
+const RECLAIM_IDLE_SECONDS = 30
+const RECLAIM_SLICE_DELAY_MS = 100
 
 /**
  * Database service managing SQLite connection via Drizzle ORM
@@ -44,7 +49,10 @@ const logger = loggerService.withContext('DbService')
 export class DbService extends BaseService {
   private sqlite: Database.Database
   private db: DbType
+  private spaceReclaimer: SpaceReclaimer
   private pragmasConfigured = false
+  private reclaimTimer?: NodeJS.Timeout
+  private checkpointRetries = 0
 
   constructor() {
     super()
@@ -56,6 +64,7 @@ export class DbService extends BaseService {
       this.sqlite = new Database(application.getPath('app.database.file'))
       registerSqliteFunctions(this.sqlite)
       this.db = drizzle({ client: this.sqlite, casing: 'snake_case' })
+      this.spaceReclaimer = new SpaceReclaimer(this.db)
       if (DIAGNOSTICS_ENABLED) this.installSlowQueryProbe()
       logger.info('Database connection initialized', {
         dbPath: application.getPath('app.database.file')
@@ -148,7 +157,16 @@ export class DbService extends BaseService {
   protected onInit(): void {
     this.configurePragmas()
     this.migrateDb()
+    this.db.transaction((tx) => aiUsageRecordService.recoverTemporaryChatUsageTx(tx), { behavior: 'immediate' })
     new SeedRunner(this.db).runAll(seeders)
+  }
+
+  protected onAllReady(): void {
+    this.scheduleReclaimStep(RECLAIM_DEBOUNCE_MS)
+  }
+
+  protected onStop(): void {
+    this.cancelSpaceReclaim()
   }
 
   /**
@@ -167,6 +185,9 @@ export class DbService extends BaseService {
     }
 
     try {
+      if (this.sqlite.pragma('page_count', { simple: true }) === 0) {
+        this.sqlite.pragma('auto_vacuum = INCREMENTAL')
+      }
       this.sqlite.pragma('journal_mode = WAL')
       this.sqlite.pragma('synchronous = NORMAL')
       this.sqlite.pragma('foreign_keys = ON')
@@ -271,6 +292,52 @@ export class DbService extends BaseService {
       throw new Error('Database is not initialized, please call init() first!')
     }
     return this.db.transaction(fn, { behavior: 'immediate' })
+  }
+
+  /** Coalesce committed permanent deletes before reclaiming SQLite pages. */
+  public scheduleSpaceReclaim(): void {
+    this.scheduleReclaimStep(RECLAIM_DEBOUNCE_MS)
+  }
+
+  private scheduleReclaimStep(delay: number): void {
+    clearTimeout(this.reclaimTimer)
+    this.reclaimTimer = setTimeout(() => this.runReclaimStep(), delay)
+    this.reclaimTimer.unref()
+  }
+
+  private runReclaimStep(): void {
+    try {
+      const result = this.spaceReclaimer.step(
+        () =>
+          application.get('PowerService').getSystemIdleTime() >= RECLAIM_IDLE_SECONDS &&
+          !application.get('AiStreamManager').hasLiveStreams()
+      )
+      switch (result) {
+        case 'defer':
+          this.scheduleReclaimStep(RECLAIM_DEBOUNCE_MS)
+          return
+        case 'continue':
+          this.scheduleReclaimStep(RECLAIM_SLICE_DELAY_MS)
+          return
+        case 'checkpoint-busy':
+          if (this.checkpointRetries === 0) {
+            this.checkpointRetries++
+            this.scheduleReclaimStep(RECLAIM_DEBOUNCE_MS)
+            return
+          }
+          logger.warn('SQLite space reclaim checkpoint held by another connection')
+      }
+    } catch (error) {
+      logFailure(logger, 'SQLite space reclamation failed', error, 'database.reclaim', classifyDatabaseFailure(error))
+    }
+    this.cancelSpaceReclaim()
+  }
+
+  private cancelSpaceReclaim(): void {
+    clearTimeout(this.reclaimTimer)
+    this.reclaimTimer = undefined
+    this.checkpointRetries = 0
+    this.spaceReclaimer.reset()
   }
 
   /**

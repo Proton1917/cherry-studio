@@ -1,10 +1,10 @@
-import { type Span, SpanStatusCode } from '@opentelemetry/api'
 /**
  * Default provider for SQLite-backed topics. Catch-all in the dispatcher
  * array — keep it last. Reads topic/assistant/model, persists user msg
  * + placeholders, builds history from the tree path, assembles
  * per-execution `PersistenceListener`s.
  */
+import { type Span, SpanStatusCode } from '@opentelemetry/api'
 import type { ModelMessage, UIMessage } from 'ai'
 
 import { application } from '@application'
@@ -213,6 +213,9 @@ function toReservedUIMessage(message: SharedMessage): CherryUIMessage {
       messageSnapshot: message.messageSnapshot ?? undefined,
       status: message.status,
       turnOptions: message.data.turnOptions,
+      proMode: message.data.proMode,
+      proGeneratedImageFileIds: message.data.proGeneratedImageFileIds,
+      thinkingTokens: message.data.thinkingTokens,
       createdAt: message.createdAt,
       stats: message.stats ?? undefined,
       isActiveBranch: true,
@@ -249,25 +252,23 @@ export class PersistentChatContextProvider implements ChatContextProvider {
     // A failed assistant retry is identity-preserving: reset and rerun the exact row so its
     // sibling position, descendants, and the topic's active branch remain untouched.
     if (req.trigger === 'regenerate-message' && req.retryMessageId) {
-      return this.prepareAssistantRetry(subscriber, req, topic?.assistantId ?? undefined)
+      return this.prepareAssistantRetry(subscriber, req, topic?.assistantId, topic?.modelId)
     }
 
     // continue-conversation reuses the existing assistant anchor — no new placeholder, no multi-model.
     if (req.trigger === 'continue-conversation') {
-      return this.prepareContinueDispatch(subscriber, req, topic?.assistantId ?? undefined)
+      return this.prepareContinueDispatch(subscriber, req, topic?.assistantId, topic?.modelId)
     }
 
     // steer-continuation answers a steer user message persisted while a turn was live — a fresh
     // assistant placeholder under that user row (no new user row), single model.
     if (req.trigger === 'steer-continuation') {
-      return this.prepareSteerContinuation(subscriber, req, topic?.assistantId ?? undefined)
+      return this.prepareSteerContinuation(subscriber, req, topic?.assistantId, topic?.modelId)
     }
 
-    const selectedModelId = req.mentionedModelIds?.[0]
-    const { assistantId, defaultModelId } =
-      !topic?.assistantId && selectedModelId
-        ? { assistantId: undefined, defaultModelId: selectedModelId }
-        : resolveAssistantModelId(topic?.assistantId)
+    const assistantId = topic?.assistantId
+    const defaultModelId =
+      req.mentionedModelIds?.[0] ?? topic?.modelId ?? resolveAssistantModelId(assistantId).defaultModelId
     const hasExplicitReservedTarget = req.trigger === 'submit-message' && req.targetMode === 'reserved-branch'
     const reservedBranchId =
       req.trigger === 'submit-message' &&
@@ -293,10 +294,12 @@ export class PersistentChatContextProvider implements ChatContextProvider {
       // with it — `prepareSteerContinuation` reads `userMessage.modelId`. Steer is single-model: if
       // multiple models were @-mentioned, only the first is used (multi-model steer is unsupported).
       const steerModelId = req.mentionedModelIds?.[0] ?? defaultModelId
+      const proModeModelId =
+        req.mentionedModelIds?.length === 1 && req.proModeModelId === steerModelId ? req.proModeModelId : undefined
       const userMessage = messageService.create(req.topicId, {
         role: 'user',
         parentId: req.parentAnchorId,
-        data: { parts: req.userMessageParts },
+        data: { parts: req.userMessageParts, ...(proModeModelId && { turnOptions: { proModeModelId } }) },
         status: 'success',
         // User rows carry only `modelId` (read by steer-continuation); the author snapshot
         // lives on the assistant reply, which is what the header renders.
@@ -326,7 +329,8 @@ export class PersistentChatContextProvider implements ChatContextProvider {
     const turnOptions: AssistantTurnOptions = {
       reasoningEffort: req.reasoningEffort,
       serviceTier: req.serviceTier,
-      fastMode: req.fastMode === true
+      fastMode: req.fastMode === true,
+      ...(models.length === 1 && req.proModeModelId === models[0].id && { proModeModelId: req.proModeModelId })
     }
 
     if (isRegenerate && !req.parentAnchorId) {
@@ -496,9 +500,7 @@ export class PersistentChatContextProvider implements ChatContextProvider {
           history,
           placeholder.id,
           knowledgeBaseIds,
-          turnOptions.reasoningEffort,
-          turnOptions.serviceTier,
-          turnOptions.fastMode === true,
+          turnOptions,
           retainedContext
         ),
         rootSpan
@@ -532,7 +534,8 @@ export class PersistentChatContextProvider implements ChatContextProvider {
   private async prepareAssistantRetry(
     subscriber: StreamListener,
     req: Extract<MainDispatchRequest, { trigger: 'regenerate-message' }>,
-    assistantId: string | undefined
+    assistantId: string | undefined,
+    topicModelId: UniqueModelId | undefined
   ): Promise<PreparedDispatch> {
     const target = messageService.getById(req.retryMessageId as string)
     if (target.role !== 'assistant') {
@@ -546,7 +549,9 @@ export class PersistentChatContextProvider implements ChatContextProvider {
       throw new Error(`'regenerate-message' parentAnchorId must identify a user message in the topic`)
     }
 
-    const targetModelId = (target.modelId ?? resolveAssistantModelId(assistantId).defaultModelId) as UniqueModelId
+    const targetModelId = (target.modelId ??
+      topicModelId ??
+      resolveAssistantModelId(assistantId).defaultModelId) as UniqueModelId
     if (req.mentionedModelIds && (req.mentionedModelIds.length !== 1 || req.mentionedModelIds[0] !== targetModelId)) {
       throw new Error('In-place retry cannot change the assistant model')
     }
@@ -563,7 +568,10 @@ export class PersistentChatContextProvider implements ChatContextProvider {
     const turnOptions: AssistantTurnOptions = {
       reasoningEffort: req.reasoningEffort ?? target.data.turnOptions?.reasoningEffort,
       serviceTier: req.serviceTier ?? target.data.turnOptions?.serviceTier,
-      fastMode: req.fastMode ?? target.data.turnOptions?.fastMode ?? false
+      fastMode: req.fastMode ?? target.data.turnOptions?.fastMode ?? false,
+      ...((req.proModeModelId ?? target.data.turnOptions?.proModeModelId) === targetModelId && {
+        proModeModelId: targetModelId
+      })
     }
     const contextSettingsOverride = resolveAssistantContextOverride(assistantId)
     const containerTraceId = topicService.ensureTraceId(req.topicId)
@@ -586,9 +594,7 @@ export class PersistentChatContextProvider implements ChatContextProvider {
         history,
         target.id,
         getKnowledgeBaseIdsFromParts(parent.data.parts ?? []),
-        turnOptions.reasoningEffort,
-        turnOptions.serviceTier,
-        turnOptions.fastMode === true,
+        turnOptions,
         retainedContext
       )
       applyTurnInputAttributes(rootSpan, {
@@ -668,7 +674,8 @@ export class PersistentChatContextProvider implements ChatContextProvider {
   private async prepareContinueDispatch(
     subscriber: StreamListener,
     req: MainContinueConversationRequest,
-    assistantId: string | undefined
+    assistantId: string | undefined,
+    topicModelId: UniqueModelId | undefined
   ): Promise<PreparedDispatch> {
     const anchor = messageService.getById(req.parentAnchorId)
     if (anchor.role !== 'assistant') {
@@ -686,7 +693,9 @@ export class PersistentChatContextProvider implements ChatContextProvider {
     const updatedParts = applyApprovalDecisions(beforeParts, req.approvalDecisions)
     // Continue uses the original assistant's model — switching mid-approval invalidates approval semantics.
     // `anchor.modelId` is nullable; coalesce null/undefined away first, then a single boundary cast.
-    const continueModelId = (anchor.modelId ?? resolveAssistantModelId(assistantId).defaultModelId) as UniqueModelId
+    const continueModelId = (anchor.modelId ??
+      topicModelId ??
+      resolveAssistantModelId(assistantId).defaultModelId) as UniqueModelId
     const [model] = resolveModels([continueModelId], continueModelId)
 
     // `ai.turn` span under the topic's container trace; end it explicitly if
@@ -738,9 +747,7 @@ export class PersistentChatContextProvider implements ChatContextProvider {
               history,
               anchor.id,
               knowledgeBaseIds,
-              anchor.data.turnOptions?.reasoningEffort,
-              anchor.data.turnOptions?.serviceTier,
-              anchor.data.turnOptions?.fastMode === true,
+              anchor.data.turnOptions,
               retainedContext
             ),
             rootSpan
@@ -763,7 +770,8 @@ export class PersistentChatContextProvider implements ChatContextProvider {
   private async prepareSteerContinuation(
     subscriber: StreamListener,
     req: MainSteerContinuationRequest,
-    assistantId: string | undefined
+    assistantId: string | undefined,
+    topicModelId: UniqueModelId | undefined
   ): Promise<PreparedDispatch> {
     const userMessage = messageService.getById(req.userMessageId)
     if (userMessage.role !== 'user') {
@@ -773,13 +781,17 @@ export class PersistentChatContextProvider implements ChatContextProvider {
       throw new Error(`'steer-continuation' anchor does not belong to topic ${req.topicId}`)
     }
 
-    const steerModelId = (userMessage.modelId ?? resolveAssistantModelId(assistantId).defaultModelId) as UniqueModelId
+    const steerModelId = (userMessage.modelId ??
+      topicModelId ??
+      resolveAssistantModelId(assistantId).defaultModelId) as UniqueModelId
+    const proModeModelId = userMessage.data.turnOptions?.proModeModelId
     const [model] = resolveModels([steerModelId], steerModelId)
     const messageSnapshot = buildAssistantMessageSnapshot(model, resolveAssistantIdentity(assistantId))
     const turnOptions: AssistantTurnOptions = {
       reasoningEffort: req.reasoningEffort,
       serviceTier: req.serviceTier,
-      fastMode: req.fastMode
+      fastMode: req.fastMode,
+      ...(proModeModelId === steerModelId && { proModeModelId })
     }
 
     const containerTraceId = topicService.ensureTraceId(req.topicId)
@@ -839,9 +851,7 @@ export class PersistentChatContextProvider implements ChatContextProvider {
               history,
               placeholder.id,
               getKnowledgeBaseIdsFromParts(userMessage.data.parts ?? []),
-              req.reasoningEffort,
-              req.serviceTier,
-              req.fastMode,
+              turnOptions,
               retainedContext
             ),
             rootSpan
@@ -950,20 +960,20 @@ export class PersistentChatContextProvider implements ChatContextProvider {
         aiSdkProviderId,
         runtimeProviderId: aiSdkProviderId
       })
-      const budget = await resolveAttachmentBudget({
-        provider,
-        model,
-        system: assistant?.prompt,
-        tools,
-        messages: history,
-        mediaCapabilities: capabilities,
-        maxOutputTokens: resolveRequestedMaxOutputTokens(undefined, undefined, assistant, model, endpointType)
-      })
       const prepared = await prepareChatMessagesForEstimate(history, {
         attachments,
         nativeSupport,
         isToolCapable,
-        budget: budget ?? undefined
+        budget: () =>
+          resolveAttachmentBudget({
+            provider,
+            model,
+            system: assistant?.prompt,
+            tools,
+            messages: history,
+            mediaCapabilities: capabilities,
+            maxOutputTokens: resolveRequestedMaxOutputTokens(undefined, undefined, assistant, model, endpointType)
+          })
       })
       if (!prepared) return null
       replay = prepared
@@ -1156,9 +1166,7 @@ export class PersistentChatContextProvider implements ChatContextProvider {
     history: CherryUIMessage[],
     messageId: string,
     knowledgeBaseIds: string[] | undefined,
-    reasoningEffort: AiStreamRequest['reasoningEffort'],
-    serviceTier: AiStreamRequest['serviceTier'],
-    fastMode: boolean,
+    turnOptions: AssistantTurnOptions | undefined,
     retainedContext?: RetainedContext
   ): AiStreamRequest {
     return {
@@ -1168,10 +1176,12 @@ export class PersistentChatContextProvider implements ChatContextProvider {
       uniqueModelId,
       messages: history,
       messageId,
+      manageGeneratedImages: true,
       knowledgeBaseIds,
-      reasoningEffort,
-      serviceTier,
-      fastMode,
+      reasoningEffort: turnOptions?.reasoningEffort,
+      serviceTier: turnOptions?.serviceTier,
+      fastMode: turnOptions?.fastMode === true,
+      ...(turnOptions?.proModeModelId && { proModeModelId: turnOptions.proModeModelId }),
       ...(retainedContext ? { retainedContext } : {})
     }
   }

@@ -15,7 +15,7 @@ import { gatewayClientOrigin, INTERNAL_CREDENTIAL_PREFIX } from '@shared/utils/a
 import { REDACTED } from '@shared/utils/redaction'
 
 import { isGatewayBindPermissionError, mapGatewayBindError } from './bindError'
-import { isValidToken } from './middleware/auth'
+import { isValidToken } from './middleware/token'
 import { getInterfaceMetadata, getRemoteAddressOptions } from './remoteAddresses'
 import type { ApiGateway } from './server'
 

@@ -9,10 +9,17 @@ import { merge } from 'es-toolkit/compat'
 
 import type { ResolvedServiceTierControl } from '@data/services/ProviderRegistryService'
 import { loggerService } from '@logger'
-import { ENDPOINT_TYPE, type EndpointType, type Model, type ServiceTierSelection } from '@shared/data/types/model'
+import {
+  ENDPOINT_TYPE,
+  type EndpointType,
+  type Model,
+  type ServiceTierSelection,
+  type UniqueModelId
+} from '@shared/data/types/model'
 import type { Provider } from '@shared/data/types/provider'
 import { type AiSdkParam, isAiSdkParam } from '@shared/types/aiSdk'
 import { isReasoningModel } from '@shared/utils/model'
+import { getOpenAIProEffort, resolveOpenAIProMode } from '@shared/utils/openAIProMode'
 import { SystemProviderIds } from '@shared/utils/systemProviderId'
 
 import type { AppProviderId } from '../types'
@@ -52,6 +59,47 @@ export function applyServiceTierToProviderOptions<T extends ProviderOptions>(
     [providerOptionsKey]: {
       ...providerOptions[providerOptionsKey],
       [control.wire.delivery.key]: resolveServiceTierWireValue(control, selection)
+    }
+  }
+}
+
+export function applyOpenAIProModeToProviderOptions(
+  providerOptions: ProviderOptions,
+  namespace: string,
+  provider: Provider,
+  model: Model,
+  endpointType: EndpointType | undefined,
+  proModeModelId: UniqueModelId | undefined
+): ProviderOptions {
+  const proMode = proModeModelId === model.id ? resolveOpenAIProMode(provider, model, endpointType) : undefined
+  if (!proMode) return providerOptions
+  const effort = getOpenAIProEffort(proMode, model)
+  if (!effort) return providerOptions
+
+  const options = providerOptions[namespace] ?? {}
+  const requestMode = proMode.kind === 'request'
+  if (endpointType === ENDPOINT_TYPE.OPENAI_RESPONSES) {
+    return {
+      ...providerOptions,
+      [namespace]: {
+        ...options,
+        forceReasoning: true,
+        reasoningEffort: effort,
+        ...(requestMode && { reasoningMode: 'pro' })
+      }
+    }
+  }
+
+  const reasoning = options.reasoning
+  return {
+    ...providerOptions,
+    [namespace]: {
+      ...options,
+      reasoning: {
+        ...(reasoning && typeof reasoning === 'object' && !Array.isArray(reasoning) ? reasoning : {}),
+        effort,
+        ...(requestMode && { mode: 'pro' })
+      }
     }
   }
 }

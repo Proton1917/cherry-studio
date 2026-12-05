@@ -27,7 +27,6 @@ import { knowledgeHandlers } from './knowledges'
 import { mcpServerHandlers } from './mcpServers'
 import { messageHandlers } from './messages'
 import { modelHandlers } from './models'
-import { noteHandlers } from './notes'
 import { notificationHandlers } from './notifications'
 import { paintingHandlers } from './paintings'
 import { pinHandlers } from './pins'
@@ -61,7 +60,6 @@ export const apiHandlers: ApiImplementation = {
   ...knowledgeHandlers,
   ...translateHandlers,
   ...mcpServerHandlers,
-  ...noteHandlers,
   ...notificationHandlers,
   ...tagHandlers,
   ...groupHandlers,

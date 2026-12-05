@@ -207,7 +207,7 @@ export class SubWindowService extends BaseService {
     // the vibrancy-enabled default through the options merge path.
     // zoomFactor mirrors MainWindowService: PreferenceService-dependent, so injected per-call.
     const options: Partial<WindowOptions> = {
-      title: title || 'Cherry Studio Tab',
+      title: title || 'Cherry Studio',
       darkTheme: dark,
       ...(!isMac && { backgroundColor: dark ? '#181818' : '#FFFFFF' }),
       ...(isLinux && { icon: linuxIcon }),
@@ -222,9 +222,7 @@ export class SubWindowService extends BaseService {
       return windowId
     }
 
-    // open() may pop a pre-warmed standby whose webPreferences carry the Electron default
-    // zoom (1.0) — the value injected above only reaches freshly constructed windows.
-    // Re-apply so a detached tab never opens at 100% while app.zoom_factor is e.g. 130%.
+    // 新窗口沿用应用缩放比例。
     win.webContents.setZoomFactor(zoomFactor)
 
     this.tabIdToWindowId.set(tabId, windowId)
@@ -263,9 +261,10 @@ export class SubWindowService extends BaseService {
 
   public attachTab(tab: Tab, senderId: WindowId | null): void {
     if (!this.isSubWindowSender(senderId)) throw new Error('Only a detached window can return a tab')
-    openTabInMainWindow(tab)
-    this.tabIdToWindowId.delete(tab.id)
-    application.get('WindowManager').close(senderId)
+    openTabInMainWindow(tab, () => {
+      this.tabIdToWindowId.delete(tab.id)
+      application.get('WindowManager').close(senderId)
+    })
   }
 
   /**

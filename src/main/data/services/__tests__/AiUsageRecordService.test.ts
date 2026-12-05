@@ -4,6 +4,7 @@ import type { LanguageModelMiddleware } from 'ai'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { aiUsageDailyRollupTable } from '@data/db/schemas/aiUsageDailyRollup'
 import { aiUsageRecordTable } from '@data/db/schemas/aiUsageRecord'
 import { assistantTable } from '@data/db/schemas/assistant'
 import { messageTable } from '@data/db/schemas/message'
@@ -14,6 +15,8 @@ import {
   mergeMessageUsageProjection,
   type RecordAiInvocationInput
 } from '@data/services/AiUsageRecordService'
+import '@data/services/MessageService'
+import { topicService } from '@data/services/TopicService'
 import { generateOrderKeyBetween } from '@data/services/utils/orderKey'
 import { createLanguageUsageMiddleware } from '@main/ai/hooks/billingHook'
 import { gatewayUsageNormalizeFeature } from '@main/ai/runtime/aiSdk/params/features/gatewayUsageNormalize'
@@ -143,6 +146,100 @@ describe('AiUsageRecordService', () => {
         ])
       )
       .run()
+  })
+
+  it('rolls up permanently deleted chat usage without retaining request details or changing day totals', () => {
+    const secondMessageId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+    dbh.db.insert(topicTable).values({ id: 'topic-2', assistantId: 'assistant-1', orderKey: 'a1' }).run()
+    dbh.db
+      .insert(messageTable)
+      .values(
+        withRoot('topic-2', [
+          { id: secondMessageId, topicId: 'topic-2', role: 'assistant', data: { parts: [] }, status: 'success' }
+        ])
+      )
+      .run()
+
+    const completedAt = new Date(2026, 0, 2, 12).getTime()
+    const range = { from: new Date(2026, 0, 2).getTime(), to: new Date(2026, 0, 3).getTime() - 1 }
+    const conversation = context({ chatTopicId: 'topic-1', trustProviderReportedCost: true })
+    aiUsageRecordService.recordInvocations([
+      invocation({
+        requestId: 'topic-1-explore',
+        context: conversation,
+        completedAt,
+        providerCost: { amount: 3, currency: 'USD' }
+      }),
+      invocation({ requestId: 'topic-1-synthesize', context: conversation, completedAt }),
+      invocation({
+        requestId: 'topic-1-summary',
+        context: context({
+          chatTopicId: 'topic-1',
+          providerId: 'quick-provider',
+          modelId: 'quick-model',
+          trustProviderReportedCost: true
+        }),
+        completedAt,
+        providerCost: { amount: 0.5, currency: 'CNY' }
+      }),
+      invocation({
+        requestId: 'topic-2-reply',
+        context: context({ messageRef: { kind: 'chat', id: secondMessageId } }),
+        completedAt
+      }),
+      invocation({ requestId: 'unrelated-utility', context: context({ messageRef: null }), completedAt })
+    ])
+    dbh.db
+      .update(aiUsageRecordTable)
+      .set({ chatTopicId: null })
+      .where(eq(aiUsageRecordTable.requestId, 'topic-1-summary'))
+      .run()
+    dbh.db.update(messageTable).set({ deletedAt: completedAt }).where(eq(messageTable.id, messageId)).run()
+
+    const statsQuery = { ...range, groupBy: 'model' as const, metric: 'tokens' as const, limit: 10 }
+    const before = aiUsageRecordService.stats({ ...statsQuery, currency: 'USD' }).totals
+    const beforeTimeline = aiUsageRecordService.timeline(statsQuery)
+
+    topicService.delete('topic-1')
+    topicService.delete('topic-1', { permanent: true })
+    expect(() => topicService.delete('topic-1', { permanent: true })).toThrow()
+    aiUsageRecordService.recordInvocation(
+      invocation({ requestId: 'late-topic-1-reply', context: conversation, completedAt })
+    )
+
+    expect(
+      aiUsageRecordService
+        .list({ ...range, limit: 10 })
+        .items.map((item) => item.requestId)
+        .sort()
+    ).toEqual(['topic-2-reply', 'unrelated-utility'])
+    expect(aiUsageRecordService.stats({ ...statsQuery, currency: 'USD' }).totals).toEqual({
+      ...before,
+      recordCount: 2
+    })
+    expect(aiUsageRecordService.timeline(statsQuery).costTotals).toEqual(beforeTimeline.costTotals)
+    expect(aiUsageRecordService.totalTokens(range)).toBe(before.totalTokens)
+    expect(
+      dbh.db.select().from(aiUsageDailyRollupTable).where(eq(aiUsageDailyRollupTable.modelId, 'model-1')).get()
+    ).toMatchObject({
+      day: '2026-01-02',
+      providerId: 'provider-1',
+      currency: 'USD',
+      requestCount: 2,
+      reportedCost: 3,
+      computedCost: 2
+    })
+
+    dbh.db.delete(messageTable).where(eq(messageTable.id, secondMessageId)).run()
+    topicService.delete('topic-2')
+    topicService.delete('topic-2', { permanent: true })
+    expect(
+      dbh.db.select().from(aiUsageDailyRollupTable).where(eq(aiUsageDailyRollupTable.modelId, 'model-1')).all()
+    ).toEqual([expect.objectContaining({ requestCount: 3, reportedCost: 3, computedCost: 4 })])
+    expect(aiUsageRecordService.stats({ ...statsQuery, currency: 'USD' }).totals).toEqual({
+      ...before,
+      recordCount: 1
+    })
   })
 
   it('inserts one immutable invocation and materializes message usage without overwriting message timing', () => {

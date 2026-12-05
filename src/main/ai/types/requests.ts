@@ -97,6 +97,7 @@ export interface AiChatRequest extends AiRequest {
   serviceTier?: ServiceTierSelection
   /** Whether the turn requests the provider-model pair's Fast transport. */
   fastMode?: boolean
+  proModeModelId?: UniqueModelId
   /**
    * Knowledge bases selected for this turn. Scope is resolved by `resolveKnowledgeBaseScope`: when
    * the assistant has its own bound bases they are a ceiling — these ids may narrow that binding but
@@ -142,6 +143,10 @@ export interface AiStreamRequest extends AiChatRequest {
   conversation: ConversationRef & { topicId: string }
   trigger: ChatTrigger
   messageId?: string
+  /** 临时会话调度时记录归属，便于会话结束后的用量汇总。 */
+  temporaryChat?: true
+  /** 持久会话或临时会话会保存工具生成的图片引用。 */
+  manageGeneratedImages?: true
   messages?: UIMessage[]
   /**
    * Context that must survive durable compaction (attachment allow-list,

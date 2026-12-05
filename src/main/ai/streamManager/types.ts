@@ -97,7 +97,7 @@ export type AgentPartChange =
       readonly archiveMessageId: string
     })
 
-export type AiStreamSource = { kind: 'chunks'; stream: ReadableStream<UIMessageChunk> }
+export type AiStreamSource = { kind: 'chunks'; stream: ReadableStream<UIMessageChunk>; proMode?: boolean }
 
 export interface StreamListener {
   /** Stable id used for dedup, detach-by-match, and logging. */

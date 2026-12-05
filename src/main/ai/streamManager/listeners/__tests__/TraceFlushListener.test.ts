@@ -26,7 +26,7 @@ describe('TraceFlushListener', () => {
 
     await listener.onDone({ status: 'success', isTopicDone: true })
 
-    expect(mocks.saveSpans).toHaveBeenCalledWith('topic-1')
+    expect(mocks.saveSpans).toHaveBeenCalledWith('topic-1', { persistentTopic: true })
   })
 
   it('waits for the topic-level terminal event before flushing', async () => {
@@ -45,6 +45,6 @@ describe('TraceFlushListener', () => {
       listener.onError({ status: 'error', isTopicDone: true, error: { name: 'Error', message: 'boom', stack: null } })
     ).resolves.toBe(undefined)
 
-    expect(mocks.saveSpans).toHaveBeenCalledWith('topic-1')
+    expect(mocks.saveSpans).toHaveBeenCalledWith('topic-1', { persistentTopic: true })
   })
 })

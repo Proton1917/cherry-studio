@@ -93,7 +93,7 @@ export class NotificationService extends BaseService {
         readAt: result && recordOnly ? Date.now() : input.readAt
       }
       const record = result
-        ? notificationRecordService.consumeTaskResult(input.eventKey, suppressed ? null : initial)
+        ? notificationRecordService.consumeTaskResult(initial, suppressed)
         : suppressed
           ? null
           : notificationRecordService.create(initial)

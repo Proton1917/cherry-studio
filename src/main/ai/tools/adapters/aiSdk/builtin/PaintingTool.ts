@@ -50,10 +50,12 @@ function buildGenerateImageTool(configuredModel?: ConfiguredPaintingModel) {
     execute: async (input, options) => {
       const parsed = inputSchema.parse(input) as GenerateImageToolInput
       const { request } = getToolCallContext(options)
-      const output =
-        configuredModel === undefined
-          ? await generateImageFromPrompt(parsed, request.abortSignal)
-          : await generateImageFromPrompt(parsed, request.abortSignal, configuredModel)
+      const output = await generateImageFromPrompt(
+        parsed,
+        options.abortSignal ?? request.abortSignal,
+        configuredModel,
+        request.retainGeneratedImage
+      )
       if (request.topicId && !isPaintingError(output)) recordTopicImages(request.topicId, output)
       return output
     },

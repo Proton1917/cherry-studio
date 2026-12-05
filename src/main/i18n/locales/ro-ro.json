@@ -1,5 +1,6 @@
 {
   "agent.session.new": "Sarcină nouă",
+  "ai.pro_mode.summary_unavailable": "Mesajul a fost livrat. Rezumatul nu a putut fi generat.",
   "apiGateway.docs.description": "API HTTP Cherry Studio compatibil cu OpenAI, Anthropic și Gemini, plus endpoint-urile proprii Cherry (modele, baze de cunoștințe)",
   "apiGateway.docs.language_switcher_label": "Limba documentației",
   "apiGateway.docs.operations.chat_completions": "Creează o completare de conversație. Corpurile cererii și răspunsului respectă formatul OpenAI Chat Completions; cu `stream: true` rezultatul este transmis incremental.",

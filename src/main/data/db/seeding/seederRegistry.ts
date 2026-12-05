@@ -2,6 +2,7 @@ import type { ISeeder } from '../types'
 import { BrowserCapabilityUpgradeSeeder } from './seeders/browserCapabilityUpgradeSeeder'
 import { BuiltinMcpServerSeeder } from './seeders/builtinMcpServerSeeder'
 import { ConversationListSortSeeder } from './seeders/conversationListSortSeeder'
+import { DefaultAssistantAvatarUpgradeSeeder } from './seeders/defaultAssistantAvatarUpgradeSeeder'
 import { DefaultAssistantSeeder } from './seeders/defaultAssistantSeeder'
 import { KnowledgeBaseOrderSeeder } from './seeders/knowledgeBaseOrderSeeder'
 import { LegacyFileCleanupPolicySeeder } from './seeders/legacyFileCleanupPolicySeeder'
@@ -28,6 +29,7 @@ export const seeders: ISeeder[] = [
   new PresetProviderSeeder(),
   new PoeChatEndpointUpgradeSeeder(),
   new DefaultAssistantSeeder(),
+  new DefaultAssistantAvatarUpgradeSeeder(),
   new LongTextPastePreferenceUpgradeSeeder(),
   new WebSearchPreferenceUpgradeSeeder(),
   new SidebarShortcutMigrationSeeder(),

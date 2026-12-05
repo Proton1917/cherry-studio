@@ -19,6 +19,7 @@ import { type MessageRow, messageTable } from '@data/db/schemas/message'
 import { topicTable } from '@data/db/schemas/topic'
 import type { DbOrTx } from '@data/db/types'
 import { loggerService } from '@logger'
+import { generatedImageFileIds } from '@main/ai/messages/generatedImageFiles'
 import { buildSearchSnippet } from '@main/utils/searchSnippet'
 import { applyApprovalDecisions, type ApprovalDecision, blobRefsOf, isPersistedToolOutput } from '@shared/ai/transport'
 import { DataApiErrorFactory } from '@shared/data/api/errors'
@@ -267,6 +268,7 @@ function extractChatMessageFileRefs(
       for (const blob of blobRefsOf(part.output.$persistedToolOutput)) add(blob.fileEntryId, 'tool_output')
     }
   }
+  for (const fileId of generatedImageFileIds(data)) add(fileId, 'tool_output')
   add(snapshot?.avatarFileId, 'author_avatar')
   return refs
 }
@@ -404,6 +406,7 @@ export class MessageService {
     const uniqueTopicIds = Array.from(new Set(topicIds))
     if (uniqueTopicIds.length === 0) return
 
+    aiUsageRecordService.purgeChatTopicsTx(tx, uniqueTopicIds)
     const roots = tx
       .select({ id: messageTable.id, topicId: messageTable.topicId })
       .from(messageTable)

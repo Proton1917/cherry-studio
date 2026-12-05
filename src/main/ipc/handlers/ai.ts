@@ -115,7 +115,7 @@ export const aiHandlers: IpcHandlersFor<typeof aiRequestSchemas> = {
 
   'ai.temporary_topic.create': async (dto) => temporaryChatService.createTopic(dto),
   'ai.temporary_topic.delete': async ({ id }) => {
-    temporaryChatService.deleteTopic(id)
+    if (temporaryChatService.deleteTopic(id)) application.get('DbService').scheduleSpaceReclaim()
   },
   'ai.temporary_topic.persist': async ({ id }) => {
     temporaryChatService.persist(id)

@@ -29,6 +29,7 @@ export interface CreateAiUsageCaptureContextInput {
   credentialReceipt?: AiUsageCredentialReceipt
   source?: SourceSnapshot | null
   messageRef?: MessageRef | null
+  chatTopicId?: string
   capturedAt?: string
   billing?: ProviderBilling
   billingModelId?: string
@@ -130,6 +131,7 @@ export function createAiUsageCaptureContext(input: CreateAiUsageCaptureContextIn
     reportedCostCurrency: input.reportedCostCurrency ?? null,
     credentialReceipt: input.credentialReceipt ?? { attribution: 'unknown' },
     source: input.source ?? null,
-    messageRef: input.messageRef ?? null
+    messageRef: input.messageRef ?? null,
+    ...(input.chatTopicId && { chatTopicId: input.chatTopicId })
   })
 }

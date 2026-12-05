@@ -1078,29 +1078,13 @@ describe('MainWindowService', () => {
       })
     })
 
-    it('hides on macOS by default (system handles dock + relaunch)', () => {
+    it('lets macOS close the current window and keep the application running', () => {
       platformState.isMac = true
       attachCloseListener(svc, win)
-      const event = makeCloseEvent()
-
+      const event = new Event('close', { cancelable: true })
       win.emit('close', event)
-
+      expect(event.defaultPrevented).toBe(false)
       expect(applicationMock.quit).not.toHaveBeenCalled()
-      expect(event.preventDefault).toHaveBeenCalledTimes(1)
-      expect(win.hide).toHaveBeenCalledTimes(1)
-    })
-
-    it('allows a fullscreen macOS window to close', () => {
-      platformState.isMac = true
-      win.isFullScreen.mockReturnValue(true)
-      attachCloseListener(svc, win)
-      const event = makeCloseEvent()
-
-      win.emit('close', event)
-
-      expect(event.preventDefault).not.toHaveBeenCalled()
-      // hide is still called — the native close path will tear down fullscreen first.
-      expect(win.hide).toHaveBeenCalledTimes(1)
     })
   })
 

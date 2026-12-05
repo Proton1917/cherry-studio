@@ -155,6 +155,7 @@ describe('UPDATE_MODEL_FIELD_MAP completeness', () => {
       'endpointTypes',
       'parameterSupport',
       'reasoning',
+      'proModeHarness',
       'supportsStreaming',
       'contextWindow',
       'maxInputTokens',

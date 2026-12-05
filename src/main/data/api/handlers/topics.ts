@@ -10,6 +10,7 @@
  */
 
 import { topicService } from '@data/services/TopicService'
+import { reclaimPurgedTopics } from '@main/services/trash/reclaimPurgedTopics'
 import { OrderBatchRequestSchema, OrderRequestSchema } from '@shared/data/api/schemas/_endpointHelpers'
 import {
   CreateTopicSchema,
@@ -65,6 +66,7 @@ export const topicHandlers: HandlersFor<TopicSchemas> = {
     DELETE: async ({ params, query }) => {
       DeleteTopicQuerySchema.parse(query)
       topicService.delete(params.id, { permanent: true })
+      await reclaimPurgedTopics([params.id])
       return undefined
     }
   },

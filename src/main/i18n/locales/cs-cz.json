@@ -1,5 +1,6 @@
 {
   "agent.session.new": "Nová úloha",
+  "ai.pro_mode.summary_unavailable": "Zpráva mezi větvemi byla doručena. Její shrnutí se nepodařilo vytvořit.",
   "apiGateway.docs.description": "HTTP API pro Cherry Studio kompatibilní s OpenAI, Anthropic a Gemini, a dále koncové body specifické pro Cherry (modely, znalostní báze)",
   "apiGateway.docs.language_switcher_label": "Jazyk dokumentace",
   "apiGateway.docs.operations.chat_completions": "Vytvoří dokončení chatu. Tělo požadavku i odpovědi odpovídá formátu OpenAI Chat Completions; pro postupný výstup nastavte `stream: true`.",

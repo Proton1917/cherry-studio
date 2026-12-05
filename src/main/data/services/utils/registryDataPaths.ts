@@ -83,17 +83,28 @@ export function readActiveOverrideManifest(): CatalogManifest | null {
   return result && 'manifest' in result ? result.manifest : null
 }
 
+export function resolveBundledRegistryPaths(): RegistryPaths {
+  return {
+    models: application.getPath('feature.provider_registry.data', 'models.json'),
+    providers: application.getPath('feature.provider_registry.data', 'providers.json'),
+    providerModels: application.getPath('feature.provider_registry.data', 'provider-models.json')
+  }
+}
+
+export function resolveOverrideRegistryPaths(): RegistryPaths | null {
+  if (!readActiveOverrideManifest()) return null
+  return {
+    models: application.getPath('feature.provider_registry.override', 'models.json'),
+    providers: application.getPath('feature.provider_registry.data', 'providers.json'),
+    providerModels: application.getPath('feature.provider_registry.override', 'provider-models.json')
+  }
+}
+
 /**
  * Resolve registry files while keeping provider routing bundled. Models and
  * provider-model metadata switch together only after a complete compatible
  * snapshot is present; a partial snapshot falls back to bundled metadata.
  */
 export function resolveRegistryPaths(): RegistryPaths {
-  const bundled = 'feature.provider_registry.data' as const
-  const modelData = readActiveOverrideManifest() ? 'feature.provider_registry.override' : bundled
-  return {
-    models: application.getPath(modelData, 'models.json'),
-    providers: application.getPath(bundled, 'providers.json'),
-    providerModels: application.getPath(modelData, 'provider-models.json')
-  }
+  return resolveOverrideRegistryPaths() ?? resolveBundledRegistryPaths()
 }

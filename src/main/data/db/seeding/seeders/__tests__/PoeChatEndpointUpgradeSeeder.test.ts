@@ -1,16 +1,10 @@
+import { resolve } from 'node:path'
+
 import { setupTestDatabase } from '@test-helpers/db'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// Use bundled registry data rather than the application mock's /mock paths.
-vi.mock('@main/data/services/utils/registryDataPaths', () => ({
-  resolveRegistryPaths: () => ({
-    models: `${process.cwd()}/packages/provider-registry/data/models.json`,
-    providers: `${process.cwd()}/packages/provider-registry/data/providers.json`,
-    providerModels: `${process.cwd()}/packages/provider-registry/data/provider-models.json`
-  })
-}))
-
+import { application } from '@application'
 import { pinTable } from '@data/db/schemas/pin'
 import { userModelTable, type InsertUserModelRow } from '@data/db/schemas/userModel'
 import { userProviderTable } from '@data/db/schemas/userProvider'
@@ -58,7 +52,12 @@ function modelRow(providerId: string, modelId: string, values: Partial<InsertUse
 
 describe('Poe historical chat endpoint repair', () => {
   const dbh = setupTestDatabase()
-  beforeEach(() => vi.stubEnv('CHERRY_EDITION', 'global'))
+  beforeEach(() => {
+    vi.stubEnv('CHERRY_EDITION', 'global')
+    vi.mocked(application.getPath).mockImplementation((key, filename = '') =>
+      resolve(key === 'feature.provider_registry.data' ? 'packages/provider-registry/data' : `/mock/${key}`, filename)
+    )
+  })
   afterEach(() => vi.unstubAllEnvs())
 
   it('repairs every exact correction id, preserves model state and pins, and is idempotent', () => {

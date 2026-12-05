@@ -7,9 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { application } from '@application'
 import { notificationHandlers } from '@data/api/handlers/notifications'
+import { appStateTable } from '@data/db/schemas/appState'
+import { notificationRecordTable } from '@data/db/schemas/notificationRecord'
+import { topicTable } from '@data/db/schemas/topic'
 import { aiUsageRecordService } from '@data/services/AiUsageRecordService'
 import { messageService } from '@data/services/MessageService'
 import { notificationRecordService } from '@data/services/NotificationRecordService'
+import type { TopicService } from '@data/services/TopicService'
 import { AiStreamManager, type ConversationCompletedEvent } from '@main/ai/streamManager'
 import type { ApprovalRequestedEvent } from '@main/ai/types'
 import { createAiUsageCaptureContext } from '@main/ai/utils/usageCapture'
@@ -121,6 +125,7 @@ const { activateNotification } = await import('../notificationActivation')
 const { ConversationNotificationService } = await import('../ConversationNotificationService')
 const { UsageBudgetNotificationService } = await import('../UsageBudgetNotificationService')
 const { NotificationService } = await import('../NotificationService')
+const { topicService } = await vi.importActual<{ topicService: TopicService }>('@data/services/TopicService')
 
 const mainWindowInfo = (overrides: Partial<WindowInfo> = {}): WindowInfo => ({
   id: 'main-1',
@@ -198,6 +203,12 @@ describe('NotificationService', () => {
   }
 
   beforeEach(async () => {
+    dbh.db
+      .insert(topicTable)
+      .values(
+        ['topic-1', 'conversation-1', 'shared-id', 'other-id'].map((id, index) => ({ id, orderKey: `a${index}` }))
+      )
+      .run()
     BaseService.resetInstances()
     vi.clearAllMocks()
     mocks.send.mockReset()
@@ -399,9 +410,7 @@ describe('NotificationService', () => {
     expect(mocks.electronNotifications).toHaveLength(1)
   })
 
-  it('opens a stored assistant message and keeps its notification after the topic is deleted', async () => {
-    const { topicService } =
-      await vi.importActual<typeof import('@data/services/TopicService')>('@data/services/TopicService')
+  it('opens a stored message and retains its notification when the topic is archived', async () => {
     const topic = topicService.create({ name: 'Earlier research' })
     const message = messageService.create(topic.id, {
       role: 'assistant',
@@ -433,6 +442,85 @@ describe('NotificationService', () => {
     expect(notificationRecordService.getById(record.id)).toMatchObject({ readAt: expect.any(Number), target })
     notificationRecordService.dismiss(record.id)
     expect(notificationRecordService.getById(record.id)).toBeNull()
+  })
+
+  it('purges stored notifications and consumption markers owned by the archived topic', async () => {
+    const target = { kind: 'conversation', conversationType: 'assistant', conversationId: 'topic-1' } as const
+    const agent = { ...target, conversationType: 'agent' } as const
+    const scheduled = { kind: 'scheduled-task', taskId: 'topic-1' } as const
+    const legacyKeys = ['topic-1', 'other-id'].map(
+      (topicId) =>
+        `notification:consumed:task-result:${JSON.stringify(['assistant', JSON.stringify([topicId, 'turn', 'model', 1])])}`
+    )
+    dbh.db
+      .insert(appStateTable)
+      .values(legacyKeys.map((key) => ({ key, value: true })))
+      .run()
+    emitCompletion()
+    await service.publishTaskResult(taskResult({ resultId: 'visible', status: 'failed', target }))
+    await service.publishTaskResult(
+      taskResult({ resultId: 'keep-chat', target: { ...target, conversationId: 'other-id' } })
+    )
+    await service.publishTaskResult(taskResult({ resultId: 'keep-agent', source: 'agent', target: agent }))
+    await service.publishTaskResult(taskResult({ resultId: 'keep-task', source: 'scheduled-task', target: scheduled }))
+    mocks.preferenceValues['app.notification.center.system.enabled'] = false
+    await service.publishTaskResult(taskResult({ resultId: 'suppressed', target }))
+    mocks.preferenceValues['app.notification.center.system.enabled'] = true
+
+    const completion = notificationRecordService.list().items.find((item) => item.kind === 'task-completion')!
+    notificationRecordService.dismiss(completion.id)
+    topicService.delete('topic-1')
+    expect(notificationRecordService.list().items).toHaveLength(4)
+    topicService.delete('topic-1', { permanent: true })
+
+    expect(
+      dbh.db
+        .select({ eventKey: notificationRecordTable.eventKey })
+        .from(notificationRecordTable)
+        .orderBy(notificationRecordTable.eventKey)
+        .all()
+    ).toEqual([
+      { eventKey: 'task-result:["agent","keep-agent"]' },
+      { eventKey: 'task-result:["assistant","keep-chat"]' },
+      { eventKey: 'task-result:["scheduled-task","keep-task"]' }
+    ])
+    expect(
+      dbh.db
+        .select({ key: appStateTable.key })
+        .from(appStateTable)
+        .orderBy(appStateTable.key)
+        .all()
+        .map(({ key }) => key)
+    ).toEqual([
+      'notification:consumed:task-result:["agent","keep-agent"]',
+      legacyKeys[1],
+      'notification:consumed:task-result:["assistant","keep-chat"]',
+      'notification:consumed:task-result:["scheduled-task","keep-task"]'
+    ])
+  })
+
+  it('drops completion and task-result writes when a topic is purged during publication', async () => {
+    const focusedTopic = Promise.withResolvers<boolean>()
+    mocks.getWindowInfosByType.mockImplementation((type: WindowType) =>
+      type === WindowType.Main ? [mainWindowInfo({ isFocused: true })] : []
+    )
+    mocks.isActiveInFocusedWindow.mockReturnValue(focusedTopic.promise)
+    const publish = vi.spyOn(service, 'publish')
+    emitCompletion()
+    const task = service.publishTaskResult(taskResult({ status: 'failed' }))
+    expect(mocks.isActiveInFocusedWindow).toHaveBeenCalledTimes(2)
+
+    topicService.delete('topic-1')
+    topicService.delete('topic-1', { permanent: true })
+    focusedTopic.resolve(false)
+    await Promise.all([publish.mock.results[0].value, task])
+    mocks.preferenceValues['app.notification.center.system.enabled'] = false
+    await service.publishTaskResult(taskResult({ resultId: 'suppressed' }))
+
+    expect(notificationRecordService.list().items).toEqual([])
+    expect(dbh.db.select().from(appStateTable).all()).toEqual([])
+    expect(mocks.send).not.toHaveBeenCalled()
+    expect(mocks.electronNotifications).toHaveLength(0)
   })
 
   it.each(['assistant', 'agent'] as const)(
@@ -664,6 +752,7 @@ describe('NotificationService', () => {
     ['topic-context', 'maximum context length exceeded', false],
     ['topic-server', '503 Service unavailable', false]
   ])('records a terminal failure from the real stream manager: %s', async (topicId, message, active) => {
+    if (topicId.startsWith('topic-')) dbh.db.insert(topicTable).values({ id: topicId, orderKey: 'a4' }).run()
     mocks.isActiveInFocusedWindow.mockResolvedValue(active)
     mocks.getWindowInfosByType.mockReturnValue(active ? [mainWindowInfo({ isFocused: true })] : [])
     const manager = new AiStreamManager({ gracePeriodMs: 1 })
@@ -985,7 +1074,7 @@ describe('NotificationService', () => {
       throw new Error('missing')
     })
 
-    emitCompletion({ topicId: 'missing-topic', responseText: undefined })
+    emitCompletion({ responseText: undefined })
 
     expect(mocks.electronNotifications[0].options.body).toBe('Assistant response complete')
   })
@@ -1147,7 +1236,7 @@ describe('notification result storage compatibility', () => {
         target && JSON.stringify(target)
       )
     const result = { source: 'agent' as const, status: 'failed' as const, name: 'New task' }
-    const created = notificationRecordService.consumeTaskResult('new-result', {
+    const created = notificationRecordService.consumeTaskResult({
       eventKey: 'new-result',
       category: 'system',
       kind: 'task-result',

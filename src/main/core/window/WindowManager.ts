@@ -28,7 +28,7 @@ import {
   type WarmupStateInit,
   type WindowInfo,
   type WindowOptions,
-  type WindowType
+  WindowType
 } from '@main/core/window/types'
 import { clearSavedBounds, injectSavedBounds, peekSavedState, persistNow } from '@main/core/window/windowBoundsTracker'
 import { getWindowTypeMetadata, mergeWindowOptions, WINDOW_TYPE_REGISTRY } from '@main/core/window/windowRegistry'
@@ -1453,7 +1453,6 @@ export class WindowManager extends BaseService {
       show: showMode === 'immediate',
       webPreferences: {
         ...(preloadPath ? { preload: preloadPath } : {}),
-        ...(isMac ? { scrollBounce: true } : {}),
         ...config.webPreferences
       }
     })
@@ -1572,6 +1571,7 @@ export class WindowManager extends BaseService {
       this.loadWindowContent(windowId, window, metadata.htmlPath)
     }
 
+    if (type === WindowType.Main) this.mainWindowOpened = true
     this.updateDockVisibility()
 
     // Opt-in (CS_DIAGNOSTICS): synchronous construction cost + paint latency.
@@ -1796,6 +1796,7 @@ export class WindowManager extends BaseService {
 
   // Native Dock hiding may lag this intent during Electron's post-show cooldown.
   // Electron starts with the Dock visible before any managed windows exist.
+  private mainWindowOpened = false
   private dockShouldBeVisible = true
   private lastDockShowAt = Number.NEGATIVE_INFINITY
   private dockHideTimer: Disposable | null = null
@@ -1819,11 +1820,6 @@ export class WindowManager extends BaseService {
     }
   }
 
-  private windowContributesToDock(managed: ManagedWindow): boolean {
-    if (managed.window.isDestroyed()) return false
-    return managed.metadata.behavior?.macShowInDock !== false
-  }
-
   /**
    * Recompute and sync the macOS Dock icon visibility.
    *
@@ -1838,9 +1834,8 @@ export class WindowManager extends BaseService {
   private updateDockVisibility(): void {
     if (!isMac || this.dockVisibilityStopped) return
 
-    const shouldShow =
-      !this.behavior.isHidingMacDock() &&
-      Array.from(this.windows.values()).some((managed) => this.windowContributesToDock(managed))
+    const shouldShow = !this.behavior.isHidingMacDock() && (this.mainWindowOpened ||
+      [...this.windows.values()].some(({window, metadata}) => !window.isDestroyed() && metadata.behavior?.macShowInDock !== false))
 
     if (shouldShow && !this.dockShouldBeVisible) {
       this.dockShouldBeVisible = true

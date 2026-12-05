@@ -35,7 +35,7 @@ export class TraceFlushListener implements StreamListener {
     if (isTopicDone === false) return
 
     try {
-      await application.get('TraceStorageService').saveSpans(this.topicId)
+      await application.get('TraceStorageService').saveSpans(this.topicId, { persistentTopic: true })
     } catch (err) {
       logger.warn('Failed to save trace spans', { topicId: this.topicId, err })
     }

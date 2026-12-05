@@ -7,7 +7,7 @@ import { app, dialog, nativeImage, nativeTheme, screen, session, shell } from 'e
 
 import { application } from '@application'
 import { loggerService } from '@logger'
-import { MCP_APP_PARTITION_PREFIX } from '@main/ai/mcp/mcpAppResource'
+import { MCP_APP_PARTITION_PREFIX } from '@main/ai/mcp/mcpAppScheme'
 import { installDevtoolsExtensions } from '@main/core/devtools'
 import { BaseService, DependsOn, Emitter, type Event, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
 import { isLinux, isLinuxWayland, isMac, isWin } from '@main/core/platform'
@@ -701,25 +701,12 @@ export class MainWindowService extends BaseService {
   }
 
   private setupWindowLifecycleEvents(mainWindow: BrowserWindow) {
+    if (isMac) return
     mainWindow.on('close', (event) => {
-      // 如果已经触发退出，直接放行窗口关闭
-      if (application.isQuitting) {
-        return
-      }
-
-      if (isWin || isLinux) {
-        event.preventDefault()
-        setImmediate(() => application.quit())
-        return
-      }
-
-      if (!mainWindow.isFullScreen()) {
-        event.preventDefault()
-      }
-
-      mainWindow.hide()
+      if (application.isQuitting) return
+      event.preventDefault()
+      setImmediate(() => application.quit())
     })
-    // No 'closed' handler — WM emits onWindowDestroyedByType which clears this.mainWindow.
   }
 
   public showMainWindow(initData?: MainWindowInitData) {

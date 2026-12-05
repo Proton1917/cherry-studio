@@ -44,6 +44,26 @@ describe('withReasoningTimingMetadata', () => {
     vi.restoreAllMocks()
   })
 
+  it.each([true, false])('publishes and accumulates the Pro mode flag %s at stream start', async (proMode) => {
+    const stream = withReasoningTimingMetadata(
+      streamFrom([
+        { type: 'start', messageId: 'answer', messageMetadata: { modelId: 'deepseek::deepseek-v4-pro' } },
+        { type: 'reasoning-start', id: 'r1' },
+        { type: 'reasoning-delta', id: 'r1', delta: 'proof' },
+        { type: 'reasoning-end', id: 'r1' },
+        { type: 'finish' }
+      ]),
+      proMode
+    )
+    const chunks: UIMessageChunk[] = []
+    const { finalMessage } = await pipeStreamLoop(stream, new AbortController().signal, {
+      onChunk: (chunk) => chunks.push(chunk)
+    })
+    const expected = { modelId: 'deepseek::deepseek-v4-pro', proMode }
+    expect(chunks[0]).toMatchObject({ type: 'start', messageMetadata: expected })
+    expect(finalMessage?.metadata).toEqual(expected)
+  })
+
   it('adds thinkingMs to reasoning-end chunks', async () => {
     vi.spyOn(performance, 'now').mockReturnValueOnce(100).mockReturnValueOnce(432)
 

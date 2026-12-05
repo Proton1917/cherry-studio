@@ -1,9 +1,10 @@
-import { and, count, eq, gt, isNull, lte, ne, or, sql } from 'drizzle-orm'
+import { and, count, eq, gt, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm'
 
 import { application } from '@application'
 import { notifyDataApiDataChange } from '@data/dataApiDataChange'
 import { appStateTable } from '@data/db/schemas/appState'
 import { notificationRecordTable as table } from '@data/db/schemas/notificationRecord'
+import { topicTable } from '@data/db/schemas/topic'
 import type { DbOrTx } from '@data/db/types'
 import {
   ListNotificationsQuerySchema,
@@ -21,6 +22,8 @@ export type CreateNotificationRecordInput = Pick<
 > & { target?: NotificationTarget | null; readAt?: number | null }
 
 const RETENTION_MS = 30 * 24 * 60 * 60 * 1000
+const CONSUMPTION_KEY_PREFIX = 'notification:consumed:'
+const LEGACY_RESULT_KEY_PREFIX = `${CONSUMPTION_KEY_PREFIX}task-result:`
 const visible = () => and(isNull(table.dismissedAt), gt(table.createdAt, Date.now() - RETENTION_MS))
 const notifyChanged = () =>
   notifyDataApiDataChange([
@@ -29,30 +32,79 @@ const notifyChanged = () =>
     { endpoint: '/notifications/:id' }
   ])
 
+function getNotificationTopicId(target: NotificationTarget | null | undefined): string | undefined {
+  return target?.kind === 'conversation' && target.conversationType === 'assistant' ? target.conversationId : undefined
+}
+
 class NotificationRecordService {
   private get db() {
     return application.get('DbService').getDb()
   }
 
   create(input: CreateNotificationRecordInput): NotificationRecord | null {
-    const record = this.createTx(this.db, input)
+    const topicId = getNotificationTopicId(input.target)
+    const record =
+      topicId === undefined
+        ? this.createTx(this.db, input)
+        : application
+            .get('DbService')
+            .withWriteTx((tx) => (this.topicExistsTx(tx, topicId) ? this.createTx(tx, input) : null))
     if (record) notifyChanged()
     return record
   }
 
   /** Keep the consumption tombstone after dismissal or history expiry, including suppressed outcomes. */
-  consumeTaskResult(eventKey: string, input: CreateNotificationRecordInput | null): NotificationRecord | null {
+  consumeTaskResult(input: CreateNotificationRecordInput, suppressed = false): NotificationRecord | null {
     const record = application.get('DbService').withWriteTx((tx) => {
+      const notificationTopicId = getNotificationTopicId(input.target)
+      if (notificationTopicId !== undefined && !this.topicExistsTx(tx, notificationTopicId)) return null
       const consumed = tx
         .insert(appStateTable)
-        .values({ key: `notification:consumed:${eventKey}`, value: true })
+        .values({
+          key: `${CONSUMPTION_KEY_PREFIX}${input.eventKey}`,
+          value: notificationTopicId === undefined ? true : { notificationTopicId }
+        })
         .onConflictDoNothing()
         .returning({ key: appStateTable.key })
         .get()
-      return consumed && input ? this.createTx(tx, input) : null
+      return consumed && !suppressed ? this.createTx(tx, input) : null
     })
     if (record) notifyChanged()
     return record
+  }
+
+  private topicExistsTx(tx: DbOrTx, topicId: string): boolean {
+    return !!tx.select({ id: topicTable.id }).from(topicTable).where(eq(topicTable.id, topicId)).get()
+  }
+
+  purgeByTopicIdsTx(tx: DbOrTx, topicIds: string[]): void {
+    const legacyResult = sql`substr(${appStateTable.key}, ${LEGACY_RESULT_KEY_PREFIX.length + 1})`
+    const legacyResultId = sql`json_extract(${legacyResult}, '$[1]')`
+    // 旧版记录将来源与运行编号编码进键名，聊天运行编号的首项为话题编号。
+    const ownerTopicId = sql<string>`CASE
+      WHEN json_type(${appStateTable.value}) = 'object'
+        THEN json_extract(${appStateTable.value}, '$.notificationTopicId')
+      WHEN ${appStateTable.key} GLOB ${`${LEGACY_RESULT_KEY_PREFIX}*`} AND json_valid(${legacyResult}) THEN CASE
+        WHEN json_extract(${legacyResult}, '$[0]') = 'assistant' AND json_valid(${legacyResultId})
+          THEN json_extract(${legacyResultId}, '$[0]')
+      END
+    END`
+    tx.delete(appStateTable)
+      .where(and(sql`${appStateTable.key} GLOB ${`${CONSUMPTION_KEY_PREFIX}*`}`, inArray(ownerTopicId, topicIds)))
+      .run()
+    tx.delete(table)
+      .where(
+        and(
+          sql`json_extract(${table.target}, '$.kind') = 'conversation'`,
+          sql`json_extract(${table.target}, '$.conversationType') = 'assistant'`,
+          inArray(sql<string>`json_extract(${table.target}, '$.conversationId')`, topicIds)
+        )
+      )
+      .run()
+  }
+
+  notifyTopicsPurged(): void {
+    notifyChanged()
   }
 
   private createTx(db: DbOrTx, input: CreateNotificationRecordInput): NotificationRecord | null {

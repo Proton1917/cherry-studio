@@ -41,13 +41,7 @@ import { ConversationNavigationService } from '@main/services/ConversationNaviga
 import { ConversationNotificationService } from '@main/services/ConversationNotificationService'
 import { DesktopRegionService } from '@main/services/DesktopRegionService'
 import { DoctorService } from '@main/services/diagnostics'
-import {
-  DirectoryTreeManager,
-  FileManager,
-  FileIntakeService,
-  FileEditService,
-  FileObservationService
-} from '@main/services/file'
+import { DirectoryTreeManager, FileManager, FileIntakeService, FileObservationService } from '@main/services/file'
 import { LogRetentionService } from '@main/services/LogRetentionService'
 import { MainNetworkDevtoolsService } from '@main/services/mainNetworkDevtools'
 import { MainWindowService } from '@main/services/MainWindowService'
@@ -120,7 +114,6 @@ export const services = {
   DesktopRegionService,
   CherryCloudService,
   FileManager,
-  FileEditService,
   FileIntakeService,
   DirectoryTreeManager,
   FileObservationService,

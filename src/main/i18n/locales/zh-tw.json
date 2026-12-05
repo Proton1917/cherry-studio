@@ -1,5 +1,6 @@
 {
   "agent.session.new": "新任務",
+  "ai.pro_mode.summary_unavailable": "本次交流的訊息已送達，摘要產生失敗。",
   "apiGateway.docs.description": "與 OpenAI、Anthropic 和 Gemini 相容的 Cherry Studio HTTP API，並提供 Cherry 專用端點（模型、知識庫）",
   "apiGateway.docs.language_switcher_label": "說明文件語言",
   "apiGateway.docs.operations.chat_completions": "建立一次對話補全。請求與回應格式與 OpenAI Chat Completions 一致；設定 `stream: true` 可串流輸出。",

@@ -16,7 +16,6 @@
 
 import { isEqual } from 'es-toolkit/compat'
 
-import { application } from '@application'
 import type {
   ProtoModelConfig,
   ProtoProviderConfig,
@@ -28,6 +27,7 @@ import type {
   ReasoningFormatType,
   ReasoningWireDialect,
   ReasoningWireProfile,
+  RegistryCatalog,
   ServerToolConfig,
   ServiceTierRequestControl
 } from '@cherrystudio/provider-registry'
@@ -50,7 +50,6 @@ import {
   stripDateSnapshot,
   stripVariantQuantDateSuffixes
 } from '@cherrystudio/provider-registry'
-import { bundledCatalog } from '@cherrystudio/provider-registry/data'
 import { type RegistryFileName, RegistryLoader, type RegistryPaths } from '@cherrystudio/provider-registry/node'
 import type { StoredEndpointConfigOverride } from '@data/db/schemas/userProvider'
 import { loggerService } from '@logger'
@@ -70,7 +69,8 @@ import type { EndpointConfig, Provider, ProviderWebsites } from '@shared/data/ty
 import { projectModelParameterSupport } from '@shared/utils/model'
 
 import { getDataService, registerDataService } from './dataServiceRegistry'
-import { resolveRegistryPaths } from './utils/registryDataPaths'
+import { registryFallback } from './registryFallback'
+import { resolveBundledRegistryPaths, resolveOverrideRegistryPaths } from './utils/registryDataPaths'
 import { describeRegistryLoadFailure } from './utils/registryLoadFailure'
 
 const logger = loggerService.withContext('DataApi:ProviderRegistryService')
@@ -758,7 +758,7 @@ function projectImageGenerationSupport(
 class ProviderRegistryService {
   private bundledLoader: RegistryLoader | null = null
   private overrideLoader: RegistryLoader | null = null
-  private overridePaths: RegistryPaths | null = null
+  private overridePaths: RegistryPaths | null | undefined
   private retryOverrideAt = 0
   private readonly registryFallbacks = new Map<string, RegistryFallback>()
   private readonly fallbackLogTimes = new Map<RegistryFileName, number>()
@@ -766,7 +766,7 @@ class ProviderRegistryService {
   private createLoader(paths: RegistryPaths, namespace: RegistryFallback['namespace']): RegistryLoader {
     return new RegistryLoader(paths, {
       idleTtlMs: REGISTRY_IDLE_TTL_MS,
-      fallbacks: bundledCatalog,
+      fallbacks: registryFallback,
       onDiskLoad: ({ path }) => this.registryFallbacks.delete(path),
       onFallback: ({ file, path, error }) => {
         const failure = { file, path, namespace, ...describeRegistryLoadFailure(error) }
@@ -782,24 +782,14 @@ class ProviderRegistryService {
   }
 
   private getBundledLoader(): RegistryLoader {
-    if (!this.bundledLoader) {
-      const paths = resolveRegistryPaths()
-      const models = application.getPath('feature.provider_registry.data', 'models.json')
-      this.overridePaths = paths.models === models ? null : paths
-      this.bundledLoader = this.createLoader(
-        {
-          models,
-          providers: paths.providers,
-          providerModels: application.getPath('feature.provider_registry.data', 'provider-models.json')
-        },
-        'bundled'
-      )
-    }
-    return this.bundledLoader
+    return (this.bundledLoader ??= this.createLoader(resolveBundledRegistryPaths(), 'bundled'))
   }
 
   private getModelLoader(): RegistryLoader {
     const bundled = this.getBundledLoader()
+    if (this.overridePaths === undefined) {
+      this.overridePaths = resolveOverrideRegistryPaths()
+    }
     const paths = this.overridePaths
     if (!paths || Date.now() < this.retryOverrideAt) return bundled
 
@@ -810,7 +800,7 @@ class ProviderRegistryService {
     if (
       this.registryFallbacks.has(paths.models) ||
       this.registryFallbacks.has(paths.providerModels) ||
-      (this.retryOverrideAt !== 0 && resolveRegistryPaths().models !== paths.models)
+      (this.retryOverrideAt !== 0 && resolveOverrideRegistryPaths()?.models !== paths.models)
     ) {
       override.invalidate()
       this.overrideLoader = null
@@ -826,7 +816,7 @@ class ProviderRegistryService {
     this.overrideLoader?.invalidate()
     this.bundledLoader = null
     this.overrideLoader = null
-    this.overridePaths = null
+    this.overridePaths = undefined
     this.retryOverrideAt = 0
     this.registryFallbacks.clear()
   }
@@ -861,6 +851,10 @@ class ProviderRegistryService {
     return this.getBundledLoader()
       .loadProviders()
       .find((provider) => provider.id === providerId)
+  }
+
+  getProviderCatalog(): RegistryCatalog['providers'] {
+    return this.getBundledLoader().getProviderCatalog()
   }
 
   /**

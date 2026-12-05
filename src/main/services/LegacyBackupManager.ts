@@ -39,6 +39,7 @@ import { readAppliedChain } from '@main/data/db/restore/appliedChain'
 import { checkpointTruncateAssert } from '@main/data/db/restore/checkpoint'
 import { hashDbFile } from '@main/data/db/restore/hashDbFile'
 import { readRestoreJournal, type RestoreJournal, writeRestoreJournal } from '@main/data/db/restore/restoreJournal'
+import { pauseSpaceReclaim } from '@main/data/db/spaceReclaim'
 import { classifyDatabaseFailure } from '@main/data/failureFacts'
 import { classifyFileFailure } from '@main/services/file'
 import { classifyStorageFailure } from '@main/services/remoteStorage/failureFacts'
@@ -385,6 +386,7 @@ class BackupManager {
       const artifactBackfill = application.get('ArtifactBackfillService')
       const writerHolds: Array<{ dispose(): void }> = []
       try {
+        writerHolds.push(pauseSpaceReclaim())
         writerHolds.push(aiStreamManager.pause(quiesceReason))
         writerHolds.push(jobManager.pause(quiesceReason))
         writerHolds.push(artifactBackfill.pause())
@@ -949,6 +951,7 @@ class BackupManager {
       const quiesceHold = jobManager.pause('backup restore: stage promotion journal')
       const writerHolds: Array<{ dispose(): void }> = []
       try {
+        writerHolds.push(pauseSpaceReclaim())
         await this.assertJobsDrained(jobManager)
         const aiStreamManager = application.get('AiStreamManager')
         const artifactBackfill = application.get('ArtifactBackfillService')

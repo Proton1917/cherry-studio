@@ -13,17 +13,104 @@ import { setupTestDatabase } from '@test-helpers/db'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
+import { aiUsageDailyRollupTable } from '@data/db/schemas/aiUsageDailyRollup'
+import { aiUsageRecordTable } from '@data/db/schemas/aiUsageRecord'
+import { appStateTable } from '@data/db/schemas/appState'
 import { messageTable } from '@data/db/schemas/message'
+import { aiUsageRecordService, type RecordAiInvocationInput } from '@data/services/AiUsageRecordService'
 import { messageService } from '@data/services/MessageService'
-import { temporaryChatService } from '@data/services/TemporaryChatService'
+import { TemporaryChatService, temporaryChatService } from '@data/services/TemporaryChatService'
+import { topicService } from '@data/services/TopicService'
+import { createAiUsageCaptureContext } from '@main/ai/utils/usageCapture'
 import type { MessageData } from '@shared/data/types/message'
 
 function mainText(content: string): MessageData {
   return { parts: [{ type: 'text', text: content }] }
 }
 
+function temporaryUsage(topicId: string, messageId: string, requestId: string): RecordAiInvocationInput {
+  return {
+    requestId,
+    modality: 'language',
+    context: createAiUsageCaptureContext({
+      providerId: 'provider',
+      modelId: 'model',
+      messageRef: { kind: 'chat', id: messageId },
+      chatTopicId: topicId
+    }),
+    usage: { inputTokens: 30, outputTokens: 10 },
+    completedAt: new Date(2026, 0, 2, 12).getTime()
+  }
+}
+
 describe('Temporary Chat end-to-end (persist → persistent readback)', () => {
   const dbh = setupTestDatabase()
+
+  it('keeps temporary usage queryable while open, then folds details when closed', () => {
+    const service = new TemporaryChatService()
+    const topic = service.createTopic({ name: 'Disposable chat' })
+    const message = service.appendMessage(topic.id, { role: 'assistant', data: mainText('Answer') })
+    const invocation = temporaryUsage(topic.id, message.id, 'reply')
+    aiUsageRecordService.recordInvocation(invocation, topic.id)
+    aiUsageRecordService.recordInvocation({ ...invocation, requestId: 'summary' }, topic.id)
+
+    expect(aiUsageRecordService.getMessageUsageProjection({ kind: 'chat', id: message.id }).totalTokens).toBe(80)
+    expect(dbh.db.select().from(appStateTable).all()).toHaveLength(1)
+    expect(service.deleteTopic(topic.id)).toBe(true)
+    aiUsageRecordService.recordInvocation({ ...invocation, requestId: 'delayed' })
+
+    expect(dbh.db.select().from(aiUsageRecordTable).all()).toEqual([])
+    expect(dbh.db.select().from(appStateTable).all()).toEqual([])
+    expect(dbh.db.select().from(aiUsageDailyRollupTable).all()).toEqual([
+      expect.objectContaining({ requestCount: 2, totalTokens: 80 })
+    ])
+  })
+
+  it('restores marked cleanup after restart while preserving promoted and unrelated usage', () => {
+    const service = new TemporaryChatService()
+    const promoted = service.createTopic({ name: 'Saved chat' })
+    const abandoned = service.createTopic({ name: 'Left open at exit' })
+    const savedReply = service.appendMessage(promoted.id, { role: 'assistant', data: mainText('Saved reply') })
+    const abandonedReply = service.appendMessage(abandoned.id, { role: 'assistant', data: mainText('Unsaved reply') })
+    aiUsageRecordService.recordInvocation(temporaryUsage(promoted.id, savedReply.id, 'saved'), promoted.id)
+    aiUsageRecordService.recordInvocation(temporaryUsage(abandoned.id, abandonedReply.id, 'discarded'), abandoned.id)
+    aiUsageRecordService.recordInvocation({
+      ...temporaryUsage(abandoned.id, abandonedReply.id, 'standalone'),
+      context: createAiUsageCaptureContext({ providerId: 'provider', modelId: 'model' })
+    })
+
+    expect(service.persist(promoted.id).topicId).toBe(promoted.id)
+    expect(service.hasTopic(promoted.id)).toBe(false)
+    expect(dbh.db.select().from(appStateTable).all()).toHaveLength(1)
+    expect(
+      dbh.db.select().from(aiUsageRecordTable).where(eq(aiUsageRecordTable.requestId, 'saved')).get()
+    ).toMatchObject({ chatTopicId: promoted.id, messageId: savedReply.id })
+
+    expect(dbh.db.transaction((tx) => aiUsageRecordService.recoverTemporaryChatUsageTx(tx))).toBe(1)
+    expect(dbh.db.transaction((tx) => aiUsageRecordService.recoverTemporaryChatUsageTx(tx))).toBe(0)
+    expect(dbh.db.select().from(appStateTable).all()).toEqual([])
+    expect(
+      dbh.db
+        .select()
+        .from(aiUsageRecordTable)
+        .all()
+        .map((row) => row.requestId)
+        .sort()
+    ).toEqual(['saved', 'standalone'])
+
+    topicService.delete(promoted.id)
+    topicService.delete(promoted.id, { permanent: true })
+    expect(dbh.db.select().from(aiUsageDailyRollupTable).all()).toEqual([
+      expect.objectContaining({ requestCount: 2, totalTokens: 80 })
+    ])
+    expect(
+      dbh.db
+        .select()
+        .from(aiUsageRecordTable)
+        .all()
+        .map((row) => row.requestId)
+    ).toEqual(['standalone'])
+  })
 
   it('persist promotes a temp chat into a persistent topic readable by messageService', async () => {
     // 1. Create a temporary topic. We omit assistantId because FK enforcement

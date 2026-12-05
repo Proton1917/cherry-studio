@@ -300,6 +300,7 @@ export const UPDATE_MODEL_FIELD_MAP: Array<keyof UpdateModelDto | [keyof UpdateM
   'endpointTypes',
   ['parameterSupport', 'parameters'],
   'reasoning',
+  'proModeHarness',
   'supportsStreaming',
   'contextWindow',
   'maxInputTokens',
@@ -474,6 +475,7 @@ function customRowToRuntimeModel(row: UserModelRow): Model {
     // selection list until registry enrichment projects the active profile.
     reasoning: reasoning ? { ...reasoning, selectableEfforts: reasoning.selectableEfforts ?? [] } : undefined,
     userDefaultReasoningEffort: row.reasoning?.defaultEffort,
+    proModeHarness: row.proModeHarness ?? undefined,
     parameterSupport: projectModelParameterSupport(row.parameters),
     pricing: row.pricing ?? undefined,
     hasCustomPricing: row.pricing != null,
@@ -492,6 +494,7 @@ function applyStoredModelState(model: Model, row: UserModelRow): Model {
       ? { reasoning: { ...model.reasoning, defaultEffort: row.reasoning.defaultEffort } }
       : {}),
     userDefaultReasoningEffort: row.reasoning?.defaultEffort,
+    proModeHarness: row.proModeHarness ?? undefined,
     id: createUniqueModelId(row.providerId, row.modelId),
     providerId: row.providerId,
     apiModelId: row.modelId,

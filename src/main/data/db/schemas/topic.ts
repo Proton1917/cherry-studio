@@ -1,7 +1,14 @@
 import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 
+import type { UniqueModelId } from '@shared/data/types/model'
+
 import { createUpdateDeleteTimestamps, orderKeyColumns, orderKeyIndex, uuidPrimaryKey } from './_columnHelpers'
 import { assistantTable } from './assistant'
+
+// 永久删除提交后，保留话题 ID 直到本机追踪文件清理完成。
+export const topicPurgePendingTable = sqliteTable('topic_purge_pending', {
+  id: text().primaryKey()
+})
 
 /**
  * Topic table - stores conversation topics/threads
@@ -18,6 +25,8 @@ export const topicTable = sqliteTable(
     // FK to assistant table - "last used assistant"
     // SET NULL: preserve topic when assistant is deleted
     assistantId: text().references(() => assistantTable.id, { onDelete: 'set null' }),
+    // 保留话题选择的模型标识，供应商重新启用后可按同一标识解析。
+    modelId: text().$type<UniqueModelId>(),
     // Active node ID in the message tree
     activeNodeId: text(),
 
