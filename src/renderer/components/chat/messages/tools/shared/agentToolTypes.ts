@@ -1,56 +1,8 @@
-import type {
-  AgentInput,
-  AgentOutput,
-  AskUserQuestionInput,
-  AskUserQuestionOutput,
-  BashInput,
-  BashOutput,
-  EnterWorktreeInput,
-  EnterWorktreeOutput,
-  ExitPlanModeInput,
-  ExitPlanModeOutput,
-  ExitWorktreeInput,
-  ExitWorktreeOutput,
-  FileEditInput,
-  FileEditOutput,
-  FileReadInput,
-  FileReadOutput,
-  FileWriteInput,
-  FileWriteOutput,
-  GlobInput,
-  GlobOutput,
-  GrepInput,
-  GrepOutput,
-  ListMcpResourcesInput,
-  ListMcpResourcesOutput,
-  NotebookEditInput,
-  NotebookEditOutput,
-  ReadMcpResourceInput,
-  ReadMcpResourceOutput,
-  TaskCreateInput,
-  TaskCreateOutput,
-  TaskGetInput,
-  TaskGetOutput,
-  TaskListInput,
-  TaskListOutput,
-  TaskStopInput,
-  TaskStopOutput,
-  TaskUpdateInput,
-  TaskUpdateOutput,
-  TodoWriteInput,
-  TodoWriteOutput,
-  WebFetchInput,
-  WebFetchOutput,
-  WebSearchInput,
-  WebSearchOutput,
-  WorkflowInput,
-  WorkflowOutput
-} from '@anthropic-ai/claude-agent-sdk/sdk-tools'
 import * as z from 'zod'
 
 import { TO_MARKDOWN_TOOL_NAME } from '@shared/ai/builtinTools'
-import { ElicitationFormSchema, type ElicitationForm } from '@shared/ai/elicitation'
-import { InterviewActionSchema, type InterviewAction, NativeInteractionInputSchema } from '@shared/ai/nativeInteraction'
+import { ElicitationFormSchema } from '@shared/ai/elicitation'
+import { InterviewActionSchema, NativeInteractionInputSchema } from '@shared/ai/nativeInteraction'
 
 import type { ToolDisclosureItem } from './ToolDisclosure'
 
@@ -105,14 +57,21 @@ export interface SkillToolInput {
 }
 export type SkillToolOutput = string | TextOutput[]
 
-export type ReadToolInput = FileReadInput
-export type ReadToolOutput = FileReadOutput | string | TextOutput[] | { content: (TextOutput | { type: 'image' })[] }
+export type ReadToolInput = { file_path: string; offset?: number; limit?: number; pages?: string }
+export type ReadToolOutput =
+  | string
+  | TextOutput[]
+  | { content: (TextOutput | { type: 'image' })[] }
+  | { type: string; file: Record<string, unknown> }
 
-export type TaskToolInput = AgentInput
-export type TaskToolOutput = AgentOutput | TextOutput[]
+export type AgentToolInput = { description: string; prompt: string; subagent_type?: string }
+export type AgentToolOutput =
+  | TextOutput[]
+  | { status: 'completed'; totalTokens: number; totalToolUseCount: number; totalDurationMs: number }
+  | { status: 'async_launched' | 'remote_launched'; description: string; outputFile: string }
 
-export type AgentToolInput = AgentInput
-export type AgentToolOutput = AgentOutput | TextOutput[]
+export type TaskToolInput = AgentToolInput
+export type TaskToolOutput = AgentToolOutput
 
 // Historical TaskOutput messages still need rendering after the SDK removed its input type.
 export type TaskOutputToolInput = {
@@ -122,36 +81,49 @@ export type TaskOutputToolInput = {
 }
 export type TaskOutputToolOutput = Record<string, unknown> | unknown[] | string
 
-export type TaskStopToolInput = TaskStopInput
-export type TaskStopToolOutput = TaskStopOutput | string
+export type TaskStopToolInput = { task_id?: string; shell_id?: string }
+export type TaskStopToolOutput = { message: string; task_id: string; task_type: string; command?: string } | string
 
-export type BashToolInput = BashInput
-export type BashToolOutput = BashOutput | string
+export type BashToolInput = { command: string; description?: string; timeout?: number; run_in_background?: boolean }
+export type BashToolOutput = { stdout: string; stderr: string; interrupted: boolean } | string
 
 export type SearchToolInput = string
 export type SearchToolOutput = string
 
-export type GlobToolInput = GlobInput
-export type GlobToolOutput = GlobOutput | string
+export type GlobToolInput = { pattern: string; path?: string }
+export type GlobToolOutput = { filenames: string[]; numFiles: number; truncated: boolean; durationMs: number } | string
 
-export type TodoItem = Omit<TodoWriteInput['todos'][number], 'activeForm'> & { activeForm?: string }
+export type TodoItem = { content: string; status: 'pending' | 'in_progress' | 'completed'; activeForm?: string }
 export type TodoWriteToolInput = { todos: TodoItem[] }
-export type TodoWriteToolOutput = TodoWriteOutput | string | TextOutput[]
+export type TodoWriteToolOutput = { oldTodos: TodoItem[]; newTodos: TodoItem[] } | string | TextOutput[]
 
-export type WebSearchToolInput = WebSearchInput
-export type WebSearchToolOutput = WebSearchOutput | string
+export type WebSearchToolInput = { query: string; allowed_domains?: string[]; blocked_domains?: string[] }
+export type WebSearchToolOutput =
+  | {
+      query: string
+      results: (string | { tool_use_id: string; content: { title: string; url: string; snippet?: string }[] })[]
+      durationSeconds: number
+    }
+  | string
 
-export type WebFetchToolInput = WebFetchInput
-export type WebFetchToolOutput = WebFetchOutput | string
+export type WebFetchToolInput = { url: string; prompt: string; offset?: number }
+export type WebFetchToolOutput =
+  | { url: string; result: string; code: number; codeText: string; bytes: number; durationMs: number }
+  | string
 
-export type GrepToolInput = GrepInput
-export type GrepToolOutput = GrepOutput | string
+export type GrepToolInput = {
+  pattern: string
+  path?: string
+  glob?: string
+  output_mode?: 'content' | 'files_with_matches' | 'count'
+}
+export type GrepToolOutput = { filenames: string[]; numFiles: number; content?: string } | string
 
-export type WriteToolInput = FileWriteInput
-export type WriteToolOutput = FileWriteOutput | string
+export type WriteToolInput = { file_path: string; content: string }
+export type WriteToolOutput = { filePath: string; type: 'create' | 'update'; content: string } | string
 
-export type EditToolInput = FileEditInput
-export type EditToolOutput = FileEditOutput | string
+export type EditToolInput = { file_path: string; old_string: string; new_string: string; replace_all?: boolean }
+export type EditToolOutput = { filePath: string; oldString: string; newString: string } | string
 
 export type MultiEditToolInput = {
   file_path: string
@@ -169,13 +141,17 @@ export type BashOutputToolInput = Partial<TaskOutputToolInput> & {
 }
 export type BashOutputToolOutput = string
 
-export type NotebookEditToolInput = NotebookEditInput
-export type NotebookEditToolOutput = NotebookEditOutput | string
-
-export type ExitPlanModeToolInput = ExitPlanModeInput & {
-  plan?: string
+export type NotebookEditToolInput = {
+  notebook_path: string
+  new_source: string
+  cell_id?: string
+  cell_type?: 'code' | 'markdown'
+  edit_mode?: 'replace' | 'insert' | 'delete'
 }
-export type ExitPlanModeToolOutput = ExitPlanModeOutput | string
+export type NotebookEditToolOutput = { notebook_path: string; new_source: string; edit_mode: string } | string
+
+export type ExitPlanModeToolInput = { plan?: string; allowedPrompts?: { tool: 'Bash'; prompt: string }[] }
+export type ExitPlanModeToolOutput = { plan: string | null; isAgent: boolean; filePath?: string } | string
 
 export interface ToolSearchToolInput {
   query: string
@@ -216,26 +192,15 @@ export const AskUserQuestionToolInputSchema = z.object({
   metadata: z.record(z.string(), z.unknown()).optional()
 })
 
-type SDKAskUserQuestionItem = AskUserQuestionInput['questions'][number]
-type SDKAskUserQuestionOption = SDKAskUserQuestionItem['options'][number]
-
-export type AskUserQuestionOption = Omit<SDKAskUserQuestionOption, 'description'> & {
-  id?: string
-  description?: string
-}
-export type AskUserQuestionItem = Omit<SDKAskUserQuestionItem, 'options'> & {
-  id?: string
-  options: AskUserQuestionOption[]
-}
-export type AskUserQuestionToolInput = Omit<AskUserQuestionInput, 'questions'> & {
-  responseMode?: 'native-request'
-  interviewActions?: InterviewAction[]
-  interviewAction?: InterviewAction
-  elicitation?: { schema: ElicitationForm; message: string; agentName: string }
+export type AskUserQuestionOption = z.infer<typeof AskUserQuestionOptionSchema>
+export type AskUserQuestionItem = z.infer<typeof AskUserQuestionItemSchema>
+export type AskUserQuestionToolInput = z.infer<typeof AskUserQuestionToolInputSchema>
+export type AskUserQuestionAnswer = z.infer<typeof AskUserQuestionAnswerSchema>
+export type AskUserQuestionToolOutput = {
   questions: AskUserQuestionItem[]
+  answers: AskUserQuestionAnswer
+  response?: string
 }
-export type AskUserQuestionToolOutput = AskUserQuestionOutput
-export type AskUserQuestionAnswer = NonNullable<AskUserQuestionInput['answers']>
 
 export function isAskUserQuestionToolName(toolName: unknown): boolean {
   return toolName === AgentToolsType.AskUserQuestion || toolName === 'builtin_AskUserQuestion'
@@ -263,36 +228,77 @@ export function parseAskUserQuestionToolInput(value: unknown): AskUserQuestionTo
   return result.success ? result.data : undefined
 }
 
-export type ListMcpResourcesToolInput = ListMcpResourcesInput
-export type ListMcpResourcesToolOutput = ListMcpResourcesOutput | string
+export type ListMcpResourcesToolInput = { server?: string }
+export type ListMcpResourcesToolOutput =
+  | { uri: string; name: string; server: string; mimeType?: string; description?: string }[]
+  | string
 
-export type ReadMcpResourceToolInput = ReadMcpResourceInput
-export type ReadMcpResourceToolOutput = ReadMcpResourceOutput | string
+export type ReadMcpResourceToolInput = { server: string; uri: string }
+export type ReadMcpResourceToolOutput =
+  | { contents: { uri: string; mimeType?: string; text?: string; blobSavedTo?: string }[]; error?: string }
+  | string
 
-export type KillBashToolInput = TaskStopInput
-export type KillBashToolOutput = TaskStopOutput | string
+export type KillBashToolInput = TaskStopToolInput
+export type KillBashToolOutput = TaskStopToolOutput
 
-export type TaskCreateToolInput = TaskCreateInput
-export type TaskCreateToolOutput = TaskCreateOutput | string
+type TaskSummary = { id: string; subject: string; status: TodoItem['status']; owner?: string; blockedBy: string[] }
+export type TaskCreateToolInput = {
+  subject: string
+  description: string
+  activeForm?: string
+  metadata?: Record<string, unknown>
+}
+export type TaskCreateToolOutput = { task: Pick<TaskSummary, 'id' | 'subject'> } | string
 
-export type TaskGetToolInput = TaskGetInput
-export type TaskGetToolOutput = TaskGetOutput | string
+export type TaskGetToolInput = { taskId: string }
+export type TaskGetToolOutput = { task: (TaskSummary & { description: string; blocks: string[] }) | null } | string
 
-export type TaskUpdateToolInput = TaskUpdateInput
-export type TaskUpdateToolOutput = TaskUpdateOutput | string
+export type TaskUpdateToolInput = TaskGetToolInput &
+  Partial<TaskCreateToolInput> & {
+    status?: TodoItem['status'] | 'deleted'
+    owner?: string
+    addBlocks?: string[]
+    addBlockedBy?: string[]
+  }
+export type TaskUpdateToolOutput =
+  | { success: boolean; taskId: string; updatedFields: string[]; error?: string }
+  | string
 
-export type TaskListToolInput = TaskListInput
-export type TaskListToolOutput = TaskListOutput | string
+export type TaskListToolInput = Record<string, unknown>
+export type TaskListToolOutput = { tasks: TaskSummary[] } | string
 
-export type EnterWorktreeToolInput = EnterWorktreeInput
-export type EnterWorktreeToolOutput = EnterWorktreeOutput | string
+export type EnterWorktreeToolInput = { name?: string; path?: string }
+export type EnterWorktreeToolOutput = { worktreePath: string; worktreeBranch?: string; message: string } | string
 
-export type ExitWorktreeToolInput = ExitWorktreeInput
-export type ExitWorktreeToolOutput = ExitWorktreeOutput | string
+export type ExitWorktreeToolInput = { action: 'keep' | 'remove'; discard_changes?: boolean }
+export type ExitWorktreeToolOutput =
+  | { action: 'keep' | 'remove'; originalCwd: string; worktreePath: string; message: string }
+  | string
 
-/** The Workflow tool always launches in the background, so its result is a launch receipt. */
-export type WorkflowToolInput = WorkflowInput
-export type WorkflowToolOutput = WorkflowOutput | string
+export type WorkflowToolInput = {
+  script?: string
+  name?: string
+  description?: string
+  title?: string
+  args?: Record<string, unknown>
+  scriptPath?: string
+  resumeFromRunId?: string
+}
+export type WorkflowToolOutput =
+  | {
+      status: 'async_launched' | 'remote_launched'
+      taskId: string
+      taskType?: 'local_workflow' | 'remote_agent'
+      workflowName?: string
+      runId?: string
+      summary?: string
+      transcriptDir?: string
+      scriptPath?: string
+      sessionUrl?: string
+      warning?: string
+      error?: string
+    }
+  | string
 
 // Agent-teams tools are runtime/experimental (not in the SDK typed union) — loosely typed.
 export type SendMessageToolInput = { to?: string; message?: string } & Record<string, unknown>

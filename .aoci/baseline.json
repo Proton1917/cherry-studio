@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-12-02T15:24:00Z",
-  "updated_at": "2026-12-05T15:59:22Z",
+  "updated_at": "2026-12-06T05:55:47Z",
   "files": {
     ".agents/notes/AGENTS.md": {
       "role": "index",
@@ -7583,9 +7583,9 @@
     },
     "AGENTS.md": {
       "role": "index",
-      "sha256": "ddf25bcad7ac75df52233907a15365c608ba7f6a3dc56518f861ab529f7e5556",
-      "size": 40349,
-      "normalized_sha256": "ddf25bcad7ac75df52233907a15365c608ba7f6a3dc56518f861ab529f7e5556"
+      "sha256": "19ec4899ad6abcac76c8f37999e9a3fbb6548bbd7f3d71a1bc3126b96498e57a",
+      "size": 40617,
+      "normalized_sha256": "19ec4899ad6abcac76c8f37999e9a3fbb6548bbd7f3d71a1bc3126b96498e57a"
     },
     "CLAUDE.md": {
       "role": "index",
@@ -7649,9 +7649,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "49e6a63abc54b5fd153b7d8ac4058d0089cd883ec3dd32ea58fa69d6ffdd44f5",
-      "size": 1703448,
-      "normalized_sha256": "49e6a63abc54b5fd153b7d8ac4058d0089cd883ec3dd32ea58fa69d6ffdd44f5"
+      "sha256": "b4f2cd4c70370ace5af62fab3d9d21808fc8074e2c329e1ba258c0f3bbbb7660",
+      "size": 1703898,
+      "normalized_sha256": "b4f2cd4c70370ace5af62fab3d9d21808fc8074e2c329e1ba258c0f3bbbb7660"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -15041,6 +15041,12 @@
       "size": 5431,
       "normalized_sha256": "5c6b99d193959db810eddf921aaa68d6b84d9117898ea0d58a5f5e2ce5781f0d"
     },
+    "electron-builder.personal.config.cjs": {
+      "role": "index",
+      "sha256": "c1db275aa0068bde27e7245cbd64d59a9950eaa27b2e0fb7768a13fe2b4a748a",
+      "size": 397,
+      "normalized_sha256": "c1db275aa0068bde27e7245cbd64d59a9950eaa27b2e0fb7768a13fe2b4a748a"
+    },
     "electron-builder.yml": {
       "role": "index",
       "sha256": "9bd4c0f467f1851580ff414d484021aeea517d643284330d3f6b8aeb54581bcb",
@@ -16063,9 +16069,9 @@
     },
     "package.json": {
       "role": "index",
-      "sha256": "07972e9c1c1a59f0b68e4f6b4d53fbb9ee0691e94a17f8e5ab08dad937f3a7dc",
-      "size": 24597,
-      "normalized_sha256": "07972e9c1c1a59f0b68e4f6b4d53fbb9ee0691e94a17f8e5ab08dad937f3a7dc"
+      "sha256": "45a202388618a0f851d36dba43c03352b27d6c400e45105f4fdb84cea89dd990",
+      "size": 24690,
+      "normalized_sha256": "45a202388618a0f851d36dba43c03352b27d6c400e45105f4fdb84cea89dd990"
     },
     "packages/agent-behavior/README.md": {
       "role": "index",
@@ -37981,9 +37987,9 @@
     },
     "pnpm-lock.yaml": {
       "role": "observe",
-      "sha256": "812f28d86503cfb40f313d76fb40476f17ebec302dd00be86de4a8ecf42ec38e",
-      "size": 1100735,
-      "normalized_sha256": "812f28d86503cfb40f313d76fb40476f17ebec302dd00be86de4a8ecf42ec38e"
+      "sha256": "3b5de1f0ac5b3e583345b63adfc73cbd22576d31e2290d568b3b4eaba24b37f9",
+      "size": 1096892,
+      "normalized_sha256": "3b5de1f0ac5b3e583345b63adfc73cbd22576d31e2290d568b3b4eaba24b37f9"
     },
     "pnpm-workspace.yaml": {
       "role": "index",
@@ -47404,9 +47410,9 @@
     },
     "src/main/core/paths/pathRegistry.ts": {
       "role": "index",
-      "sha256": "67c576f9f630e7140bae39d01e6f4c8a3e6cbca23a50f80f962285277c343971",
-      "size": 21413,
-      "normalized_sha256": "67c576f9f630e7140bae39d01e6f4c8a3e6cbca23a50f80f962285277c343971"
+      "sha256": "9a72d419d4529f5e9d507ce7b0b4a93d267a272e5ac5605a21f9a5ea07fd09ea",
+      "size": 21512,
+      "normalized_sha256": "9a72d419d4529f5e9d507ce7b0b4a93d267a272e5ac5605a21f9a5ea07fd09ea"
     },
     "src/main/core/platform.ts": {
       "role": "index",
@@ -47506,9 +47512,9 @@
     },
     "src/main/core/preboot/userDataLocation.ts": {
       "role": "index",
-      "sha256": "7810f55f3d487a5a3d4964fb9d664a0511aa50d95dc433a51d04210e0cb544f2",
-      "size": 3552,
-      "normalized_sha256": "7810f55f3d487a5a3d4964fb9d664a0511aa50d95dc433a51d04210e0cb544f2"
+      "sha256": "a89f6882d8a84660168f3ed40222a676a4297626d56df803f6d092f62339e7d0",
+      "size": 3778,
+      "normalized_sha256": "a89f6882d8a84660168f3ed40222a676a4297626d56df803f6d092f62339e7d0"
     },
     "src/main/core/scheduler/README.md": {
       "role": "index",
@@ -62416,9 +62422,9 @@
     },
     "src/renderer/components/chat/messages/tools/shared/agentToolTypes.ts": {
       "role": "index",
-      "sha256": "efcd1c93c17f00180bb3ec1c13f5535942d3aaa9b59ca1e84ca358994e389dd0",
-      "size": 15265,
-      "normalized_sha256": "efcd1c93c17f00180bb3ec1c13f5535942d3aaa9b59ca1e84ca358994e389dd0"
+      "sha256": "75f2fe06c5e09c0f2d1f1724c0a93b2261c90bd16fd6026e52d461336b9a43d4",
+      "size": 16767,
+      "normalized_sha256": "75f2fe06c5e09c0f2d1f1724c0a93b2261c90bd16fd6026e52d461336b9a43d4"
     },
     "src/renderer/components/chat/messages/tools/shared/terminalOutputHelpers.ts": {
       "role": "index",
