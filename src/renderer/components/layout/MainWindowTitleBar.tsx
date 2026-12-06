@@ -17,6 +17,7 @@ import './ShellNavigation.css'
 interface MainWindowTitleBarProps {
   activeTabId: string
   showBack: boolean
+  showDetach?: boolean
   isFullscreen: boolean
   closeTab: (id: string) => void
   detachTab: (id: string) => void
@@ -25,6 +26,7 @@ interface MainWindowTitleBarProps {
 export function MainWindowTitleBar({
   activeTabId,
   showBack,
+  showDetach = true,
   isFullscreen,
   closeTab,
   detachTab
@@ -90,17 +92,19 @@ export function MainWindowTitleBar({
       <div className="flex-1" />
       {showBack ? (
         <>
-          <Tooltip content={t('tab.open_in_new_window')} placement="bottom">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t('tab.open_in_new_window')}
-              onClick={() => detachTab(activeTabId)}
-              className="mr-2 [-webkit-app-region:no-drag]">
-              <OpenInNewWindowIcon size={16} />
-            </Button>
-          </Tooltip>
+          {showDetach && (
+            <Tooltip content={t('tab.open_in_new_window')} placement="bottom">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t('tab.open_in_new_window')}
+                onClick={() => detachTab(activeTabId)}
+                className="mr-2 [-webkit-app-region:no-drag]">
+                <OpenInNewWindowIcon size={16} />
+              </Button>
+            </Tooltip>
+          )}
           <WindowControls />
         </>
       ) : (

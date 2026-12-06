@@ -61,9 +61,20 @@ export type AssistantTopicsView = {
   orderSignature: string
 }
 
+const rendererTopicCache = new WeakMap<ApiTopic, RendererTopic>()
+
+function getCachedRendererTopic(topic: ApiTopic): RendererTopic {
+  let cached = rendererTopicCache.get(topic)
+  if (!cached) {
+    cached = mapApiTopicToRendererTopic(topic)
+    rendererTopicCache.set(topic, cached)
+  }
+  return cached
+}
+
 export function deriveAssistantTopicsView(topics: readonly ApiTopic[]): AssistantTopicsView {
   return {
-    rendererTopics: topics.map(mapApiTopicToRendererTopic),
+    rendererTopics: topics.map(getCachedRendererTopic),
     orderSignature: topics.map((t) => `${t.id}:${t.assistantId ?? ''}:${t.orderKey ?? ''}`).join('|')
   }
 }

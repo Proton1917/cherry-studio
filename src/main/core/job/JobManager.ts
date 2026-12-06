@@ -2237,6 +2237,13 @@ export class JobManager extends BaseService {
    */
   private armSchedule(schedule: JobScheduleSnapshot): void {
     if (!schedule.enabled) return
+    if (!this.handlers.has(schedule.type)) {
+      logger.warn('Skipping schedule with unregistered job handler', {
+        scheduleId: schedule.id,
+        type: schedule.type
+      })
+      return
+    }
     // Dispose any prior registration BEFORE the spent-once guard below: an
     // update that turns an armed one-shot spent (e.g. rescheduling it onto a
     // moment already covered by a manual fire) must cancel the pending timer,

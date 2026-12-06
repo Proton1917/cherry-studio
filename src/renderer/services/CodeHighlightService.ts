@@ -15,6 +15,8 @@ class MissingSession extends Error {}
 interface Session {
   id: string
   code: string
+  endLine: number
+  endCharacter: number
   language: string
   theme: string
   revision: number
@@ -22,6 +24,21 @@ interface Session {
   generation: number
   closed: boolean
   tail: Promise<unknown>
+}
+
+function computeTextEndPosition(text: string, startLine = 0, startCharacter = 0): { line: number; character: number } {
+  let line = startLine
+  let lastNewline = -1
+  let pos = text.indexOf('\n')
+  while (pos !== -1) {
+    line++
+    lastNewline = pos
+    pos = text.indexOf('\n', pos + 1)
+  }
+  return {
+    line,
+    character: lastNewline === -1 ? startCharacter + text.length : text.length - lastNewline - 1
+  }
 }
 class CodeHighlightService {
   private generation = 0
@@ -107,6 +124,8 @@ class CodeHighlightService {
       session = {
         id: `${callerId}:${this.nextSessionId++}`,
         code: '',
+        endLine: 0,
+        endCharacter: 0,
         language,
         theme,
         revision: 0,
@@ -131,6 +150,9 @@ class CodeHighlightService {
           configurationRevision: current.configurationRevision
         })
         current.code = code
+        const endPos = computeTextEndPosition(code)
+        current.endLine = endPos.line
+        current.endCharacter = endPos.character
         current.language = language
         current.theme = theme
         current.generation = this.generation
@@ -152,18 +174,24 @@ class CodeHighlightService {
         if (!this.worker || current.generation !== this.generation) await open()
         else {
           if (code !== current.code) {
-            const lines = current.code.split('\n')
-            const end = { line: lines.length - 1, character: lines.at(-1)!.length }
+            const isAppend = code.startsWith(current.code)
+            const end = { line: current.endLine, character: current.endCharacter }
+            const appended = isAppend ? code.slice(current.code.length) : ''
             await this.request({
               type: 'update',
               sessionId: current.id,
               baseRevision: current.revision,
               revision: current.revision + 1,
-              change: code.startsWith(current.code)
-                ? { type: 'edits', edits: [{ range: { start: end, end }, newText: code.slice(current.code.length) }] }
+              change: isAppend
+                ? { type: 'edits', edits: [{ range: { start: end, end }, newText: appended }] }
                 : { type: 'replace', code }
             })
+            const nextEnd = isAppend
+              ? computeTextEndPosition(appended, current.endLine, current.endCharacter)
+              : computeTextEndPosition(code)
             current.code = code
+            current.endLine = nextEnd.line
+            current.endCharacter = nextEnd.character
             current.revision++
           }
           if (language !== current.language) {

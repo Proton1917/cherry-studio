@@ -297,17 +297,18 @@ export function useGlobalSearchPanelData({
     query: searchQuery
   })
 
-  const messageSearchItems = useMemo(
-    () =>
-      [...activeContentSearchState.items].sort((a, b) => {
-        const timeA = dayjs(a.createdAt).valueOf() || 0
-        const timeB = dayjs(b.createdAt).valueOf() || 0
-        if (timeA !== timeB) return timeB - timeA
-        if (a.sourceType !== b.sourceType) return a.sourceType === 'topic' ? -1 : 1
-        return b.messageId.localeCompare(a.messageId)
-      }),
-    [activeContentSearchState.items]
-  )
+  const messageSearchItems = useMemo(() => {
+    const decorated = activeContentSearchState.items.map((item) => ({
+      item,
+      time: Date.parse(item.createdAt) || 0
+    }))
+    decorated.sort((a, b) => {
+      if (a.time !== b.time) return b.time - a.time
+      if (a.item.sourceType !== b.item.sourceType) return a.item.sourceType === 'topic' ? -1 : 1
+      return b.item.messageId.localeCompare(a.item.messageId)
+    })
+    return decorated.map((entry) => entry.item)
+  }, [activeContentSearchState.items])
 
   const groups = useMemo(
     () =>

@@ -18,7 +18,7 @@ import {
   sql,
   type SQLWrapper
 } from 'drizzle-orm'
-import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
+import { type AnySQLiteColumn, unionAll } from 'drizzle-orm/sqlite-core'
 
 import { application } from '@application'
 import { notifyDataApiDataChange } from '@data/dataApiDataChange'
@@ -328,44 +328,64 @@ function rowToRecord(row: AiUsageRecordRow): AiUsageRecordEntry {
   }
 }
 
-function groupIdentityColumns(groupBy: GroupDimension) {
+function scopedUsageMetricsSubquery(db: DbOrTx, query: { from: number; to: number }) {
+  const metrics = aiUsageMetricsView
+  const provider = sql`(${metrics.providerId} IS NULL OR ${metrics.providerId} NOT LIKE 'local-agent:%')`
+  // 分开约束明细时间和每日日期，使 SQLite 可以使用各自的索引。
+  const recordBranch = db
+    .select()
+    .from(metrics)
+    .where(and(provider, gte(metrics.createdAt, query.from), lte(metrics.createdAt, query.to)))
+
+  const rollupBranch = db
+    .select()
+    .from(metrics)
+    .where(
+      and(
+        provider,
+        sql`${metrics.day} BETWEEN date(${query.from} / 1000, 'unixepoch', 'localtime')
+          AND date(${query.to} / 1000, 'unixepoch', 'localtime')`
+      )
+    )
+
+  return unionAll(recordBranch, rollupBranch).as('scoped_usage_metrics')
+}
+
+type ScopedUsageMetrics = ReturnType<typeof scopedUsageMetricsSubquery>
+
+function groupIdentityColumns(m: ScopedUsageMetrics, groupBy: GroupDimension): SQL[] {
   switch (groupBy) {
     case 'provider':
-      return [aiUsageMetricsView.providerId]
+      return [sql`${m.providerId}`]
     case 'apiKey':
-      return [
-        aiUsageMetricsView.providerId,
-        aiUsageMetricsView.apiKeyId,
-        aiUsageMetricsView.apiKeyAttribution,
-        aiUsageMetricsView.authMethod
-      ]
+      return [sql`${m.providerId}`, sql`${m.apiKeyId}`, sql`${m.apiKeyAttribution}`, sql`${m.authMethod}`]
     case 'model':
-      return [aiUsageMetricsView.providerId, aiUsageMetricsView.modelId]
+      return [sql`${m.providerId}`, sql`${m.modelId}`]
     case 'source':
-      return [aiUsageMetricsView.sourceType, aiUsageMetricsView.sourceId]
+      return [sql`${m.sourceType}`, sql`${m.sourceId}`]
     default:
       return []
   }
 }
 
-function groupIdentitySelect(groupBy: GroupDimension) {
+function groupIdentitySelect(m: ScopedUsageMetrics, groupBy: GroupDimension) {
   const bySource = groupBy === 'source'
   const byProvider = groupBy !== undefined && !bySource
   const byApiKey = groupBy === 'apiKey'
 
   return {
-    providerId: byProvider ? aiUsageMetricsView.providerId : sql<string | null>`NULL`,
-    providerName: byProvider ? sql<string | null>`max(${aiUsageMetricsView.providerName})` : sql<string | null>`NULL`,
-    sourceType: bySource ? aiUsageMetricsView.sourceType : sql<AiUsageRecordSourceType | null>`NULL`,
-    sourceId: bySource ? aiUsageMetricsView.sourceId : sql<string | null>`NULL`,
-    sourceName: bySource ? sql<string | null>`max(${aiUsageMetricsView.sourceName})` : sql<string | null>`NULL`,
-    sourceIcon: bySource ? sql<string | null>`max(${aiUsageMetricsView.sourceIcon})` : sql<string | null>`NULL`,
-    apiKeyId: byApiKey ? aiUsageMetricsView.apiKeyId : sql<string | null>`NULL`,
-    modelId: groupBy === 'model' ? aiUsageMetricsView.modelId : sql<string | null>`NULL`,
-    apiKeyLabel: byApiKey ? sql<string | null>`max(${aiUsageMetricsView.apiKeyLabel})` : sql<string | null>`NULL`,
-    apiKeyMasked: byApiKey ? sql<string | null>`max(${aiUsageMetricsView.apiKeyMasked})` : sql<string | null>`NULL`,
-    apiKeyAttribution: byApiKey ? aiUsageMetricsView.apiKeyAttribution : sql<string | null>`NULL`,
-    authMethod: byApiKey ? aiUsageMetricsView.authMethod : sql<string | null>`NULL`
+    providerId: byProvider ? m.providerId : sql<string | null>`NULL`,
+    providerName: byProvider ? sql<string | null>`max(${m.providerName})` : sql<string | null>`NULL`,
+    sourceType: bySource ? m.sourceType : sql<AiUsageRecordSourceType | null>`NULL`,
+    sourceId: bySource ? m.sourceId : sql<string | null>`NULL`,
+    sourceName: bySource ? sql<string | null>`max(${m.sourceName})` : sql<string | null>`NULL`,
+    sourceIcon: bySource ? sql<string | null>`max(${m.sourceIcon})` : sql<string | null>`NULL`,
+    apiKeyId: byApiKey ? m.apiKeyId : sql<string | null>`NULL`,
+    modelId: groupBy === 'model' ? m.modelId : sql<string | null>`NULL`,
+    apiKeyLabel: byApiKey ? sql<string | null>`max(${m.apiKeyLabel})` : sql<string | null>`NULL`,
+    apiKeyMasked: byApiKey ? sql<string | null>`max(${m.apiKeyMasked})` : sql<string | null>`NULL`,
+    apiKeyAttribution: byApiKey ? m.apiKeyAttribution : sql<string | null>`NULL`,
+    authMethod: byApiKey ? m.authMethod : sql<string | null>`NULL`
   }
 }
 
@@ -440,20 +460,9 @@ function toStatsGroupIdentity(row: GroupIdentityRow, groupBy: AiUsageRecordGroup
   }
 }
 
-function rangeConditions(query: { from: number; to: number }): (SQL | undefined)[] {
-  return [
-    sql`(${aiUsageMetricsView.providerId} IS NULL OR ${aiUsageMetricsView.providerId} NOT LIKE 'local-agent:%')`,
-    or(
-      and(gte(aiUsageMetricsView.createdAt, query.from), lte(aiUsageMetricsView.createdAt, query.to)),
-      sql`${aiUsageMetricsView.day} BETWEEN date(${query.from} / 1000, 'unixepoch', 'localtime')
-        AND date(${query.to} / 1000, 'unixepoch', 'localtime')`
-    )
-  ]
-}
-
-function scopedCostSum(currency: Currency | undefined): SQL<number> {
+function scopedCostSum(m: ScopedUsageMetrics, currency: Currency | undefined): SQL<number> {
   return currency
-    ? sql<number>`coalesce(sum(CASE WHEN ${aiUsageMetricsView.costCurrency} = ${currency} THEN ${aiUsageMetricsView.cost} ELSE 0 END), 0)`
+    ? sql<number>`coalesce(sum(CASE WHEN ${m.costCurrency} = ${currency} THEN ${m.cost} ELSE 0 END), 0)`
     : sql<number>`0`
 }
 
@@ -466,29 +475,29 @@ function totalTokensValue(): SQL<number | null> {
   END`
 }
 
-function totalTokensSum(): SQL<number> {
-  return sql<number>`coalesce(sum(${aiUsageMetricsView.totalTokens}), 0)`
+function totalTokensSum(m: ScopedUsageMetrics): SQL<number> {
+  return sql<number>`coalesce(sum(${m.totalTokens}), 0)`
 }
 
-function summaryMetricsSelect(currency: Currency | undefined) {
+function summaryMetricsSelect(m: ScopedUsageMetrics, currency: Currency | undefined) {
   return {
-    totalCost: scopedCostSum(currency),
-    totalTokens: totalTokensSum(),
-    totalNoCacheTokens: sql<number>`coalesce(sum(${aiUsageMetricsView.noCacheTokens}), 0)`,
-    totalCacheReadTokens: sql<number>`coalesce(sum(${aiUsageMetricsView.cacheReadTokens}), 0)`,
-    totalCacheWriteTokens: sql<number>`coalesce(sum(${aiUsageMetricsView.cacheWriteTokens}), 0)`,
-    recordCount: sql<number>`coalesce(sum(${aiUsageMetricsView.recordCount}), 0)`,
-    requestCount: sql<number>`coalesce(sum(${aiUsageMetricsView.requestCount}), 0)`,
-    estimatedRequestCount: sql<number>`coalesce(sum(${aiUsageMetricsView.estimatedRequestCount}), 0)`,
-    unpricedRequestCount: sql<number>`coalesce(sum(${aiUsageMetricsView.unpricedRequestCount}), 0)`
+    totalCost: scopedCostSum(m, currency),
+    totalTokens: totalTokensSum(m),
+    totalNoCacheTokens: sql<number>`coalesce(sum(${m.noCacheTokens}), 0)`,
+    totalCacheReadTokens: sql<number>`coalesce(sum(${m.cacheReadTokens}), 0)`,
+    totalCacheWriteTokens: sql<number>`coalesce(sum(${m.cacheWriteTokens}), 0)`,
+    recordCount: sql<number>`coalesce(sum(${m.recordCount}), 0)`,
+    requestCount: sql<number>`coalesce(sum(${m.requestCount}), 0)`,
+    estimatedRequestCount: sql<number>`coalesce(sum(${m.estimatedRequestCount}), 0)`,
+    unpricedRequestCount: sql<number>`coalesce(sum(${m.unpricedRequestCount}), 0)`
   }
 }
 
-function metricsSelect(currency: Currency | undefined) {
+function metricsSelect(m: ScopedUsageMetrics, currency: Currency | undefined) {
   return {
-    ...summaryMetricsSelect(currency),
-    totalInputTokens: sql<number>`coalesce(sum(${aiUsageMetricsView.inputTokens}), 0)`,
-    totalOutputTokens: sql<number>`coalesce(sum(${aiUsageMetricsView.outputTokens}), 0)`
+    ...summaryMetricsSelect(m, currency),
+    totalInputTokens: sql<number>`coalesce(sum(${m.inputTokens}), 0)`,
+    totalOutputTokens: sql<number>`coalesce(sum(${m.outputTokens}), 0)`
   }
 }
 
@@ -535,14 +544,18 @@ function subtractMetrics(
   }
 }
 
-function aggregateOrder(metric: AiUsageRecordMetric, currency: Currency | undefined): SQL<number> {
+function aggregateOrder(
+  m: ScopedUsageMetrics,
+  metric: AiUsageRecordMetric,
+  currency: Currency | undefined
+): SQL<number> {
   switch (metric) {
     case 'requests':
-      return sql<number>`coalesce(sum(${aiUsageMetricsView.requestCount}), 0)`
+      return sql<number>`coalesce(sum(${m.requestCount}), 0)`
     case 'cost':
-      return scopedCostSum(currency)
+      return scopedCostSum(m, currency)
     case 'tokens':
-      return totalTokensSum()
+      return totalTokensSum(m)
   }
 }
 
@@ -611,8 +624,8 @@ function listLocalAgentUsage(query: LocalAgentUsageQuery): LocalAgentUsageRespon
   }
 }
 
-function nullableIdentity(column: AnySQLiteColumn, value: string | null): SQL {
-  return value === null ? isNull(column) : eq(column, value)
+function nullableIdentity(column: AnySQLiteColumn | SQLWrapper, value: string | null): SQL {
+  return value === null ? sql`${column} IS NULL` : sql`${column} = ${value}`
 }
 
 function listAiUsageRecords(query: AiUsageRecordListServiceQuery): AiUsageRecordListResponse {
@@ -737,28 +750,67 @@ function listAiUsageRecords(query: AiUsageRecordListServiceQuery): AiUsageRecord
   }
 }
 
+function sumBucketMetrics(
+  buckets: readonly AiUsageRecordStatsBucket[],
+  currency: Currency | undefined
+): AiUsageRecordStatsMetrics {
+  const sum: AiUsageRecordStatsMetrics = {
+    costCurrency: currency ?? null,
+    totalCost: 0,
+    totalTokens: 0,
+    totalInputTokens: 0,
+    totalOutputTokens: 0,
+    totalNoCacheTokens: 0,
+    totalCacheReadTokens: 0,
+    totalCacheWriteTokens: 0,
+    recordCount: 0,
+    requestCount: 0,
+    estimatedRequestCount: 0,
+    unpricedRequestCount: 0
+  }
+  for (const b of buckets) {
+    sum.totalCost += b.totalCost
+    sum.totalTokens += b.totalTokens
+    sum.totalInputTokens += b.totalInputTokens
+    sum.totalOutputTokens += b.totalOutputTokens
+    sum.totalNoCacheTokens += b.totalNoCacheTokens
+    sum.totalCacheReadTokens += b.totalCacheReadTokens
+    sum.totalCacheWriteTokens += b.totalCacheWriteTokens
+    sum.recordCount += b.recordCount
+    sum.requestCount += b.requestCount
+    sum.estimatedRequestCount += b.estimatedRequestCount
+    sum.unpricedRequestCount += b.unpricedRequestCount
+  }
+  return sum
+}
+
 function getAiUsageRecordStats(query: AiUsageRecordStatsQuery): AiUsageRecordStatsResponse {
   const db = application.get('DbService').getDb()
-  const where = and(...rangeConditions(query))
+  const source = scopedUsageMetricsSubquery(db, query)
 
   const rows = db
     .select({
-      ...groupIdentitySelect(query.groupBy),
-      ...metricsSelect(query.currency)
+      ...groupIdentitySelect(source, query.groupBy),
+      ...metricsSelect(source, query.currency)
     })
-    .from(aiUsageMetricsView)
-    .where(where)
-    .groupBy(...groupIdentityColumns(query.groupBy))
-    .orderBy(desc(aggregateOrder(query.metric, query.currency)))
+    .from(source)
+    .groupBy(...groupIdentityColumns(source, query.groupBy))
+    .orderBy(desc(aggregateOrder(source, query.metric, query.currency)))
     .limit(query.limit)
     .all()
-  const [totalRow] = db.select(metricsSelect(query.currency)).from(aiUsageMetricsView).where(where).all()
 
   const buckets: AiUsageRecordStatsBucket[] = rows.map((row) => ({
     ...toStatsGroupIdentity(row, query.groupBy),
     ...toMetrics(row, query.currency)
   }))
-  const totals = toMetrics(totalRow, query.currency)
+
+  let totals: AiUsageRecordStatsMetrics
+  if (rows.length < query.limit) {
+    totals = sumBucketMetrics(buckets, query.currency)
+  } else {
+    const [totalRow] = db.select(metricsSelect(source, query.currency)).from(source).all()
+    totals = toMetrics(totalRow, query.currency)
+  }
 
   return {
     buckets,
@@ -767,36 +819,33 @@ function getAiUsageRecordStats(query: AiUsageRecordStatsQuery): AiUsageRecordSta
   }
 }
 
-function topGroupCondition(groupBy: AiUsageRecordGroupBy, buckets: AiUsageRecordStatsBucket[]): SQL | undefined {
+function topGroupCondition(
+  m: ScopedUsageMetrics,
+  groupBy: AiUsageRecordGroupBy,
+  buckets: AiUsageRecordStatsBucket[]
+): SQL | undefined {
   const conditions = buckets.flatMap((bucket): SQL[] => {
     if (bucket.groupBy !== groupBy) return []
 
     switch (bucket.groupBy) {
       case 'provider':
-        return [nullableIdentity(aiUsageMetricsView.providerId, bucket.providerId)]
+        return [nullableIdentity(m.providerId, bucket.providerId)]
       case 'model':
-        return [
-          and(
-            nullableIdentity(aiUsageMetricsView.providerId, bucket.providerId),
-            nullableIdentity(aiUsageMetricsView.modelId, bucket.modelId)
-          )!
-        ]
+        return [and(nullableIdentity(m.providerId, bucket.providerId), nullableIdentity(m.modelId, bucket.modelId))!]
       case 'source':
         return [
           and(
-            bucket.sourceType === null
-              ? isNull(aiUsageMetricsView.sourceType)
-              : eq(aiUsageMetricsView.sourceType, bucket.sourceType),
-            nullableIdentity(aiUsageMetricsView.sourceId, bucket.sourceId)
+            bucket.sourceType === null ? sql`${m.sourceType} IS NULL` : sql`${m.sourceType} = ${bucket.sourceType}`,
+            nullableIdentity(m.sourceId, bucket.sourceId)
           )!
         ]
       case 'apiKey':
         return [
           and(
-            nullableIdentity(aiUsageMetricsView.providerId, bucket.providerId),
-            nullableIdentity(aiUsageMetricsView.apiKeyId, bucket.apiKeyId),
-            eq(aiUsageMetricsView.apiKeyAttribution, bucket.apiKeyAttribution),
-            nullableIdentity(aiUsageMetricsView.authMethod, bucket.authMethod)
+            nullableIdentity(m.providerId, bucket.providerId),
+            nullableIdentity(m.apiKeyId, bucket.apiKeyId),
+            sql`${m.apiKeyAttribution} = ${bucket.apiKeyAttribution}`,
+            nullableIdentity(m.authMethod, bucket.authMethod)
           )!
         ]
     }
@@ -835,28 +884,26 @@ function toTimelineMetrics(
 
 function getAiUsageRecordTimeline(query: AiUsageRecordTimelineQuery): AiUsageRecordTimelineResponse {
   const db = application.get('DbService').getDb()
-  const baseConditions = rangeConditions(query)
-  const where = and(...baseConditions)
-  const dayBucket = sql<string>`coalesce(${aiUsageMetricsView.day}, date(${aiUsageMetricsView.createdAt} / 1000, 'unixepoch', 'localtime'))`
-  const timelineMetrics = summaryMetricsSelect(query.currency)
+  const source = scopedUsageMetricsSubquery(db, query)
+  const dayBucket = sql<string>`coalesce(${source.day}, date(${source.createdAt} / 1000, 'unixepoch', 'localtime'))`
+  const timelineMetrics = summaryMetricsSelect(source, query.currency)
 
   const dailyTotals = db
     .select({ date: dayBucket, ...timelineMetrics })
-    .from(aiUsageMetricsView)
-    .where(where)
+    .from(source)
     .groupBy(dayBucket)
     .orderBy(asc(dayBucket))
     .all()
   const dailyCostRows = db
     .select({
       date: dayBucket,
-      currency: aiUsageMetricsView.costCurrency,
-      total: sql<number>`coalesce(sum(${aiUsageMetricsView.cost}), 0)`
+      currency: source.costCurrency,
+      total: sql<number>`coalesce(sum(${source.cost}), 0)`
     })
-    .from(aiUsageMetricsView)
-    .where(and(where, isNotNull(aiUsageMetricsView.costCurrency)))
-    .groupBy(dayBucket, aiUsageMetricsView.costCurrency)
-    .orderBy(asc(dayBucket), asc(aiUsageMetricsView.costCurrency))
+    .from(source)
+    .where(sql`${source.costCurrency} IS NOT NULL`)
+    .groupBy(dayBucket, sql`${source.costCurrency}`)
+    .orderBy(asc(dayBucket), asc(sql`${source.costCurrency}`))
     .all()
 
   const dailyCosts = dailyCostRows.flatMap((row) =>
@@ -888,7 +935,7 @@ function getAiUsageRecordTimeline(query: AiUsageRecordTimelineQuery): AiUsageRec
     from: query.from,
     to: query.to
   })
-  const identityWhere = topGroupCondition(query.groupBy, top.buckets)
+  const identityWhere = topGroupCondition(source, query.groupBy, top.buckets)
   if (!identityWhere) {
     return { buckets: [], costTotals, dailyCosts }
   }
@@ -896,12 +943,12 @@ function getAiUsageRecordTimeline(query: AiUsageRecordTimelineQuery): AiUsageRec
   const selectedRows = db
     .select({
       date: dayBucket,
-      ...groupIdentitySelect(query.groupBy),
+      ...groupIdentitySelect(source, query.groupBy),
       ...timelineMetrics
     })
-    .from(aiUsageMetricsView)
-    .where(and(...baseConditions, identityWhere))
-    .groupBy(dayBucket, ...groupIdentityColumns(query.groupBy))
+    .from(source)
+    .where(identityWhere)
+    .groupBy(dayBucket, ...groupIdentityColumns(source, query.groupBy))
     .orderBy(asc(dayBucket))
     .all()
 
@@ -1654,15 +1701,29 @@ export class AiUsageRecordService {
 
   /** 汇总指定时间范围的用量，可按来源类型和 ID 筛选历史记录。 */
   totalTokens(range: { from: number; to: number }, source?: { type: AiUsageRecordSourceType; id: string }): number {
-    const sourceConditions = source
-      ? [eq(aiUsageMetricsView.sourceType, source.type), eq(aiUsageMetricsView.sourceId, source.id)]
-      : []
-    const [row] = application
-      .get('DbService')
-      .getDb()
-      .select({ totalTokens: totalTokensSum() })
-      .from(aiUsageMetricsView)
-      .where(and(...sourceConditions, ...rangeConditions(range)))
+    const db = application.get('DbService').getDb()
+    if (source) {
+      const [row] = db
+        .select({
+          totalTokens: sql<number>`coalesce(sum(${totalTokensValue()}), 0)`
+        })
+        .from(aiUsageRecordTable)
+        .where(
+          and(
+            eq(aiUsageRecordTable.sourceType, source.type),
+            eq(aiUsageRecordTable.sourceId, source.id),
+            gte(aiUsageRecordTable.createdAt, range.from),
+            lte(aiUsageRecordTable.createdAt, range.to),
+            sql`(${aiUsageRecordTable.providerId} IS NULL OR ${aiUsageRecordTable.providerId} NOT LIKE 'local-agent:%')`
+          )
+        )
+        .all()
+      return row.totalTokens
+    }
+    const m = scopedUsageMetricsSubquery(db, range)
+    const [row] = db
+      .select({ totalTokens: totalTokensSum(m) })
+      .from(m)
       .all()
     return row.totalTokens
   }

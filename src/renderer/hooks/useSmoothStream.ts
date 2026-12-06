@@ -99,6 +99,7 @@ export const useSmoothStream = ({
   initialText = ''
 }: UseSmoothStreamOptions) => {
   const chunkQueueRef = useRef<string[]>([])
+  const queueHeadRef = useRef<number>(0)
   const animationFrameRef = useRef<number | null>(null)
   const displayedTextRef = useRef<string>(initialText)
   const lastFrameTimeRef = useRef<number>(0)
@@ -125,13 +126,17 @@ export const useSmoothStream = ({
   })
 
   const addChunk = useCallback((chunk: string) => {
-    const chars = Array.from(segmenter.segment(chunk)).map((s) => s.segment)
-    if (chars.length === 0) return
+    const queue = chunkQueueRef.current
+    let added = 0
+    for (const seg of segmenter.segment(chunk)) {
+      queue.push(seg.segment)
+      added++
+    }
+    if (added === 0) return
     const now = performance.now()
-    chunkQueueRef.current = [...chunkQueueRef.current, ...chars]
     const isFirstChunk = firstChunkTRef.current < 0
     if (isFirstChunk) firstChunkTRef.current = now
-    totalCharsRef.current += chars.length
+    totalCharsRef.current += added
 
     // Stall detection: a gap is a "stall" only if it dwarfs this stream's
     // own recent cadence (relative ARM) — protects slow-but-steady providers.
@@ -166,6 +171,7 @@ export const useSmoothStream = ({
         animationFrameRef.current = null
       }
       chunkQueueRef.current = []
+      queueHeadRef.current = 0
       totalCharsRef.current = 0
       firstChunkTRef.current = -1
       stallEstRef.current = 0
@@ -201,8 +207,10 @@ export const useSmoothStream = ({
         const shown = displayedTextRef.current
         if (accumulated.startsWith(shown)) {
           chunkQueueRef.current = Array.from(segmenter.segment(accumulated.slice(shown.length))).map((s) => s.segment)
+          queueHeadRef.current = 0
         } else {
           chunkQueueRef.current = []
+          queueHeadRef.current = 0
           displayedTextRef.current = accumulated
           onUpdateRef.current(accumulated)
         }
@@ -215,14 +223,33 @@ export const useSmoothStream = ({
 
   const renderLoop = useCallback(() => {
     const queue = chunkQueueRef.current
-    if (queue.length === 0) {
+    const head = queueHeadRef.current
+    const queueLen = queue.length - head
+    if (queueLen <= 0) {
+      chunkQueueRef.current = []
+      queueHeadRef.current = 0
       animationFrameRef.current = null
       return
     }
 
+    const consume = (n: number): string => {
+      if (n <= 0) return ''
+      const nextHead = head + n
+      const text = n === 1 ? queue[head] : queue.slice(head, nextHead).join('')
+      if (nextHead >= queue.length) {
+        chunkQueueRef.current = []
+        queueHeadRef.current = 0
+      } else if (nextHead >= 256 && nextHead * 2 >= queue.length) {
+        chunkQueueRef.current = queue.slice(nextHead)
+        queueHeadRef.current = 0
+      } else {
+        queueHeadRef.current = nextHead
+      }
+      return text
+    }
+
     if (streamDone) {
-      displayedTextRef.current += queue.join('')
-      chunkQueueRef.current = []
+      displayedTextRef.current += consume(queueLen)
       onUpdateRef.current(displayedTextRef.current)
       animationFrameRef.current = null
       return
@@ -236,11 +263,11 @@ export const useSmoothStream = ({
     // before the loop started is not dumped in one frame.
     if (last === 0) {
       lastFrameTimeRef.current = now
-      const n = Math.min(MIN_STEP, queue.length)
-      displayedTextRef.current += queue.slice(0, n).join('')
-      chunkQueueRef.current = queue.slice(n)
+      const n = Math.min(MIN_STEP, queueLen)
+      displayedTextRef.current += consume(n)
       onUpdateRef.current(displayedTextRef.current)
-      animationFrameRef.current = chunkQueueRef.current.length > 0 ? requestAnimationFrame(renderLoop) : null
+      animationFrameRef.current =
+        chunkQueueRef.current.length - queueHeadRef.current > 0 ? requestAnimationFrame(renderLoop) : null
       return
     }
 
@@ -269,41 +296,34 @@ export const useSmoothStream = ({
     // Play at the inbound rate, pulled toward the adaptive cushion:
     // below target → slower (let the next burst refill), above → faster.
     const target = ratePerSec * targetSec
-    const adjustedRate = ratePerSec + (queue.length - target) / RELAX_SEC
+    const adjustedRate = ratePerSec + (queueLen - target) / RELAX_SEC
 
     if (adjustedRate > 0) {
-      // Fractional credit: a sub-1-grapheme-per-frame budget accumulates,
-      // so a genuinely slow stream plays at its true rate instead of the
-      // old MIN_STEP (≈60/s at 60fps) floor that dumped slow input then
-      // stalled. MIN_STEP is no longer a speed floor.
       creditRef.current += (adjustedRate * dt) / 1000
       count = Math.floor(creditRef.current)
       creditRef.current -= count
     } else {
-      // adjustedRate ≤ 0 only when the queue is deep below the cushion —
-      // a stall draining past equilibrium. Dribble MIN_STEP so the buffer
-      // keeps flowing instead of freezing with content unshown.
-      // Slow-steady streams keep adjustedRate > 0 and never reach here.
       count = MIN_STEP
       creditRef.current = 0
     }
-    if (queue.length - count > MAX_BACKLOG) {
+    if (queueLen - count > MAX_BACKLOG) {
       // Hard latency ceiling vs the live model.
-      count = queue.length - MAX_BACKLOG
+      count = queueLen - MAX_BACKLOG
     }
 
-    count = Math.min(count, queue.length)
+    count = Math.min(count, queueLen)
 
-    displayedTextRef.current += queue.slice(0, count).join('')
-    chunkQueueRef.current = queue.slice(count)
+    if (count > 0) {
+      displayedTextRef.current += consume(count)
+      onUpdateRef.current(displayedTextRef.current)
+    }
 
-    onUpdateRef.current(displayedTextRef.current)
-
-    animationFrameRef.current = chunkQueueRef.current.length > 0 ? requestAnimationFrame(renderLoop) : null
+    animationFrameRef.current =
+      chunkQueueRef.current.length - queueHeadRef.current > 0 ? requestAnimationFrame(renderLoop) : null
   }, [streamDone, minDelay])
 
   const ensureLoop = useCallback(() => {
-    if (animationFrameRef.current === null && chunkQueueRef.current.length > 0) {
+    if (animationFrameRef.current === null && chunkQueueRef.current.length - queueHeadRef.current > 0) {
       animationFrameRef.current = requestAnimationFrame(renderLoop)
     }
   }, [renderLoop])

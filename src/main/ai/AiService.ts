@@ -20,7 +20,6 @@ import {
   type RuntimeProviderCallEvent,
   type RuntimeProviderCallHandler
 } from '@cherrystudio/ai-core'
-import type { TokenUsageSource } from '@cherrystudio/analytics-client'
 import { endpointImpliedCapability, type ParamValues } from '@cherrystudio/provider-registry'
 import {
   type AiUsageCaptureContext,
@@ -109,7 +108,8 @@ import type {
   AiTransportOptions,
   AppProviderSettingsMap,
   InProcessUsageContext,
-  ListModelsRequest
+  ListModelsRequest,
+  TokenUsageSource
 } from './types'
 import { installProviderUserAgentInterceptor } from './utils/customFetch'
 import { type SplitImageParams, splitParamValues } from './utils/imageOptions'
@@ -671,6 +671,8 @@ export class AiService extends BaseService {
       model,
       assistant,
       hookParts,
+      createIsolatedHookParts,
+      disposeTurnResources,
       nativeFileSupport,
       fileAttachments
     } = await this.buildAgentParamsFor(request, signal, extraFeatures, () => repairUsagePlugins.current ?? [])
@@ -868,6 +870,9 @@ export class AiService extends BaseService {
           system,
           options: effectiveOptions,
           hookParts,
+          createRouteHookParts: () => createIsolatedHookParts({ enableCompaction: true }),
+          createSynthesisHookParts: () => createIsolatedHookParts({ enableCompaction: false }),
+          disposeTurnResources,
           mediaCapabilities,
           toolResultMediaCapabilities,
           signal,

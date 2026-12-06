@@ -342,4 +342,27 @@ describe('JsonFileStorage round-trip', () => {
     await expect(reloaded.getDiscoveryState()).resolves.toEqual({ authorizationServerUrl: 'https://auth.example.com' })
     await expect(reloaded.getTokens()).resolves.toEqual(tokens)
   })
+
+  it('preserves existing encrypted credentials when another build Keychain cannot decrypt them during non-secret updates', async () => {
+    const tokens: StoredOAuthTokens = { access_token: 'official-build-token', token_type: 'Bearer' }
+    await new JsonFileStorage(serverUrlHash, configDir, cipher).saveTokens(tokens)
+
+    const mismatchedKeychainCipher: OAuthSecretCipher = {
+      isAvailable: () => true,
+      encrypt: (value) => `personal:${Buffer.from(value, 'utf8').toString('base64')}`,
+      decrypt: () => {
+        throw new Error('OSCrypt decryption failed: keychain item mismatch')
+      }
+    }
+
+    const personalBuildReader = new JsonFileStorage(serverUrlHash, configDir, mismatchedKeychainCipher)
+    await expect(personalBuildReader.getTokens()).resolves.toBeUndefined()
+    await personalBuildReader.saveDiscoveryState({ authorizationServerUrl: 'https://auth.example.com' })
+
+    // Reopening with the original Keychain cipher must still recover the original OAuth token!
+    const officialReloaded = new JsonFileStorage(serverUrlHash, configDir, cipher)
+    await expect(officialReloaded.getTokens()).resolves.toEqual(tokens)
+    await personalBuildReader.clear('all')
+    await expect(new JsonFileStorage(serverUrlHash, configDir, cipher).getTokens()).resolves.toBeUndefined()
+  })
 })

@@ -11,12 +11,12 @@ import {
   type UIMessage,
   type UIMessageChunk
 } from 'ai'
+import { omit } from 'es-toolkit'
 import * as z from 'zod'
 
 import type { AiPlugin } from '@cherrystudio/ai-core'
 import { loggerService } from '@logger'
 import { t } from '@main/i18n'
-import { isAbortError } from '@main/utils/error'
 import type { EndpointType, Model } from '@shared/data/types/model'
 import type { Provider } from '@shared/data/types/provider'
 import { isFunctionCallingModel } from '@shared/utils/model'
@@ -70,6 +70,9 @@ export interface ProModeStreamInput {
   system?: string
   options: AgentOptions
   hookParts: ReadonlyArray<Partial<AgentLoopHooks>>
+  createRouteHookParts?: () => ReadonlyArray<Partial<AgentLoopHooks>>
+  createSynthesisHookParts?: () => ReadonlyArray<Partial<AgentLoopHooks>>
+  disposeTurnResources?: () => Promise<void>
   mediaCapabilities: MediaCapabilities
   toolResultMediaCapabilities: MediaCapabilities
   signal: AbortSignal
@@ -110,31 +113,26 @@ function stableStringify(value: unknown): string {
   return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(record[k])}`).join(',')}}`
 }
 
-function formatToolResultText(raw: unknown, targetTool: Tool): string {
-  if (typeof raw === 'string') return raw
-  if (typeof targetTool.toModelOutput === 'function') {
-    try {
-      const modelOut = targetTool.toModelOutput({
-        toolCallId: 'pro-internal',
-        input: {},
-        output: raw as never
-      })
-      if (modelOut && typeof modelOut === 'object' && 'type' in modelOut) {
-        if (modelOut.type === 'text' && typeof modelOut.value === 'string') return modelOut.value
-        if (modelOut.type === 'json') return JSON.stringify(modelOut.value)
-        if (modelOut.type === 'content' && Array.isArray(modelOut.value)) {
-          const texts = modelOut.value
-            .filter(
-              (item): item is { type: 'text'; text: string } => item?.type === 'text' && typeof item.text === 'string'
-            )
-            .map((item) => item.text)
-          if (texts.length > 0) return texts.join('\n')
-        }
-      }
-    } catch {
-      // Fall back to direct structural extraction below.
+async function formatToolResultText(
+  raw: unknown,
+  targetTool: Tool,
+  input: unknown,
+  toolCallId: string
+): Promise<string> {
+  if (targetTool.toModelOutput) {
+    const result = await targetTool.toModelOutput({ input, output: raw, toolCallId })
+    if (result.type === 'text') return result.value
+    if (result.type === 'error-text' || result.type === 'error-json') {
+      throw new Error(result.type === 'error-text' ? result.value : JSON.stringify(result.value))
     }
+    if (result.type === 'execution-denied') throw new Error(result.reason ?? 'Tool execution denied')
+    if (result.type === 'content') {
+      const texts = result.value.filter((item) => item.type === 'text')
+      if (texts.length) return texts.map((item) => item.text).join('\n')
+    }
+    return JSON.stringify(result.value)
   }
+  if (typeof raw === 'string') return raw
   if (raw && typeof raw === 'object' && 'content' in raw && Array.isArray((raw as { content: unknown[] }).content)) {
     const texts = (raw as { content: Array<{ type?: string; text?: string }> }).content
       .filter((c) => c?.type === 'text' && typeof c.text === 'string')
@@ -154,6 +152,21 @@ function summarizeToolArgs(args: unknown): string {
   if (typeof record.code === 'string') return record.code.replace(/\s+/g, ' ').slice(0, 80)
   if (typeof record.query === 'string') return record.query.slice(0, 80)
   return stableStringify(args).slice(0, 80)
+}
+
+function trackToolWaiter(waiters: Set<AbortSignal>, controller: AbortController, signal?: AbortSignal) {
+  if (!signal) return
+  const onAbort = () => {
+    waiters.delete(signal)
+    if (!waiters.size) controller.abort(signal.reason)
+  }
+  waiters.add(signal)
+  if (signal.aborted) onAbort()
+  else signal.addEventListener('abort', onAbort, { once: true })
+  return () => {
+    waiters.delete(signal)
+    signal.removeEventListener('abort', onAbort)
+  }
 }
 
 export function createProModeStream(input: ProModeStreamInput): ReadableStream<UIMessageChunk> {
@@ -190,7 +203,14 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
 
   void (async () => {
     const activeStepControllers = new Map<string, AbortController>()
-    const inflightExternalTools = new Map<string, Promise<string>>()
+    const inflightExternalTools = new Map<
+      string,
+      {
+        promise: Promise<string>
+        controller: AbortController
+        waiters: Set<AbortSignal>
+      }
+    >()
     const routeHistories = new Map<string, UIMessage[]>([
       ['A', input.initialMessages.slice()],
       ['B', input.initialMessages.slice()],
@@ -223,7 +243,6 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
     }
 
     const thinkingTokens = new LiveThinkingTokens((chunk) => {
-      if (!synthesisAnswerStarted) void openReasoningIfNeeded()
       void safeWrite(chunk)
     })
     const writeUsageSnapshot = () =>
@@ -301,8 +320,10 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
           if (typeof entryTool.execute !== 'function') continue
 
           const executeOriginal = entryTool.execute
-          wrapped[toolName] = {
-            ...entryTool,
+          wrapped[toolName] = tool({
+            description: entryTool.description,
+            inputSchema: entryTool.inputSchema,
+            ...(entryTool.providerOptions !== undefined && { providerOptions: entryTool.providerOptions }),
             needsApproval: false,
             execute: async (args: unknown, execOptions) => {
               const canonical = stableStringify(args)
@@ -310,20 +331,43 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
               if (resolution.kind === 'cached') {
                 return resolution.output ?? ''
               }
-              const dedupKey = resolution.dedupKey ?? `${toolName}::${canonical}`
-              if (resolution.kind === 'inflight') {
-                const shared = await (inflightExternalTools.get(dedupKey) ?? Promise.resolve(''))
-                const appendix = coordinator.drainRouteInboxAppendix(routeId)
-                return appendix ? `${shared}\n\n${appendix}` : shared
+              const dedupKey = resolution.dedupKey
+              const callerSignal = execOptions?.abortSignal
+
+              if (resolution.kind === 'inflight' && dedupKey) {
+                const entry = inflightExternalTools.get(dedupKey)
+                if (!entry) {
+                  coordinator.releaseInflightTool(routeId, undefined, false)
+                  throw new Error(`Missing in-flight execution for ${toolName}`)
+                }
+                const releaseWaiter = trackToolWaiter(entry.waiters, entry.controller, callerSignal)
+                try {
+                  const shared = await entry.promise
+                  const appendix = coordinator.drainRouteInboxAppendix(routeId)
+                  return appendix ? `${shared}\n\n${appendix}` : shared
+                } finally {
+                  releaseWaiter?.()
+                  coordinator.releaseInflightTool(routeId, undefined, false)
+                  notifyLoop()
+                }
               }
+
+              const flightController = new AbortController()
+              const waiters = new Set<AbortSignal>()
+              const onOuterFlightAbort = () => flightController.abort(input.signal.reason)
+              input.signal.addEventListener('abort', onOuterFlightAbort, { once: true })
+              const releaseWaiter = trackToolWaiter(waiters, flightController, callerSignal)
 
               const runPromise = (async () => {
                 try {
-                  const rawResult = await executeOriginal(args as never, execOptions)
-                  const textResult = formatToolResultText(rawResult, entryTool)
+                  const rawResult = await executeOriginal(args as never, {
+                    ...execOptions,
+                    abortSignal: flightController.signal
+                  })
+                  const textResult = await formatToolResultText(rawResult, entryTool, args, execOptions.toolCallId)
                   return coordinator.completeExternalTool(
                     routeId,
-                    dedupKey,
+                    dedupKey ?? '',
                     toolName,
                     summarizeToolArgs(args),
                     textResult,
@@ -331,10 +375,14 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
                     performance.now()
                   )
                 } catch (err) {
+                  if (flightController.signal.aborted || input.signal.aborted || coordinator.isCancelled()) {
+                    coordinator.releaseInflightTool(routeId, dedupKey, true)
+                    throw err
+                  }
                   const message = err instanceof Error ? err.message : String(err)
                   coordinator.completeExternalTool(
                     routeId,
-                    dedupKey,
+                    dedupKey ?? '',
                     toolName,
                     summarizeToolArgs(args),
                     message,
@@ -343,17 +391,25 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
                   )
                   throw err
                 } finally {
-                  inflightExternalTools.delete(dedupKey)
+                  releaseWaiter?.()
+                  input.signal.removeEventListener('abort', onOuterFlightAbort)
+                  if (dedupKey) inflightExternalTools.delete(dedupKey)
                   notifyLoop()
                 }
               })()
 
-              inflightExternalTools.set(dedupKey, runPromise)
+              if (dedupKey) {
+                inflightExternalTools.set(dedupKey, {
+                  promise: runPromise,
+                  controller: flightController,
+                  waiters
+                })
+              }
               const formatted = await runPromise
               const appendix = coordinator.drainRouteInboxAppendix(routeId)
               return appendix ? `${formatted}\n\n${appendix}` : formatted
             }
-          }
+          })
         }
       }
 
@@ -504,7 +560,7 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
           stopWhen: [stepCountIs(8), () => candidateAccepted]
         },
         hookParts: [
-          ...input.hookParts,
+          ...(input.createRouteHookParts ? input.createRouteHookParts() : input.hookParts),
           {
             onStepFinish: (step) => {
               recordStepUsage(step.usage)
@@ -615,7 +671,7 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
       } catch (err) {
         flushReasoning()
         activeStepControllers.delete(stepKey)
-        if (stepController.signal.aborted || isAbortError(err) || coordinator.isCancelled() || input.signal.aborted) {
+        if (stepController.signal.aborted || coordinator.isCancelled() || input.signal.aborted) {
           routeHistories.set(routeId, history)
           return
         }
@@ -686,6 +742,7 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
         }
       ]
 
+      const synthBaseOptions = omit(input.options, ['toolChoice', 'activeTools'])
       const synthAgent = new Agent({
         endpointType: input.endpointType,
         providerId: input.sdkConfig.providerId,
@@ -696,11 +753,11 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
         wrapModel: input.wrapModel,
         system: input.system,
         options: {
-          ...input.options,
+          ...synthBaseOptions,
           stopWhen: stepCountIs(1)
         },
         hookParts: [
-          ...input.hookParts,
+          ...(input.createSynthesisHookParts ? input.createSynthesisHookParts() : input.hookParts),
           {
             onStepFinish: (step) => {
               recordStepUsage(step.usage)
@@ -727,6 +784,9 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
               const error = new Error(value.errorText)
               await reader.cancel(error)
               throw error
+            }
+            if (value.type === 'text-start') {
+              await closeReasoningIfNeeded()
             }
             if (!synthesisAnswerStarted && value.type === 'text-delta' && value.delta.trim()) {
               synthesisAnswerStarted = true
@@ -769,7 +829,7 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
         const doneAction = coordinator.completeSynthesis()
         dispatchActions([doneAction])
       } catch (err) {
-        if (synthController.signal.aborted || isAbortError(err) || coordinator.isCancelled() || input.signal.aborted) {
+        if (synthController.signal.aborted || coordinator.isCancelled() || input.signal.aborted) {
           return
         }
         fatalFailure = err
@@ -838,6 +898,9 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
     } finally {
       thinkingTokens.dispose()
       input.signal.removeEventListener('abort', onOuterAbort)
+      await input
+        .disposeTurnResources?.()
+        .catch((error) => logger.warn('Failed to release Pro turn resources', { error }))
     }
   })()
 

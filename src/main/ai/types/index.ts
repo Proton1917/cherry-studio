@@ -11,6 +11,7 @@ export type {
   ContextOwner,
   ConversationRef,
   InProcessUsageContext,
-  ListModelsRequest
+  ListModelsRequest,
+  TokenUsageSource
 } from './requests'
 export type { SamplingSettings } from './sampling'

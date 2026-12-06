@@ -37,7 +37,7 @@ export function canRenderMessageTool(toolResponse: McpToolResponse | NormalToolR
 export default function MessageTools({ toolResponse }: Props) {
   if (isReportArtifactsToolResponse(toolResponse)) return null
   if (rendersThroughChooseTool(toolResponse)) {
-    return <MessageTool toolResponse={toolResponse as NormalToolResponse} />
+    return <MessageTool toolResponse={toolResponse} />
   }
   return <MessageMcpTool toolResponse={toolResponse} />
 }

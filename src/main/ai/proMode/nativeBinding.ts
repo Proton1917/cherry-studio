@@ -58,6 +58,7 @@ export interface NativeProCoordinator {
     isError: boolean,
     nowMs: number
   ): string
+  releaseInflightTool(routeId: string, dedupKey: string | undefined, clearSlot: boolean): void
   drainRouteInboxAppendix(routeId: string): string
   completeRouteStep(routeId: string, stepIndex: number, finalText: string, nowMs: number): NativeCoordinatorAction[]
   failRouteStep(routeId: string, stepIndex: number, errorMessage: string, nowMs: number): NativeCoordinatorAction[]

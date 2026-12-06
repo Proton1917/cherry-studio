@@ -49,6 +49,14 @@ function emptySecretData(): OAuthSecretData {
   }
 }
 
+function hasPopulatedSecrets(secret: OAuthSecretData): boolean {
+  return (
+    Object.keys(secret.tokensByIssuer).length > 0 ||
+    Object.keys(secret.clientInfoByIssuer).length > 0 ||
+    secret.codeVerifier !== undefined
+  )
+}
+
 /** Storage key for a server URL; servers sharing a URL share credentials. */
 export function oauthServerUrlHash(serverUrl: string): string {
   return crypto.createHash('md5').update(serverUrl).digest('hex')
@@ -79,6 +87,7 @@ export class JsonFileStorage implements IOAuthStorage {
   private readonly cipher: OAuthSecretCipher
   private cache: OAuthStorageData | null = null
   private secretCache: OAuthSecretData | null = null
+  private undecryptableCredentials: string | null = null
 
   constructor(
     readonly serverUrlHash: string,
@@ -141,7 +150,7 @@ export class JsonFileStorage implements IOAuthStorage {
         await this.writeStorage(validated)
       }
 
-      return validated
+      return this.cache
     } catch (error) {
       if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
         const initial: OAuthStorageData = { lastUpdated: Date.now() }
@@ -174,8 +183,12 @@ export class JsonFileStorage implements IOAuthStorage {
       try {
         const decrypted: unknown = JSON.parse(this.cipher.decrypt(data.encryptedCredentials))
         this.secretCache = OAuthSecretDataSchema.parse(decrypted)
+        this.undecryptableCredentials = null
         return this.secretCache
       } catch (error) {
+        // Retain unreadable ciphertext until fresh credentials are saved so a Keychain mismatch
+        // (such as switching between official and personal builds) never wipes existing OAuth tokens.
+        this.undecryptableCredentials = data.encryptedCredentials
         logger.error('Failed to decrypt OAuth credentials; reauthorization is required', error as Error)
       }
     }
@@ -184,7 +197,7 @@ export class JsonFileStorage implements IOAuthStorage {
     return this.secretCache
   }
 
-  private async writeStorage(data: OAuthStorageData): Promise<void> {
+  private async writeStorage(data: OAuthStorageData, secrets = this.secretCache): Promise<void> {
     const nextData: OAuthStorageData = {
       ...data,
       lastUpdated: Date.now()
@@ -192,13 +205,16 @@ export class JsonFileStorage implements IOAuthStorage {
     try {
       await fs.mkdir(path.dirname(this.filePath), { recursive: true })
 
-      if (this.secretCache) {
-        if (this.cipher.isAvailable()) {
-          nextData.encryptedCredentials = this.cipher.encrypt(JSON.stringify(this.secretCache))
+      if (secrets) {
+        if (this.undecryptableCredentials && !hasPopulatedSecrets(secrets)) {
+          nextData.encryptedCredentials = this.undecryptableCredentials
+        } else if (this.cipher.isAvailable()) {
+          nextData.encryptedCredentials = this.cipher.encrypt(JSON.stringify(secrets))
+          this.undecryptableCredentials = null
           volatileSecrets.delete(this.filePath)
         } else {
           delete nextData.encryptedCredentials
-          volatileSecrets.set(this.filePath, this.secretCache)
+          volatileSecrets.set(this.filePath, secrets)
           logger.warn('Secure credential storage is unavailable; OAuth credentials will be kept in memory only')
         }
       }
@@ -211,9 +227,9 @@ export class JsonFileStorage implements IOAuthStorage {
     } catch (error) {
       if (isStorageAccessError(error)) {
         const volatileData: OAuthStorageData = { ...nextData }
-        if (this.secretCache) {
+        if (secrets) {
           delete volatileData.encryptedCredentials
-          volatileSecrets.set(this.filePath, this.secretCache)
+          volatileSecrets.set(this.filePath, secrets)
         }
         this.cache = volatileData
         volatileStorage.set(this.filePath, volatileData)
@@ -296,10 +312,13 @@ export class JsonFileStorage implements IOAuthStorage {
   }
 
   async saveDiscoveryState(discoveryState: OAuthDiscoveryState | undefined): Promise<void> {
-    await this.writeStorage({
-      ...(await this.readStorage()),
-      discoveryState
-    })
+    await this.writeStorage(
+      {
+        ...(await this.readStorage()),
+        discoveryState
+      },
+      null
+    )
   }
 
   async clear(
@@ -314,6 +333,7 @@ export class JsonFileStorage implements IOAuthStorage {
     const secrets = await this.readSecrets()
 
     if (scope === 'all') {
+      this.undecryptableCredentials = null
       this.secretCache = emptySecretData()
       volatileSecrets.delete(this.filePath)
       await this.writeStorage({ lastUpdated: Date.now() })

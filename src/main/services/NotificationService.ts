@@ -36,7 +36,7 @@ function isConversationTarget(meta: unknown): meta is ConversationNavigationTarg
 
   const candidate = meta as Partial<ConversationNavigationTarget>
   return (
-    (candidate.conversationType === 'assistant' || candidate.conversationType === 'agent') &&
+    candidate.conversationType === 'assistant' &&
     typeof candidate.conversationId === 'string' &&
     candidate.conversationId.length > 0
   )

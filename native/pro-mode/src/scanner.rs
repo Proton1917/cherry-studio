@@ -105,7 +105,8 @@ pub enum InlineSignal {
     },
 }
 
-const MAX_TAG_BUFFER_BYTES: usize = 8192;
+const MAX_TAG_HEADER_BYTES: usize = 512;
+const MAX_TAG_BODY_BYTES: usize = 1536;
 
 #[derive(Default)]
 pub struct InlineTagScanner {
@@ -119,6 +120,10 @@ pub struct ScannedReasoning {
 }
 
 impl InlineTagScanner {
+    pub fn finish_step(&mut self) -> String {
+        std::mem::take(&mut self.tail)
+    }
+
     pub fn push(&mut self, sender: RouteIndex, delta: &str) -> ScannedReasoning {
         self.tail.push_str(delta);
         let mut scanned = ScannedReasoning::default();
@@ -136,8 +141,9 @@ impl InlineTagScanner {
             scanned.prose.extend(self.tail.drain(..open_pos));
 
             let Some(gt_rel) = self.tail.find('>') else {
-                if self.tail.len() > MAX_TAG_BUFFER_BYTES {
-                    self.tail.drain(..1);
+                if self.tail.len() > MAX_TAG_HEADER_BYTES {
+                    // Unclosed header exceeded budget: emit '<' as literal prose and continue.
+                    scanned.prose.extend(self.tail.drain(..1));
                     continue;
                 }
                 break;
@@ -152,10 +158,22 @@ impl InlineTagScanner {
             let close_tag = if is_status { "</status>" } else { "</send>" };
 
             let body_start = gt_rel + 1;
-            let Some(close_rel) = find_ascii_case_insensitive(&self.tail[body_start..], close_tag)
-            else {
-                if self.tail.len() > MAX_TAG_BUFFER_BYTES {
-                    self.tail.drain(..body_start);
+            let nested_open_rel = find_next_supported_open(&self.tail[body_start..]);
+            let close_rel = find_ascii_case_insensitive(&self.tail[body_start..], close_tag);
+
+            // If another <status or <send starts before a closing tag, the earlier tag was prose mention.
+            if let Some(nested_rel) = nested_open_rel
+                && close_rel.is_none_or(|c_rel| nested_rel < c_rel)
+            {
+                let flush_end = body_start + nested_rel;
+                scanned.prose.extend(self.tail.drain(..flush_end));
+                continue;
+            }
+
+            let Some(close_rel) = close_rel else {
+                if self.tail.len().saturating_sub(body_start) > MAX_TAG_BODY_BYTES {
+                    // Unclosed tag body exceeded budget: treat opening <...> as literal prose.
+                    scanned.prose.extend(self.tail.drain(..body_start));
                     continue;
                 }
                 break;
@@ -246,7 +264,15 @@ fn find_ascii_case_insensitive(haystack: &str, needle_lower: &str) -> Option<usi
 fn extract_attr(header: &str, name: &str) -> Option<String> {
     let lower = header.to_ascii_lowercase();
     let pattern = format!("{name}=");
-    let pos = lower.find(&pattern)?;
+    let mut search_start = 0;
+    let pos = loop {
+        let rel = lower[search_start..].find(&pattern)?;
+        let idx = search_start + rel;
+        if idx == 0 || lower.as_bytes()[idx - 1].is_ascii_whitespace() {
+            break idx;
+        }
+        search_start = idx + 1;
+    };
     let rest = header[pos + pattern.len()..].trim_start();
     if let Some(stripped) = rest.strip_prefix('"') {
         let end = stripped.find('"')?;

@@ -14,8 +14,7 @@
  * already `@deprecated` and slated for deletion, changing v1 behavior instead of
  * migrating it. The casts only feed `getFileType` (extension reads). */
 import * as fs from 'fs'
-import { writeFileSync } from 'fs'
-import { readFile } from 'fs/promises'
+import { readFile, writeFile } from 'fs/promises'
 import * as path from 'path'
 
 import type { OpenDialogOptions, OpenDialogReturnValue, SaveDialogOptions, SaveDialogReturnValue } from 'electron'
@@ -461,7 +460,7 @@ class FileStorage {
       }
 
       await assertOutsideManagedStorageMutation(result.filePath)
-      writeFileSync(result.filePath, content, { encoding: 'utf-8' })
+      await writeFile(result.filePath, content, { encoding: 'utf-8' })
 
       return result.filePath
     } catch (err: any) {

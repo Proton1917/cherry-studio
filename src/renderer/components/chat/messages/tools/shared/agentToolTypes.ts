@@ -346,7 +346,6 @@ export type ToolOutput =
   | SkillToolOutput
   | AgentToolOutput
   | ReadToolOutput
-  | TaskToolOutput
   | TaskOutputToolOutput
   | TaskStopToolOutput
   | BashToolOutput
@@ -361,7 +360,6 @@ export type ToolOutput =
   | ExitPlanModeToolOutput
   | ListMcpResourcesToolOutput
   | ReadMcpResourceToolOutput
-  | KillBashToolOutput
   | AskUserQuestionToolOutput
   | ToolSearchToolOutput
   | TaskCreateToolOutput

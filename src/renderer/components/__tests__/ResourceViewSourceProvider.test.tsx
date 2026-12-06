@@ -22,7 +22,11 @@ vi.mock('@renderer/hooks/tab', async (importOriginal) => {
 
   return {
     ...actual,
-    useTabs: () => ({ activeTabId: sourceMocks.activeTabId, tabs: sourceMocks.tabs })
+    useTabs: () => ({
+      activeTabId: sourceMocks.activeTabId,
+      activeTab: sourceMocks.tabs.find((tab) => tab.id === sourceMocks.activeTabId && !tab.isDormant),
+      tabs: sourceMocks.tabs
+    })
   }
 })
 

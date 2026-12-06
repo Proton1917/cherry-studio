@@ -83,13 +83,13 @@ export function useTemporaryTopic(options: UseTemporaryTopicOptions = {}): UseTe
     void ipcApi
       .request('ai.temporary_topic.create', body)
       .then((topic) => {
-        activeIdRef.current = topic.id
         if (cancelled) {
           void ipcApi.request('ai.temporary_topic.delete', { id: topic.id }).catch((err) => {
             logger.warn('Failed to cleanup racing temporary topic', err as Error)
           })
           return
         }
+        activeIdRef.current = topic.id
         setTopicId(topic.id)
         logger.debug('Leased temporary topic', { topicId: topic.id, assistantId, epoch })
       })

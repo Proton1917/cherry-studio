@@ -1,3 +1,4 @@
+import { cloneObservationValue } from '@cherrystudio/agent-runtime'
 import { MessageProjection } from '@main/ai/messages/MessageProjection'
 import { toExecutionFailure } from '@shared/ai/executionFailure'
 import type { ExecutionId } from '@shared/ai/executionIdentity'
@@ -15,6 +16,7 @@ export class TopicMessageProjection extends MessageProjection<TopicProjectionSta
   readonly id = 'message-projection'
   private readonly executions = new Map<ExecutionId, ProjectedExecution>()
   private readonly messages = new Map<ExecutionId, CherryUIMessage>()
+  private readonly stagedMessages = new Map<ExecutionId, CherryUIMessage>()
 
   constructor(
     readonly topicId: string,
@@ -29,6 +31,7 @@ export class TopicMessageProjection extends MessageProjection<TopicProjectionSta
     if (replace) {
       this.executions.clear()
       this.messages.clear()
+      this.stagedMessages.clear()
     }
     for (const execution of executions) {
       this.executions.set(execution.executionId, {
@@ -38,6 +41,7 @@ export class TopicMessageProjection extends MessageProjection<TopicProjectionSta
         status: 'active'
       })
       this.messages.delete(execution.executionId)
+      this.stagedMessages.delete(execution.executionId)
     }
     this.publish(true)
   }
@@ -49,7 +53,13 @@ export class TopicMessageProjection extends MessageProjection<TopicProjectionSta
   accumulate(modelId: ExecutionId, attemptId: number, message: CherryUIMessage): void {
     const execution = this.executions.get(modelId)
     if (!execution || execution.attemptId !== attemptId || execution.status !== 'active') return
-    this.setMessage(execution, message)
+    const id = execution.anchorMessageId ?? message.id
+    if (message.parts.every((part) => part.type === 'text' || part.type === 'reasoning')) {
+      this.stagedMessages.set(modelId, cloneObservationValue({ ...message, id }))
+      if (execution.messageId !== id) this.executions.set(modelId, { ...execution, messageId: id })
+    } else {
+      this.setMessage(execution, message)
+    }
     this.publish()
   }
 
@@ -72,12 +82,23 @@ export class TopicMessageProjection extends MessageProjection<TopicProjectionSta
     } else this.complete(result, 'error')
   }
 
+  private materializeStaged(): void {
+    if (this.stagedMessages.size === 0) return
+    for (const [executionId, staged] of this.stagedMessages) {
+      if (this.executions.has(executionId)) {
+        this.messages.set(executionId, this.project(staged))
+      }
+    }
+    this.stagedMessages.clear()
+  }
+
   private persistenceFailed(
     modelId: ExecutionId | undefined,
     attemptId: number | undefined,
     userMessageId: string | undefined,
     persistenceError: ErrorPartData
   ): void {
+    this.materializeStaged()
     this.flush()
     for (const execution of this.executions.values()) {
       if (
@@ -103,9 +124,11 @@ export class TopicMessageProjection extends MessageProjection<TopicProjectionSta
     result: StreamDoneResult | StreamPausedResult | StreamErrorResult,
     status: 'done' | 'paused' | 'error'
   ): void {
+    this.materializeStaged()
     for (const execution of this.executions.values()) {
       if (result.modelId && result.modelId !== execution.executionId) continue
       if (result.attemptId !== undefined && result.attemptId !== execution.attemptId) continue
+      this.stagedMessages.delete(execution.executionId)
       let message = result.finalMessage ?? this.messages.get(execution.executionId)
       if (result.status === 'error' && !message?.parts.some((part) => part.type === 'data-error')) {
         message = {
@@ -144,18 +167,19 @@ export class TopicMessageProjection extends MessageProjection<TopicProjectionSta
 
   private setMessage(execution: ProjectedExecution, message: CherryUIMessage): void {
     const id = execution.anchorMessageId ?? message.id
+    this.stagedMessages.delete(execution.executionId)
     this.messages.set(execution.executionId, this.project({ ...message, id }))
     if (execution.messageId !== id) this.executions.set(execution.executionId, { ...execution, messageId: id })
   }
 
   private publish(immediate = false): void {
-    this.updateAccepted(
-      () => ({
+    this.updateAccepted(() => {
+      this.materializeStaged()
+      return {
         ...this.state(),
         messages: [...this.messages.values()]
-      }),
-      immediate
-    )
+      }
+    }, immediate)
   }
 
   private state(): TopicProjectionState {

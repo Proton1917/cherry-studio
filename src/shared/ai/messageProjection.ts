@@ -50,6 +50,7 @@ export type MessageProjectionView<S extends ProjectionState = ProjectionState> =
 export type MessageViewPatch =
   | { type: 'message'; message: CherryUIMessage }
   | { type: 'append'; messageId: string; part: number; text: string }
+  | { type: 'metadata'; messageId: string; metadata: CherryUIMessage['metadata'] }
   | { type: 'tool-result'; ref: DeferredToolResultRef }
 
 export type TimelinePlacement = { readonly messageId: string; readonly pos: number; afterPartId?: never }
@@ -242,6 +243,10 @@ export function applyMessageProjectionUpdate<S extends ProjectionState>(
       const parts = message.parts.slice()
       parts[patch.part] = { ...part, text: part.text + patch.text }
       messages.set(message.id, { ...message, parts })
+    } else if (patch.type === 'metadata') {
+      const message = messages.get(patch.messageId)
+      if (!message) return undefined
+      messages.set(message.id, { ...message, metadata: patch.metadata })
     } else return patch satisfies never
   }
   if (

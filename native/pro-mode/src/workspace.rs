@@ -46,6 +46,7 @@ pub struct RouteState {
     pub step_index: u32,
     pub step_started_at_ms: f64,
     pub current_step_reasoning: String,
+    pub current_step_reasoning_chars: usize,
     pub total_reasoning_chars: usize,
     pub active_external_tools: u32,
     pub scanner: InlineTagScanner,
@@ -66,6 +67,7 @@ impl RouteState {
             step_index: 0,
             step_started_at_ms: 0.0,
             current_step_reasoning: String::new(),
+            current_step_reasoning_chars: 0,
             total_reasoning_chars: 0,
             active_external_tools: 0,
             scanner: InlineTagScanner::default(),
@@ -125,17 +127,13 @@ impl SummaryWindow {
         }
         let slot = &mut self.route_excerpts[route as usize];
         slot.push_str(delta);
-        // Keep only the latest ~900 chars per route for summary window efficiency.
-        if slot.chars().count() > 900 {
-            let keep: String = slot
-                .chars()
-                .rev()
-                .take(700)
-                .collect::<Vec<_>>()
-                .into_iter()
-                .rev()
-                .collect();
-            *slot = keep;
+        // Keep only the latest ~700-900 chars per route in-place without reallocating Vec<char>.
+        let total_chars = slot.chars().count();
+        if total_chars > 900 {
+            let drop_chars = total_chars - 700;
+            if let Some((cut_byte, _)) = slot.char_indices().nth(drop_chars) {
+                slot.drain(..cut_byte);
+            }
         }
     }
 

@@ -372,8 +372,11 @@ const MainTextBlock: React.FC<Props> = ({
   const { renderInputMessageAsMarkdown } = useMessageRenderConfig()
   const shouldRenderComposerTokens = role === 'user' && !!composer?.tokens.length
   const userMessagePreview = useMemo(
-    () => buildUserMessagePreview(content, composer, hiddenComposerTokens),
-    [composer, content, hiddenComposerTokens]
+    () =>
+      role === 'user'
+        ? buildUserMessagePreview(content, composer, hiddenComposerTokens)
+        : { content, isTruncated: false },
+    [composer, content, hiddenComposerTokens, role]
   )
   const isUserContentCollapsible = role === 'user' && userMessagePreview.isTruncated
   const [internalUserContentExpanded, setInternalUserContentExpanded] = useState(false)

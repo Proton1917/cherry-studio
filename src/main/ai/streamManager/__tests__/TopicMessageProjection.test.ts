@@ -14,6 +14,16 @@ const message = (text: string): CherryUIMessage => ({
 })
 afterEach(() => vi.useRealTimers())
 
+it('retains accepted thinking counts while publication is pending', () => {
+  const projection = new TopicMessageProjection('topic', cloneObservationValue)
+  projection.begin([{ executionId: 'p::a', attemptId: 1, anchorMessageId: 'a' }], true)
+  const count = { count: 10, estimated: true }
+  projection.accumulate('p::a', 1, { ...message('accepted'), metadata: { thinkingTokens: count } })
+  count.count = 90
+  expect(projection.snapshot().messages[0].metadata?.thinkingTokens?.count).toBe(10)
+  projection.dispose()
+})
+
 it('requires a committed row identity from each durable write and forbids it on live or unresolved executions', () => {
   expectTypeOf<() => void>().not.toExtend<PersistenceBackend<'sqlite'>['persistAssistant']>()
   expectTypeOf<() => { messageId: string }>().not.toExtend<PersistenceBackend<'agents-db'>['persistAssistant']>()

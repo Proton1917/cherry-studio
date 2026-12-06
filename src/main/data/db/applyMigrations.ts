@@ -32,25 +32,44 @@ export function applyMigrations(db: DbType, migrationsFolder: string): void {
   // Toggling enforcement here, outside the migrator's transaction, is the only place
   // it actually applies.
   const enforced = isForeignKeysEnforced(db)
+  const beforeMigrationCount = countAppliedMigrations(db)
   db.run(sql.raw('PRAGMA foreign_keys = OFF'))
   try {
     migrate(db, { migrationsFolder })
   } finally {
     db.run(sql.raw(`PRAGMA foreign_keys = ${enforced ? 'ON' : 'OFF'}`))
   }
+  const afterMigrationCount = countAppliedMigrations(db)
 
-  // Enforcement was on before the call, so anything reported now is a dangling
-  // reference the migration itself introduced. Boot must not be blocked over it —
-  // applyMigrations is also the restore and test-harness path, and a hard failure
-  // would be unrecoverable for the user — but it must never pass unremarked.
-  if (enforced) {
+  // Only scan foreign keys when at least one migration ran on this connection.
+  if (enforced && afterMigrationCount !== beforeMigrationCount) {
     const violations = db.all(sql.raw('PRAGMA foreign_key_check'))
     if (violations.length > 0) {
       logger.error('Migration left dangling foreign key references', { violations })
     }
   }
 
+  applyCustomSqlStatements(db)
+}
+
+function countAppliedMigrations(db: DbType): number {
+  const tableExists = db.all<{ ok?: number }>(
+    sql.raw("SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = '__drizzle_migrations' LIMIT 1")
+  )
+  if (tableExists.length === 0) return 0
+  const rows = db.all<{ count?: number }>(sql.raw('SELECT count(*) AS count FROM "__drizzle_migrations"'))
+  return Number(rows[0]?.count ?? 0)
+}
+
+function applyCustomSqlStatements(db: DbType): void {
+  const existingDefinitions = new Set(
+    db.all<{ sql: string }>(sql`SELECT sql FROM sqlite_schema WHERE type = 'trigger'`).map((row) => row.sql)
+  )
+  const triggersCurrent = CUSTOM_SQL_STATEMENTS.every(
+    (statement) => !statement.startsWith('CREATE TRIGGER ') || existingDefinitions.has(statement)
+  )
   for (const statement of CUSTOM_SQL_STATEMENTS) {
+    if (triggersCurrent && (statement.startsWith('DROP TRIGGER ') || statement.startsWith('CREATE TRIGGER '))) continue
     db.run(sql.raw(statement))
   }
 }
