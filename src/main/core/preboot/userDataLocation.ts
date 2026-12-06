@@ -70,6 +70,14 @@ export function resolveUserDataLocation(): void {
     return
   }
 
+  if (
+    process.platform === 'darwin' &&
+    app.name === 'CherryStudio Personal' &&
+    !app.commandLine.hasSwitch('user-data-dir')
+  ) {
+    app.setPath('userData', path.join(app.getPath('appData'), 'CherryStudio'))
+  }
+
   if (isPortable) {
     const portableDir = process.env.PORTABLE_EXECUTABLE_DIR
     const portablePath = path.join(portableDir || app.getPath('exe'), 'data')

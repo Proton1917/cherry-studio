@@ -11,7 +11,7 @@
 .oxfmtrc.json[FQ5T]: F:配置 Oxfmt 的仓库格式和扫描范围 | R:- | A:指定 LF、括号格式及忽略文件，跳过生成产物、资源和官网文档 | S:-
 .oxlintrc.json[FQ6L]: F:配置 Oxlint 基线、JavaScript 插件及按运行时边界和测试目录划分的覆盖规则 | R:code:scripts/lint/incremental-projection.mjs | A:- | S:增量投影对指定生产文件有专用约束；测试与应用代码采用分开的覆盖项。
 .pre-commit-config.yaml[FQ5T]: F:配置 Git 提交、检出和合并时的本地检查 | R:- | A:向 JavaScript 和 TypeScript 钩子传入匹配文件，调用仓库格式化与检查命令 | S:-
-AGENTS.md[SW7M]: F:规定个人桌面版的功能取舍、Rust 迁移、开发验证、数据库迁移和项目索引维护 | R:code:docs/dev/AGENTS.md,code:docs/dev/references/data/v2-migration-guide.md,code:.agents/notes/README.md | A:个人桌面版的上游更新规则,Rust 原生模块的逐步迁移,Guiding Principles,Schema & Migration Rules,AOCI 仓库认知 | S:恢复已裁撤功能须经 Neutron 指定，内置笔记列入裁撤范围，外部笔记软件导出保留。启动或打包变更以独立资料目录运行产物，已发布的 SQLite 迁移链只追加。
+AGENTS.md[SW7M]: F:规定个人桌面版的功能、原生迁移、打包、测试与索引维护 | R:code:electron-builder.personal.config.cjs,code:docs/dev/AGENTS.md,code:docs/dev/references/data/v2-migration-guide.md | A:个人桌面版的上游更新规则,Rust 原生模块的逐步迁移,Guiding Principles,Schema & Migration Rules,AOCI 仓库认知 | S:日用 macOS 构建固定本机签名证书，以独立钥匙串访问既有聊天资料；已裁撤功能的恢复由用户决定。
 CLAUDE.md[SW5M]: F:说明仓库内 Claude 开发行为、命令、验证方式、依赖和 GitHub 工作流程 | R:- | A:- | S:-
 CODE_OF_CONDUCT.md[SW4T]: F:规定项目社区行为准则及维护者职责 | R:- | A:列出受鼓励和不可接受的行为、适用活动及执行方式 | S:-
 CONTRIBUTING.i18n.yaml[SL4T]: F:记录贡献指南英中文档的配对摘要 | R:code:CONTRIBUTING.md | A:pnpm docs:check-pairing --write | S:-
@@ -24,12 +24,13 @@ README.md[SG5M]: F:汇总 Cherry Studio 的产品简介、聊天、文件、知�
 SECURITY.md[SS5T]: F:说明项目的漏洞报告、支持版本与披露政策 | R:- | A:通过 GitHub Security Advisories 私下提交问题及影响，维护方提供确认和后续状态 | S:-
 components.json[FU4T]: F:向 shadcn 声明渲染进程 Tailwind 入口、组件别名、CSS 变量及图标库 | R:code:src/renderer/assets/styles/tailwind.css | A:- | S:共享 UI 指向 @cherrystudio/ui。
 dev-app-update.yml[FV5T]: F:声明桌面开发版更新器使用的本地配置 | R:code:docs/dev/contrib/app-upgrade.md | A:使用通用更新提供商和回环地址 127.0.0.1:3378，关闭多范围请求 | S:-
+electron-builder.personal.config.cjs[FV6T]: F:为 macOS 个人版指定独立包标识、Electron 产品名和开发签名 | R:code:electron-builder.yml,code:src/main/core/preboot/userDataLocation.ts | A:appId,extraMetadata,forceCodeSigning,mac | S:本机环境提供证书标识；产品名参与钥匙串项目命名。
 electron-builder.yml[FV7M]: F:配置 Windows、macOS 和 Linux 安装产物、归档资源、应用图标、签名及发行说明 | R:code:scripts/packaging/before-pack.js,code:scripts/packaging/after-pack.js,code:scripts/packaging/notarize.js,code:scripts/packaging/artifact-build-completed.js | A:files,asarUnpack,extraResources,win,mac.icon,linux | S:macOS 图标使用 build/CherryGlass.icon 的 Icon Composer 工程。SQLite 扩展由归档外加载，开发索引排除在归档外，公开产物由完成钩子命名。
 electron.vite.config.ts[FV7M]: F:配置 Electron 主进程、预加载和渲染进程的入口、依赖解析、分包、生产压缩及原生扩展构建 | R:code:electron-builder.yml,code:electron.vite.entries.config.ts,code:package.json,code:scripts/checkChunkExports.ts,code:native/external-app/build.cjs,code:native/pro-mode/build.cjs,code:src/renderer/assets/styles/layer-order.css | A:resolveSentryBuildSettings,sentrySourceMapPlugins,mainExternalModules,isMainExternalModule,mainResolveAlias,renderer-css-layer-order | S:各渲染窗口的 HTML 先注入统一层顺序再加载拆分样式。主进程与工具进程共用别名和外置依赖。生产压缩保留类名、函数名和 debugger，纯 JavaScript 发布跳过原生构建。源码映射上传沿用显式开关和 Sentry 凭据。
 electron.vite.entries.config.ts[FV6T]: F:配置 Electron 工具进程的独立 Vite 构建 | R:code:electron.vite.config.ts,code:scripts/utilityProcessEntryGuard.ts | A:复用主进程别名与外部模块策略，生成供新 Node 进程加载的独立入口 | S:工具进程入口需要单独重建，开发热更新不刷新该产物
 eslint.config.mjs[FQ6L]: F:按工作区和进程配置 TypeScript 与 React 的 ESLint 检查 | R:- | A:export default,files,ignores | S:路径覆盖决定导入边界和类型检查的适用范围。
 i18next.config.ts[FL5T]: F:配置渲染端 i18next 消息提取语言、路径、输出目录与键处理 | R:- | A:- | S:点号是键的组成部分，提取保留未使用键。
-package.json[FV7L]: F:声明桌面应用与工作区包的构建、发布、检查命令及依赖分类 | R:code:electron.vite.config.ts,code:electron.vite.entries.config.ts,code:pnpm-workspace.yaml,code:scripts/release/js-bundle.js,code:scripts/validation/run.mjs | A:build,build:release,build:utility-process,dev,check,packages:release | S:桌面入口为 out/main/main.js，Node 要求为 >=24.21.0 <25，包管理器为 pnpm 12.6.0。桌面构建先编译 agent-runtime。ai、zod 与 @modelcontextprotocol/sdk 由构建解析，清单将三者归入开发依赖。
+package.json[FV7L]: F:声明桌面应用依赖、开发验证、工作区构建和个人签名版打包命令 | R:code:electron.vite.config.ts,code:electron.vite.entries.config.ts,code:electron-builder.personal.config.cjs,code:pnpm-workspace.yaml | A:build,build:release,build:utility-process,pack:mac:personal,dev,check | S:普通 Anthropic 接口使用模型客户端；历史工具卡片的类型由渲染器维护。个人打包从本地环境文件读取签名标识。
 playwright.config.ts[FQ5T]: F:配置桌面 Electron 独立冒烟测试 | R:- | A:从 tests/e2e/smoke 加载用例并定义 Playwright 运行行为 | S:-
 playwright.regression.config.ts[FQ5T]: F:配置桌面回归 Playwright 的运行目录与测试执行约束 | R:- | A:- | S:-
 pnpm-workspace.yaml[FV6M]: F:声明 packages 工作区范围及依赖解析、补丁、构建脚本与最低发布年龄例外 | R:code:package.json,code:scripts/packaging/before-pack.js | A:packages,packageExtensions,overrides,patchedDependencies,allowBuilds,supportedArchitectures | S:同平台的 x64 与 arm64 预编译依赖在首次安装时一并获取，按目标架构打包。多处 SDK 依赖固定为相同实现以共享实例和错误类型。
@@ -6600,7 +6601,7 @@ logFailure.ts[CO5T]: F:在本地记录敏感失败并向报告路径仅传递分
 README.md[SG7S]: F:说明主进程路径注册表的访问、命名、物化和启动约定 | R:code:src/main/core/paths/pathRegistry.ts,code:src/main/core/application/Application.ts | A:application.getPath,buildPathRegistry,shouldAutoEnsure | S:路径键按语义分组。文件键后缀控制首次读取创建父目录的规则，系统、外部、只读和历史路径由排除项控制。预启动在确定 userData 后建立注册表。
 constants.ts[RC6S]: F:定义 Electron 启动早期的应用主目录、启动配置及开发数据位置 | R:- | A:DEV_PROFILE_ROOT,CHERRY_HOME,BOOT_CONFIG_PATH,resolveDevUserDataPath,LOGS_DIR | S:此阶段限依赖 Node 与 Electron。
 legacyProfilePaths.ts[PR5T]: F:计算旧版用户配置目录下的路径 | R:- | A:根据用户数据根给出兼容迁移所用路径 | S:-
-pathRegistry.ts[RC7L]: F:集中计算主进程的应用、数据、工具链、打包资源与历史路径，声明目录自动创建策略 | R:code:src/main/core/application/Application.ts,code:electron-builder.yml,code:src/main/core/paths/constants.ts,code:src/main/ai/proMode/nativeBinding.ts | A:buildPathRegistry,shouldAutoEnsure,PathMap,PathKey | S:预启动在确定 userData 后建立只读映射。包内 resources 与 extraResources 各有独立根。Pro 协调器按平台与架构定位应用二进制目录，查询该只读路径不创建目录。
+pathRegistry.ts[RC7L]: F:集中解析应用、资料、工具链和打包资源的主进程路径 | R:code:src/main/core/application/Application.ts,code:electron-builder.personal.config.cjs,code:src/main/ai/proMode/nativeBinding.ts | A:buildPathRegistry,shouldAutoEnsure,PathMap,PathKey | S:预启动确定资料目录后冻结映射。macOS 个人版另存重加密后的设备身份，同一资料目录可保留原身份密文。
 
 ===/<repository>/src/main/core/power/===
 PowerService.ts[IH6M]: F:监听电源、休眠、空闲和窗口状态并管理应用防休眠控制 | R:- | A:PowerService | S:-
@@ -6613,7 +6614,7 @@ chromiumFlags.ts[RC5T]: F:根据平台、窗口系统及启动配置设置 Chrom
 crashTelemetry.ts[RO7S]: F:预启动注册本地崩溃记录、进程异常日志和网页卡死诊断 | R:code:src/main/core/preboot/chromiumFlags.ts,code:src/main/main.ts | A:initCrashTelemetry | S:崩溃报告保存在本机，卡死窗口的 JavaScript 调用栈依赖 Chromium 功能开关和 Document-Policy 响应头同时启用。响应头过滤 Electron 无法转换的值。
 legacyUpgradeGate.ts[ER6S]: F:在应用启动前检查旧版数据并显示需要迁移时的引导 | R:- | A:runLegacyUpgradeGate | S:-
 singleInstance.ts[RG6T]: F:限制应用同时运行的实例数 | R:- | A:请求 Electron 单实例锁并处理未获锁的启动 | S:-
-userDataLocation.ts[RC6T]: F:解析启动时用户数据目录并标准化路径和当前可执行程序身份 | R:- | A:getNormalizedExecutablePath,canonicalizeUserDataPath,resolveUserDataLocation,isUsableDataDir | S:-
+userDataLocation.ts[RC6S]: F:解析开发、打包、可移动安装和 macOS 个人版使用的资料目录 | R:code:src/main/core/paths/constants.ts,code:electron-builder.personal.config.cjs | A:getNormalizedExecutablePath,canonicalizeUserDataPath,resolveUserDataLocation,isUsableDataDir | S:个人版采用独立产品名；默认聊天资料仍取 CherryStudio，显式启动目录和有效的自定义资料路径保持优先。
 
 ===/<repository>/src/main/core/scheduler/===
 README.md[SW5T]: F:说明调度模块的入口与使用方式 | R:- | A:整理调度器文件结构、参考链接与调用示例 | S:-
@@ -8361,7 +8362,7 @@ ToolApprovalOutcome.tsx[DU4T]: F:展示工具授权被拒后的用户反馈，�
 ToolDisclosure.tsx[EU7S]: F:显示可展开的工具执行详情 | R:- | A:根据工具条目呈现标题、内容与延迟加载区 | S:-
 ToolResultLink.tsx[DU4T]: F:展示工具结果的链接，并在图像可预览时提供图片浏览 | R:- | A:ToolResultLink | S:-
 ToolResultLinkList.tsx[EU6T]: F:呈现工具结果中的链接列表 | R:- | A:限制预览链接数量并渲染链接数据 | S:-
-agentToolTypes.ts[DE5L]: F:声明 Agent 工具标识、各类工具输入输出、历史格式及可折叠渲染器约定 | R:- | A:AgentToolsType,ReadToolInput,ReadToolOutput,AgentToolInput,AgentToolOutput,isBackgroundAgentOutput | S:-
+agentToolTypes.ts[DU5L]: F:定义聊天工具卡片读取的历史消息字段、工具名称与类型映射 | R:code:src/shared/ai/nativeInteraction.ts,code:src/renderer/components/chat/messages/tools/agent/toolRendererRegistry.tsx | A:AgentToolsType,ToolInputMap,ToolOutputMap,ToolRendererProps,parseAskUserQuestionToolInput,isBackgroundAgentOutput | S:提问卡片参数类型取自运行时校验模式；后台任务回执与完成统计使用不同状态。
 terminalOutputHelpers.ts[KU7M]: F:格式化工具显示的终端输出 | R:- | A:识别输出词元和告警等级，并为深浅主题分配颜色 | S:-
 toolResultLinks.ts[DU4T]: F:从 MCP 文本或资源链接提取 HTTP 地址并识别图像类型 | R:- | A:ToolResultLinkData,getToolResultLinks | S:-
 truncateOutput.ts[KU5T]: F:截断过长的工具输出文本 | R:- | A:按长度限制生成预览并统计输出行数 | S:-
