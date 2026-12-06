@@ -215,21 +215,13 @@ function getStringField(value: unknown, key: string): string | undefined {
   return typeof field === 'string' ? field : undefined
 }
 
-function getObjectField(value: unknown, key: string): Record<string, unknown> | undefined {
-  if (!value || typeof value !== 'object') return undefined
-
-  const field = (value as Record<string, unknown>)[key]
-  return field && typeof field === 'object' ? (field as Record<string, unknown>) : undefined
-}
-
-function extractPreview(message: Message): string {
-  const parts = message.data?.parts || []
-  for (const part of parts) {
-    const data = getObjectField(part, 'data')
+function extractPreview(parts?: MessageData['parts']): string {
+  for (const part of parts ?? []) {
+    const data = 'data' in part ? part.data : undefined
     const text =
       part.type === 'text'
         ? getStringField(part, 'text')
-        : ['data-code', 'data-translation'].includes(part.type)
+        : part.type === 'data-code' || part.type === 'data-translation'
           ? getStringField(data, 'content')
           : part.type === 'data-compact'
             ? (getStringField(data, 'content') ?? getStringField(data, 'compactedContent'))
@@ -238,9 +230,7 @@ function extractPreview(message: Message): string {
               : undefined
 
     const preview = text?.trim()
-    if (preview) {
-      return truncatePreview(preview)
-    }
+    if (preview) return truncatePreview(preview)
   }
 
   return ''
@@ -321,35 +311,6 @@ function replaceChatMessageFileRefsTx(
     tx.insert(chatMessageFileRefTable)
       .values(rows.slice(i, i + SQLITE_INSERT_CHUNK))
       .run()
-  }
-}
-
-/**
- * Convert Message to TreeNode
- */
-function messageToTreeNode(message: Message, hasChildren: boolean): TreeNode {
-  if (message.parentId === null) {
-    // The virtual root is the only parentId-null row and is never a tree node — tree
-    // queries descend from its children — so a content tree node always has a parent.
-    // The guard narrows `parentId` to a non-null `string` without an assertion; it never fires.
-    throw new Error(`messageToTreeNode: message ${message.id} has no parent`)
-  }
-  return {
-    id: message.id,
-    parentId: message.parentId,
-    // Tree nodes carry content roles only; toContentRole narrows (the root never reaches
-    // here — guarded above) and 'system' is surfaced as 'assistant' for display.
-    role: message.role === 'system' ? 'assistant' : toContentRole(message.role),
-    isContextBoundary: hasClearContextPart(message.data.parts) || undefined,
-    isAwaitingInput:
-      isBlankUserTurn({ role: message.role, status: message.status, parts: message.data.parts }) && !hasChildren
-        ? true
-        : undefined,
-    preview: extractPreview(message),
-    modelId: message.modelId,
-    status: message.status,
-    createdAt: message.createdAt,
-    hasChildren
   }
 }
 
@@ -439,32 +400,57 @@ export class MessageService {
     const topic = this.getActiveTopicTx(db, topicId)
     const activeNodeId = topic.activeNodeId
 
-    const rows = db
-      .select()
+    const structuralRows = db
+      .select({
+        id: messageTable.id,
+        parentId: messageTable.parentId,
+        role: messageTable.role,
+        status: messageTable.status,
+        siblingsGroupId: messageTable.siblingsGroupId,
+        modelId: messageTable.modelId,
+        createdAt: messageTable.createdAt
+      })
       .from(messageTable)
       .where(and(eq(messageTable.topicId, topicId), isNull(messageTable.deletedAt)))
       .orderBy(asc(messageTable.createdAt), asc(messageTable.id))
       .all()
 
-    const messagesById = new Map<string, Message>()
+    type StructuralMessage = {
+      id: string
+      parentId: string
+      role: Message['role']
+      status: Message['status']
+      siblingsGroupId: number
+      modelId: Message['modelId']
+      createdAt: string
+    }
+    const messagesById = new Map<string, StructuralMessage>()
     const childrenMap = new Map<string, string[]>()
     let virtualRootId: string | null = null
 
-    for (const row of rows) {
+    for (const row of structuralRows) {
       // The virtual root (the single parentId-null row) is structural and never rendered;
       // its children — the first-turn messages — are the logical roots of the flow canvas.
       if (row.parentId === null) {
         virtualRootId = row.id
         continue
       }
-      const message = rowToMessage(row)
-      messagesById.set(message.id, message)
+      const entry: StructuralMessage = {
+        id: row.id,
+        parentId: row.parentId,
+        role: row.role as Message['role'],
+        status: row.status as Message['status'],
+        siblingsGroupId: row.siblingsGroupId,
+        modelId: row.modelId ?? null,
+        createdAt: timestampToISO(row.createdAt)
+      }
+      messagesById.set(entry.id, entry)
 
       const siblings = childrenMap.get(row.parentId)
       if (siblings) {
-        siblings.push(message.id)
+        siblings.push(entry.id)
       } else {
-        childrenMap.set(row.parentId, [message.id])
+        childrenMap.set(row.parentId, [entry.id])
       }
     }
 
@@ -482,6 +468,19 @@ export class MessageService {
       pathNodeId = pathMessage.parentId
     }
 
+    const toProjectedTreeNode = (message: StructuralMessage, hasChildren: boolean): TreeNode => ({
+      id: message.id,
+      parentId: message.parentId,
+      role: message.role === 'system' ? 'assistant' : toContentRole(message.role),
+      isContextBoundary: undefined,
+      isAwaitingInput: undefined,
+      preview: '',
+      modelId: message.modelId,
+      status: message.status,
+      createdAt: message.createdAt,
+      hasChildren
+    })
+
     const resultNodes: TreeNode[] = []
     const siblingsGroups: SiblingsGroup[] = []
     const visitedGroups = new Set<string>()
@@ -493,10 +492,7 @@ export class MessageService {
       const [nodeId, depth] = pending.pop()!
       const message = messagesById.get(nodeId)
       if (!message) continue
-      const isReturned =
-        depth < TREE_OFF_PATH_DEPTH_LIMIT ||
-        activePath.has(nodeId) ||
-        (message.parentId !== null && activePath.has(message.parentId))
+      const isReturned = depth < TREE_OFF_PATH_DEPTH_LIMIT || activePath.has(nodeId) || activePath.has(message.parentId)
       if (!isReturned) continue
 
       const children = childrenMap.get(nodeId) || []
@@ -504,10 +500,7 @@ export class MessageService {
 
       // Check if this message is part of a siblings group
       const siblingsGroupId = message.siblingsGroupId ?? 0
-      // A grouped message always has a non-null parent (the virtual root for first-turn
-      // groups, else a content message); the parentId-null virtual root is never grouped.
-      // The `parentId !== null` guard narrows it without a non-null assertion.
-      if (siblingsGroupId !== 0 && message.parentId !== null) {
+      if (siblingsGroupId !== 0) {
         const groupParentId = message.parentId
         const groupKey = `${groupParentId}-${siblingsGroupId}`
         if (!visitedGroups.has(groupKey)) {
@@ -526,7 +519,7 @@ export class MessageService {
               siblingsGroupId,
               nodes: groupMembers.map((m) => {
                 const memberChildren = childrenMap.get(m.id) || []
-                const node = messageToTreeNode(m, memberChildren.length > 0)
+                const node = toProjectedTreeNode(m, memberChildren.length > 0)
                 const { parentId: _parentId, ...rest } = node
                 void _parentId // Intentionally unused - removing parentId from TreeNode for SiblingsGroup
                 return rest
@@ -534,15 +527,37 @@ export class MessageService {
             })
           } else {
             // Single member, add as regular node
-            resultNodes.push(messageToTreeNode(message, hasChildren))
+            resultNodes.push(toProjectedTreeNode(message, hasChildren))
           }
         }
       } else {
-        resultNodes.push(messageToTreeNode(message, hasChildren))
+        resultNodes.push(toProjectedTreeNode(message, hasChildren))
       }
 
       for (let i = children.length - 1; i >= 0; i--) {
         pending.push([children[i], depth + 1])
+      }
+    }
+
+    const returnedNodes = new Map<string, Omit<TreeNode, 'parentId'>>()
+    for (const node of resultNodes) returnedNodes.set(node.id, node)
+    for (const group of siblingsGroups) {
+      for (const node of group.nodes) returnedNodes.set(node.id, node)
+    }
+    const returnedIds = [...returnedNodes.keys()]
+    for (let i = 0; i < returnedIds.length; i += SQLITE_INARRAY_CHUNK) {
+      const rows = db
+        .select({ id: messageTable.id, data: messageTable.data })
+        .from(messageTable)
+        .where(inArray(messageTable.id, returnedIds.slice(i, i + SQLITE_INARRAY_CHUNK)))
+        .all()
+      for (const { id, data } of rows) {
+        const node = returnedNodes.get(id)!
+        node.preview = extractPreview(data?.parts)
+        node.isContextBoundary = hasClearContextPart(data?.parts) || undefined
+        node.isAwaitingInput =
+          (isBlankUserTurn({ role: node.role, status: node.status, parts: data?.parts }) && !node.hasChildren) ||
+          undefined
       }
     }
 
@@ -775,6 +790,7 @@ export class MessageService {
   search(query: MessageContentSearchInput) {
     const db = application.get('DbService').getDb()
     const topicConditionForMessageAlias = query.topicId ? sql`message.topic_id = ${query.topicId}` : sql`1 = 1`
+    let scanCursor: { createdAt: number; id: string } | undefined
 
     return searchWithCursor<MessageSearchRow, TopicMessageContentSearchItem>({
       q: query.q,
@@ -782,11 +798,22 @@ export class MessageService {
       cursor: query.cursor,
       createdAtFrom: query.createdAtFrom,
       cursorConfig: MESSAGE_SEARCH_CURSOR_CONFIG,
-      fetchRows: ({ ftsConditions, cursor, createdAtFromMs, offset, chunkSize }: SearchFetchContext) => {
+      fetchRows: ({ ftsConditions, terms, cursor, createdAtFromMs, chunkSize }: SearchFetchContext) => {
+        const effectiveCursor = scanCursor ?? cursor
         const createdAtConditionForMessageAlias =
           createdAtFromMs !== undefined ? sql`message.created_at >= ${createdAtFromMs}` : sql`1 = 1`
+        const cursorCondition = effectiveCursor
+          ? sql`(message.created_at, message.id) < (${effectiveCursor.createdAt}, ${effectiveCursor.id})`
+          : sql`1 = 1`
 
-        return db.all<MessageSearchRow>(sql`
+        // Trigram FTS5 cannot index <3-codepoint terms (such as 2-char CJK words), and
+        // single-topic searches are narrower via message_topic_created_idx than global FTS.
+        const useDirectMessageScan = Boolean(query.topicId) || terms.every((term) => [...term].length < 3)
+        const conditions = useDirectMessageScan
+          ? terms.map((term) => sql`message.searchable_text LIKE ${`%${term}%`}`)
+          : ftsConditions
+        const source = useDirectMessageScan ? sql`` : sql`JOIN message_fts fts ON message.fts_rowid = fts.rowid`
+        const rows = db.all<MessageSearchRow>(sql`
           SELECT
             message.id,
             message.topic_id AS "topicId",
@@ -798,23 +825,24 @@ export class MessageService {
             message.searchable_text AS "searchableText",
             message.created_at AS "createdAt"
           FROM message
-          JOIN message_fts fts ON message.fts_rowid = fts.rowid
+          ${source}
           JOIN topic t ON t.id = message.topic_id
           WHERE message.deleted_at IS NULL
             AND t.deleted_at IS NULL
             AND message.searchable_text != ''
             AND ${topicConditionForMessageAlias}
             AND ${createdAtConditionForMessageAlias}
-            AND ${sql.join(ftsConditions, sql` AND `)}
-            AND ${
-              cursor
-                ? sql`(message.created_at < ${cursor.createdAt} OR (message.created_at = ${cursor.createdAt} AND message.id < ${cursor.id}))`
-                : sql`1 = 1`
-            }
+            AND ${sql.join(conditions, sql` AND `)}
+            AND ${cursorCondition}
           ORDER BY message.created_at DESC, message.id DESC
           LIMIT ${chunkSize}
-          OFFSET ${offset}
         `)
+
+        if (rows.length > 0) {
+          const last = rows[rows.length - 1]
+          scanCursor = { createdAt: Number(last.createdAt), id: last.id }
+        }
+        return rows
       },
       getSearchableText: (row) => row.searchableText,
       buildSnippet: buildSearchSnippet,

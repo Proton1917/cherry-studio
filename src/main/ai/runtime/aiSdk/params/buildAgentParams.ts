@@ -139,6 +139,8 @@ export interface BuiltAgentParams {
   options: AgentOptions
   /** Hook contributions from features — caller composes with its own internal hooks. */
   hookParts: ReadonlyArray<Partial<AgentLoopHooks>>
+  createIsolatedHookParts: (opts?: { enableCompaction?: boolean }) => ReadonlyArray<Partial<AgentLoopHooks>>
+  disposeTurnResources?: () => Promise<void>
   /** Attachment routing inputs for `prepareChatMessages` (chat path). */
   nativeFileSupport: NativeFileSupport
   fileAttachments: FileAttachmentRef[]
@@ -398,13 +400,17 @@ export async function buildAgentParams(input: BuildAgentParamsInput): Promise<Bu
   }
 
   const hookParts = [...contributions.hookParts]
+  let disposeTurnResources: (() => Promise<void>) | undefined
   if (getAutomationRun) {
-    const finish = async () => {
-      automationFinished = true
-      automationAbort.abort(new Error('Automation request has finished'))
-      const run = await automationRun?.catch(() => undefined)
-      await run?.finish()
-    }
+    let finishedOnce: Promise<void> | undefined
+    const finish = () =>
+      (finishedOnce ??= (async () => {
+        automationFinished = true
+        automationAbort.abort(new Error('Automation request has finished'))
+        const run = await automationRun?.catch(() => undefined)
+        await run?.finish()
+      })())
+    disposeTurnResources = finish
     hookParts.push({
       onFinish: finish,
       onAbort: finish,
@@ -413,6 +419,15 @@ export async function buildAgentParams(input: BuildAgentParamsInput): Promise<Bu
         return 'abort' as const
       }
     })
+  }
+
+  const createIsolatedHookParts = (opts?: { enableCompaction?: boolean }): ReadonlyArray<Partial<AgentLoopHooks>> => {
+    const isolatedScope: RequestScope = {
+      ...scope,
+      compactionSink: undefined,
+      ...(opts?.enableCompaction === false && { compressionModel: undefined })
+    }
+    return collectFromFeatures(isolatedScope, features).hookParts
   }
 
   return {
@@ -430,6 +445,8 @@ export async function buildAgentParams(input: BuildAgentParamsInput): Promise<Bu
     system,
     options,
     hookParts,
+    createIsolatedHookParts,
+    disposeTurnResources,
     nativeFileSupport,
     fileAttachments
   }

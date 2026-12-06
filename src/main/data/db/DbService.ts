@@ -192,6 +192,9 @@ export class DbService extends BaseService {
       this.sqlite.pragma('synchronous = NORMAL')
       this.sqlite.pragma('foreign_keys = ON')
       this.sqlite.pragma('busy_timeout = 5000')
+      this.sqlite.pragma('temp_store = MEMORY')
+      this.sqlite.pragma('cache_size = -16000')
+      this.sqlite.pragma('mmap_size = 268435456')
 
       this.pragmasConfigured = true
       logger.info('Database PRAGMAs configured (WAL, synchronous, foreign_keys, busy_timeout)')

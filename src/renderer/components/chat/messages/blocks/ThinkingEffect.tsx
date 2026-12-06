@@ -40,7 +40,8 @@ const MovingTokenCount = memo(function MovingTokenCount({
       ease: 'linear',
       onUpdate(value) {
         lastValue.current = value
-        setShown(formatThinkingTokens(Math.floor(value), formatter))
+        const next = formatThinkingTokens(Math.floor(value), formatter)
+        setShown((prev) => (prev === next ? prev : next))
       }
     })
     return () => controls.stop()

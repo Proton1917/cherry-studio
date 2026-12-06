@@ -30,8 +30,14 @@ export function immutable(value: unknown): unknown {
     }
     const result: Record<string, unknown> | unknown[] = array ? new Array(source.length) : {}
     copies.set(source, result)
+    const properties = result as Record<string, unknown>
     for (const [key, child] of Object.entries(source)) {
-      Object.defineProperty(result, key, { value: copy(child), enumerable: true, writable: true, configurable: true })
+      const cloned = copy(child)
+      if (key === '__proto__') {
+        Object.defineProperty(result, key, { value: cloned, enumerable: true, writable: true, configurable: true })
+      } else {
+        properties[key] = cloned
+      }
     }
     Object.freeze(result)
     shared.add(result)

@@ -103,6 +103,7 @@ export class TemporaryChatService {
       name: dto.name ?? '',
       isNameManuallyEdited: false,
       assistantId: dto.assistantId,
+      modelId: dto.modelId,
       activeNodeId: undefined,
       // In-memory store has no real ordering — temp topics are scoped per
       // session and never reordered or paginated like persistent ones.
@@ -256,6 +257,7 @@ export class TemporaryChatService {
             id: topic.id,
             name: topic.name ?? undefined,
             assistantId,
+            modelId: topic.modelId ?? undefined,
             lastActivityAt: topic.lastActivityAt,
             createdAt: topic.createdAt,
             updatedAt: topic.updatedAt

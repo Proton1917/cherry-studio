@@ -78,7 +78,7 @@ export class MessageProjection<S extends ProjectionState> {
   private schedule(): void {
     // Unobserved batches wait for snapshot(), which is how a new subscriber reads its baseline.
     if (this.observed) {
-      this.timer ??= setTimeout(() => this.flush(), 80)
+      this.timer ??= setTimeout(() => this.flush(), 32)
       this.timer.unref()
     }
   }
@@ -140,12 +140,12 @@ export class MessageProjection<S extends ProjectionState> {
       const before = previous.get(message.id)
       if (before === message) continue
       const appended: MessageViewPatch[] = []
+      const metadataChanged = before ? !isDeepStrictEqual(before.metadata, message.metadata) : false
       const appendOnly =
         before &&
         before.role === message.role &&
         before.parts.length === message.parts.length &&
         isDeepStrictEqual(before.partIds, message.partIds) &&
-        isDeepStrictEqual(before.metadata, message.metadata) &&
         message.parts.every((part, index) => {
           const old = before.parts[index]
           if (old === part) return true
@@ -153,6 +153,7 @@ export class MessageProjection<S extends ProjectionState> {
             (part.type !== 'text' && part.type !== 'reasoning') ||
             old.type !== part.type ||
             !('text' in old) ||
+            part.text.length < old.text.length ||
             !part.text.startsWith(old.text) ||
             !isDeepStrictEqual({ ...old, text: '' }, { ...part, text: '' })
           )
@@ -166,7 +167,14 @@ export class MessageProjection<S extends ProjectionState> {
             })
           return true
         })
-      patches.push(...(appendOnly ? appended : [{ type: 'message' as const, message }]))
+      if (appendOnly) {
+        if (metadataChanged) {
+          appended.push({ type: 'metadata', messageId: message.id, metadata: message.metadata })
+        }
+        patches.push(...appended)
+      } else {
+        patches.push({ type: 'message' as const, message })
+      }
     }
     for (const ref of this.changedResults.values()) patches.push({ type: 'tool-result', ref })
     this.changedResults.clear()

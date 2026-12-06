@@ -38,6 +38,8 @@ export interface InProcessUsageContext {
 /** Identifies which layer owns prompts, tools, and history shaping for an in-process AI request. */
 export type ContextOwner = 'cherry' | 'caller'
 
+export type TokenUsageSource = 'chat' | 'agent'
+
 /**
  * First-class per-request overrides for callers that have no assistant to derive
  * settings from (the API gateway). Merged at highest precedence inside

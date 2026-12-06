@@ -3,6 +3,13 @@ import { describe, expect, it } from 'vitest'
 import { createLatexMarkdownBlockParser } from '../parseLatexMarkdownBlocks'
 
 describe('LaTeX streaming blocks', () => {
+  it('keeps footnotes and earlier paragraphs in the same rendering block', () => {
+    const parse = createLatexMarkdownBlockParser()
+    const start = 'First\n\nSecond\n\nThird\n\nFourth\n\nFifth\n\nSixth'
+    parse(start)
+    const finished = start + ' with a reference[^note].\n\n[^note]: Footnote text'
+    expect(parse(finished)).toEqual([finished])
+  })
   it('keeps newly closed formulas together as a message grows and is edited', () => {
     const parse = createLatexMarkdownBlockParser()
     const first = '\\[\nx\n=\n\ny\n\\]'

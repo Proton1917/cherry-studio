@@ -227,8 +227,61 @@ export function useTopics(opts?: {
     }
   }, [loadAll, hasNext, isLoading, isRefreshing, loadNext])
 
-  useDataChange('/topics', () => {
-    if (opts?.enabled !== false) void mutate()
+  const topicsRef = useRef(topics)
+  topicsRef.current = topics
+  const sortBy = opts?.sort?.by ?? 'orderKey'
+  const hasSearch = Boolean(opts?.q?.trim())
+
+  useDataChange('/topics', (effects) => {
+    if (opts?.enabled === false) return
+    if (!hasSearch && effects.length > 0) {
+      const entityIds = new Set<string>()
+      let canPatchInPlace = true
+      for (const effect of effects) {
+        if (!effect.entityIds?.length) {
+          canPatchInPlace = false
+          break
+        }
+        const orderUnaffected =
+          effect.kind === 'projection' ||
+          (effect.kind === 'order' && effect.dimension === 'lastActivityAt' && sortBy !== 'lastActivityAt')
+        if (!orderUnaffected) {
+          canPatchInPlace = false
+          break
+        }
+        for (const id of effect.entityIds) entityIds.add(id)
+      }
+
+      if (canPatchInPlace && entityIds.size > 0 && entityIds.size <= 5) {
+        const knownIds = new Set(topicsRef.current.map((t) => t.id))
+        if ([...entityIds].every((id) => knownIds.has(id))) {
+          void Promise.all([...entityIds].map((id) => dataApiService.get(`/topics/${id}`)))
+            .then((freshTopics) => {
+              const byId = new Map(freshTopics.map((t) => [t.id, t] as const))
+              if (
+                sortBy === 'name' &&
+                topicsRef.current.some((t) => byId.has(t.id) && (byId.get(t.id)?.name ?? '') !== (t.name ?? ''))
+              ) {
+                void mutate()
+                return
+              }
+              void mutate(
+                (currentPages) =>
+                  currentPages?.map((page) => ({
+                    ...page,
+                    items: page.items.map((item) => byId.get(item.id) ?? item)
+                  })),
+                { revalidate: false }
+              )
+            })
+            .catch(() => {
+              void mutate()
+            })
+          return
+        }
+      }
+    }
+    void mutate()
   })
 
   return {

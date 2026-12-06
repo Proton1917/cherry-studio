@@ -491,6 +491,7 @@ describe('NotificationService', () => {
         .orderBy(appStateTable.key)
         .all()
         .map(({ key }) => key)
+        .filter((key) => key.startsWith('notification:'))
     ).toEqual([
       'notification:consumed:task-result:["agent","keep-agent"]',
       legacyKeys[1],
@@ -518,7 +519,13 @@ describe('NotificationService', () => {
     await service.publishTaskResult(taskResult({ resultId: 'suppressed' }))
 
     expect(notificationRecordService.list().items).toEqual([])
-    expect(dbh.db.select().from(appStateTable).all()).toEqual([])
+    expect(
+      dbh.db
+        .select()
+        .from(appStateTable)
+        .all()
+        .filter((row) => row.key.startsWith('notification:'))
+    ).toEqual([])
     expect(mocks.send).not.toHaveBeenCalled()
     expect(mocks.electronNotifications).toHaveLength(0)
   })

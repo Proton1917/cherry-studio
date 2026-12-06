@@ -127,6 +127,7 @@ const AppShellContent = () => {
       activeTabId={activeTab?.id ?? 'home'}
       isFullscreen={isFullscreen}
       showBack={!!activeTab && !activeApp}
+      showDetach={!isSettingsTabActive}
       closeTab={closeTab}
       detachTab={detachTab}
     />
@@ -177,7 +178,14 @@ const AppShellContent = () => {
   )
 
   useEffect(() => {
-    if (isSettingsTabActive) document.documentElement.style.setProperty('--notification-left', '6px')
+    if (isSettingsTabActive) {
+      document.documentElement.style.setProperty('--notification-left', '6px')
+      return () => {
+        document.documentElement.style.removeProperty('--notification-left')
+      }
+    }
+    document.documentElement.style.removeProperty('--notification-left')
+    return undefined
   }, [isSettingsTabActive])
 
   const contentColumn = (

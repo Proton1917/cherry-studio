@@ -52,8 +52,14 @@ export function cloneObservationValue<T>(value: T): T {
       return structuredClone(item)
     const result: Record<string, unknown> = {}
     copies.set(item, result)
-    for (const [key, child] of Object.entries(item))
-      Object.defineProperty(result, key, { value: clone(child), enumerable: true, writable: true, configurable: true })
+    for (const [key, child] of Object.entries(item)) {
+      const cloned = clone(child)
+      if (key === '__proto__') {
+        Object.defineProperty(result, key, { value: cloned, enumerable: true, writable: true, configurable: true })
+      } else {
+        result[key] = cloned
+      }
+    }
     return result
   }
   return clone(value) as T

@@ -232,6 +232,7 @@ impl ProCoordinator {
         for route in &mut self.ws.routes {
             route.inbox.clear();
             route.current_step_reasoning.clear();
+            route.current_step_reasoning_chars = 0;
             route.pending_continuation_note = None;
         }
         self.ws.summary_window = SummaryWindow::default();
@@ -328,13 +329,16 @@ impl ProCoordinator {
             return Vec::new();
         }
 
-        route_slot.total_reasoning_chars += delta.chars().count();
+        let delta_chars = delta.chars().count();
+        route_slot.total_reasoning_chars += delta_chars;
         let signals = if self.cfg.communication_enabled {
             let scanned = route_slot.scanner.push(sender, &delta);
             self.ws.summary_window.record_reasoning(sender, &scanned.prose);
             let draft = if self.cfg.communication_mode == CommunicationMode::Draft {
+                route_slot.current_step_reasoning_chars += scanned.prose.chars().count();
                 &scanned.prose
             } else {
+                route_slot.current_step_reasoning_chars += delta_chars;
                 &delta
             };
             route_slot.current_step_reasoning.push_str(draft);
@@ -345,6 +349,7 @@ impl ProCoordinator {
             }
         } else {
             route_slot.current_step_reasoning.push_str(&delta);
+            route_slot.current_step_reasoning_chars += delta_chars;
             self.ws.summary_window.record_reasoning(sender, &delta);
             Vec::new()
         };
@@ -452,6 +457,15 @@ impl ProCoordinator {
             };
         }
 
+        if !is_deduplicable_tool(&tool_name) {
+            self.ws.routes[route_idx as usize].active_external_tools += 1;
+            return ToolResolution {
+                kind: "execute".to_owned(),
+                dedup_key: None,
+                output: None,
+            };
+        }
+
         let dedup_key = format!("{tool_name}::{canonical_args}");
         match self.ws.tool_dedup.get(&dedup_key) {
             Some(ToolDedupSlot::Completed { short_id, output }) => {
@@ -514,7 +528,7 @@ impl ProCoordinator {
             format!("tool#{}", self.ws.tool_seq)
         };
 
-        if !is_error {
+        if !is_error && !dedup_key.is_empty() && is_deduplicable_tool(&tool_name) {
             self.ws.tool_dedup.insert(
                 dedup_key,
                 ToolDedupSlot::Completed {
@@ -522,7 +536,7 @@ impl ProCoordinator {
                     output: raw_output.clone(),
                 },
             );
-        } else {
+        } else if !dedup_key.is_empty() {
             self.ws.tool_dedup.remove(&dedup_key);
         }
 
@@ -545,12 +559,25 @@ impl ProCoordinator {
     }
 
     #[napi]
+    pub fn release_inflight_tool(&mut self, route_id: String, dedup_key: Option<String>, clear_slot: bool) {
+        if let Some(route_idx) = RouteIndex::parse(&route_id) {
+            let route_state = &mut self.ws.routes[route_idx as usize];
+            route_state.active_external_tools = route_state.active_external_tools.saturating_sub(1);
+        }
+        if clear_slot
+            && let Some(key) = dedup_key
+            && matches!(self.ws.tool_dedup.get(&key), Some(ToolDedupSlot::Inflight))
+        {
+            self.ws.tool_dedup.remove(&key);
+        }
+    }
+
+    #[napi]
     pub fn drain_route_inbox_appendix(&mut self, route_id: String) -> String {
         let Some(route_idx) = RouteIndex::parse(&route_id) else {
             return String::new();
         };
         let route_state = &mut self.ws.routes[route_idx as usize];
-        route_state.active_external_tools = route_state.active_external_tools.saturating_sub(1);
         route_state.drain_inbox_formatted().unwrap_or_default()
     }
 
@@ -574,7 +601,15 @@ impl ProCoordinator {
             return Vec::new();
         }
 
+        let tail_prose = self.ws.routes[idx as usize].scanner.finish_step();
+        if !tail_prose.is_empty() {
+            self.ws.summary_window.record_reasoning(idx, &tail_prose);
+            if self.cfg.communication_mode == CommunicationMode::Draft {
+                self.ws.routes[idx as usize].current_step_reasoning.push_str(&tail_prose);
+            }
+        }
         let reasoning = std::mem::take(&mut self.ws.routes[idx as usize].current_step_reasoning);
+        self.ws.routes[idx as usize].current_step_reasoning_chars = 0;
         let trimmed_text = if self.cfg.communication_mode == CommunicationMode::Draft {
             reasoning.trim().to_owned()
         } else {
@@ -657,16 +692,18 @@ impl ProCoordinator {
         let Some(failed_idx) = RouteIndex::parse(&route_id) else {
             return Vec::new();
         };
-        if self.ws.routes[failed_idx as usize].step_index != step_index
-            && self.ws.routes[failed_idx as usize].phase == RoutePhase::Failed
+        if self.ws.routes[failed_idx as usize].phase != RoutePhase::RunningStep
+            || self.ws.routes[failed_idx as usize].step_index != step_index
         {
             return Vec::new();
         }
 
+        let _ = self.ws.routes[failed_idx as usize].scanner.finish_step();
         self.ws.routes[failed_idx as usize].phase = RoutePhase::Failed;
         self.ws.routes[failed_idx as usize].last_error = Some(error_message);
         self.ws.routes[failed_idx as usize].inbox.clear();
         self.ws.routes[failed_idx as usize].current_step_reasoning.clear();
+        self.ws.routes[failed_idx as usize].current_step_reasoning_chars = 0;
         self.ws.routes[failed_idx as usize].active_external_tools = 0;
 
         let mut actions = Vec::new();
@@ -806,7 +843,7 @@ impl ProCoordinator {
             RoutePhase::RunningStep => {
                 // Soft-preempt a long pure-reasoning step when a counterexample arrives.
                 let elapsed = now_ms - self.ws.routes[to as usize].step_started_at_ms;
-                let chars = self.ws.routes[to as usize].current_step_reasoning.chars().count();
+                let chars = self.ws.routes[to as usize].current_step_reasoning_chars;
                 let no_external_tools = self.ws.routes[to as usize].active_external_tools == 0;
                 if kind == MessageKind::Counterexample
                     && can_continue
@@ -815,6 +852,8 @@ impl ProCoordinator {
                     && chars >= self.cfg.preempt_min_chars
                 {
                     let aborted_step = self.ws.routes[to as usize].step_index;
+                    let _ = self.ws.routes[to as usize].scanner.finish_step();
+                    self.ws.routes[to as usize].current_step_reasoning_chars = 0;
                     let partial = truncate_chars(
                         &std::mem::take(&mut self.ws.routes[to as usize].current_step_reasoning),
                         1_600,
@@ -1014,6 +1053,8 @@ impl ProCoordinator {
         for idx in RouteIndex::ALL {
             let route = &mut self.ws.routes[idx as usize];
             if route.phase == RoutePhase::RunningStep {
+                let _ = route.scanner.finish_step();
+                route.current_step_reasoning_chars = 0;
                 let partial = truncate_chars(
                     &std::mem::take(&mut route.current_step_reasoning),
                     800,
@@ -1179,6 +1220,13 @@ impl ProCoordinator {
         );
         parts.join("\n\n")
     }
+}
+
+fn is_deduplicable_tool(tool_name: &str) -> bool {
+    !tool_name.contains("automation")
+        && !tool_name.contains("browser")
+        && !tool_name.contains("computer")
+        && tool_name != "generate_image"
 }
 
 fn format_progress_material(window: &SummaryWindow) -> String {
@@ -1563,5 +1611,62 @@ mod tests {
         coord.push_reasoning_batch("B".to_owned(), 1, "已核实边界值为零。".to_owned(), 50.0);
         coord.complete_route_step("B".to_owned(), 1, String::new(), 60.0);
         assert_eq!(coord.ws.routes[RouteIndex::B as usize].candidate.as_ref().unwrap().answer, "已核实边界值为零。");
+    }
+
+    #[test]
+    fn scanner_preserves_unclosed_tag_mentions_and_flushes_draft_tail() {
+        let mut scanner = crate::scanner::InlineTagScanner::default();
+        // Model mentions <send> in prose without closing it, then later emits a real <send>.
+        let out = scanner.push(
+            RouteIndex::A,
+            "我可以按需使用 <send> 标签同步结论，下面继续算。<send reply_to=\"D\" to=\"B\" kind=\"evidence\">边界成立</send> 末尾<st",
+        );
+        assert!(out.prose.contains("我可以按需使用 <send> 标签同步结论，下面继续算。"));
+        assert_eq!(
+            out.signals,
+            vec![InlineSignal::Send {
+                targets: vec![RouteIndex::B],
+                kind: MessageKind::Evidence,
+                body: "边界成立".to_owned(),
+            }]
+        );
+        assert_eq!(scanner.finish_step(), "<st");
+    }
+
+    #[test]
+    fn stale_step_failure_and_parallel_tool_completion_do_not_corrupt_active_route() {
+        let mut coord = ProCoordinator::new(test_config());
+        coord.poll_next_actions(0.0);
+
+        // Route A starts two parallel tools; completing one must NOT drop active_external_tools to 0.
+        let t1 = coord.resolve_tool_call("A".to_owned(), 0, "web_search".to_owned(), r#"{"q":"1"}"#.to_owned());
+        let _t2 = coord.resolve_tool_call("A".to_owned(), 0, "web_search".to_owned(), r#"{"q":"2"}"#.to_owned());
+        assert_eq!(coord.ws.routes[RouteIndex::A as usize].active_external_tools, 2);
+        coord.complete_external_tool(
+            "A".to_owned(),
+            t1.dedup_key.unwrap(),
+            "web_search".to_owned(),
+            "1".to_owned(),
+            "ok".to_owned(),
+            false,
+            1_000.0,
+        );
+        let _ = coord.drain_route_inbox_appendix("A".to_owned());
+        assert_eq!(coord.ws.routes[RouteIndex::A as usize].active_external_tools, 1);
+
+        // Soft-preempt B onto step 1; a late failure from B step 0 must not mark B Failed.
+        let _ = coord.push_reasoning_batch("B".to_owned(), 0, "推导细节".repeat(40), 4_000.0);
+        let _ = coord.push_reasoning_batch(
+            "C".to_owned(),
+            0,
+            "<send to=\"B\" kind=\"counterexample\">反例 (3,1,-1)</send>".to_owned(),
+            13_000.0,
+        );
+        assert_eq!(coord.ws.routes[RouteIndex::B as usize].step_index, 1);
+        assert_eq!(coord.ws.routes[RouteIndex::B as usize].phase, RoutePhase::RunningStep);
+
+        let stale = coord.fail_route_step("B".to_owned(), 0, "aborted socket".to_owned(), 13_100.0);
+        assert!(stale.is_empty());
+        assert_eq!(coord.ws.routes[RouteIndex::B as usize].phase, RoutePhase::RunningStep);
     }
 }

@@ -375,7 +375,7 @@ Reference implementations: `MessageService.resolveNewestLeafIdTx`,
 
 ## Custom SQL & FTS5
 
-Triggers, FTS5 virtual tables, the `CUSTOM_SQL_STATEMENTS` every-boot replay (and why it's ~0.1 ms O(1)), the `fts_rowid` rowid-stability rule, and the idempotency rules (vtables `IF NOT EXISTS`, triggers `DROP+CREATE`) are consolidated in **[Database Construction](./database-construction.md)** (§3 Custom SQL, §4 FTS5).
+The startup check for FTS5 virtual tables and trigger definitions, the `fts_rowid` rule, and the placement of one-shot rebuilds are described in [Database Construction](./database-construction.md).
 
 ## Seeding
 

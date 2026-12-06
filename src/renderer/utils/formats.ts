@@ -65,6 +65,7 @@ export function getFileNameFromHtmlTitle(title: string): string {
 }
 
 export function removeSvgEmptyLines(text: string): string {
+  if (!text.includes('<svg')) return text
   // 用正则表达式匹配 <svg> 标签内的内容
   const svgPattern = /(<svg[\s\S]*?<\/svg>)/g
 

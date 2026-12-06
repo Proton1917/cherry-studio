@@ -21,6 +21,7 @@ export type SearchCursor = {
 
 export type SearchFetchContext = {
   ftsConditions: SQL[]
+  terms: string[]
   cursor: SearchCursor | undefined
   createdAtFromMs: number | undefined
   offset: number
@@ -117,6 +118,7 @@ export function searchWithCursor<Row, PublicItem>({
   while (results.length < fetchLimit) {
     const rows = fetchRows({
       ftsConditions,
+      terms,
       cursor,
       createdAtFromMs,
       offset,

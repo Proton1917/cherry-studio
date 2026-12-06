@@ -1,5 +1,5 @@
 import type * as childProcessModule from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
@@ -14,13 +14,33 @@ const sign = require('../packaging/win-sign').default as (configuration: { path:
 const builderRequire = createRequire(require.resolve('electron-builder/package.json'))
 const { getConfig } = builderRequire('app-builder-lib/out/util/config/config')
 const { WindowsSignToolManager } = builderRequire('app-builder-lib/out/codeSign/windowsSignToolManager')
-const prebuilds = path.resolve(import.meta.dirname, '../../node_modules/selection-hook/prebuilds')
 let directory: string
+
+function buildNativeFixtureBuffer(platform: string): Buffer {
+  const buf = Buffer.alloc(160)
+  if (platform.startsWith('win32-')) {
+    buf.write('MZ', 0, 'ascii')
+    buf.writeUInt32LE(0x80, 0x3c)
+    buf.write('PE\0\0', 0x80, 'ascii')
+    buf.writeUInt16LE(platform === 'win32-arm64' ? 0xaa64 : 0x8664, 0x84)
+    return buf
+  }
+  if (platform.startsWith('darwin-')) {
+    buf.writeUInt32LE(0xfeedfacf, 0)
+    buf.writeUInt32LE(platform === 'darwin-arm64' ? 0x0100000c : 0x01000007, 4)
+    return buf
+  }
+  buf.write('\x7fELF', 0, 'latin1')
+  buf[4] = 2
+  buf[5] = 1
+  buf[6] = 1
+  return buf
+}
 
 function fixture(platform: string, name = 'node_modules/example/native.node'): string {
   const file = path.join(directory, name)
   mkdirSync(path.dirname(file), { recursive: true })
-  copyFileSync(path.join(prebuilds, platform, 'selection-hook.node'), file)
+  writeFileSync(file, buildNativeFixtureBuffer(platform))
   return file
 }
 

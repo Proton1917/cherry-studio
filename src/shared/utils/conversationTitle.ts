@@ -15,7 +15,7 @@ function titleText(node: RootContent): string {
 }
 
 export function plainConversationTitle(title: string): string {
-  if (!/(?:^\s{0,3}#{1,6}\s|[*_`\[])/.test(title)) return title
+  if (!/(?:^\s{0,3}#{1,6}\s|[*_`[])/.test(title)) return title
   return fromMarkdown(title).children.map(titleText).join(' ').trim()
 }
 

@@ -13,9 +13,15 @@ import { createWindowRouter, WindowRouterContext } from './WindowPageRouter'
 
 const logger = loggerService.withContext('WindowPageProvider')
 const HOME: Tab = { id: 'home', url: '/app/chat', title: '', type: 'route' }
+const PRIMARY_SECTIONS = new Set(['/app/chat', '/app/translate', '/app/paintings', '/app/knowledge'])
 
 function section(url: string) {
   return isSettingsPath(url) ? '/settings' : parseAppRouteUrl(url)?.pathname
+}
+
+function isPrimarySectionUrl(url: string): boolean {
+  const sec = section(url)
+  return sec !== undefined && PRIMARY_SECTIONS.has(sec)
 }
 
 export function WindowPageProvider({ children, detached = false }: { children: ReactNode; detached?: boolean }) {
@@ -42,7 +48,13 @@ export function WindowPageProvider({ children, detached = false }: { children: R
       const previous = current.current
       const id = previous?.id ?? HOME.id
       if (previous?.url !== url) {
-        if (previous && section(previous.url) !== section(url)) returnTo.current = previous
+        if (
+          previous &&
+          section(previous.url) !== section(url) &&
+          (isPrimarySectionUrl(previous.url) || !returnTo.current)
+        ) {
+          returnTo.current = previous
+        }
         navigate({
           id,
           type: 'route',
@@ -64,7 +76,7 @@ export function WindowPageProvider({ children, detached = false }: { children: R
         const page = current.current
         if (!page || page.url === toLocation.href || router.history.location.href !== toLocation.href) return
         const changedSection = section(page.url) !== section(toLocation.href)
-        if (changedSection) returnTo.current = page
+        if (changedSection && (isPrimarySectionUrl(page.url) || !returnTo.current)) returnTo.current = page
         display(
           changedSection
             ? {

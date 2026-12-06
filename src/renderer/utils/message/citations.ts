@@ -472,6 +472,7 @@ function createCitationLookup(citations: MessageCitations): {
  * time: every id-shaped token in it is an id, and a bracket holding none is left alone.
  */
 function canonicalizeMarkers(content: string): string {
+  if (!content.includes('[cite:')) return content
   return mapMarkdownOutsideCode(content, (text) =>
     text.replace(/\[cite:[^\]\n]*\]/g, (marker) => {
       const ids = marker
@@ -616,6 +617,7 @@ function hasUnresolvedMarker({ content, byMarker }: ResolvedCitationMarkers): bo
  * without inventing a second, conflicting sequence.
  */
 export function stripCitationMarkers(content: string): string {
+  if (!content.includes('[cite:')) return content
   return mapMarkdownOutsideCode(canonicalizeMarkers(content), (text) => text.replace(CITATION_MARKER_PATTERN, ''))
 }
 

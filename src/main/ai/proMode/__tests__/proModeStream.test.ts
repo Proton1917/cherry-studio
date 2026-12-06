@@ -1,4 +1,5 @@
 import { once } from 'node:events'
+import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
@@ -424,5 +425,95 @@ describe('pro.mode collaborative execution', () => {
     expect(latest).toBeDefined()
     const savedReasoning = latest!.parts.find((p) => p.type === 'reasoning')
     expect(savedReasoning && 'text' in savedReasoning ? savedReasoning.text : '').toContain('**梳理对称约束条件**')
+  })
+
+  it('executes structured tools with toModelOutput without double-conversion or empty reasoning artifacts', async () => {
+    let callIdx = 0
+    let synthesisSawToolChoice = false
+    const toolResults: string[] = []
+    const fileText = await readFile(path.join(repoRoot, 'native/pro-mode/Cargo.toml'), 'utf8')
+
+    const readTool = tool({
+      description: 'Read structured document',
+      inputSchema: z.object({ path: z.string() }),
+      execute: async () => ({ text: await readFile(path.join(repoRoot, 'native/pro-mode/Cargo.toml'), 'utf8') }),
+      toModelOutput: async ({ input, output, toolCallId }) => ({
+        type: 'text' as const,
+        value: `${toolCallId} ${input.path}\n${output.text}`
+      })
+    })
+
+    const mockModel = new MockLanguageModelV3({
+      doStream: async (params) => {
+        const hasSynthesis = JSON.stringify(params.prompt).includes('多路并行深度探索')
+        if (hasSynthesis) {
+          synthesisSawToolChoice = params.toolChoice !== undefined
+          return streamParts([
+            { type: 'text-start', id: 'syn-t' },
+            { type: 'text-delta', id: 'syn-t', delta: '综合四路查证：文档内容为 DOC(spec.md)。' },
+            { type: 'text-end', id: 'syn-t' }
+          ])
+        }
+
+        const hasToolOutput = params.prompt.some((m) => m.role === 'tool')
+        if (hasToolOutput) {
+          const toolMsg = params.prompt.find((m) => m.role === 'tool')
+          for (const part of toolMsg?.content ?? []) {
+            if (part.type === 'tool-result' && part.output.type === 'text') toolResults.push(part.output.value)
+          }
+          return streamParts([
+            { type: 'text-start', id: 'rt-1' },
+            { type: 'text-delta', id: 'rt-1', delta: '已核实 DOC(spec.md)' },
+            { type: 'text-end', id: 'rt-1' }
+          ])
+        }
+
+        const idx = callIdx++
+        if (idx === 0) {
+          return toolCallStreamParts('先读取 spec.md', 'tc-read-1', 'read_file', '{"path":"spec.md"}')
+        }
+        return streamParts([
+          { type: 'text-start', id: `t-${idx}` },
+          { type: 'text-delta', id: `t-${idx}`, delta: '已核实 DOC(spec.md)' },
+          { type: 'text-end', id: `t-${idx}` }
+        ])
+      }
+    })
+
+    const abortController = new AbortController()
+    const stream = createProModeStream({
+      messageId: 'assistant-structured-tool-1',
+      initialMessages,
+      provider,
+      model,
+      endpointType: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
+      sdkConfig: {
+        providerId: 'deepseek',
+        providerOptionsKey: 'deepseek',
+        modelId: 'deepseek-v4-pro',
+        providerSettings: { apiKey: 'test-key', baseURL: 'https://api.deepseek.com/v1' }
+      },
+      plugins: [],
+      wrapModel: () => mockModel,
+      tools: { read_file: readTool },
+      options: { toolChoice: 'auto', activeTools: ['read_file'] },
+      hookParts: [],
+      mediaCapabilities: ALL_MEDIA,
+      toolResultMediaCapabilities: ALL_MEDIA,
+      signal: abortController.signal,
+      coordinatorOverrides: {
+        minExploreMs: 5,
+        firstSummaryMs: 60_000
+      }
+    })
+
+    const finalMessage = await collectFinalMessage(stream)
+    expect(finalMessage).toBeDefined()
+    expect(synthesisSawToolChoice).toBe(false)
+    expect(toolResults.some((value) => value.includes(`tc-read-1 spec.md\n${fileText}`))).toBe(true)
+    // No summary was published, so no empty reasoning part should be emitted.
+    expect(finalMessage!.parts.some((p) => p.type === 'reasoning')).toBe(false)
+    const textPart = finalMessage!.parts.find((p) => p.type === 'text')
+    expect(textPart && 'text' in textPart ? textPart.text : '').toContain('DOC(spec.md)')
   })
 })

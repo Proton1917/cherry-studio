@@ -5,7 +5,6 @@ import { isToolUIPart, type UIMessageChunk } from 'ai'
 
 import { application } from '@application'
 import { cloneObservationValue } from '@cherrystudio/agent-runtime'
-import type { TokenUsageSource } from '@cherrystudio/analytics-client'
 import { loggerService } from '@logger'
 import { CHAT_STREAM_IDLE_TIMEOUT_MS } from '@main/ai/constants'
 import { logAiFailure } from '@main/ai/errorReporting'
@@ -49,7 +48,8 @@ import type {
   ApprovalRequestedEvent,
   CallOverrides,
   ContextOwner,
-  InProcessUsageContext
+  InProcessUsageContext,
+  TokenUsageSource
 } from '../types'
 import { AiStreamAdmissionError, type LiveExecutionChangeAdmission, type LiveExecutionChangeIntent } from './admission'
 import { dispatchStreamRequest, type MainDispatchRequest } from './context/dispatch'
