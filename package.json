@@ -2,9 +2,10 @@
   "name": "CherryStudio",
   "version": "2.2.6",
   "private": true,
-  "description": "Neutron Studio \u2014 Personal AI Research & Dialogue Desktop Client",
-  "homepage": "https://github.com/CherryHQ/cherry-studio",
-  "author": "support@cherry-ai.com",
+  "description": "Neutron Studio — Personal AI Research & Dialogue Desktop Client",
+  "homepage": "https://github.com/Proton1917/neutron-studio",
+  "author": "Proton1917",
+  "repository": "https://github.com/Proton1917/neutron-studio",
   "main": "./out/main/main.js",
   "scripts": {
     "agent-notes:check-transition": "tsx scripts/docs-governance/verify-agent-note-transitions.ts",
