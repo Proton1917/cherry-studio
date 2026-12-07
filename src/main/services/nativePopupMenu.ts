@@ -197,10 +197,12 @@ export function showNativePopupMenu(
 
       const window = BrowserWindow.fromWebContents(event.sender) ?? undefined
       const menu = Menu.buildFromTemplate(template)
+      // Renderer anchors are CSS pixels; Menu.popup expects window DIPs, which differ by the page zoom.
+      const zoom = event.sender.getZoomFactor()
       menu.popup({
         window,
-        x: anchor?.x,
-        y: anchor?.y,
+        x: anchor?.x === undefined ? undefined : Math.round(anchor.x * zoom),
+        y: anchor?.y === undefined ? undefined : Math.round(anchor.y * zoom),
         callback: () => {
           try {
             selectedAction?.()

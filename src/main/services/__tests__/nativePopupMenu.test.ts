@@ -58,6 +58,7 @@ describe('showNativePopupMenu', () => {
   let sender: {
     send: ReturnType<typeof vi.fn<(...args: any[]) => any>>
     isDestroyed: ReturnType<typeof vi.fn<(...args: any[]) => any>>
+    getZoomFactor: ReturnType<typeof vi.fn<() => number>>
   }
   let event: IpcMainInvokeEvent
 
@@ -65,7 +66,8 @@ describe('showNativePopupMenu', () => {
     vi.clearAllMocks()
     sender = {
       send: vi.fn(),
-      isDestroyed: vi.fn(() => false)
+      isDestroyed: vi.fn(() => false),
+      getZoomFactor: vi.fn(() => 1)
     }
     event = { sender } as unknown as IpcMainInvokeEvent
   })
@@ -84,6 +86,20 @@ describe('showNativePopupMenu', () => {
       })
     ])
     expect(popupMock).toHaveBeenCalledWith({ window: windowMock, x: 10, y: 20, callback: expect.any(Function) })
+  })
+
+  it('converts CSS-pixel anchors to window coordinates under page zoom', () => {
+    sender.getZoomFactor.mockReturnValue(1.1)
+    void showNativePopupMenu(event, createModel(), { x: 131, y: 351 }, neverExecute)
+
+    expect(popupMock).toHaveBeenCalledWith(expect.objectContaining({ x: 144, y: 386 }))
+  })
+
+  it('lets Electron place the menu at the cursor when no anchor is given', () => {
+    sender.getZoomFactor.mockReturnValue(1.25)
+    void showNativePopupMenu(event, createModel(), undefined, neverExecute)
+
+    expect(popupMock).toHaveBeenCalledWith(expect.objectContaining({ x: undefined, y: undefined }))
   })
 
   it('returns renderer command clicks to the caller', async () => {
