@@ -227,46 +227,23 @@
     display: flow-root;
   }
 
-  /* Claude-style left-aligned warm card for user messages in plain mode so user turns
-     read clearly apart from bare-flow serif assistant replies without divider lines. */
+  /* Unified pill headers with bare-flow message bodies and turn breathing room. */
   .messages-container:not(.bubble):not(.multi-select-mode) .message-user {
     padding-top: 20px;
-  }
-
-  .messages-container:not(.bubble):not(.multi-select-mode) .message-user .message-content-container {
-    width: fit-content;
-    max-width: 100%;
-    margin-top: 4px;
-    border-radius: 16px;
-    padding: 11px 16px;
-    background-color: var(--chat-user);
-  }
-
-  .messages-container:not(.bubble):not(.multi-select-mode) .message-user .message-content-container > *:last-child,
-  .messages-container:not(.bubble):not(.multi-select-mode)
-    .message-user
-    .message-content-container
-    .block-wrapper:last-child
-    > *:last-child,
-  .messages-container:not(.bubble):not(.multi-select-mode)
-    .message-user
-    .message-content-container
-    .markdown
-    > p:last-child {
-    margin-bottom: 0;
-  }
-
-  .messages-container:not(.bubble):not(.multi-select-mode) .message-user .MessageFooter {
-    margin-top: 4px;
   }
 
   .messages-container:not(.bubble):not(.multi-select-mode) .message-assistant {
     padding-top: 12px;
   }
 
-  .message-assistant-pill {
+  .message-identity-pill {
     background-color: color-mix(in srgb, var(--foreground) 4.5%, transparent);
     border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  }
+
+  .message-user-pill {
+    background-color: color-mix(in srgb, var(--primary) 13%, transparent);
+    border-color: color-mix(in srgb, var(--primary) 30%, var(--border));
   }
 
   ::highlight(message-search-matches),
