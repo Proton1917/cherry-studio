@@ -6,7 +6,7 @@ sources:
   - tests/helpers/db
   - tests/helpers/http/server.ts
   - tests/__mocks__
-  - vitest.config.ts
+  - config/vitest.config.ts
 ---
 
 # Remote Agent Testing Specification

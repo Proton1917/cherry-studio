@@ -63,7 +63,10 @@ const PAGE_FILES = ['src/renderer/pages/**/*.{ts,tsx,js,jsx}']
 const RENDERER_IGNORES = ['src/renderer/**/*.test.*', 'src/renderer/**/__tests__/**', 'src/renderer/**/__mocks__/**']
 const boundarySettings = {
   'import-x/resolver-next': [
-    createTypeScriptImportResolver({ project: path.join(RENDERER_DIRNAME, 'tsconfig.web.json'), alwaysTryTypes: true })
+    createTypeScriptImportResolver({
+      project: path.join(RENDERER_DIRNAME, 'config/tsconfig.web.json'),
+      alwaysTryTypes: true
+    })
   ]
 }
 // Two independent gates: block1 (layer edges) is enforced as error — Stage 1 cleared it; block2 (sibling pages) stays warn until features-ization.
@@ -233,7 +236,10 @@ const UTILITY_CHILD_ZONE = {
 // Resolved against the node project: tsconfig.web.json maps @logger / @data/* to renderer files.
 const mainBoundarySettings = {
   'import-x/resolver-next': [
-    createTypeScriptImportResolver({ project: path.join(RENDERER_DIRNAME, 'tsconfig.node.json'), alwaysTryTypes: true })
+    createTypeScriptImportResolver({
+      project: path.join(RENDERER_DIRNAME, 'config/tsconfig.node.json'),
+      alwaysTryTypes: true
+    })
   ]
 }
 

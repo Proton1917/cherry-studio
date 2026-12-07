@@ -49,7 +49,7 @@ describe('native differential downloads', () => {
       await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
       const address = server.address()
       if (!address || typeof address === 'string') throw new Error('Missing test server address')
-      const config = parse(await readFile(path.join(projectRoot, 'electron-builder.yml'), 'utf8'))
+      const config = parse(await readFile(path.join(projectRoot, 'config/electron-builder.yml'), 'utf8'))
       const feed =
         edition === 'development'
           ? parse(await readFile(path.join(projectRoot, 'dev-app-update.yml'), 'utf8'))

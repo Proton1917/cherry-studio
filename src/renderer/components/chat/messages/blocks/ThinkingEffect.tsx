@@ -1,4 +1,4 @@
-import { ChevronRight, Lightbulb, Wrench } from 'lucide-react'
+import { ChevronRight, Wrench } from 'lucide-react'
 import { animate, useReducedMotion } from 'motion/react'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -105,6 +105,18 @@ function ThinkingHeader({
   )
 }
 
+function NeutronReasoningGlyph() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <g transform="translate(8,8)">
+        <ellipse rx="6.2" ry="2.6" transform="rotate(-32)" stroke="currentColor" strokeWidth="1.2" opacity="0.88" />
+        <ellipse rx="6.2" ry="2.6" transform="rotate(58)" stroke="currentColor" strokeWidth="1.1" opacity="0.58" />
+        <circle r="1.85" fill="currentColor" />
+      </g>
+    </svg>
+  )
+}
+
 export default memo(function ThinkingEffect({
   preview,
   part,
@@ -147,7 +159,7 @@ export default memo(function ThinkingEffect({
       data-expanded={expanded}
       style={{ height: lines.length ? Math.min(75, (lines.length + 1) * 14 + 25) : 38 }}>
       <span className="thinking-bulb" data-streaming={hasReasoning ? reasoningActive : streaming && !stopped}>
-        {hasReasoning ? <Lightbulb size={14} /> : <Wrench size={14} />}
+        {hasReasoning ? <NeutronReasoningGlyph /> : <Wrench size={13.5} />}
       </span>
       <span className="thinking-lines">
         <span className="thinking-title">

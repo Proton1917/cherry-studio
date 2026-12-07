@@ -16,7 +16,7 @@ export const VisionTag = ({ size = 12, showTooltip, showLabel, ...restProps }: P
   return (
     <CustomTag
       size={size}
-      color="#00b96b"
+      color="#3b82c4"
       icon={<Eye size={size} color="currentColor" className="text-current" />}
       tooltip={showTooltip ? t('models.type.vision') : undefined}
       {...restProps}>

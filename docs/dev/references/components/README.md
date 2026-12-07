@@ -3,7 +3,7 @@ description: Entry point for component references covering code block rendering,
 sources:
   - src/renderer/components/CodeBlockView
   - src/renderer/components/Preview
-  - scripts/uiContract
+  - scripts/ui-contract
 ---
 
 # Components Reference

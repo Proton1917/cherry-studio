@@ -3,11 +3,7 @@
   "documents": [
     {
       "path": "docs/dev/contrib/app-upgrade.md",
-      "sources": ["dev-app-update.yml","electron-builder.yml","package.json","resources/cherry-studio/release-history.json","src/main/services/AppUpdaterService.ts"]
-    },
-    {
-      "path": "docs/dev/contrib/feishu-notify.md",
-      "sources": ["scripts/feishu-notify.ts"]
+      "sources": ["config/electron-builder.yml","package.json","resources/cherry-studio/release-history.json","src/main/services/AppUpdaterService.ts"]
     },
     {
       "path": "docs/dev/contrib/linux-packaging.md",
@@ -111,7 +107,7 @@
     },
     {
       "path": "docs/dev/references/ai/remote-agent-testing.md",
-      "sources": ["src/main/ai/streamManager","src/main/features/apiGateway","tests/__mocks__","tests/helpers/db","tests/helpers/http/server.ts","vitest.config.ts"]
+      "sources": ["config/vitest.config.ts","src/main/ai/streamManager","src/main/features/apiGateway","tests/__mocks__","tests/helpers/db","tests/helpers/http/server.ts"]
     },
     {
       "path": "docs/dev/references/ai/stream-manager.md",
@@ -163,11 +159,11 @@
     },
     {
       "path": "docs/dev/references/architecture/utility-process.md",
-      "sources": ["electron.vite.config.ts","electron.vite.entries.config.ts","scripts/utility-process-smoke","scripts/utilityProcessEntryGuard.ts","src/main/ai/localModel/runtime/inferenceProcess.ts","src/main/core/application/serviceRegistry.ts","src/main/core/paths/pathRegistry.ts","src/main/core/utilityProcess","src/main/services/proxy/ProxyService.ts","src/main/services/readableContent/ReadableContentService.ts"]
+      "sources": ["config/electron.vite.entries.config.ts","electron.vite.config.ts","scripts/build/utilityProcessEntryGuard.ts","scripts/utility-process-smoke","src/main/ai/localModel/runtime/inferenceProcess.ts","src/main/core/application/serviceRegistry.ts","src/main/core/paths/pathRegistry.ts","src/main/core/utilityProcess","src/main/services/proxy/ProxyService.ts","src/main/services/readableContent/ReadableContentService.ts"]
     },
     {
       "path": "docs/dev/references/binary-manager/README.md",
-      "sources": ["scripts/download-binaries.js","src/main/ipc/handlers/binary.ts","src/main/services/binaryManager/BinaryManager.ts","src/main/services/binaryManager/pythonRuntime.ts","src/shared/data/presets/binaryTools.ts"]
+      "sources": ["scripts/build/download-binaries.js","src/main/ipc/handlers/binary.ts","src/main/services/binaryManager/BinaryManager.ts","src/main/services/binaryManager/pythonRuntime.ts","src/shared/data/presets/binaryTools.ts"]
     },
     {
       "path": "docs/dev/references/chat/composer-rich-clipboard.md",
@@ -203,11 +199,11 @@
     },
     {
       "path": "docs/dev/references/components/README.md",
-      "sources": ["scripts/uiContract","src/renderer/components/CodeBlockView","src/renderer/components/Preview"]
+      "sources": ["scripts/ui-contract","src/renderer/components/CodeBlockView","src/renderer/components/Preview"]
     },
     {
       "path": "docs/dev/references/components/ui-semantic-contract.md",
-      "sources": ["packages/ui/docs/variable-catalog.md","scripts/uiContract"]
+      "sources": ["packages/ui/docs/variable-catalog.md","scripts/ui-contract"]
     },
     {
       "path": "docs/dev/references/data/api-design-guidelines.md",
@@ -339,7 +335,7 @@
     },
     {
       "path": "docs/dev/references/i18n/README.md",
-      "sources": ["scripts/i18n-check.ts","scripts/i18n-glossary.json","scripts/i18n-key-format.ts","scripts/i18n-plurals.ts","scripts/i18n-sync.ts","src/main/i18n/locales","src/renderer/i18n"]
+      "sources": ["scripts/i18n/i18n-check.ts","scripts/i18n/i18n-glossary.json","scripts/i18n/i18n-key-format.ts","scripts/i18n/i18n-plurals.ts","scripts/i18n/i18n-sync.ts","src/main/i18n/locales","src/renderer/i18n"]
     },
     {
       "path": "docs/dev/references/ipc/ipc-migration-guide.md",
@@ -475,7 +471,7 @@
     },
     {
       "path": "docs/dev/references/utility-process/README.md",
-      "sources": ["electron.vite.entries.config.ts","src/main/core/paths/pathRegistry.ts","src/main/core/utilityProcess"]
+      "sources": ["config/electron.vite.entries.config.ts","src/main/core/paths/pathRegistry.ts","src/main/core/utilityProcess"]
     },
     {
       "path": "docs/dev/references/utility-process/utility-process-future.md",

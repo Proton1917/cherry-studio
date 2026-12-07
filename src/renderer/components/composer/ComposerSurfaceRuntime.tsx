@@ -233,14 +233,14 @@ function EditingReasoningSection({ reasoning }: { reasoning: ComposerSurfaceEdit
           aria-controls={contentId}
           title={reasoning.actionLabel}
           onClick={() => setExpanded((value) => !value)}
-          className="text-muted-foreground flex min-w-0 items-center gap-1.5 rounded-md text-left text-xs transition-colors hover:text-foreground focus-visible:bg-accent/50 focus-visible:outline-none">
+          className="flex min-w-0 items-center gap-1.5 rounded-md text-left text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:bg-accent/50 focus-visible:outline-none">
           <ChevronRight
             aria-hidden="true"
             className={cn('size-3.5 shrink-0 transition-transform', expanded && 'rotate-90')}
           />
           <span className="font-medium">{reasoning.label}</span>
         </button>
-        <span className="text-muted-foreground truncate text-[11px]">{reasoning.title}</span>
+        <span className="truncate text-[11px] text-muted-foreground">{reasoning.title}</span>
       </div>
       {expanded ? (
         <div id={contentId} className="mt-2">
@@ -254,9 +254,9 @@ function EditingReasoningSection({ reasoning }: { reasoning: ComposerSurfaceEdit
             aria-label={reasoning.label}
             disabled={reasoning.disabled}
             rows={6}
-            className="placeholder:text-muted-foreground w-full resize-y rounded-lg border border-border bg-background p-2 text-xs leading-5 font-[var(--font-family)] text-foreground outline-none focus-visible:border-primary/50 disabled:cursor-not-allowed disabled:opacity-60"
+            className="w-full resize-y rounded-lg border border-border bg-background p-2 text-xs leading-5 font-[var(--font-family)] text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-primary/50 disabled:cursor-not-allowed disabled:opacity-60"
           />
-          <p className="text-muted-foreground mt-1 text-[11px] leading-4">{reasoning.hint}</p>
+          <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{reasoning.hint}</p>
         </div>
       ) : null}
     </div>
@@ -300,8 +300,6 @@ export interface ComposerSurfaceProps {
   focusOnTabActivation?: boolean
   fontSize: number
   narrowMode: boolean
-  /** Opts this composer into the China-edition AI-generated content disclaimer. */
-  showAiDisclaimer?: boolean
   /** Extra padding on both sides matching the message column's anchor-rail gutter,
    * keeping the composer centred and its margins symmetric while the rail shows. */
   railGutterPx?: number
@@ -686,8 +684,7 @@ export default function ComposerSurfaceRuntime({
   sendAccessory,
   deferQuickPanel = false,
   initialTextSelection,
-  deferredIntent,
-  showAiDisclaimer = false
+  deferredIntent
 }: ComposerSurfaceProps) {
   const [editorReady, setEditorReady] = useState(!deferQuickPanel)
   const quickPanelReady = !deferQuickPanel || editorReady
@@ -1682,7 +1679,7 @@ export default function ComposerSurfaceRuntime({
                 type="button"
                 variant="link"
                 size="sm"
-                className="text-link hover:text-link focus-visible:text-link h-auto min-h-0 w-fit justify-start gap-0 border-0 p-0 text-left text-xs leading-4 font-medium shadow-none focus-visible:border-0 focus-visible:underline focus-visible:ring-0 focus-visible:ring-offset-0"
+                className="h-auto min-h-0 w-fit justify-start gap-0 border-0 p-0 text-left text-xs leading-4 font-medium text-link shadow-none hover:text-link focus-visible:border-0 focus-visible:text-link focus-visible:underline focus-visible:ring-0 focus-visible:ring-offset-0"
                 onMouseDown={(event) => {
                   event.preventDefault()
                   event.stopPropagation()
@@ -2521,7 +2518,7 @@ export default function ComposerSurfaceRuntime({
       <button
         data-ui="chat.composer.action.pause"
         type="button"
-        className="text-error flex size-7.5 shrink-0 items-center justify-center rounded-full hover:bg-accent"
+        className="flex size-7.5 shrink-0 items-center justify-center rounded-full text-error hover:bg-accent"
         aria-label={t('chat.input.pause')}
         onClick={() => void onPause()}>
         <CirclePause size={20} />
@@ -2542,7 +2539,7 @@ export default function ComposerSurfaceRuntime({
       aria-live="polite"
       aria-label={editingState.description ?? t('chat.input.editing_message')}
       data-composer-editing-header=""
-      className="text-muted-foreground flex h-9 shrink-0 items-center justify-between border-b border-border-subtle bg-transparent px-3 text-xs">
+      className="flex h-9 shrink-0 items-center justify-between border-b border-border-subtle bg-transparent px-3 text-xs text-muted-foreground">
       <div className="flex min-w-0 items-center gap-1.5">
         <Pencil aria-hidden="true" data-composer-editing-icon="" className="size-3.5 shrink-0" />
         <span className="min-w-0 font-medium">{editingState.description ?? t('chat.input.editing')}</span>
@@ -2555,7 +2552,7 @@ export default function ComposerSurfaceRuntime({
               onClick={editingState.onLocate}
               variant="ghost"
               size="icon-sm"
-              className="text-muted-foreground! shrink-0 rounded-full hover:bg-accent hover:text-foreground!"
+              className="shrink-0 rounded-full text-muted-foreground! hover:bg-accent hover:text-foreground!"
               aria-label={t('chat.input.locate_editing_message')}>
               <LocateFixed size={14} />
             </Button>
@@ -2568,7 +2565,7 @@ export default function ComposerSurfaceRuntime({
               onClick={saveEditingDraft}
               variant="ghost"
               size="icon-sm"
-              className="text-muted-foreground! shrink-0 rounded-full hover:bg-accent hover:text-foreground!"
+              className="shrink-0 rounded-full text-muted-foreground! hover:bg-accent hover:text-foreground!"
               aria-label={t('common.save')}>
               <Check size={14} />
             </Button>
@@ -2581,7 +2578,7 @@ export default function ComposerSurfaceRuntime({
             disabled={editingState.cancelDisabled}
             variant="ghost"
             size="icon-sm"
-            className="text-muted-foreground! shrink-0 rounded-full hover:bg-accent hover:text-foreground!"
+            className="shrink-0 rounded-full text-muted-foreground! hover:bg-accent hover:text-foreground!"
             aria-label={t('chat.input.cancel_editing')}>
             <X size={14} />
           </Button>
@@ -2599,8 +2596,8 @@ export default function ComposerSurfaceRuntime({
       onPointerDownCapture={onVoiceTargetInteraction}
       onFocusCapture={onVoiceTargetInteraction}
       className={cn(
-        'inputbar-container relative transition-all duration-200 ease-in-out',
-        !embedded && 'bg-composer-surface rounded-[20px] border-[0.5px] border-border shadow-sm',
+        'inputbar-container relative transition-[background-color,border-color,box-shadow] duration-150 ease-out',
+        !embedded && 'rounded-[20px] border-[0.5px] border-border bg-composer-surface shadow-sm',
         isCompact || editingState || embedded ? 'pt-0' : 'pt-2',
         !embedded && (belowControls ? 'mb-0.5' : 'mb-3'),
         isEditingBorderHighlighted && !isDragging && 'border-primary ring-2 ring-primary/20',
@@ -2622,8 +2619,8 @@ export default function ComposerSurfaceRuntime({
             tabIndex={0}
             onMouseDown={startEditorResize}
             onKeyDown={handleResizeKeyDown}
-            className="group/composer-resize-handle focus-visible:bg-border-strong absolute top-0 right-4 left-4 z-3 h-2 cursor-row-resize [-webkit-app-region:no-drag] focus-visible:outline-none">
-            <div className="group-data-[resizing=true]/composer-resize-handle:bg-border-strong absolute top-0 right-0 left-0 h-0.5 rounded-full bg-border opacity-0 transition-opacity group-hover/composer-resize-handle:opacity-100 group-focus/composer-resize-handle:opacity-100 group-data-[resizing=true]/composer-resize-handle:opacity-100" />
+            className="group/composer-resize-handle absolute top-0 right-4 left-4 z-3 h-2 cursor-row-resize [-webkit-app-region:no-drag] focus-visible:bg-border-strong focus-visible:outline-none">
+            <div className="absolute top-0 right-0 left-0 h-0.5 rounded-full bg-border opacity-0 transition-opacity group-hover/composer-resize-handle:opacity-100 group-focus/composer-resize-handle:opacity-100 group-data-[resizing=true]/composer-resize-handle:bg-border-strong group-data-[resizing=true]/composer-resize-handle:opacity-100" />
           </div>
           {!editingState ? (
             <div data-composer-expand-corner="" className="group/expand-corner absolute top-px right-px z-4 size-8">
@@ -2637,7 +2634,7 @@ export default function ComposerSurfaceRuntime({
                 onClick={handleExpandControlClick}
                 variant="ghost"
                 size="icon-sm"
-                className="text-muted-foreground pointer-events-none absolute top-1 right-1 size-5.5 translate-x-2.5 -translate-y-2.5 scale-80 rotate-[-8deg] rounded-full bg-transparent opacity-0 shadow-none transition-[opacity,translate,scale,rotate,color,background-color] duration-300 ease-out group-focus-within/expand-corner:pointer-events-auto group-focus-within/expand-corner:translate-x-0 group-focus-within/expand-corner:translate-y-0 group-focus-within/expand-corner:scale-100 group-focus-within/expand-corner:rotate-0 group-focus-within/expand-corner:bg-accent/80 group-focus-within/expand-corner:text-foreground group-focus-within/expand-corner:opacity-100 group-hover/expand-corner:pointer-events-auto group-hover/expand-corner:translate-x-0 group-hover/expand-corner:translate-y-0 group-hover/expand-corner:scale-100 group-hover/expand-corner:rotate-0 group-hover/expand-corner:bg-accent/80 group-hover/expand-corner:text-foreground group-hover/expand-corner:opacity-100 hover:bg-accent hover:text-foreground focus-visible:pointer-events-auto focus-visible:translate-x-0 focus-visible:translate-y-0 focus-visible:scale-100 focus-visible:rotate-0 focus-visible:bg-accent focus-visible:text-foreground focus-visible:opacity-100 [&_svg]:!size-3"
+                className="pointer-events-none absolute top-1 right-1 size-5.5 translate-x-2.5 -translate-y-2.5 scale-80 rotate-[-8deg] rounded-full bg-transparent text-muted-foreground opacity-0 shadow-none transition-[opacity,translate,scale,rotate,color,background-color] duration-300 ease-out group-focus-within/expand-corner:pointer-events-auto group-focus-within/expand-corner:translate-x-0 group-focus-within/expand-corner:translate-y-0 group-focus-within/expand-corner:scale-100 group-focus-within/expand-corner:rotate-0 group-focus-within/expand-corner:bg-accent/80 group-focus-within/expand-corner:text-foreground group-focus-within/expand-corner:opacity-100 group-hover/expand-corner:pointer-events-auto group-hover/expand-corner:translate-x-0 group-hover/expand-corner:translate-y-0 group-hover/expand-corner:scale-100 group-hover/expand-corner:rotate-0 group-hover/expand-corner:bg-accent/80 group-hover/expand-corner:text-foreground group-hover/expand-corner:opacity-100 hover:bg-accent hover:text-foreground focus-visible:pointer-events-auto focus-visible:translate-x-0 focus-visible:translate-y-0 focus-visible:scale-100 focus-visible:rotate-0 focus-visible:bg-accent focus-visible:text-foreground focus-visible:opacity-100 [&_svg]:!size-3"
                 aria-pressed={hasCustomHeight}
                 aria-label={hasCustomHeight ? t('chat.input.restore') : t('chat.input.expand')}>
                 <ExpandIcon className="transition-[scale] duration-300 ease-out group-focus-within/expand-corner:scale-110 group-hover/expand-corner:scale-110" />
@@ -2767,11 +2764,6 @@ export default function ComposerSurfaceRuntime({
               {inputbarStack}
             </>
           )}
-          {showAiDisclaimer ? (
-            <div className="text-muted-foreground -mt-3 pt-1.5 pb-2.5 text-center text-[11px]">
-              {t('chat.input.ai_disclaimer')}
-            </div>
-          ) : null}
         </div>
       </div>
     </NarrowLayout>

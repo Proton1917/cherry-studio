@@ -201,15 +201,15 @@ exports.default = async function (context) {
   assertPrebuiltPackages(platform, arch)
 
   console.log(`Downloading bundled binaries for ${platform}-${arch}...`)
-  execSync(`node "${path.join(__dirname, '../download-binaries.js')}" ${platform} ${arch} --packaging`, {
+  execSync(`node "${path.join(__dirname, '../build/download-binaries.js')}" ${platform} ${arch} --packaging`, {
     stdio: 'inherit'
   })
   // Fail the build rather than ship a half-empty resources/binaries/<platform>.
-  require('../download-binaries').verifyBundledBinaries(platform, arch)
+  require('../build/download-binaries').verifyBundledBinaries(platform, arch)
 
   const excludePackages = async (packagesToExclude) => {
-    // 从项目根目录的 electron-builder.yml 读取 files 配置，避免多次覆盖配置导致出错
-    const electronBuilderConfigPath = path.join(__dirname, '../..', 'electron-builder.yml')
+    // 从 config/electron-builder.yml 读取 files 配置，避免多次覆盖配置导致出错
+    const electronBuilderConfigPath = path.join(__dirname, '../..', 'config/electron-builder.yml')
     const electronBuilderConfig = parse(fs.readFileSync(electronBuilderConfigPath, 'utf-8'))
     let filters = electronBuilderConfig.files
 

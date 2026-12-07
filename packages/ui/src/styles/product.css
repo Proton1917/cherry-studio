@@ -36,9 +36,9 @@
   --error-border: var(--cs-error-border);
 
   /* Stable product domain: rich text and code */
-  --code-block: #e3e3e3;
-  --inline-code: rgba(0, 0, 0, 0.06);
-  --inline-code-foreground: rgb(218, 97, 92);
+  --code-block: oklch(0.968 0.004 252);
+  --inline-code: oklch(0.2 0.018 252 / 0.058);
+  --inline-code-foreground: oklch(0.35 0.082 250);
 
   /* Default code theme: cherryCodeTheme maps syntax to these; `background` stays transparent */
   --cherry-code-background: transparent;
@@ -83,7 +83,7 @@
   --composer-surface: var(--cs-card);
 
   /* Stable product domain: user-message surface */
-  --chat-user: rgba(0, 0, 0, 0.045);
+  --chat-user: oklch(0.22 0.015 252 / 0.05);
 
   /* Stable product domain: cross-surface resource-list rows */
   /* Hover and selected share one fill */
@@ -99,8 +99,8 @@
   --link: var(--cs-blue-400);
 
   /* Stable product domain: rich text and code */
-  --code-block: #323232;
-  --inline-code: #323232;
+  --code-block: oklch(0.226 0.007 254 / 0.78);
+  --inline-code: oklch(1 0 0 / 0.075);
 
   /* Default code theme: one lightness band so no hue dominates */
   --cherry-code-keyword: var(--cs-violet-300);
@@ -129,14 +129,14 @@
    * so the well stays `0.55 × (0.209 − 0.1727)` below the rails whatever is
    * behind the window — the hierarchy cannot invert on a light wallpaper.
    * Over the rails in a normal window this lands on `--chat-message-well-solid`. */
-  --chat-message-well: oklch(0.1727 0 0 / 0.55);
-  --chat-message-well-solid: oklch(0.191 0 0);
-  --composer-surface: #2f2f2f;
+  --chat-message-well: oklch(0.175 0.005 254 / 0.56);
+  --chat-message-well-solid: oklch(0.192 0.005 254);
+  --composer-surface: oklch(0.245 0.007 254);
 
   /* Stable product domain: user-message surface.
    * Sits between the well and the composer so a sent message never reads as
    * the still-editable input. */
-  --chat-user: oklch(0.2393 0 0);
+  --chat-user: oklch(0.26 0.008 254 / 0.74);
 
   --resource-list-row-selected: oklch(1 0 0 / 0.14);
 }

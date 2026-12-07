@@ -1,44 +1,64 @@
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RouteIndex {
-    A = 0,
-    B = 1,
-    C = 2,
-    D = 3,
-}
+use serde::{Deserialize, Serialize};
 
-impl RouteIndex {
-    pub const ALL: [RouteIndex; 4] = [RouteIndex::A, RouteIndex::B, RouteIndex::C, RouteIndex::D];
+pub const MAX_ROUTES: usize = 16;
 
+const ROUTE_LABELS: [&str; MAX_ROUTES] = [
+    "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P",
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct RouteId(pub usize);
+
+impl RouteId {
     pub fn as_str(self) -> &'static str {
-        match self {
-            RouteIndex::A => "A",
-            RouteIndex::B => "B",
-            RouteIndex::C => "C",
-            RouteIndex::D => "D",
-        }
+        ROUTE_LABELS.get(self.0).copied().unwrap_or("P")
     }
 
-    pub fn parse(raw: &str) -> Option<Self> {
-        match raw.trim().to_ascii_uppercase().as_str() {
-            "A" | "ROUTE A" | "ROUTEA" | "0" => Some(RouteIndex::A),
-            "B" | "ROUTE B" | "ROUTEB" | "1" => Some(RouteIndex::B),
-            "C" | "ROUTE C" | "ROUTEC" | "2" => Some(RouteIndex::C),
-            "D" | "ROUTE D" | "ROUTED" | "3" => Some(RouteIndex::D),
-            _ => None,
-        }
+    pub fn parse(raw: &str, total_routes: usize) -> Option<Self> {
+        let up = raw.trim().to_ascii_uppercase();
+        let stripped = up
+            .strip_prefix("ROUTE ")
+            .or_else(|| up.strip_prefix("ROUTE"))
+            .or_else(|| up.strip_prefix("路线 "))
+            .or_else(|| up.strip_prefix("路线"))
+            .unwrap_or(&up)
+            .trim();
+
+        let idx = if let Some(r_num) = stripped.strip_prefix('R')
+            && let Ok(one_based) = r_num.parse::<usize>()
+            && one_based >= 1
+        {
+            one_based - 1
+        } else if stripped.len() == 1 {
+            let b = stripped.as_bytes()[0];
+            if (b'A'..=b'P').contains(&b) {
+                (b - b'A') as usize
+            } else if b.is_ascii_digit() {
+                (b - b'0') as usize
+            } else {
+                return None;
+            }
+        } else if let Ok(zero_based) = stripped.parse::<usize>() {
+            zero_based
+        } else {
+            return None;
+        };
+
+        (idx < total_routes.min(MAX_ROUTES)).then_some(RouteId(idx))
     }
 
-    pub fn parse_targets(raw: &str, sender: RouteIndex) -> Vec<RouteIndex> {
+    pub fn parse_targets(raw: &str, sender: RouteId, total_routes: usize) -> Vec<RouteId> {
+        let limit = total_routes.min(MAX_ROUTES);
         let trimmed = raw.trim();
         if trimmed.eq_ignore_ascii_case("all") || trimmed == "*" {
-            return Self::ALL.into_iter().filter(|&r| r != sender).collect();
+            return (0..limit).map(RouteId).filter(|&r| r != sender).collect();
         }
         let mut out = Vec::new();
-        for part in trimmed.split([',', ';', '/', ' ']) {
+        for part in trimmed.split([',', ';', '/', '|', ' ']) {
             if part.is_empty() {
                 continue;
             }
-            if let Some(idx) = Self::parse(part)
+            if let Some(idx) = Self::parse(part, limit)
                 && idx != sender
                 && !out.contains(&idx)
             {
@@ -99,7 +119,7 @@ pub enum InlineSignal {
         text: String,
     },
     Send {
-        targets: Vec<RouteIndex>,
+        targets: Vec<RouteId>,
         kind: MessageKind,
         body: String,
     },
@@ -124,7 +144,7 @@ impl InlineTagScanner {
         std::mem::take(&mut self.tail)
     }
 
-    pub fn push(&mut self, sender: RouteIndex, delta: &str) -> ScannedReasoning {
+    pub fn push(&mut self, sender: RouteId, total_routes: usize, delta: &str) -> ScannedReasoning {
         self.tail.push_str(delta);
         let mut scanned = ScannedReasoning::default();
 
@@ -142,7 +162,6 @@ impl InlineTagScanner {
 
             let Some(gt_rel) = self.tail.find('>') else {
                 if self.tail.len() > MAX_TAG_HEADER_BYTES {
-                    // Unclosed header exceeded budget: emit '<' as literal prose and continue.
                     scanned.prose.extend(self.tail.drain(..1));
                     continue;
                 }
@@ -161,7 +180,6 @@ impl InlineTagScanner {
             let nested_open_rel = find_next_supported_open(&self.tail[body_start..]);
             let close_rel = find_ascii_case_insensitive(&self.tail[body_start..], close_tag);
 
-            // If another <status or <send starts before a closing tag, the earlier tag was prose mention.
             if let Some(nested_rel) = nested_open_rel
                 && close_rel.is_none_or(|c_rel| nested_rel < c_rel)
             {
@@ -172,14 +190,15 @@ impl InlineTagScanner {
 
             let Some(close_rel) = close_rel else {
                 if self.tail.len().saturating_sub(body_start) > MAX_TAG_BODY_BYTES {
-                    // Unclosed tag body exceeded budget: treat opening <...> as literal prose.
                     scanned.prose.extend(self.tail.drain(..body_start));
                     continue;
                 }
                 break;
             };
 
-            let raw_body = self.tail[body_start..body_start + close_rel].trim().to_owned();
+            let raw_body = self.tail[body_start..body_start + close_rel]
+                .trim()
+                .to_owned();
             let drain_end = body_start + close_rel + close_tag.len();
             self.tail.drain(..drain_end);
 
@@ -188,11 +207,13 @@ impl InlineTagScanner {
             }
 
             if is_status {
-                scanned.signals.push(InlineSignal::Status { text: raw_body });
+                scanned
+                    .signals
+                    .push(InlineSignal::Status { text: raw_body });
             } else {
                 let to_attr = extract_attr(&header, "to").unwrap_or_else(|| "all".to_owned());
                 let kind_attr = extract_attr(&header, "kind");
-                let targets = RouteIndex::parse_targets(&to_attr, sender);
+                let targets = RouteId::parse_targets(&to_attr, sender, total_routes);
                 if !targets.is_empty() {
                     let kind = MessageKind::parse(kind_attr.as_deref(), &raw_body);
                     scanned.signals.push(InlineSignal::Send {
@@ -224,7 +245,10 @@ fn find_next_supported_open(haystack: &str) -> Option<usize> {
 }
 
 fn starts_with_tag_name(text: &str, prefix: &str) -> bool {
-    if !text.get(..prefix.len()).is_some_and(|name| name.eq_ignore_ascii_case(prefix)) {
+    if !text
+        .get(..prefix.len())
+        .is_some_and(|name| name.eq_ignore_ascii_case(prefix))
+    {
         return false;
     }
     match text.as_bytes().get(prefix.len()) {

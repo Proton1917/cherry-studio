@@ -14,8 +14,8 @@ import { parse } from 'yaml'
 // Import attributes are not supported by the current Electron config loader.
 // import pkg from './package.json' assert { type: 'json' }
 import pkg from './package.json'
-import { chunkExportGuardPlugin } from './scripts/checkChunkExports'
-import { uiContractPlugin } from './scripts/uiContract/vitePlugin'
+import { chunkExportGuardPlugin } from './scripts/build/checkChunkExports'
+import { uiContractPlugin } from './scripts/ui-contract/vitePlugin'
 import { parseReleaseHistory, validateCurrentReleaseHistory } from './src/shared/utils/releaseNotes'
 import { getSentryBuildContext } from './src/shared/utils/sentry'
 
@@ -31,7 +31,7 @@ type ElectronBuilderConfig = {
 }
 
 const electronBuilderConfig = parse(
-  readFileSync(resolve(__dirname, 'electron-builder.yml'), 'utf8')
+  readFileSync(resolve(__dirname, 'config/electron-builder.yml'), 'utf8')
 ) as ElectronBuilderConfig
 const bundledReleaseNotes = electronBuilderConfig.releaseInfo?.releaseNotes
 const bundledReleaseHistory = parseReleaseHistory(
@@ -90,7 +90,7 @@ export const sentrySourceMapPlugins = (outputDirectory: 'main' | 'preload' | 're
     : []
 
 // `dependencies` stay external and ship whole; everything else is bundled. Only R1–R4 packages
-// belong there: see "Main-Process Dependencies" in CLAUDE.md.
+// belong there: see "Main-Process Dependencies" in AGENTS.md.
 const mainExternalDependencies = [
   ...Object.keys(pkg.dependencies),
   // optionalDependencies too: platform-gated natives (e.g. node-mac-permissions) are real import
@@ -258,6 +258,7 @@ export default defineConfig({
         autoCodeSplitting: true,
         routesDirectory: resolve('src/renderer/routes'),
         generatedRouteTree: resolve('src/renderer/routeTree.gen.ts'),
+        tmpDir: resolve(__dirname, 'node_modules/.cache/tanstack-router/tmp'),
         routeFileIgnorePattern: '(__tests__|\\.(test|spec)\\.[jt]sx?$)'
       }),
       tailwindcss(),

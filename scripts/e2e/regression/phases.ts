@@ -15,7 +15,7 @@ export async function runPhase(paths: RunPaths, phase: PhaseId): Promise<void> {
   if (selected.length === 0) return
   await verifyMockProvider(paths)
   writeRun(paths.runState, updatePhase(run, phase, 'running'))
-  const args = ['test', '--config', 'playwright.regression.config.ts', `phases/${phase}.test.ts`]
+  const args = ['test', '--config', 'config/playwright.regression.config.ts', `phases/${phase}.test.ts`]
   const grep = caseGrep(selection)
   if (grep) args.push('--grep', grep)
   const code = await new Promise<number>((resolve) => {

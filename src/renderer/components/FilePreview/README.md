@@ -346,7 +346,7 @@ The host acquires [file observation](../../../../docs/dev/references/file/file-o
 
 ## UI and Copy
 
-- Build new UI with `@cherrystudio/ui` and Tailwind CSS, following the repository [DESIGN.md](../../../../DESIGN.md).
+- Build new UI with `@cherrystudio/ui` and Tailwind CSS, following the repository [DESIGN.md](../../../../docs/DESIGN.md).
 - Use Lucide icons in toolbars. Icon buttons require an accessible name and a tooltip.
 - Put plugin-specific copy under `file_preview.*` i18n keys, reuse existing `common.*` or `preview.*` keys for shared controls, and update `en-us` and `zh-cn`.
 - Keep the toolbar at a stable height. Only `FilePreviewLayout.Content` should own content scrolling.

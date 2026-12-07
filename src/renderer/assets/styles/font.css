@@ -1,17 +1,17 @@
 :root {
-  --font-family-system: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-family-system: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', system-ui, sans-serif;
   --font-family:
-    var(--app-user-font-family, Ubuntu), -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, Roboto, Oxygen,
-    Cantarell, 'Open Sans', 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-    'Segoe UI Symbol', 'Noto Color Emoji';
+    var(--app-user-font-family, -apple-system), BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB',
+    'Segoe UI', system-ui, Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji',
+    'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 
   --font-family-serif:
-    var(--app-user-font-family, serif), serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, Ubuntu, Roboto,
-    Oxygen, Cantarell, 'Open Sans', 'Helvetica Neue', Arial, 'Noto Sans', 'Apple Color Emoji', 'Segoe UI Emoji',
-    'Segoe UI Symbol', 'Noto Color Emoji';
+    var(--app-user-font-family, 'New York'), 'Iowan Old Style', 'Songti SC', 'Source Han Serif SC', Georgia, serif,
+    'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 
   --code-font-family:
-    var(--app-user-code-font-family, 'Cascadia Code'), 'Fira Code', 'Consolas', Menlo, Courier, monospace;
+    var(--app-user-code-font-family, 'SF Mono'), 'JetBrains Mono', 'Cascadia Code', 'Fira Code', Menlo, 'Consolas',
+    ui-monospace, monospace;
 }
 
 body[os='mac'] .model-display-name {
@@ -19,15 +19,13 @@ body[os='mac'] .model-display-name {
   font-variant-numeric: lining-nums proportional-nums;
 }
 
-/* Windows系统专用字体配置 */
 body[os='windows'] {
   --font-family:
-    var(--app-user-font-family, 'Microsoft YaHei UI'), 'Microsoft YaHei', 'Segoe UI', system-ui,
-    'Twemoji Country Flags', Ubuntu, -apple-system, BlinkMacSystemFont, Roboto, Oxygen, Cantarell, 'Open Sans',
-    'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
-    'Noto Color Emoji';
+    var(--app-user-font-family, 'Segoe UI Variable Text'), 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei',
+    system-ui, 'Twemoji Country Flags', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', Arial, 'Noto Sans',
+    sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 
   --code-font-family:
-    var(--app-user-code-font-family, 'Cascadia Code'), 'Fira Code', 'Consolas', 'Sarasa Mono SC', 'Microsoft YaHei UI',
-    Courier, monospace;
+    var(--app-user-code-font-family, 'Cascadia Code'), 'JetBrains Mono', 'Fira Code', 'Consolas', 'Sarasa Mono SC',
+    'Microsoft YaHei UI', ui-monospace, monospace;
 }

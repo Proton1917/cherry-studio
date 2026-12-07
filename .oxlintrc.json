@@ -564,7 +564,7 @@
     "shadcn": {
       "ui": "@cherrystudio/ui",
       "themeImports": ["^@cherrystudio/ui/styles/"],
-      "note": "See DESIGN.md and packages/ui/docs/design-token-system.md."
+      "note": "See docs/DESIGN.md and packages/ui/docs/design-token-system.md."
     },
     "jsdoc": {
       "augmentsExtendsReplacesDocs": false,

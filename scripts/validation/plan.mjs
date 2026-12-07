@@ -57,23 +57,14 @@ const consumers = {
 
 function scopeFor(file) {
   if (file.startsWith('resources/')) return 'all'
-  if (file.startsWith('docs/website/')) return 'docs'
-  if (file === 'docs/dev/sources-index.json' || file === '.github/website-docs-sync-plan.json') return 'docs'
-  if (
-    file === 'CONTRIBUTING.i18n.yaml' ||
-    ((file.startsWith('docs/') || file.startsWith('.agents/notes/')) && file.endsWith('.i18n.yaml'))
-  )
-    return 'docs'
-  if (
-    (file.startsWith('docs/') || file.startsWith('.agents/notes/') || file.startsWith('.changeset/')) &&
-    file.endsWith('.md')
-  )
-    return 'docs'
+  if (file === 'docs/dev/sources-index.json') return 'docs'
+  if ((file.startsWith('docs/') || file.startsWith('.agents/notes/')) && file.endsWith('.i18n.yaml')) return 'docs'
+  if ((file.startsWith('docs/') || file.startsWith('.agents/notes/')) && file.endsWith('.md')) return 'docs'
   if (/^(?:[^/]+\.md|(?:src|packages|scripts)\/.*\/README(?:\.[\w-]+)?\.md)$/.test(file)) return 'docs'
-  if (file.startsWith('.agents/skills/') || file.startsWith('.claude/skills/')) return 'skills'
+  if (file.startsWith('.agents/skills/')) return 'skills'
   if (file.startsWith('src/preload/')) return 'preload'
   if (file.startsWith('migrations/')) return 'main'
-  if (file.startsWith('tests/e2e/') || /^playwright.*\.config\.ts$/.test(file)) return 'e2e'
+  if (file.startsWith('tests/e2e/') || /^(?:config\/)?playwright.*\.config\.ts$/.test(file)) return 'e2e'
   if (file === 'tests/file-preview.setup.ts') return 'file-preview'
   if (
     file.startsWith('tests/helpers/') ||

@@ -23,7 +23,6 @@
 @import './animation.css' layer(app);
 @import './richtext.css' layer(app);
 @import './responsive.css' layer(app);
-@import '../fonts/ubuntu/ubuntu.css' layer(app);
 @import '../fonts/country-flag-fonts/flag.css' layer(app);
 
 @layer base {
@@ -83,7 +82,7 @@
     overflow: hidden;
     font-family: var(--font-family);
     text-rendering: optimizeLegibility;
-    transition: background-color 0.3s linear;
+    transition: background-color 160ms ease-out;
     background-color: unset;
 
     -webkit-font-smoothing: antialiased;
@@ -121,10 +120,10 @@
     width: 16px;
     height: 16px;
     border-radius: 50%;
-    background-color: #000;
+    background-color: currentColor;
     box-shadow:
-      32px 0 #000,
-      -32px 0 #000;
+      32px 0 currentColor,
+      -32px 0 currentColor;
     position: relative;
     animation: flash 0.5s ease-out infinite alternate;
   }
@@ -197,8 +196,8 @@
   :is(.bubble.messages-container, .bubble .messages-container):not(.multi-select-mode)
     .message-user
     .message-content-container {
-    border-radius: 10px;
-    padding: 10px 16px 10px 16px;
+    border-radius: 16px;
+    padding: 10px 16px;
     background-color: var(--chat-user);
     align-self: self-end;
   }

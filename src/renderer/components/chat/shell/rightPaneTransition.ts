@@ -40,7 +40,7 @@ export interface PersistentRightPaneReconnectPlan {
  * A restore has only the pane travelling — the composer drops behind it at the click and the
  * centre is already laid out — so it needs longer than a maximize to read as one motion.
  */
-const RIGHT_PANE_RESTORE_TRANSITION = { duration: 0.42, ease: CHAT_SHELL_TRANSITION.ease } as const
+const RIGHT_PANE_RESTORE_TRANSITION = { duration: 0.3, ease: CHAT_SHELL_TRANSITION.ease } as const
 
 export const RIGHT_PANE_CLIP_COLLAPSED = 'inset(0% 0% 0% 100%)'
 export const RIGHT_PANE_CLIP_REVEALED = 'inset(0% 0% 0% 0%)'

@@ -1,6 +1,8 @@
 use std::collections::{HashMap, VecDeque};
 
-use crate::scanner::{InlineTagScanner, MessageKind, RouteIndex};
+use crate::budget::PromptLocale;
+use crate::graph::{ClaimGraph, EvidenceTier};
+use crate::scanner::{InlineTagScanner, MessageKind, RouteId};
 
 #[derive(Clone, Debug)]
 pub struct BoardEntry {
@@ -9,7 +11,7 @@ pub struct BoardEntry {
 
 #[derive(Clone, Debug)]
 pub struct PeerMessage {
-    pub from: Option<RouteIndex>,
+    pub from: Option<RouteId>,
     pub kind: MessageKind,
     pub body: String,
 }
@@ -24,10 +26,11 @@ pub struct CandidateAnswer {
 #[derive(Clone, Debug)]
 pub struct ScratchpadEntry {
     pub short_id: String,
-    pub route: RouteIndex,
+    pub route: RouteId,
     pub tool_name: String,
     pub args_preview: String,
     pub output: String,
+    pub evidence_tier: EvidenceTier,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -41,7 +44,8 @@ pub enum RoutePhase {
 }
 
 pub struct RouteState {
-    pub route: RouteIndex,
+    pub route: RouteId,
+    pub max_steps: u32,
     pub phase: RoutePhase,
     pub step_index: u32,
     pub step_started_at_ms: f64,
@@ -56,13 +60,14 @@ pub struct RouteState {
     pub candidate: Option<CandidateAnswer>,
     pub last_error: Option<String>,
     pub waiting_since_ms: Option<f64>,
-    pub sent_targets: Vec<RouteIndex>,
+    pub sent_targets: Vec<RouteId>,
 }
 
 impl RouteState {
-    pub fn new(route: RouteIndex) -> Self {
+    pub fn new(route: RouteId, max_steps: u32) -> Self {
         Self {
             route,
+            max_steps: max_steps.max(1),
             phase: RoutePhase::PendingStart,
             step_index: 0,
             step_started_at_ms: 0.0,
@@ -81,26 +86,42 @@ impl RouteState {
         }
     }
 
+    pub fn can_continue(&self) -> bool {
+        self.step_index + 1 < self.max_steps
+    }
+
     pub fn has_unread_counterexample(&self) -> bool {
         self.inbox
             .iter()
             .any(|msg| msg.kind == MessageKind::Counterexample)
     }
 
-    pub fn drain_inbox_formatted(&mut self) -> Option<String> {
+    pub fn drain_inbox_formatted(&mut self, locale: PromptLocale) -> Option<String> {
         if self.inbox.is_empty() {
             return None;
         }
         let mut lines = Vec::with_capacity(self.inbox.len() + 1);
-        lines.push("同伴发来的新消息：".to_owned());
+        lines.push(match locale {
+            PromptLocale::Zh => "同伴发来的新消息：".to_owned(),
+            PromptLocale::En => "New messages from peer routes:".to_owned(),
+        });
         while let Some(msg) = self.inbox.pop_front() {
-            let sender = msg.from.map_or("系统", RouteIndex::as_str);
-            lines.push(format!(
-                "- [来自 {} · {}] {}",
-                sender,
-                msg.kind.label(),
-                msg.body
-            ));
+            let sender = msg.from.map_or(
+                match locale {
+                    PromptLocale::Zh => "系统",
+                    PromptLocale::En => "system",
+                },
+                RouteId::as_str,
+            );
+            let line = match locale {
+                PromptLocale::Zh => {
+                    format!("- [来自 {} · {}] {}", sender, msg.kind.label(), msg.body)
+                }
+                PromptLocale::En => {
+                    format!("- [from {} · {}] {}", sender, msg.kind.label(), msg.body)
+                }
+            };
+            lines.push(line);
         }
         Some(lines.join("\n"))
     }
@@ -111,23 +132,45 @@ pub enum ToolDedupSlot {
     Completed { short_id: String, output: String },
 }
 
-#[derive(Default)]
 pub struct SummaryWindow {
-    pub route_excerpts: [String; 4],
+    pub route_excerpts: Vec<String>,
     pub milestones: Vec<String>,
     pub tool_events: Vec<String>,
     pub first_tool_at_ms: Option<f64>,
 }
 
 impl SummaryWindow {
-    pub fn record_reasoning(&mut self, route: RouteIndex, delta: &str) {
-        let trimmed = delta.trim();
-        if trimmed.is_empty() {
+    pub fn with_routes(route_count: usize) -> Self {
+        Self {
+            route_excerpts: vec![String::new(); route_count],
+            milestones: Vec::new(),
+            tool_events: Vec::new(),
+            first_tool_at_ms: None,
+        }
+    }
+
+    pub fn clear(&mut self) {
+        for slot in &mut self.route_excerpts {
+            slot.clear();
+        }
+        self.milestones.clear();
+        self.tool_events.clear();
+        self.first_tool_at_ms = None;
+    }
+
+    pub fn take_snapshot(&mut self) -> Self {
+        let count = self.route_excerpts.len();
+        std::mem::replace(self, Self::with_routes(count))
+    }
+
+    pub fn record_reasoning(&mut self, route: RouteId, delta: &str) {
+        if delta.trim().is_empty() {
             return;
         }
-        let slot = &mut self.route_excerpts[route as usize];
+        let Some(slot) = self.route_excerpts.get_mut(route.0) else {
+            return;
+        };
         slot.push_str(delta);
-        // Keep only the latest ~700-900 chars per route in-place without reallocating Vec<char>.
         let total_chars = slot.chars().count();
         if total_chars > 900 {
             let drop_chars = total_chars - 700;
@@ -138,16 +181,19 @@ impl SummaryWindow {
     }
 
     pub fn has_material(&self) -> bool {
-        self.route_excerpts.iter().any(|excerpt| !excerpt.is_empty())
+        self.route_excerpts
+            .iter()
+            .any(|excerpt| !excerpt.is_empty())
             || !self.milestones.is_empty()
             || !self.tool_events.is_empty()
     }
 }
 
 pub struct Workspace {
-    pub routes: [RouteState; 4],
-    pub board: [Option<BoardEntry>; 4],
+    pub routes: Vec<RouteState>,
+    pub board: Vec<Option<BoardEntry>>,
     pub scratchpad: Vec<ScratchpadEntry>,
+    pub claim_graph: ClaimGraph,
     pub tool_dedup: HashMap<String, ToolDedupSlot>,
     pub python_seq: u32,
     pub tool_seq: u32,
@@ -157,52 +203,116 @@ pub struct Workspace {
 }
 
 impl Workspace {
-    pub fn new() -> Self {
+    pub fn new(initial_routes: usize, max_steps: u32) -> Self {
+        let count = initial_routes.max(1);
+        let routes = (0..count)
+            .map(|i| RouteState::new(RouteId(i), max_steps))
+            .collect();
         Self {
-            routes: [
-                RouteState::new(RouteIndex::A),
-                RouteState::new(RouteIndex::B),
-                RouteState::new(RouteIndex::C),
-                RouteState::new(RouteIndex::D),
-            ],
-            board: [None, None, None, None],
+            routes,
+            board: vec![None; count],
             scratchpad: Vec::new(),
+            claim_graph: ClaimGraph::default(),
             tool_dedup: HashMap::new(),
             python_seq: 0,
             tool_seq: 0,
             interaction_log: Vec::new(),
-            summary_window: SummaryWindow::default(),
+            summary_window: SummaryWindow::with_routes(count),
             published_titles: Vec::new(),
         }
     }
 
-    pub fn format_board(&self, viewer: RouteIndex, filter: Option<RouteIndex>) -> String {
+    pub fn route_count(&self) -> usize {
+        self.routes.len()
+    }
+
+    pub fn add_dynamic_route(&mut self, max_steps: u32, initial_note: Option<String>) -> RouteId {
+        let id = RouteId(self.routes.len());
+        let mut state = RouteState::new(id, max_steps);
+        state.pending_continuation_note = initial_note;
+        self.routes.push(state);
+        self.board.push(None);
+        self.summary_window.route_excerpts.push(String::new());
+        id
+    }
+
+    pub fn format_board(
+        &self,
+        viewer: RouteId,
+        filter: Option<RouteId>,
+        locale: PromptLocale,
+    ) -> String {
+        let total = self.route_count();
         let mut lines = Vec::new();
-        for idx in RouteIndex::ALL {
+        for idx in (0..total).map(RouteId) {
             if let Some(target) = filter
                 && idx != target
             {
                 continue;
             }
-            let marker = if idx == viewer { " (本路)" } else { "" };
-            match &self.board[idx as usize] {
-                Some(entry) => lines.push(format!("- 路线 {}{}: {}", idx.as_str(), marker, entry.text)),
-                None => lines.push(format!("- 路线 {}{}: 正在独立推演，暂未登记方向", idx.as_str(), marker)),
+            let label = idx.as_str();
+            match locale {
+                PromptLocale::Zh => {
+                    let marker = if idx == viewer { " (本路)" } else { "" };
+                    match &self.board[idx.0] {
+                        Some(entry) => {
+                            lines.push(format!("- 路线 {label}{marker}: {}", entry.text))
+                        }
+                        None => lines.push(format!(
+                            "- 路线 {label}{marker}: 正在独立推演，暂未登记方向"
+                        )),
+                    }
+                }
+                PromptLocale::En => {
+                    let marker = if idx == viewer { " (this route)" } else { "" };
+                    match &self.board[idx.0] {
+                        Some(entry) => {
+                            lines.push(format!("- Route {label}{marker}: {}", entry.text))
+                        }
+                        None => lines.push(format!(
+                            "- Route {label}{marker}: exploring independently; no status posted yet"
+                        )),
+                    }
+                }
             }
         }
         if !self.scratchpad.is_empty() {
-            lines.push("共享验算记录：".to_owned());
+            lines.push(match locale {
+                PromptLocale::Zh => "共享验算记录：".to_owned(),
+                PromptLocale::En => "Shared verification results:".to_owned(),
+            });
             for item in self.scratchpad.iter().rev().take(6).rev() {
                 let preview = truncate_chars(&item.output, 280);
-                lines.push(format!(
-                    "- [{} · 路线 {} · {}({})] {}",
-                    item.short_id,
-                    item.route.as_str(),
-                    item.tool_name,
-                    item.args_preview,
-                    preview
-                ));
+                let tier_label = item.evidence_tier.label(locale);
+                let line = match locale {
+                    PromptLocale::Zh => format!(
+                        "- [{} · {} · 路线 {} · {}({})] {}",
+                        item.short_id,
+                        tier_label,
+                        item.route.as_str(),
+                        item.tool_name,
+                        item.args_preview,
+                        preview
+                    ),
+                    PromptLocale::En => format!(
+                        "- [{} · {} · Route {} · {}({})] {}",
+                        item.short_id,
+                        tier_label,
+                        item.route.as_str(),
+                        item.tool_name,
+                        item.args_preview,
+                        preview
+                    ),
+                };
+                lines.push(line);
             }
+        }
+        if !self.claim_graph.is_empty() {
+            lines.push(match locale {
+                PromptLocale::Zh => "全局命题与证据图：".to_owned(),
+                PromptLocale::En => "Global claim & evidence graph:".to_owned(),
+            });
+            lines.push(self.claim_graph.format_summary(locale, None));
         }
         lines.join("\n")
     }

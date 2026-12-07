@@ -80,18 +80,33 @@
 
 @keyframes animation-chat-composer-dock-down {
   from {
-    transform: translate3d(0, -18px, 0) scale(0.985);
-    opacity: 0.98;
+    transform: translate3d(0, -12px, 0);
+    opacity: 0.96;
   }
   to {
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
     opacity: 1;
   }
 }
 
 .animation-chat-composer-dock-down {
   transform-origin: center bottom;
-  animation: animation-chat-composer-dock-down 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: animation-chat-composer-dock-down 240ms cubic-bezier(0.19, 1, 0.22, 1) both;
+}
+
+@keyframes neutron-disclosure-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -3px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.neutron-disclosure-panel {
+  animation: neutron-disclosure-enter 160ms cubic-bezier(0.19, 1, 0.22, 1) both;
 }
 
 @keyframes animation-usage-heatmap-cell-enter {
@@ -111,7 +126,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .animation-chat-composer-dock-down,
-  .animation-usage-heatmap-cell-enter {
+  .animation-usage-heatmap-cell-enter,
+  .neutron-disclosure-panel {
     transform: none;
     animation: none;
   }

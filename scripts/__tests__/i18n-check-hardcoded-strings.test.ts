@@ -8,7 +8,7 @@ import {
   isNonUIString,
   shouldSkipFile,
   shouldSkipNode
-} from '../i18n-check-hardcoded-strings'
+} from '../i18n/i18n-check-hardcoded-strings'
 
 function createTestProject() {
   return new Project({

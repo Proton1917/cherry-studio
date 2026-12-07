@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { SystemProviderIds } from '../../src/shared/utils/systemProviderId'
-import { extractSystemProviderIds } from '../generate-system-provider-ids'
+import { extractSystemProviderIds } from '../build/generate-system-provider-ids'
 
 const providersJson = readFileSync(
   join(__dirname, '..', '..', 'packages', 'provider-registry', 'data', 'providers.json'),

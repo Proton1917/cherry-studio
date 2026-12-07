@@ -15,7 +15,7 @@ import {
   removeI18nKeys,
   runCli,
   selectKeysByGroups
-} from '../i18n-check-unused'
+} from '../i18n/i18n-check-unused'
 
 function createSourceFile(code: string, filePath = 'test.tsx') {
   const project = new Project({

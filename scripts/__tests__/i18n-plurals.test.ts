@@ -5,7 +5,7 @@ import * as path from 'path'
 import { createInstance } from 'i18next'
 import { describe, expect, it } from 'vitest'
 
-import { localeKeySpec, localeOnlyPluralSiblings, pluralStems } from '../i18n-plurals'
+import { localeKeySpec, localeOnlyPluralSiblings, pluralStems } from '../i18n/i18n-plurals'
 
 const base = {
   'chat.lane_other': 'Other',

@@ -516,4 +516,100 @@ describe('pro.mode collaborative execution', () => {
     const textPart = finalMessage!.parts.find((p) => p.type === 'text')
     expect(textPart && 'text' in textPart ? textPart.text : '').toContain('DOC(spec.md)')
   })
+
+  it('dynamically spawns a focused verification route on blocking claims and feeds the refuted claim graph to synthesis', async () => {
+    let initialSeq = 0
+    let sawDynamicFocusRoute = false
+    let synthesisSawRefutedGraph = false
+
+    const mockModel = new MockLanguageModelV3({
+      doStream: async ({ prompt }) => {
+        const serialized = JSON.stringify(prompt)
+        if (
+          serialized.includes('synthesized record from parallel deep exploration') ||
+          serialized.includes('多路并行深度探索')
+        ) {
+          if (serialized.includes('[Global Claim & Evidence Graph]') && serialized.includes('refuted')) {
+            synthesisSawRefutedGraph = true
+          }
+          return streamParts([
+            { type: 'text-start', id: 'syn-v2' },
+            { type: 'text-delta', id: 'syn-v2', delta: 'Claim C1 was refuted near boundary a -> 3.' },
+            { type: 'text-end', id: 'syn-v2' }
+          ])
+        }
+
+        const hasToolOutput = prompt.some((m) => m.role === 'tool')
+        if (!hasToolOutput && serialized.includes('Focus on Claim C1')) {
+          sawDynamicFocusRoute = true
+          return toolCallStreamParts(
+            'Testing C1 boundary',
+            'tc-refute-c1',
+            'refute_claim',
+            '{"claim_id":"C1","counterexample":"a=2.99, b=0.005, c=0.005 yields < 3"}'
+          )
+        }
+
+        if (!hasToolOutput && initialSeq++ === 0) {
+          return toolCallStreamParts(
+            'Flagging hard boundary lemma',
+            'tc-propose-c1',
+            'propose_claim',
+            '{"statement":"Inequality holds near boundary a -> 3","blocking":true}'
+          )
+        }
+
+        return toolCallStreamParts(
+          'Submitting candidate',
+          `tc-sub-${initialSeq}`,
+          'submit_candidate',
+          '{"answer":"Fails near boundary a -> 3","confidence":"high"}'
+        )
+      }
+    })
+
+    const englishMessages: UIMessage[] = [
+      {
+        id: 'user-en-1',
+        role: 'user',
+        parts: [{ type: 'text', text: 'Determine whether the inequality holds near a -> 3.' }]
+      }
+    ]
+
+    const stream = createProModeStream({
+      messageId: 'assistant-v2-adaptive-1',
+      initialMessages: englishMessages,
+      provider,
+      model,
+      endpointType: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
+      sdkConfig: {
+        providerId: 'deepseek',
+        providerOptionsKey: 'deepseek',
+        modelId: 'deepseek-v4-pro',
+        providerSettings: { apiKey: 'test-key', baseURL: 'https://api.deepseek.com/v1' }
+      },
+      plugins: [],
+      wrapModel: () => mockModel,
+      options: {},
+      hookParts: [],
+      mediaCapabilities: ALL_MEDIA,
+      toolResultMediaCapabilities: ALL_MEDIA,
+      signal: new AbortController().signal,
+      coordinatorOverrides: {
+        policy: 'adaptive',
+        initialRoutes: 2,
+        maxRoutes: 4,
+        maxStepsPerRoute: 2,
+        minExploreMs: 5,
+        firstSummaryMs: 60_000
+      }
+    })
+
+    const finalMessage = await collectFinalMessage(stream)
+    expect(finalMessage).toBeDefined()
+    expect(sawDynamicFocusRoute).toBe(true)
+    expect(synthesisSawRefutedGraph).toBe(true)
+    const textPart = finalMessage!.parts.find((p) => p.type === 'text')
+    expect(textPart && 'text' in textPart ? textPart.text : '').toContain('Claim C1 was refuted')
+  })
 })

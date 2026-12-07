@@ -19,7 +19,7 @@ function main() {
   if (!version) throw new Error('--target-version is required')
 
   const synced = syncReleaseHistory({
-    builderPath: 'electron-builder.yml',
+    builderPath: 'config/electron-builder.yml',
     historyPath: 'resources/cherry-studio/release-history.json',
     version
   })

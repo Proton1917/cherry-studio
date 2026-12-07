@@ -16,7 +16,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 const require = createRequire(import.meta.url)
 const execFileSync = vi.spyOn(require('child_process'), 'execFileSync')
 const cjsFs = require('fs') as typeof fs
-const { download, downloadTool } = require('../download-binaries')
+const { download, downloadTool } = require('../build/download-binaries')
 
 let tmpDirs: string[] = []
 function makeTmpDir(): string {
