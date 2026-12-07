@@ -94,6 +94,39 @@ describe('Tooltip', () => {
     }
   })
 
+  // A press that opens a native menu blocks pointerleave; a pending hover open must not surface over it.
+  it.each([Tooltip, NormalTooltip])('stays closed after pressing the trigger during the hover delay', (Component) => {
+    vi.useFakeTimers()
+    try {
+      render(
+        <TooltipProvider delayDuration={500}>
+          <Component content="More" asChild>
+            <button type="button">Trigger</button>
+          </Component>
+        </TooltipProvider>
+      )
+      const trigger = screen.getByRole('button', { name: 'Trigger' })
+      fireEvent.pointerMove(trigger)
+      act(() => {
+        vi.advanceTimersByTime(200)
+      })
+      fireEvent.pointerDown(trigger)
+      act(() => {
+        vi.advanceTimersByTime(1000)
+      })
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+
+      fireEvent.pointerLeave(trigger)
+      fireEvent.pointerMove(trigger)
+      act(() => {
+        vi.advanceTimersByTime(500)
+      })
+      expect(screen.getByRole('tooltip')).toHaveTextContent('More')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   describe('Radix trigger rendering', () => {
     it('unmounts an open tooltip content immediately when isDisabled turns true', () => {
       const { rerender } = render(

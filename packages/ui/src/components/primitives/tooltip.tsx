@@ -97,15 +97,34 @@ function useTooltipController(
     setWasDisabled(disabled)
     setInnerOpen(false)
   }
+  // Radix closes on press only once open, so a press during the hover delay still lets the pending
+  // timer open it later; a native menu then blocks pointerleave and the tooltip stays over the menu.
+  const pressedRef = React.useRef(false)
   const handleOpenChange = React.useCallback(
     (next: boolean) => {
+      if (next && pressedRef.current) return
       if (controlledOpen == null) setInnerOpen(next)
       onOpenChange?.(next)
     },
     [controlledOpen, onOpenChange]
   )
-  return { contentVisible, effectiveOpen, handleOpenChange }
+  const press = React.useMemo<TooltipPress>(
+    () => ({
+      onPress: () => {
+        pressedRef.current = true
+        handleOpenChange(false)
+      },
+      onLeave: () => {
+        pressedRef.current = false
+      }
+    }),
+    [handleOpenChange]
+  )
+  return { contentVisible, effectiveOpen, handleOpenChange, press }
 }
+
+type TooltipPress = { onPress: () => void; onLeave: () => void }
+const TooltipPressContext = React.createContext<TooltipPress | null>(null)
 
 /**
  * 孤儿清扫器（模块级，单例）：Radix portal content 在重挂风暴中可能失去 React owner 而
@@ -309,7 +328,8 @@ function TooltipRoot({ delayDuration, open: openProp, defaultOpen, onOpenChange,
   const {
     contentVisible: controllerContentVisible,
     effectiveOpen: controllerEffectiveOpen,
-    handleOpenChange
+    handleOpenChange,
+    press
   } = useTooltipController(openProp, onOpenChange, defaultOpen, !surfaceActive)
   // 非活跃 surface 强制关闭并跳过退出窗口：anchor 被 display:none 藏起时看不到任何离开事件，
   // portal content 不得比 anchor 活得更久；关闭同时复位内部 open 态，surface 恢复后不会无 hover 复活
@@ -317,23 +337,34 @@ function TooltipRoot({ delayDuration, open: openProp, defaultOpen, onOpenChange,
   const effectiveOpen = surfaceActive && controllerEffectiveOpen
   return (
     <TooltipOverlayContext value={contentVisible}>
-      <RadixProvider delayDuration={delay}>
-        <RadixRoot
-          data-slot="tooltip"
-          delayDuration={delay}
-          open={effectiveOpen}
-          onOpenChange={handleOpenChange}
-          {...props}
-        />
-      </RadixProvider>
+      <TooltipPressContext value={press}>
+        <RadixProvider delayDuration={delay}>
+          <RadixRoot
+            data-slot="tooltip"
+            delayDuration={delay}
+            open={effectiveOpen}
+            onOpenChange={handleOpenChange}
+            {...props}
+          />
+        </RadixProvider>
+      </TooltipPressContext>
     </TooltipOverlayContext>
   )
 }
 
-function TooltipTrigger({ onFocus, ...props }: TooltipTriggerProps) {
+function TooltipTrigger({ onFocus, onPointerDown, onPointerLeave, ...props }: TooltipTriggerProps) {
+  const press = React.use(TooltipPressContext)
   return (
     <RadixTrigger
       data-slot="tooltip-trigger"
+      onPointerDown={(e) => {
+        onPointerDown?.(e)
+        press?.onPress()
+      }}
+      onPointerLeave={(e) => {
+        onPointerLeave?.(e)
+        press?.onLeave()
+      }}
       onFocus={(e) => {
         onFocus?.(e)
         // Radix composeEventHandlers respects defaultPrevented
@@ -469,7 +500,7 @@ export const Tooltip = ({
   // resets the open state so nothing resurfaces unhovered when the surface comes back.
   const surfaceActive = React.use(TooltipSurfaceContext)
   const disabled = !tooltipContent || isDisabled || !surfaceActive
-  const { contentVisible, effectiveOpen, handleOpenChange } = useTooltipController(
+  const { contentVisible, effectiveOpen, handleOpenChange, press } = useTooltipController(
     isOpen,
     onOpenChange,
     false,
@@ -494,35 +525,37 @@ export const Tooltip = ({
   const { side, align } = parsePlacement(placement)
 
   return (
-    <RadixProvider delayDuration={hoverDelay}>
-      <RadixRoot delayDuration={hoverDelay} open={effectiveOpen} onOpenChange={handleOpenChange}>
-        <TooltipTrigger asChild>
-          {asChild ? (
-            children
-          ) : (
-            <div className={triggerWrapperClassName} onClick={onClick}>
-              {children}
-            </div>
+    <TooltipPressContext value={press}>
+      <RadixProvider delayDuration={hoverDelay}>
+        <RadixRoot delayDuration={hoverDelay} open={effectiveOpen} onOpenChange={handleOpenChange}>
+          <TooltipTrigger asChild>
+            {asChild ? (
+              children
+            ) : (
+              <div className={triggerWrapperClassName} onClick={onClick}>
+                {children}
+              </div>
+            )}
+          </TooltipTrigger>
+          {contentVisible && (
+            <RadixPortal container={portalContainer ?? defaultPortalContainer ?? undefined} forceMount>
+              <RadixContent
+                data-slot="tooltip-content"
+                data-tooltip-sweepable
+                forceMount
+                side={side}
+                align={align}
+                sideOffset={sideOffset}
+                className={cn(contentStyles, classNames?.content, className)}
+                style={zIndex ? { zIndex } : undefined}>
+                {tooltipContent}
+                {showArrow && <RadixArrow width={12} height={6} className={arrowStyles} />}
+              </RadixContent>
+            </RadixPortal>
           )}
-        </TooltipTrigger>
-        {contentVisible && (
-          <RadixPortal container={portalContainer ?? defaultPortalContainer ?? undefined} forceMount>
-            <RadixContent
-              data-slot="tooltip-content"
-              data-tooltip-sweepable
-              forceMount
-              side={side}
-              align={align}
-              sideOffset={sideOffset}
-              className={cn(contentStyles, classNames?.content, className)}
-              style={zIndex ? { zIndex } : undefined}>
-              {tooltipContent}
-              {showArrow && <RadixArrow width={12} height={6} className={arrowStyles} />}
-            </RadixContent>
-          </RadixPortal>
-        )}
-      </RadixRoot>
-    </RadixProvider>
+        </RadixRoot>
+      </RadixProvider>
+    </TooltipPressContext>
   )
 }
 
