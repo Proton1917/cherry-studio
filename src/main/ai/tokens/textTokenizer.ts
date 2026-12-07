@@ -23,13 +23,13 @@ let o200k: TextTokenizer | undefined
 
 /**
  * Real BPE tokenizer for the openai dialect — `o200k_base` backed by the native Rust addon
- * (`tiktoken-rs`). Counts special-token literals as ordinary text rather than rejecting them.
+ * (`bpe-openai`). Counts special-token literals as ordinary text rather than rejecting them.
  */
 export async function loadGptO200kTokenizer(): Promise<TextTokenizer> {
   if (!o200k) {
     const addon = loadNativeTokensAddon()
     o200k = {
-      id: 'rust-tiktoken/o200k',
+      id: 'rust-bpe-openai/o200k',
       count: (text) => (text ? addon.countO200K(text) : 0),
       countMany: (texts) => (texts.length > 0 ? addon.countO200KBatch(texts) : 0)
     }

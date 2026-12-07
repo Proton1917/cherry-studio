@@ -1,21 +1,21 @@
+use bpe_openai::o200k_base;
 use napi_derive::napi;
-use tiktoken_rs::o200k_base_singleton;
 
 #[napi]
 pub fn count_o200k(text: String) -> u32 {
     if text.is_empty() {
         return 0;
     }
-    o200k_base_singleton().encode_ordinary(&text).len() as u32
+    o200k_base().count(&text) as u32
 }
 
 #[napi]
 pub fn count_o200k_batch(texts: Vec<String>) -> u32 {
-    let bpe = o200k_base_singleton();
+    let bpe = o200k_base();
     let mut total: usize = 0;
     for text in &texts {
         if !text.is_empty() {
-            total += bpe.encode_ordinary(text).len();
+            total += bpe.count(text);
         }
     }
     total as u32
