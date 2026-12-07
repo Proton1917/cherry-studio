@@ -11,11 +11,11 @@
   </p>
 
   <p>
-    <a href="https://github.com/Proton1917/neutron-studio"><img src="https://img.shields.io/badge/macOS-Apple%20Silicon-111111?style=for-the-badge&logo=apple&logoColor=white" alt="macOS Apple Silicon" /></a>
-    <a href="https://github.com/Proton1917/neutron-studio"><img src="https://img.shields.io/badge/Rust-N--API%20v8-D97757?style=for-the-badge&logo=rust&logoColor=white" alt="Rust N-API" /></a>
-    <a href="https://github.com/Proton1917/neutron-studio"><img src="https://img.shields.io/badge/Electron-Desktop-2B2A27?style=for-the-badge&logo=electron&logoColor=9FEAF9" alt="Electron" /></a>
-    <a href="https://github.com/Proton1917/neutron-studio"><img src="https://img.shields.io/badge/TypeScript-5.x-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" /></a>
-    <a href="https://github.com/Proton1917/neutron-studio"><img src="https://img.shields.io/badge/SQLite-Drizzle%20ORM-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite" /></a>
+    <a href="https://github.com/Proton1917/neutron-studio"><img src="./docs/assets/badges/macos.svg" alt="macOS Apple Silicon" /></a>
+    <a href="https://github.com/Proton1917/neutron-studio"><img src="./docs/assets/badges/rust.svg" alt="Rust N-API" /></a>
+    <a href="https://github.com/Proton1917/neutron-studio"><img src="./docs/assets/badges/electron.svg" alt="Electron" /></a>
+    <a href="https://github.com/Proton1917/neutron-studio"><img src="./docs/assets/badges/typescript.svg" alt="TypeScript" /></a>
+    <a href="https://github.com/Proton1917/neutron-studio"><img src="./docs/assets/badges/sqlite.svg" alt="SQLite" /></a>
   </p>
 
   <p>
