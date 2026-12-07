@@ -1,5 +1,18 @@
+use std::sync::Once;
+
 use bpe_openai::o200k_base;
 use napi_derive::napi;
+
+static WARMUP_ONCE: Once = Once::new();
+
+#[napi]
+pub fn warmup_o200k() {
+    WARMUP_ONCE.call_once(|| {
+        std::thread::spawn(|| {
+            let _ = o200k_base();
+        });
+    });
+}
 
 #[napi]
 pub fn count_o200k(text: String) -> u32 {

@@ -5,6 +5,7 @@ import * as z from 'zod'
 import { application } from '@application'
 
 const addonSchema = z.object({
+  warmupO200K: z.custom<() => void>((value) => typeof value === 'function'),
   countO200K: z.custom<(text: string) => number>((value) => typeof value === 'function'),
   countO200KBatch: z.custom<(texts: string[]) => number>((value) => typeof value === 'function')
 })

@@ -21,6 +21,11 @@ export const tokenxTokenizer: TextTokenizer = {
 
 let o200k: TextTokenizer | undefined
 
+/** Pre-initializes the Rust o200k_base automaton on a background thread without blocking main. */
+export function warmupGptO200kTokenizer(): void {
+  loadNativeTokensAddon().warmupO200K()
+}
+
 /**
  * Real BPE tokenizer for the openai dialect — `o200k_base` backed by the native Rust addon
  * (`bpe-openai`). Counts special-token literals as ordinary text rather than rejecting them.
