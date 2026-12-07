@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next'
 import { actionsToCommandMenuExtraItems } from '@renderer/components/chat/actions/actionMenuItems'
 import { ResourceList } from '@renderer/components/chat/resourceList/base'
 import { CommandPopupMenu } from '@renderer/components/command'
-import type { AssistantIconType } from '@shared/data/preference/preferenceTypes'
 
 import {
   type AssistantGroupActionContext,
@@ -15,7 +14,6 @@ import {
 
 export function AssistantGroupMoreMenu({
   assistantId,
-  assistantIconType,
   deleteAssistantDisabled,
   deleteTopicsDisabled,
   disabled,
@@ -27,13 +25,11 @@ export function AssistantGroupMoreMenu({
   onPermanentDeleteAssistant,
   permanentDeleteShortcut,
   onEdit,
-  onSetAssistantIconType,
   onToggleGrouping,
   onTogglePin,
   onToggleSidebar
 }: {
   assistantId: string
-  assistantIconType: AssistantIconType
   deleteAssistantDisabled?: boolean
   deleteTopicsDisabled?: boolean
   disabled?: boolean
@@ -45,7 +41,6 @@ export function AssistantGroupMoreMenu({
   onPermanentDeleteAssistant?: (assistantId: string) => void | Promise<void>
   permanentDeleteShortcut?: string
   onEdit: (assistantId: string) => void
-  onSetAssistantIconType: (iconType: AssistantIconType) => void | Promise<void>
   onToggleGrouping: () => void | Promise<void>
   onTogglePin: (assistantId: string) => void | Promise<void>
   onToggleSidebar: (assistantId: string) => void | Promise<void>
@@ -54,7 +49,6 @@ export function AssistantGroupMoreMenu({
   const getExtraItems = useCallback(() => {
     const actionContext: AssistantGroupActionContext = {
       assistantId,
-      assistantIconType,
       deleteAssistantDisabled,
       deleteTopicsDisabled,
       disabled,
@@ -64,7 +58,6 @@ export function AssistantGroupMoreMenu({
       onPermanentDeleteAssistant,
       permanentDeleteShortcut,
       onEdit,
-      onSetAssistantIconType,
       onToggleGrouping,
       onTogglePin,
       onToggleSidebar,
@@ -77,7 +70,6 @@ export function AssistantGroupMoreMenu({
       void executeAssistantGroupAction(action, actionContext)
     })
   }, [
-    assistantIconType,
     assistantId,
     deleteAssistantDisabled,
     deleteTopicsDisabled,
@@ -87,7 +79,6 @@ export function AssistantGroupMoreMenu({
     onDeleteAssistant,
     onEdit,
     onPermanentDeleteAssistant,
-    onSetAssistantIconType,
     onToggleGrouping,
     onTogglePin,
     onToggleSidebar,
@@ -98,7 +89,12 @@ export function AssistantGroupMoreMenu({
   ])
 
   return (
-    <CommandPopupMenu location="webcontents.context" nativeOnMac getExtraItems={getExtraItems} align="end" side="bottom">
+    <CommandPopupMenu
+      location="webcontents.context"
+      nativeOnMac
+      getExtraItems={getExtraItems}
+      align="end"
+      side="bottom">
       <ResourceList.GroupHeaderActionButton
         type="button"
         aria-label={t('common.more')}

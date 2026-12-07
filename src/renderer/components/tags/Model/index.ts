@@ -12,6 +12,7 @@ export {
   modelMatchesDisplayTag,
   type ModelTagVisibilityOptions
 } from './ModelTag'
+export { ProModeTag } from './ProModeTag'
 export { ReasoningTag } from './ReasoningTag'
 export { RerankerTag } from './RerankerTag'
 export { SubscriptionTag } from './SubscriptionTag'

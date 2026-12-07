@@ -3,15 +3,16 @@ import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@cherrystudio/ui'
-import { AssistantAvatarGlyph } from '@renderer/components/Avatar/AssistantAvatarGlyph'
-import { AssistantAvatarImage } from '@renderer/components/Avatar/AssistantAvatarImage'
 import ModelAvatar from '@renderer/components/Avatar/ModelAvatar'
 import { ModelSelector } from '@renderer/components/ModelSelector'
-import { getProviderDisplayName, type ModelSelectorFilter } from '@renderer/components/ModelSelector'
-import { ModelPickerTriggerLabel } from '@renderer/components/ModelSelector/ModelPickerTriggerLabel'
+import {
+  getProviderDisplayName,
+  ModelPickerTriggerLabel,
+  type ModelSelectorFilter
+} from '@renderer/components/ModelSelector'
 import { openResourceEditDialog } from '@renderer/components/resourceCatalog/dialogs/ResourceEditDialogEventHost'
 import { AssistantSelector } from '@renderer/components/resourceCatalog/selectors'
-import { getLeadingEmoji, getProviderDisplayNameById } from '@renderer/utils/naming'
+import { getProviderDisplayNameById } from '@renderer/utils/naming'
 import { cn } from '@renderer/utils/style'
 import type { Model } from '@shared/data/types/model'
 import type { Provider } from '@shared/data/types/provider'
@@ -22,7 +23,6 @@ import {
   COMPOSER_BELOW_SELECTOR_BUTTON_CLASS,
   COMPOSER_ICON_ONLY_LABEL_CLASS,
   COMPOSER_ICON_ONLY_SELECTOR_BUTTON_CLASS,
-  COMPOSER_PROFILE_AVATAR_BUTTON_CLASS,
   COMPOSER_SELECTOR_BUTTON_CLASS,
   COMPOSER_TOP_BAR_SHRINK_CLASS
 } from '../shared/ComposerControlScaffolding'
@@ -30,9 +30,6 @@ import {
 export interface ChatConversationControlsProps {
   assistantId: string | null
   assistantName: string
-  assistantEmoji?: string
-  /** An uploaded avatar, shown instead of the emoji. */
-  assistantAvatarSrc?: string
   model?: Model
   modelPending?: boolean
   preloadModelOptions?: boolean
@@ -48,9 +45,6 @@ export interface ChatConversationControlsProps {
   side: 'top' | 'bottom'
   iconOnly?: boolean
   onDialogCloseAutoFocus?: () => void
-  /** When given, the avatar becomes its own button (the profile pane toggle); the name keeps its action. */
-  onAvatarClick?: () => void
-  avatarActive?: boolean
   onAssistantChange: (assistantId: string | null) => void | Promise<void>
   onModelSelect: (model: Model | undefined) => void
   onMentionedModelsSelect: (models: Model[]) => void
@@ -61,8 +55,6 @@ export interface ChatConversationControlsProps {
 export function ChatConversationControls({
   assistantId,
   assistantName,
-  assistantEmoji,
-  assistantAvatarSrc,
   model,
   modelPending,
   preloadModelOptions,
@@ -78,8 +70,6 @@ export function ChatConversationControls({
   side,
   iconOnly = false,
   onDialogCloseAutoFocus,
-  onAvatarClick,
-  avatarActive = false,
   onAssistantChange,
   onModelSelect,
   onMentionedModelsSelect,
@@ -88,7 +78,6 @@ export function ChatConversationControls({
 }: ChatConversationControlsProps) {
   const { t } = useTranslation()
   const chatModelFilter = useCallback<ModelSelectorFilter>((candidate) => !isNonChatModel(candidate), [])
-  const assistantIcon = assistantEmoji || getLeadingEmoji(assistantName)
   const triggerClassName = side === 'bottom' ? COMPOSER_BELOW_SELECTOR_BUTTON_CLASS : COMPOSER_SELECTOR_BUTTON_CLASS
   // `side` is where menus open: the top bar's open downward.
   const shrinkClassName = side === 'bottom' && COMPOSER_TOP_BAR_SHRINK_CLASS
@@ -136,28 +125,6 @@ export function ChatConversationControls({
     openResourceEditDialog({ kind: 'assistant', id: assistantId })
   }, [assistantId])
 
-  const assistantAvatar = (
-    <AssistantAvatarImage
-      src={assistantAvatarSrc}
-      alt=""
-      size={20}
-      className="shrink-0 rounded-full object-cover"
-      fallback={<AssistantAvatarGlyph emoji={assistantIcon} size={20} />}
-    />
-  )
-
-  const avatarButton =
-    onAvatarClick && assistantId ? (
-      <button
-        type="button"
-        aria-label={t('chat.profile_pane.open', { name: assistantName })}
-        aria-pressed={avatarActive}
-        onClick={onAvatarClick}
-        className={COMPOSER_PROFILE_AVATAR_BUTTON_CLASS}>
-        {assistantAvatar}
-      </button>
-    ) : null
-
   const assistantTrigger = (
     <Button
       variant="ghost"
@@ -166,25 +133,19 @@ export function ChatConversationControls({
       disabled={assistantTriggerAction === 'edit' && !assistantId}
       aria-label={assistantTriggerAction === 'edit' ? `${t('assistants.edit.title')}: ${assistantName}` : undefined}
       onClick={assistantTriggerAction === 'edit' ? handleAssistantEdit : undefined}>
-      {avatarButton ? null : assistantAvatar}
       <span className={cn('max-w-40', labelClassName)}>{assistantName}</span>
       {assistantTriggerAction === 'edit' ? null : (
-        // Beside the avatar, the chevron alone is the icon-only switch control.
-        <ChevronDown
-          size={14}
-          aria-hidden
-          className={cn('text-muted-foreground', iconOnly && !avatarButton && 'hidden')}
-        />
+        // Icon-only, the chevron alone is the switch control.
+        <ChevronDown size={14} aria-hidden className="text-muted-foreground" />
       )}
     </Button>
   )
 
   return (
     <>
-      {avatarButton}
       {assistantTriggerAction === 'edit' ? (
-        // Icon-only, the avatar already stands for the Assistant and its pane opens the editor.
-        iconOnly && avatarButton ? null : (
+        // Icon-only, an edit trigger would be an empty button; the name returns when there is room.
+        iconOnly ? null : (
           assistantTrigger
         )
       ) : (

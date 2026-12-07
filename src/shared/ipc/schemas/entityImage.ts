@@ -3,7 +3,7 @@ import * as z from 'zod'
 import { LogoKeySchema } from '@shared/data/api/schemas/logoKey'
 
 /**
- * `provider.set_logo` 使用 `LogoImageIntent`，`profile.set_avatar` 复用图像字节约束。
+ * `provider.set_logo` 使用 `LogoImageIntent`。
  */
 
 /**

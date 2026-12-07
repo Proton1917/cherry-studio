@@ -555,20 +555,14 @@ describe('classic layout entity resource list actions', () => {
     recycleBinFeedbackMocks.showRecycleBinUndo.mockClear()
   })
 
-  it('shows assistant image icons and preserves the emoji fallback', () => {
+  it('lists assistants by name without avatar images or emoji', () => {
     assistantDataMocks.avatarSrc = 'file:///avatar.webp'
-    const { rerender } = render(
+    render(
       <TestAssistantResourceList activeAssistantId="assistant-1" onSelectTopic={vi.fn()} onCreateTopic={vi.fn()} />
     )
-    const image = screen.getByAltText('')
-    expect(image).toHaveAttribute('src', 'file:///avatar.webp')
-    fireEvent.error(image)
-    expect(screen.getByText('A')).toBeVisible()
-    assistantDataMocks.avatarSrc = undefined
-    rerender(
-      <TestAssistantResourceList activeAssistantId="assistant-1" onSelectTopic={vi.fn()} onCreateTopic={vi.fn()} />
-    )
-    expect(screen.getByText('A')).toBeVisible()
+    expect(screen.getByRole('region', { name: 'Assistant 1' })).toBeVisible()
+    expect(screen.queryByRole('img')).toBeNull()
+    expect(screen.queryByAltText('')).toBeNull()
   })
 
   it('uses archive-assistant actions for the classic layout assistant context and more menus', async () => {
@@ -947,16 +941,12 @@ describe('classic layout entity resource list actions', () => {
     expect(preferenceMocks.setSortType).toHaveBeenCalledWith('tags')
   })
 
-  it('lets the classic assistant rail switch icon display mode from the context menu', () => {
+  it('offers no assistant icon option in the classic assistant rail menu', () => {
     render(
       <TestAssistantResourceList activeAssistantId="assistant-1" onSelectTopic={vi.fn()} onCreateTopic={vi.fn()} />
     )
 
-    expect(screen.getByTestId('assistant-1-context-menu')).toHaveTextContent('assistants.icon.type')
-
-    fireEvent.click(screen.getAllByRole('button', { name: 'settings.assistant.icon.type.model' })[0])
-
-    expect(preferenceMocks.setPreference).toHaveBeenCalledWith('assistant.icon_type', 'model')
+    expect(screen.getByTestId('assistant-1-context-menu')).not.toHaveTextContent('assistants.icon.type')
   })
 
   it('offers turning tag grouping off when already grouping (tags → list)', () => {

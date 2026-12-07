@@ -3179,13 +3179,6 @@ describe('Topics', () => {
     expect(onNewTopic).toHaveBeenCalledWith({ assistantId: 'assistant-1' })
 
     await userEvent.setup().click(moreButton)
-    await userEvent.setup().click(screen.getByRole('menuitem', { name: 'Assistant icon' }))
-    await userEvent.setup().click(screen.getByRole('menuitem', { name: 'Model' }))
-    await vi.waitFor(() =>
-      expect(MockUsePreferenceUtils.getPreferenceValue('assistant.icon_type' as never)).toBe('model')
-    )
-
-    await userEvent.setup().click(moreButton)
     await userEvent.setup().click(screen.getByRole('menuitem', { name: 'Show in groups' }))
     await vi.waitFor(() =>
       expect(MockUsePreferenceUtils.getPreferenceValue('assistant.tab.sort_type' as never)).toBe('tags')

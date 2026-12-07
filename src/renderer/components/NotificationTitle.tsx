@@ -1,24 +1,12 @@
 import { useQuery } from '@data/hooks/useDataApi'
-import { AssistantAvatarGlyph } from '@renderer/components/Avatar/AssistantAvatarGlyph'
-import { AssistantAvatarImage } from '@renderer/components/Avatar/AssistantAvatarImage'
-import { DEFAULT_ASSISTANT_EMOJI } from '@shared/data/presets/defaultAssistant'
 import type { NotificationRecord } from '@shared/data/types/notification'
 
 import { notificationPreview } from './notificationPresentation'
 
-function NotificationIdentity({ name, emoji, avatarSrc }: { name: string; emoji: string; avatarSrc?: string }) {
+function NotificationIdentity({ name }: { name: string }) {
   return (
-    <span
-      className="flex min-w-0 max-w-[40%] shrink-0 items-center gap-1 text-xs font-normal text-muted-foreground"
-      title={name}>
-      <AssistantAvatarImage
-        src={avatarSrc}
-        size={14}
-        alt=""
-        className="shrink-0 rounded-full object-cover"
-        fallback={<AssistantAvatarGlyph emoji={emoji} size={14} />}
-      />
-      <span className="truncate">{name}</span>
+    <span className="max-w-[40%] min-w-0 shrink-0 truncate text-xs font-normal text-muted-foreground" title={name}>
+      {name}
     </span>
   )
 }
@@ -35,13 +23,7 @@ function AssistantNotificationLabel({ topicId }: { topicId: string }) {
   })
   if (topicError || assistantError || !assistant?.name) return null
 
-  return (
-    <NotificationIdentity
-      name={assistant.name}
-      emoji={assistant.emoji?.trim() || DEFAULT_ASSISTANT_EMOJI}
-      avatarSrc={assistant.avatarSrc}
-    />
-  )
+  return <NotificationIdentity name={assistant.name} />
 }
 
 export function NotificationTitle({ record }: { record: NotificationRecord }) {
@@ -57,7 +39,7 @@ export function NotificationTitle({ record }: { record: NotificationRecord }) {
     <span className="flex min-w-0 items-center gap-2">
       <span className="min-w-0 truncate">{notificationPreview(record.title, true)}</span>
       {result?.actor ? (
-        <NotificationIdentity {...result.actor} />
+        <NotificationIdentity name={result.actor.name} />
       ) : target?.conversationType === 'assistant' ? (
         <AssistantNotificationLabel topicId={target.conversationId} />
       ) : null}

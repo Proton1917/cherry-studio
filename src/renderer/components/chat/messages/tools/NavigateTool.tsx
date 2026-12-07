@@ -47,7 +47,6 @@ const ROUTE_LABELS: Record<string, { icon: string; labelKey: string }> = {
   '/settings/code-execution': { icon: '⚙️', labelKey: 'chat.settings.code_execution.title' },
   '/settings/dependencies': { icon: '🛠️', labelKey: 'settings.dependencies.title' },
   '/settings/usage': { icon: '📊', labelKey: 'settings.usage.title' },
-  '/settings/profile': { icon: '👤', labelKey: 'settings.profile.title' },
 
   // MCP sub-pages
   '/settings/mcp/servers': { icon: '📋', labelKey: 'settings.mcp.title' },

@@ -72,7 +72,6 @@ export interface HistoryRecordDescriptor<T> {
   getName: (item: T) => string
   getUpdatedAt: (item: T) => string
   getSourceLabel: (item: T) => string
-  renderAvatar: (item: T) => ReactNode
   rowHeight: number
   getSelectLabel: (item: T) => string
   /** Build the row's menu actions; `openRename` lets a menu item open the rename dialog. */

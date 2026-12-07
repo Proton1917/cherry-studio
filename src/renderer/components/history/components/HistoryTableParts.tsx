@@ -205,7 +205,7 @@ export const HistoryTitleButton = ({ title, onOpen }: HistoryTitleButtonProps) =
     data-history-record-title
     role="button"
     tabIndex={0}
-    className="text-muted-foreground -mx-1 block w-full max-w-full min-w-0 cursor-pointer truncate rounded-sm px-1 py-0 text-left font-medium transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:underline focus-visible:outline-none"
+    className="-mx-1 block w-full max-w-full min-w-0 cursor-pointer truncate rounded-sm px-1 py-0 text-left font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:underline focus-visible:outline-none"
     title={title}
     onClick={(event) => {
       event.stopPropagation()
@@ -431,7 +431,6 @@ const PinActionButton = ({ isPinned, pinLabel, unpinLabel, onClick }: PinActionB
 
 interface HistoryRecordRowProps {
   actions: readonly ResolvedAction[]
-  avatar: ReactNode
   deleteLabel: string
   isPinned: boolean
   isSelected: boolean
@@ -453,7 +452,6 @@ interface HistoryRecordRowProps {
 /** One record row shared by both history modes. */
 export const HistoryRecordRow = ({
   actions,
-  avatar,
   deleteLabel,
   isPinned,
   isSelected,
@@ -484,12 +482,7 @@ export const HistoryRecordRow = ({
       onCheckedChange={onSelectedChange}
     />
     <div className={historyBodyCellClassName} role="cell">
-      <RowFlex className="min-w-0 items-center gap-2">
-        <span className="flex size-6 shrink-0 items-center justify-center text-sm leading-none text-foreground">
-          {avatar}
-        </span>
-        <span className="truncate text-xs text-foreground">{sourceLabel}</span>
-      </RowFlex>
+      <span className="truncate text-xs text-foreground">{sourceLabel}</span>
     </div>
     <div className={historyBodyCellClassName} role="cell">
       <RowFlex className="min-w-0 flex-1 items-center">
@@ -501,7 +494,7 @@ export const HistoryRecordRow = ({
       </RowFlex>
     </div>
     <div className={historyBodyCellClassName} role="cell">
-      <div className="text-muted-foreground text-xs tabular-nums">{timeLabel}</div>
+      <div className="text-xs text-muted-foreground tabular-nums">{timeLabel}</div>
     </div>
     <div
       className={cn(

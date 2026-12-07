@@ -11,7 +11,6 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 import type * as CherryStudioUi from '@cherrystudio/ui'
 import { Form } from '@cherrystudio/ui'
-import type * as EditDialogSharedModule from '@renderer/components/resourceCatalog/dialogs/components/EditDialogShared'
 import type { Model, UniqueModelId } from '@shared/data/types/model'
 
 import type { ResourceCreateWizardFormValues } from '../../types'
@@ -39,17 +38,6 @@ vi.mock('@renderer/hooks/useProvider', () => ({
   useProviderDisplayName: () => ''
 }))
 
-vi.mock('@renderer/components/resourceCatalog/dialogs/components/EditDialogShared', async () => {
-  const actual = await vi.importActual<typeof EditDialogSharedModule>(
-    '@renderer/components/resourceCatalog/dialogs/components/EditDialogShared'
-  )
-
-  return {
-    ...actual,
-    AvatarField: () => <div data-testid="avatar-field" />
-  }
-})
-
 function Harness({ modelId = null }: { modelId?: UniqueModelId | null }) {
   const form = useForm<ResourceCreateWizardFormValues>({
     defaultValues: {
@@ -64,13 +52,7 @@ function Harness({ modelId = null }: { modelId?: UniqueModelId | null }) {
 
   return (
     <Form {...form}>
-      <BasicInfoStep
-        disabled={false}
-        onImagePendingChange={vi.fn()}
-        form={form}
-        portalContainer={null}
-        fallbackAvatar="💬"
-      />
+      <BasicInfoStep form={form} portalContainer={null} />
     </Form>
   )
 }

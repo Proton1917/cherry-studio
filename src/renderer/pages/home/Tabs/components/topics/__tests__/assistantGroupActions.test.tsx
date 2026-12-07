@@ -9,14 +9,12 @@ describe('assistant group permanent delete hint', () => {
   it('shows the configured shortcut on the permanent delete action', () => {
     const actions = resolveAssistantGroupActions({
       assistantId: 'ada',
-      assistantIconType: 'emoji',
       isGroupGrouping: false,
       onDeleteAssistant: vi.fn(),
       onDeleteAllTopics: vi.fn(),
       onPermanentDeleteAssistant: vi.fn(),
       permanentDeleteShortcut: '⌘⌫',
       onEdit: vi.fn(),
-      onSetAssistantIconType: vi.fn(),
       onToggleGrouping: vi.fn(),
       onTogglePin: vi.fn(),
       onToggleSidebar: vi.fn(),

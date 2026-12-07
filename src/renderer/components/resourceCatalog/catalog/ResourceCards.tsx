@@ -3,8 +3,6 @@ import type { KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge, Button } from '@cherrystudio/ui'
-import { assistantAvatarContent } from '@renderer/components/Avatar/AssistantAvatarGlyph'
-import { AssistantAvatarImage } from '@renderer/components/Avatar/AssistantAvatarImage'
 import type { ResourceItem } from '@renderer/types/resourceCatalog'
 import { cn } from '@renderer/utils/style'
 import type { Group } from '@shared/data/types/group'
@@ -56,7 +54,7 @@ export function ResourceCard({
       className={cn(
         'group relative cursor-pointer border bg-card transition-[border-color,box-shadow] hover:shadow-sm focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
         isSettings
-          ? 'hover:border-border-strong rounded-xl border-border'
+          ? 'rounded-xl border-border hover:border-border-strong'
           : 'rounded-lg border-border-subtle hover:border-border-subtle'
       )}
       role="button"
@@ -66,21 +64,13 @@ export function ResourceCard({
       onKeyDown={(e) => activateCardOnKeyDown(e, () => onEdit(r))}>
       <div className={isSettings ? 'p-4' : 'p-3.5'}>
         <div className="flex items-center gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-secondary text-base text-secondary-foreground">
-            <AssistantAvatarImage
-              src={r.avatarSrc}
-              alt={r.name}
-              className="size-10 rounded-lg object-cover"
-              fallback={r.type === 'assistant' ? assistantAvatarContent(r.avatar, 24) : r.avatar}
-            />
-          </div>
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-1.5">
               <h4 className="min-w-0 truncate text-sm leading-5 font-medium text-foreground">{r.name}</h4>
             </div>
             <p
               className={cn(
-                'text-muted-foreground mt-0.5 text-xs leading-4',
+                'mt-0.5 text-xs leading-4 text-muted-foreground',
                 isSettings ? 'line-clamp-2 min-h-8' : 'truncate'
               )}>
               {r.description}
@@ -89,7 +79,7 @@ export function ResourceCard({
               <div className="mt-1.5 flex min-w-0 items-center gap-1">
                 <Badge
                   variant="secondary"
-                  className="text-muted-foreground max-w-24 truncate border-0 bg-secondary px-1.5 py-px text-xs">
+                  className="max-w-24 truncate border-0 bg-secondary px-1.5 py-px text-xs text-muted-foreground">
                   {visibleGroup}
                 </Badge>
               </div>
@@ -111,7 +101,7 @@ export function ResourceCard({
                 size="icon-sm"
                 aria-label={t('common.delete')}
                 onClick={() => onDelete(r)}
-                className="text-muted-foreground hover:bg-error-subtle hover:text-error-subtle-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100">
+                className="text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-error-subtle hover:text-error-subtle-foreground focus-visible:opacity-100">
                 <Trash2 size={12} className="lucide-custom" />
               </Button>
             )}

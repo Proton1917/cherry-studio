@@ -4,7 +4,6 @@ import type { IpcHandlersFor } from '@shared/ipc/types'
 import { aiHandlers } from './ai'
 import { apiGatewayHandlers } from './apiGateway'
 import { appHandlers } from './app'
-import { assistantHandlers } from './assistant'
 import { backupHandlers } from './backup'
 import { binaryHandlers } from './binary'
 import { browserHandlers } from './browser'
@@ -27,7 +26,6 @@ import { oauthHandlers } from './oauth'
 import { ovmsHandlers } from './ovms'
 import { pdfjsHandlers } from './pdfjs'
 import { printHandlers } from './print'
-import { profileHandlers } from './profile'
 import { providerHandlers } from './provider'
 import { proxyHandlers } from './proxy'
 import { quickAssistantHandlers } from './quickAssistant'
@@ -79,8 +77,6 @@ export const ipcHandlers: IpcHandlersFor<IpcRequestSchemas> = {
   ...ovmsHandlers,
   ...pdfjsHandlers,
   ...printHandlers,
-  ...assistantHandlers,
-  ...profileHandlers,
   ...proxyHandlers,
   ...providerHandlers,
   ...quickAssistantHandlers,

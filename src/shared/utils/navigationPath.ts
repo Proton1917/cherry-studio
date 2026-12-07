@@ -69,7 +69,6 @@ const KNOWN_NAVIGATION_ROUTES = [
   '/settings/dependencies',
   '/settings/scheduled-tasks',
   '/settings/usage',
-  '/settings/profile',
   '/settings/mcp/servers',
   '/settings/mcp/builtin',
   '/settings/mcp/marketplaces',

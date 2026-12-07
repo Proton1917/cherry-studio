@@ -240,9 +240,7 @@ vi.mock('../MessageListProvider', () => ({
   },
   useMessageListSelection: () => mocks.messageListSelection(),
   useMessageListEditingId: () => mocks.messageListEditingId(),
-  useMessageListMeta: () => ({
-    userProfile: { avatar: '' }
-  }),
+  useMessageListMeta: () => ({}),
   useMessageListUi: () => ({}),
   useMessageListUiSelectors: () => mocks.messageListUiSelectors(),
   useMessageListItemActivityState: (message: MessageListItem) =>

@@ -24,15 +24,7 @@ describe('HomeTabRuntime', () => {
   })
 
   it('syncs visuals and remembers a persisted topic for the active tab', () => {
-    render(
-      <HomeTabRuntime
-        title="Topic A"
-        emoji="🍒"
-        preserveVisuals={false}
-        activeTopicId="topic-a"
-        activeTopicSource="query"
-      />
-    )
+    render(<HomeTabRuntime title="Topic A" preserveVisuals={false} activeTopicId="topic-a" activeTopicSource="query" />)
 
     expect(cacheService.setPersist).toHaveBeenCalledWith('ui.chat.last_used_topic_id', 'topic-a')
   })

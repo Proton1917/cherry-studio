@@ -15,13 +15,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@renderer/hooks/tab/useTabsContext', () => ({
   useOptionalTabsContext: () => ({
     activeTabId: mocks.activeTabId,
+    activeTab: mocks.tabs.find((tab) => tab.id === mocks.activeTabId),
     tabs: mocks.tabs,
     updateTab: mocks.updateTab
   })
-}))
-
-vi.mock('@renderer/utils/tabIcons', () => ({
-  emojiTabIcon: (emoji?: string | null) => (emoji ? `icon:${emoji}` : undefined)
 }))
 
 import { TabIdProvider } from '@renderer/components/layout/TabIdProvider'
@@ -52,14 +49,14 @@ describe('useTabSelfVisuals', () => {
 
     render(
       <TabIdProvider tabId="tab-1">
-        <TabVisualsWriter title="Topic title" emoji="spark" routePrefix="/documents" />
+        <TabVisualsWriter title="Topic title" icon="https://example.com/favicon.ico" routePrefix="/documents" />
       </TabIdProvider>
     )
 
     await waitFor(() =>
       expect(mocks.updateTab).toHaveBeenCalledWith('tab-1', {
         title: 'Topic title',
-        icon: 'icon:spark'
+        icon: 'https://example.com/favicon.ico'
       })
     )
   })
@@ -76,7 +73,7 @@ describe('useTabSelfVisuals', () => {
 
     render(
       <TabIdProvider tabId="tab-1">
-        <TabVisualsWriter title="Topic title" emoji="spark" routePrefix="/app/chat" />
+        <TabVisualsWriter title="Topic title" icon="https://example.com/favicon.ico" routePrefix="/app/chat" />
       </TabIdProvider>
     )
 
@@ -92,13 +89,13 @@ describe('useTabSelfVisuals', () => {
         type: 'route',
         url: '/app/agents?sessionId=session-1',
         title: 'Session title',
-        icon: 'icon:spark'
+        icon: 'https://example.com/favicon.ico'
       }
     ]
 
     render(
       <TabIdProvider tabId="tab-1">
-        <TabVisualsWriter title="Session title" emoji="spark" routePrefix="/app/agents" />
+        <TabVisualsWriter title="Session title" icon="https://example.com/favicon.ico" routePrefix="/app/agents" />
       </TabIdProvider>
     )
 

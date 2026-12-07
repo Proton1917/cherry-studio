@@ -2,12 +2,9 @@ import { Check, Filter, Plus } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { EmojiIcon, MenuItem, MenuList, Popover, PopoverContent, PopoverTrigger } from '@cherrystudio/ui'
+import { MenuItem, MenuList, Popover, PopoverContent, PopoverTrigger } from '@cherrystudio/ui'
 import { loggerService } from '@logger'
-import { AssistantAvatarGlyph } from '@renderer/components/Avatar/AssistantAvatarGlyph'
-import { AssistantAvatarImage } from '@renderer/components/Avatar/AssistantAvatarImage'
 import {
-  getResourceCreateDefaultAvatar,
   ResourceCreateWizard,
   type ResourceCreateWizardValues
 } from '@renderer/components/resourceCatalog/dialogs/create'
@@ -67,14 +64,6 @@ export function AssistantConversationPickerDialog({
       assistants.map((assistant) => ({
         id: `assistant:${assistant.id}`,
         name: assistant.name,
-        icon: (
-          <AssistantAvatarImage
-            src={assistant.avatarSrc}
-            alt={assistant.name}
-            className="size-6 rounded-full object-cover"
-            fallback={<AssistantAvatarGlyph emoji={assistant.emoji} size={24} />}
-          />
-        ),
         searchText: assistant.description,
         selection: { type: 'assistant' as const, assistantId: assistant.id }
       })),
@@ -86,7 +75,6 @@ export function AssistantConversationPickerDialog({
       presets.map((preset) => ({
         id: `catalog:${preset.id}`,
         name: preset.name,
-        icon: <EmojiIcon emoji={preset.emoji || '🤖'} size={24} />,
         searchText: [preset.description, preset.prompt].filter(Boolean).join(' '),
         selection: { type: 'catalog' as const, preset }
       })),
@@ -210,12 +198,12 @@ export function AssistantConversationPickerDialog({
           activeTab === 'catalog'
             ? undefined
             : {
-                // With a name to show, the row previews the assistant it would create — same avatar the
-                // wizard starts from — instead of spelling the query back out in a sentence.
+                // With a name to show, the row previews the assistant it would create instead of
+                // spelling the query back out in a sentence.
                 row: (query) =>
                   query
                     ? {
-                        icon: <AssistantAvatarGlyph emoji={getResourceCreateDefaultAvatar()} size={24} />,
+                        icon: <Plus />,
                         title: query,
                         tag: t('selector.assistant.create_tag')
                       }

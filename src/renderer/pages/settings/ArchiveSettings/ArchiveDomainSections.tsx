@@ -5,10 +5,8 @@ import { useMemo } from 'react'
 import useSWR from 'swr'
 
 import { Avatar, AvatarFallback, AvatarImage } from '@cherrystudio/ui'
-import { usePreference } from '@data/hooks/usePreference'
 import { loggerService } from '@logger'
 import { SIDEBAR_ICON_COMPONENTS } from '@renderer/components/app/sidebarIcons'
-import { renderAssistantEntityIcon } from '@renderer/components/chat/resourceList/base'
 import {
   useDataChange,
   useInfiniteFlatItems,
@@ -109,17 +107,14 @@ export const AssistantArchiveSection: FC<ArchiveDomainSectionProps> = ({
     prevPage,
     refresh
   } = usePaginatedQuery('/assistants', { query: ARCHIVED_ITEMS_QUERY, limit: 50 })
-  const [iconType] = usePreference('assistant.icon_type')
-  const [defaultModelId] = usePreference('chat.default_model_id')
   const items = useMemo<ArchiveItem[]>(
     () =>
       assistants.map((assistant) => ({
         id: assistant.id,
         name: assistant.name,
-        deletedAt: toEpochMs(assistant.deletedAt),
-        icon: renderAssistantEntityIcon(iconType, assistant, defaultModelId, 36)
+        deletedAt: toEpochMs(assistant.deletedAt)
       })),
-    [assistants, iconType, defaultModelId]
+    [assistants]
   )
   const totalPages = Math.ceil(total / 50)
   useDataChange('/assistants', () => void refresh())

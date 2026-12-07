@@ -1,10 +1,8 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { useState } from 'react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { SidebarIcon } from '@renderer/components/app/sidebarIcons'
-import { type Tab, TabIdContext, TabsContext } from '@renderer/hooks/tab'
-import { HomeTabRuntime } from '@renderer/pages/home/components/HomeTabRuntime'
+import type { Tab } from '@renderer/hooks/tab'
 
 import { TabIcon } from '../TabIcon'
 
@@ -54,29 +52,15 @@ it('shows the website favicon and falls back to a globe when it is missing or fa
   expect(globe()).not.toBeInTheDocument()
 })
 
-// Catches a chat tab showing a broken image instead of the assistant's saved emoji.
-it('shows the saved assistant emoji when the chat tab avatar fails to load', () => {
-  function ChatTab() {
-    const [tabs, setTabs] = useState<Tab[]>([{ id: 'chat', type: 'route', url: '/app/chat', title: 'Chat' }])
-    const updateTab = (id: string, updates: Partial<Tab>) =>
-      setTabs((prev) => prev.map((tab) => (tab.id === id ? { ...tab, ...updates } : tab)))
-    return (
-      <TabsContext value={{ tabs, updateTab } as never}>
-        <TabIdContext value="chat">
-          <HomeTabRuntime
-            title="Topic"
-            emoji="🦊"
-            icon="file:///missing-avatar.png"
-            preserveVisuals={false}
-            activeTopicSource="query"
-          />
-        </TabIdContext>
-        <TabIcon tab={tabs[0]} size={16} />
-      </TabsContext>
+// Catches avatars or emoji resurfacing in a chat tab after assistant avatars were retired.
+it('shows the chat glyph for a chat tab even when an old avatar or emoji was stored', () => {
+  for (const icon of ['emoji:🦊', 'file:///avatar.png']) {
+    const view = render(
+      <TabIcon tab={{ id: 'chat', type: 'route', url: '/app/chat', title: 'Chat', icon }} size={16} />
     )
+    expect(view.queryByText('🦊')).toBeNull()
+    expect(view.container.querySelector('img')).toBeNull()
+    expect(view.container.querySelector('svg')).toBeInTheDocument()
+    view.unmount()
   }
-  render(<ChatTab />)
-  fireEvent.error(screen.getByRole('presentation'))
-  expect(screen.queryByRole('presentation')).not.toBeInTheDocument()
-  expect(screen.getAllByText('🦊').length).toBeGreaterThan(0)
 })

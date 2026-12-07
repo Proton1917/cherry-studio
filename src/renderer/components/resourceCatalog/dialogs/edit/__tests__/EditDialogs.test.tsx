@@ -16,24 +16,8 @@ import type * as CherryStudioUi from '@cherrystudio/ui'
 import type * as UseModelModule from '@renderer/hooks/useModel'
 import { toast } from '@renderer/services/toast'
 import type { AgentDetail } from '@renderer/types/resourceCatalog'
-import { checkEntityImageSize, prepareEntityImageBytes } from '@renderer/utils/image'
 import type { Assistant } from '@shared/data/types/assistant'
 import { BuiltinMcpServerNames } from '@shared/utils/mcp'
-
-vi.mock('@renderer/utils/image', () => ({ checkEntityImageSize: vi.fn(() => null), prepareEntityImageBytes: vi.fn() }))
-// An upload now opens the crop dialog; the test confirms it with a fixed frame.
-const FRAMED = { x: 10, y: 20, width: 64, height: 64 }
-vi.mock('@renderer/components/Avatar/AvatarCropPopup', () => ({
-  AvatarCropPopup: { show: vi.fn(async () => FRAMED) }
-}))
-// The real picker's `:has()` styles break jsdom's selector engine for later pointer checks.
-vi.mock('@renderer/components/EmojiPicker', () => ({
-  EmojiPicker: ({ onEmojiClick }: { onEmojiClick: (emoji: string) => void }) => (
-    <button type="button" onClick={() => onEmojiClick('🎓')}>
-      Graduation cap
-    </button>
-  )
-}))
 
 const {
   applyReorderedListMock,
@@ -1113,58 +1097,6 @@ describe('edit dialogs', () => {
     }
   })
 
-  it('saves avatar changes through IPC without a PATCH on immediate close', async () => {
-    const data = new Uint8Array([1, 2, 3])
-    vi.mocked(prepareEntityImageBytes).mockResolvedValue(data)
-    ipcRequestMock.mockResolvedValue(undefined)
-    const user = userEvent.setup()
-    const onOpenChange = vi.fn()
-    const { rerender } = render(<AssistantEditDialog open resource={ASSISTANT} onOpenChange={onOpenChange} />)
-    await user.clear(screen.getByLabelText('Name'))
-    await user.type(screen.getByLabelText('Name'), 'Renamed assistant')
-    await waitFor(() => expect(updateAssistantMock).toHaveBeenCalledTimes(1))
-    expect(updateAssistantMock.mock.calls[0][0].body).not.toHaveProperty('emoji')
-    await user.click(screen.getByRole('button', { name: 'Pick avatar' }))
-    const file = new File(['image'], 'avatar.png', { type: 'image/png' })
-    await user.upload(screen.getByLabelText('Image Upload', { selector: 'input' }), file)
-    await waitFor(() =>
-      expect(ipcRequestMock).toHaveBeenCalledWith('assistant.set_avatar', {
-        assistantId: ASSISTANT.id,
-        avatar: { kind: 'image', data }
-      })
-    )
-    expect(checkEntityImageSize).toHaveBeenCalledWith(file)
-    expect(prepareEntityImageBytes).toHaveBeenCalledWith(file, FRAMED)
-    expect(updateAssistantMock).toHaveBeenCalledTimes(1)
-    await user.click(screen.getByRole('button', { name: 'Close' }))
-    rerender(<AssistantEditDialog open={false} resource={ASSISTANT} onOpenChange={onOpenChange} />)
-    await act(async () => {
-      await Promise.resolve()
-    })
-    expect(updateAssistantMock).toHaveBeenCalledTimes(1)
-    expect(invalidateCacheMock).toHaveBeenCalledWith([`/assistants/${ASSISTANT.id}`, '/assistants'])
-  })
-
-  it('keeps a late avatar completion out of a reopened editing session without a PATCH', async () => {
-    const pendingAvatar = createDeferred<void>()
-    ipcRequestMock.mockReturnValueOnce(pendingAvatar.promise)
-    const user = userEvent.setup()
-    const resource = { ...ASSISTANT, avatarSrc: 'file:///saved.webp' }
-    const { rerender } = render(<AssistantEditDialog open resource={resource} onOpenChange={vi.fn()} />)
-    await user.click(screen.getByRole('button', { name: 'Pick avatar' }))
-    await user.click(screen.getByRole('button', { name: 'Remove image' }))
-    expect(ipcRequestMock).toHaveBeenCalledWith('assistant.set_avatar', {
-      assistantId: ASSISTANT.id,
-      avatar: { kind: 'default' }
-    })
-    rerender(<AssistantEditDialog open={false} resource={resource} onOpenChange={vi.fn()} />)
-    rerender(<AssistantEditDialog open resource={resource} onOpenChange={vi.fn()} />)
-    await user.click(screen.getByRole('button', { name: 'Pick avatar' }))
-    await act(async () => pendingAvatar.resolve(undefined))
-    expect(screen.getByRole('button', { name: 'Remove image' })).toBeVisible()
-    expect(updateAssistantMock).not.toHaveBeenCalled()
-  })
-
   it('shows the clear model affordance beside the chevron and clears the selected model', async () => {
     render(<AssistantEditDialog open resource={ASSISTANT} onOpenChange={vi.fn()} />)
 
@@ -1717,15 +1649,6 @@ describe('edit dialogs', () => {
 
     expect(settingsNavigateMock).toHaveBeenCalledTimes(1)
     frames.restore()
-  })
-
-  it('keeps popover content inside the dialog container', async () => {
-    render(<AssistantEditDialog open resource={ASSISTANT} onOpenChange={vi.fn()} />)
-
-    const dialog = screen.getByRole('dialog')
-    fireEvent.click(screen.getByLabelText('Pick avatar'))
-
-    expect(dialog).toContainElement(screen.getByRole('button', { name: 'Graduation cap' }))
   })
 
   it('lets the user explicitly discard after a background auto-save fails', async () => {

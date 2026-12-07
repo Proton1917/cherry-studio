@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -66,13 +66,13 @@ function openPopover() {
   fireEvent.click(screen.getByRole('button', { name: /open/i }))
 }
 
-it('shows assistant images and falls back to emoji when absent or broken', async () => {
+it('lists items by name only, with no avatar image', async () => {
   render(
     <ResourceSelectorShell
       trigger={<button type="button">Open</button>}
       items={[
-        { id: 'image', name: 'Photo assistant', emoji: '🎓', avatarSrc: 'file:///avatar.webp' },
-        { id: 'emoji', name: 'Emoji assistant', emoji: '🤖' }
+        { id: 'photo', name: 'Photo assistant' },
+        { id: 'plain', name: 'Plain assistant' }
       ]}
       value={null}
       onChange={vi.fn()}
@@ -82,12 +82,9 @@ it('shows assistant images and falls back to emoji when absent or broken', async
     />
   )
   openPopover()
-  const image = await screen.findByRole('img', { name: 'Photo assistant' })
-  expect(image).toHaveAttribute('src', 'file:///avatar.webp')
-  expect(within(getRow('Emoji assistant')).getByText('🤖')).toBeVisible()
-  fireEvent.error(image)
-  expect(within(getRow('Photo assistant')).getByText('🎓')).toBeVisible()
-  expect(screen.queryByRole('img')).not.toBeInTheDocument()
+  expect(await screen.findByRole('option', { name: /Photo assistant/ })).toBeVisible()
+  expect(getRow('Plain assistant')).toBeVisible()
+  expect(screen.queryByRole('img')).toBeNull()
 })
 
 function getRow(name: string) {

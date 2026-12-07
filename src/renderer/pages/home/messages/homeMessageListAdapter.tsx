@@ -7,10 +7,8 @@ import { usePreference } from '@data/hooks/usePreference'
 import { loggerService } from '@logger'
 import { useMessageEditing } from '@renderer/components/chat/editing/MessageEditingContext'
 import { resolvePartFromParts } from '@renderer/components/chat/messages/blocks/MessagePartsContext'
-import { useMessageAuthorAvatarSources } from '@renderer/components/chat/messages/hooks/useMessageAuthorAvatarSources'
 import { useMessageListAdapterCapabilities } from '@renderer/components/chat/messages/hooks/useMessageListAdapterCapabilities'
 import {
-  pickMessageHeaderActions,
   pickMessageLeafActions,
   pickMessageLeafState
 } from '@renderer/components/chat/messages/messageListProviderBuilder'
@@ -256,7 +254,6 @@ export function useHomeMessageListProviderValue({
     exportActions,
     getMessageActivityState,
     messageActivityStore,
-    headerCapabilities,
     leafCapabilities,
     menuConfig,
     messageUiStateCache,
@@ -891,7 +888,7 @@ export function useHomeMessageListProviderValue({
       ...errorActions,
       ...pickMessageLeafActions(leafCapabilities),
       navigateToRoute,
-      ...pickMessageHeaderActions({ ...headerCapabilities, toggleAuthorProfile }),
+      ...(toggleAuthorProfile && { toggleAuthorProfile }),
       removeMessageErrorPart,
       openPath,
       openCitationsPanel,
@@ -935,7 +932,6 @@ export function useHomeMessageListProviderValue({
       editMessage,
       exportActions,
       errorActions,
-      headerCapabilities,
       toggleAuthorProfile,
       leafCapabilities,
       navigateToRoute,
@@ -963,18 +959,13 @@ export function useHomeMessageListProviderValue({
     ]
   )
 
-  const assistantAvatarSources = useMessageAuthorAvatarSources(messageItems, topic.id)
   const meta = useMemo<MessageListMeta>(
     () => ({
       selectionLayer: true,
-      userProfile: headerCapabilities.userProfile,
-      assistantProfile: assistant
-        ? { id: assistant.id, name: assistant.name, avatar: assistant.avatarSrc ?? assistant.emoji }
-        : undefined,
-      assistantAvatarSources,
+      assistantProfile: assistant ? { id: assistant.id, name: assistant.name } : undefined,
       imageExportFileName: topic.name
     }),
-    [assistant, assistantAvatarSources, headerCapabilities.userProfile, topic.name]
+    [assistant, topic.name]
   )
 
   return useMemo(() => ({ state, actions, meta }), [actions, meta, state])

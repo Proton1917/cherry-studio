@@ -63,7 +63,6 @@ function descriptor(
     getName: (item) => item.name,
     getUpdatedAt: () => '2026-05-14T10:00:00.000Z',
     getSourceLabel: () => 'Source',
-    renderAvatar: () => <span>A</span>,
     rowHeight: 32,
     getSelectLabel: (item) => `Select ${item.name}`,
     getRowActions: (item) => ({

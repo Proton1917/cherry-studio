@@ -1,13 +1,11 @@
 import { useEffect } from 'react'
 
-import { emojiTabIcon } from '@renderer/utils/tabIcons'
-
 import { useCurrentTabId } from './useCurrentTab'
 import { useOptionalTabsContext } from './useTabsContext'
 
 export interface TabSelfVisuals {
   title: string
-  emoji?: string | null
+  /** An image URL for the tab, such as a site favicon. */
   icon?: string
   /** Only stamp while the current tab URL belongs to this caller-supplied route prefix. */
   routePrefix?: string
@@ -18,18 +16,11 @@ export interface TabSelfVisuals {
 /**
  * Sync this tab's own title / icon into the tab model. Presentation only — the
  * tab's navigation identity lives in its URL. The owning page passes its
- * derived visuals; everything tab-specific (emoji → icon descriptor mapping,
- * which tab id, change dedupe) stays here so the page never touches the tab
+ * derived visuals; everything tab-specific (which tab id, change dedupe) stays here so the page never touches the tab
  * system or the `Tab` shape. No-op without a TabsProvider / TabIdProvider
  * (tests, detached popups).
  */
-export function useTabSelfVisuals({
-  title,
-  emoji,
-  icon: imageIcon,
-  routePrefix,
-  preserveVisuals = false
-}: TabSelfVisuals): void {
+export function useTabSelfVisuals({ title, icon, routePrefix, preserveVisuals = false }: TabSelfVisuals): void {
   const currentTabId = useCurrentTabId()
   const tabsContext = useOptionalTabsContext()
   const updateTab = tabsContext?.updateTab
@@ -45,9 +36,7 @@ export function useTabSelfVisuals({
       !currentTab.url.startsWith(`${routePrefix}/`)
     )
       return
-    const icon = imageIcon ?? emojiTabIcon(emoji)
-    const iconFallback = imageIcon ? emojiTabIcon(emoji) : undefined
-    if (currentTab.title === title && currentTab.icon === icon && currentTab.iconFallback === iconFallback) return
-    updateTab(currentTabId, { title, icon, iconFallback })
-  }, [currentTabId, currentTab, updateTab, title, emoji, imageIcon, routePrefix, preserveVisuals])
+    if (currentTab.title === title && currentTab.icon === icon) return
+    updateTab(currentTabId, { title, icon })
+  }, [currentTabId, currentTab, updateTab, title, icon, routePrefix, preserveVisuals])
 }

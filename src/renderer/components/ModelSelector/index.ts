@@ -6,6 +6,7 @@ export {
   ModelSelector,
   ModelSelectorFilterTags
 } from './ModelSelector'
+export { ModelPickerTriggerLabel } from './ModelPickerTriggerLabel'
 export { ModelSelectorDetailCardContent } from './ModelSelectorDetailCard'
 export { MODEL_SELECTOR_ROW_CHECKBOX_CLASS, ModelSelectorRow, ModelSelectorRowActionButton } from './ModelSelectorRow'
 export type {

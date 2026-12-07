@@ -45,7 +45,6 @@ vi.mock('@renderer/components/resourceCatalog/selectors', async (original) => {
 })
 
 vi.mock('@renderer/components/resourceCatalog/dialogs/create', () => ({
-  getResourceCreateDefaultAvatar: () => '💬',
   ResourceCreateWizard: (props: any) => {
     mocks.createDialogProps = props
     return (
@@ -108,7 +107,7 @@ afterEach(() => {
 })
 
 describe('AssistantConversationPickerDialog', () => {
-  it('renders the selected assistant image with emoji fallback', () => {
+  it('lists assistants by name without avatar images or emoji', () => {
     mocks.realPicker = true
     render(
       <AssistantConversationPickerDialog
@@ -123,12 +122,11 @@ describe('AssistantConversationPickerDialog', () => {
         onSelect={vi.fn()}
       />
     )
-    const image = screen.getByRole('img', { name: 'Photo' })
-    expect(image).toHaveAttribute('src', 'file:///avatar.webp')
-    expect(screen.getAllByText('🤖')[0]).toBeVisible()
-    fireEvent.error(image)
-    expect(screen.getAllByText('🎓')[0]).toBeVisible()
-    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    expect(screen.getByText('Photo')).toBeVisible()
+    expect(screen.getByText('Emoji')).toBeVisible()
+    expect(screen.queryByRole('img')).toBeNull()
+    expect(screen.queryByText('🎓')).toBeNull()
+    expect(screen.queryByText('🤖')).toBeNull()
   })
 
   it('exposes a create action that closes the picker and opens the assistant create dialog', () => {

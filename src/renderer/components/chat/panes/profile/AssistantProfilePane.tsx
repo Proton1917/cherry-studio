@@ -3,7 +3,6 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { requestComposerPrefill } from '@renderer/components/composer/variants/shared/useComposerPrefill'
-import { AssistantAvatarPicker } from '@renderer/components/resourceCatalog/dialogs/components/AssistantAvatarPicker'
 import { KnowledgeBaseAvatar } from '@renderer/components/resourceCatalog/dialogs/components/EditDialogShared'
 import { openResourceEditDialog } from '@renderer/components/resourceCatalog/dialogs/ResourceEditDialogEventHost'
 import { useDataChange, useQuery } from '@renderer/data/hooks/useDataApi'
@@ -35,7 +34,6 @@ export function AssistantProfilePane({
   activeTopicId?: string
   onOpenTopic?: (topicId: string) => void
 }) {
-  const { t } = useTranslation()
   const [topicsOpen, setTopicsOpen] = useState(false)
   const onShowAllTopics = () => setTopicsOpen(true)
   const { assistant } = useAssistant(assistantId)
@@ -56,20 +54,7 @@ export function AssistantProfilePane({
 
   return (
     <ProfilePaneFrame>
-      <ProfilePaneHeader
-        avatar={
-          <AssistantAvatarPicker
-            assistantId={assistant.id}
-            emoji={assistant.emoji}
-            avatarSrc={assistant.avatarSrc}
-            ariaLabel={t('library.config.dialogs.create.avatar_aria')}
-            portalContainer={null}
-            size="lg"
-          />
-        }
-        name={assistant.name}
-        description={assistant.description}
-      />
+      <ProfilePaneHeader name={assistant.name} description={assistant.description} />
       <ProfilePaneTabs
         activity={
           <>
@@ -108,8 +93,8 @@ function KnowledgeBasesSection({ assistant, onManage }: { assistant: Assistant; 
       {linked.map((base) => (
         <div key={base.id} className="flex min-h-11 items-center gap-2.5 py-1">
           <KnowledgeBaseAvatar />
-          <span className="min-w-0 flex-1 truncate text-foreground text-sm">{base.name}</span>
-          <span className="shrink-0 text-muted-foreground text-xs">
+          <span className="min-w-0 flex-1 truncate text-sm text-foreground">{base.name}</span>
+          <span className="shrink-0 text-xs text-muted-foreground">
             {t('library.config.knowledge.doc_count', { count: base.itemCount })}
           </span>
         </div>

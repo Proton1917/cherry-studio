@@ -6,19 +6,16 @@ import { TextInputField } from '@renderer/components/resourceCatalog/dialogs/com
 
 import type { ResourceCreateWizardFormValues } from '../types'
 import { CreateModelField } from './BasicInfoStep'
-import { CreateAvatarPicker } from './CreateAvatarPicker'
 
 const ENTRY_LABEL_CLASS = 'text-muted-foreground text-xs'
 
 type AutoCreateEntryProps = {
   form: UseFormReturn<ResourceCreateWizardFormValues>
   portalContainer: HTMLElement | null
-  fallbackAvatar: string
   modelFilter?: ModelSelectorFilter
   includeAgentOnlyModels: boolean
   /** Locks the fields while the resource is being created. */
   disabled: boolean
-  onImagePendingChange: (pending: boolean) => void
   onSettingsNavigate?: (navigate: () => void) => void
 }
 
@@ -29,28 +26,15 @@ type AutoCreateEntryProps = {
 export function AutoCreateEntry({
   form,
   portalContainer,
-  fallbackAvatar,
   modelFilter,
   includeAgentOnlyModels,
   disabled,
-  onImagePendingChange,
   onSettingsNavigate
 }: AutoCreateEntryProps) {
   const { t } = useTranslation()
 
   return (
     <fieldset disabled={disabled} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
-      <div className="flex justify-center pb-1">
-        <CreateAvatarPicker
-          form={form}
-          size="lg"
-          fallbackAvatar={fallbackAvatar}
-          portalContainer={portalContainer}
-          avatarClassName="rounded-[28%]"
-          disabled={disabled}
-          onPendingChange={onImagePendingChange}
-        />
-      </div>
       <TextInputField
         form={form}
         name="name"

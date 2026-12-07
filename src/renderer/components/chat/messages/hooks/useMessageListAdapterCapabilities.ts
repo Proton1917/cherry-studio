@@ -12,7 +12,6 @@ import type {
 import { useMessageActivityState } from './useMessageActivityState'
 import { useMessageErrorActions } from './useMessageErrorActions'
 import { useMessageExportActions } from './useMessageExportActions'
-import { useMessageHeaderCapabilities } from './useMessageHeaderCapabilities'
 import { useMessageLeafCapabilities } from './useMessageLeafCapabilities'
 import { useMessageListRenderConfig } from './useMessageListRenderConfig'
 import { useMessageMenuConfig } from './useMessageMenuConfig'
@@ -57,7 +56,6 @@ export function useMessageListAdapterCapabilities({
   const menuConfig = useMessageMenuConfig()
   const exportActions = useMessageExportActions({ topicName, exportToObsidian })
   const leafCapabilities = useMessageLeafCapabilities({ partsByMessageId, streamingLayers })
-  const headerCapabilities = useMessageHeaderCapabilities()
   const messageUiStateCache = useMessageUiStateCache()
   const errorActions = useMessageErrorActions({ diagnosticReport, getDoctorSubject })
   const selectionController = useMessageSelectionController({
@@ -77,7 +75,6 @@ export function useMessageListAdapterCapabilities({
     exportActions,
     getMessageActivityState: messageActivity.getMessageActivityState,
     messageActivityStore: messageActivity.store,
-    headerCapabilities,
     leafCapabilities,
     menuConfig,
     messageUiStateCache,

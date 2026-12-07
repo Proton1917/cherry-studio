@@ -1,4 +1,4 @@
-import { Plus, Unlink } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -15,7 +15,6 @@ import {
 } from '@renderer/components/chat/DeleteConversationOwnerConfirmDialog'
 import { useOptionalRightPanelActions, useOptionalRightPanelState } from '@renderer/components/chat/panes/Shell'
 import {
-  renderAssistantEntityIcon,
   resolveDefaultCollapsedGroupIds,
   ResourceList,
   type ResourceListGroupHeaderKind,
@@ -225,11 +224,9 @@ export function Topics({
   const permanentDeleteShortcut = useResolvedCommand('resource.delete_permanently').shortcutLabel
   const [topicDisplayMode, setTopicDisplayMode] = usePreference('topic.tab.display_mode')
   const [storedPanePosition, setStoredPanePosition] = usePreference('topic.tab.position')
-  const [assistantIconType, setAssistantIconType] = usePreference('assistant.icon_type')
   const [assistantSortType, setAssistantSortType] = usePreference('assistant.tab.sort_type')
   const sortLocale = getConversationListSortLocale()
   const [topicSort] = usePreference('chat.topics.sort')
-  const [defaultModelId] = usePreference('chat.default_model_id')
   const resolvedPanePosition = panePosition ?? storedPanePosition
   const setResolvedPanePosition =
     panePosition === undefined ? (onSetPanePosition ?? setStoredPanePosition) : onSetPanePosition
@@ -406,24 +403,14 @@ export function Topics({
   const assistantMoveTargets = useMemo<TopicMoveAssistantTarget[]>(() => {
     const targets = orderedAssistants.map((assistant) => ({
       id: assistant.id,
-      name: assistant.name,
-      icon: renderAssistantEntityIcon(
-        assistantIconType,
-        {
-          emoji: assistant.emoji,
-          avatarSrc: assistant.avatarSrc,
-          modelId: assistant.modelId,
-          modelName: assistant.modelName
-        },
-        defaultModelId
-      )
+      name: assistant.name
     }))
 
     return [
       ...targets.filter((assistant) => assistantPinnedIdSet.has(assistant.id)),
       ...targets.filter((assistant) => !assistantPinnedIdSet.has(assistant.id))
     ]
-  }, [assistantIconType, assistantPinnedIdSet, defaultModelId, orderedAssistants])
+  }, [assistantPinnedIdSet, orderedAssistants])
   const assistantById = useMemo(
     () => new Map(orderedAssistants.map((assistant) => [assistant.id, assistant])),
     [orderedAssistants]
@@ -1082,7 +1069,6 @@ export function Topics({
             <Tooltip title={t('common.more')} delay={500}>
               <AssistantGroupMoreMenu
                 assistantId={assistantGroupId}
-                assistantIconType={assistantIconType}
                 deleteAssistantDisabled={deletingAssistantId !== null}
                 deleteTopicsDisabled={
                   deletingAssistantGroupId !== null ||
@@ -1097,7 +1083,6 @@ export function Topics({
                 pinned={assistantPinnedIdSet.has(assistantGroupId)}
                 onDeleteAllTopics={handleDeleteAssistantTopics}
                 onEdit={openAssistantEditor}
-                onSetAssistantIconType={setAssistantIconType}
                 onToggleGrouping={() => setAssistantSortType(isGroupGrouping ? 'list' : 'tags')}
                 onTogglePin={handleToggleAssistantPin}
                 onToggleSidebar={handleToggleAssistantSidebar}
@@ -1124,7 +1109,6 @@ export function Topics({
       assistantById,
       assistantIdsWithTopics,
       assistantPinnedIdSet,
-      assistantIconType,
       deletingAssistantId,
       deletingAssistantGroupId,
       displayMode,
@@ -1138,7 +1122,6 @@ export function Topics({
       isGroupGrouping,
       onNewTopic,
       openAssistantEditor,
-      setAssistantIconType,
       setAssistantSortType,
       sidebarAssistantFavoriteIdSet,
       t
@@ -1163,7 +1146,6 @@ export function Topics({
 
       const actionContext: AssistantGroupActionContext = {
         assistantId,
-        assistantIconType,
         deleteAssistantDisabled: deletingAssistantId !== null,
         deleteTopicsDisabled:
           deletingAssistantGroupId !== null || deletingAssistantId !== null || !assistantIdsWithTopics.has(assistantId),
@@ -1174,7 +1156,6 @@ export function Topics({
         onPermanentDeleteAssistant: handlePermanentDeleteAssistant,
         permanentDeleteShortcut,
         onEdit: openAssistantEditor,
-        onSetAssistantIconType: setAssistantIconType,
         onToggleGrouping: () => setAssistantSortType(isGroupGrouping ? 'list' : 'tags'),
         onTogglePin: handleToggleAssistantPin,
         onToggleSidebar: handleToggleAssistantSidebar,
@@ -1191,7 +1172,6 @@ export function Topics({
     [
       assistantById,
       assistantIdsWithTopics,
-      assistantIconType,
       assistantPinnedIdSet,
       deletingAssistantId,
       deletingAssistantGroupId,
@@ -1205,39 +1185,12 @@ export function Topics({
       isAssistantPinActionDisabled,
       isGroupGrouping,
       openAssistantEditor,
-      setAssistantIconType,
       setAssistantSortType,
       sidebarAssistantFavoriteIdSet,
       t
     ]
   )
 
-  const getGroupHeaderIcon = useCallback(
-    (group: { id: string; label: string }) => {
-      if (!isAssistantDisplayMode || group.id === TOPIC_PINNED_GROUP_ID) return undefined
-      if (group.id === TOPIC_UNLINKED_ASSISTANT_GROUP_ID) {
-        if (assistantIconType === 'none') return undefined
-
-        return (
-          <span className="text-muted-foreground flex size-6 items-center justify-center rounded-full bg-background-subtle">
-            <Unlink aria-hidden="true" />
-          </span>
-        )
-      }
-
-      const assistantId = getAssistantIdFromTopicGroupId(group.id)
-      const assistant = assistantId ? assistantById.get(assistantId) : undefined
-      if (!assistant) return undefined
-
-      return renderAssistantEntityIcon(assistantIconType, {
-        emoji: assistant.emoji,
-        avatarSrc: assistant.avatarSrc,
-        modelId: assistant.modelId ?? defaultModelId,
-        modelName: assistant.modelName
-      })
-    },
-    [assistantById, assistantIconType, defaultModelId, isAssistantDisplayMode]
-  )
   // See Sessions: assistants are entities; pinned, time and unlinked groups only gather rows, so
   // they use the recessed bucket voice while staying on the shared row rhythm.
   const getGroupHeaderKind = useCallback((group: { id: string }): ResourceListGroupHeaderKind => {
@@ -1253,17 +1206,6 @@ export function Topics({
       group.id === TOPIC_UNLINKED_ASSISTANT_GROUP_ID ? t('chat.topics.group.unknown_assistant_tip') : undefined,
     [t]
   )
-  const isGroupHeaderIconVisible = useCallback(
-    (group: { id: string; label: string }) => {
-      if (!isAssistantDisplayMode || assistantIconType === 'none' || group.id === TOPIC_PINNED_GROUP_ID) return false
-      if (group.id === TOPIC_UNLINKED_ASSISTANT_GROUP_ID) return true
-
-      const assistantId = getAssistantIdFromTopicGroupId(group.id)
-      return !!assistantId && assistantById.has(assistantId)
-    },
-    [assistantById, assistantIconType, isAssistantDisplayMode]
-  )
-
   const collapsedTopicState = useMemo(
     () =>
       isRightPanel
@@ -1534,9 +1476,7 @@ export function Topics({
         getGroupHeaderAction={getGroupHeaderAction}
         hasGroupHeaderContextMenu={hasGroupHeaderContextMenu}
         getGroupHeaderContextMenu={getGroupHeaderContextMenu}
-        getGroupHeaderIcon={getGroupHeaderIcon}
         getGroupHeaderTooltip={getGroupHeaderTooltip}
-        isGroupHeaderIconVisible={isGroupHeaderIconVisible}
         getGroupHeaderKind={getGroupHeaderKind}
         groupHeaderClickBehavior={getGroupHeaderClickBehavior}
         dragCapabilities={{
@@ -1643,7 +1583,7 @@ export function Topics({
         </SessionHoverPreviewGroup>
 
         {historyLoading && visibleFilteredTopics.length > 0 && (
-          <div className="text-foreground-tertiary shrink-0 px-3 py-2 text-center text-[11px]">
+          <div className="shrink-0 px-3 py-2 text-center text-[11px] text-foreground-tertiary">
             {t('common.loading')}
           </div>
         )}

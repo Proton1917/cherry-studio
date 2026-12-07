@@ -1,19 +1,13 @@
 import dayjs from 'dayjs'
-import { ArrowUpRight, MousePointerClick, Sparkle, Target, Terminal } from 'lucide-react'
+import { ArrowUpRight, MousePointerClick, Sparkle, Target } from 'lucide-react'
 import type { FC, ReactNode } from 'react'
-import { memo, useCallback, useMemo, useState } from 'react'
+import { memo, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Checkbox, Tooltip } from '@cherrystudio/ui'
-import { useIcon } from '@cherrystudio/ui/icons'
-import { assistantAvatarContent, isDefaultAssistantAvatar } from '@renderer/components/Avatar/AssistantAvatarGlyph'
-import ModelAvatar from '@renderer/components/Avatar/ModelAvatar'
-import { ProModeTag } from '@renderer/components/tags/Model/ProModeTag'
-import { useTheme } from '@renderer/hooks/useTheme'
+import { ProModeTag } from '@renderer/components/tags/Model'
 import type { Model } from '@renderer/types/model'
-import { getModelLogoRef } from '@renderer/utils/model'
-import { firstLetter, removeLeadingEmoji } from '@renderer/utils/naming'
-import { DEFAULT_ASSISTANT_EMOJI, LEGACY_DEFAULT_ASSISTANT_EMOJI } from '@shared/data/presets/defaultAssistant'
+import { removeLeadingEmoji } from '@renderer/utils/naming'
 import { isOpenAIProModelId } from '@shared/utils/openAIProMode'
 
 import {
@@ -25,11 +19,6 @@ import {
 } from '../MessageListProvider'
 import { defaultMessageRenderConfig, type MessageListItem } from '../types'
 import { getMessageListItemModel } from '../utils/messageListItem'
-import MessageAvatar, {
-  MESSAGE_AVATAR_SIZE,
-  MESSAGE_MODEL_AVATAR_ICON_CLASS,
-  MessageAvatarFrame
-} from './MessageAvatar'
 import MessageTokens from './MessageTokens'
 
 interface Props {
@@ -48,7 +37,7 @@ const GoalRoundBadge: FC<{ round: number }> = ({ round }) => {
   const label = t('agent.session_turn_origin.goal_round', { round })
   return (
     <Tooltip content={label}>
-      <span className="text-foreground-tertiary flex h-5 max-w-[min(18rem,45vw)] min-w-0 items-center gap-1 text-xs">
+      <span className="flex h-5 max-w-[min(18rem,45vw)] min-w-0 items-center gap-1 text-xs text-foreground-tertiary">
         <Target aria-hidden="true" className="size-3.5 shrink-0" />
         <span className="min-w-0 truncate">{label}</span>
       </span>
@@ -86,12 +75,12 @@ export const AgentSessionDeliveryBadge: FC<{
         <button
           type="button"
           aria-label={senderLabel}
-          className="text-foreground-tertiary hover:text-link focus-visible:text-link flex h-5 max-w-[min(18rem,45vw)] cursor-pointer items-center gap-1 text-xs hover:underline focus-visible:underline focus-visible:outline-none"
+          className="flex h-5 max-w-[min(18rem,45vw)] cursor-pointer items-center gap-1 text-xs text-foreground-tertiary hover:text-link hover:underline focus-visible:text-link focus-visible:underline focus-visible:outline-none"
           onClick={openSenderSession}>
           {content}
         </button>
       ) : (
-        <span className="text-foreground-tertiary flex h-5 max-w-[min(18rem,45vw)] items-center gap-1 text-xs">
+        <span className="flex h-5 max-w-[min(18rem,45vw)] items-center gap-1 text-xs text-foreground-tertiary">
           {content}
         </span>
       )}
@@ -110,7 +99,6 @@ const MessageHeader: FC<Props> = memo(
     contentSlot,
     footerSlot
   }) => {
-    const { theme } = useTheme()
     const actions = useMessageListActions()
     const meta = useMessageListMeta()
     const renderConfig = useMessageRenderConfig() ?? defaultMessageRenderConfig
@@ -120,7 +108,6 @@ const MessageHeader: FC<Props> = memo(
     const { t } = useTranslation()
     const messageStyle = renderConfig.messageStyle
     const isBubbleStyle = messageStyle === 'bubble'
-    const userAvatar = meta.userProfile?.avatar ?? ''
 
     const isMultiSelectMode = selection?.isMultiSelectMode ?? false
     const selectedMessageIds = selection?.selectedMessageIds
@@ -134,29 +121,9 @@ const MessageHeader: FC<Props> = memo(
       message.proMode && messageModel && isOpenAIProModelId(messageModel.id)
         ? displayModelName?.replace(/[\s_-]+Pro$/i, '')
         : displayModelName
-    const ModelIcon = useIcon(useMemo(() => getModelLogoRef(displayModel), [displayModel]))
 
-    // Names remain historical; adapters may supply current avatars for authors that still exist.
-    const authorSnapshot = message.messageSnapshot
-    const authorName = authorSnapshot ? authorSnapshot.name : assistantProfile?.name
-    const authorIcon =
-      !authorSnapshot || authorSnapshot.id === assistantProfile?.id ? assistantProfile?.avatarIcon : undefined
-    const snapshotAvatarSrc = authorSnapshot?.avatarFileId
-      ? meta.assistantAvatarSources?.get(authorSnapshot.avatarFileId)
-      : undefined
-    const authorEmoji =
-      authorSnapshot?.emoji === LEGACY_DEFAULT_ASSISTANT_EMOJI &&
-      !authorSnapshot.avatarFileId &&
-      authorSnapshot.id === assistantProfile?.id &&
-      isDefaultAssistantAvatar(assistantProfile?.avatar)
-        ? DEFAULT_ASSISTANT_EMOJI
-        : authorSnapshot?.emoji
-    const avatarSource = authorSnapshot
-      ? (meta.authorAvatars?.get(authorSnapshot.id) ?? snapshotAvatarSrc ?? authorEmoji)
-      : assistantProfile?.avatar
-    const [failedAvatarKey, setFailedAvatarKey] = useState<string>()
-    const avatarKey = `${message.id}:${avatarSource}`
-    const authorAvatar = failedAvatarKey === avatarKey ? authorEmoji : avatarSource
+    // Names remain historical: a message keeps the author name it was sent under.
+    const authorName = message.messageSnapshot ? message.messageSnapshot.name : assistantProfile?.name
     const getUserName = useCallback(() => {
       if (message.role === 'system') return t('chat.message.system')
       if (message.role === 'assistant') {
@@ -176,81 +143,33 @@ const MessageHeader: FC<Props> = memo(
       : 'group-hover/message:pointer-events-auto group-hover/message:opacity-100'
 
     const username = useMemo(() => removeLeadingEmoji(getUserName()), [getUserName])
-    const avatarName = useMemo(() => firstLetter(authorName ?? username ?? '').toUpperCase(), [authorName, username])
-
-    const openUserProfile = useCallback(() => {
-      void actions.openUserProfile?.()
-    }, [actions])
-
-    const canOpenUserProfile = !!actions.openUserProfile
     const hasBodySlot = !!contentSlot || !!footerSlot
-    const toggleAuthorProfile = isAssistantMessage ? actions.toggleAuthorProfile : undefined
-
-    const assistantAvatar = authorIcon ? (
-      <MessageAvatarFrame>{authorIcon}</MessageAvatarFrame>
-    ) : authorAvatar ? (
-      <MessageAvatar
-        avatar={authorAvatar}
-        assistantAvatar
-        fallback={assistantAvatarContent(authorEmoji || avatarName, MESSAGE_AVATAR_SIZE)}
-        onErrorCapture={() => setFailedAvatarKey(avatarKey)}
-      />
-    ) : ModelIcon ? (
-      <MessageAvatarFrame className="bg-background">
-        <ModelIcon className={MESSAGE_MODEL_AVATAR_ICON_CLASS} aria-hidden="true" />
-      </MessageAvatarFrame>
-    ) : (
-      <MessageAvatar
-        fallback={avatarName}
-        fallbackAvatarStyle={{
-          border: 'none',
-          filter: theme === 'dark' ? 'invert(0.05)' : undefined
-        }}
-      />
-    )
+    const openProfile = isAssistantMessage ? actions.toggleAuthorProfile : undefined
 
     return (
       <div
-        className={`${showHeader ? 'message-header' : 'message-continuation'} group/header relative flex gap-2.5 ${hasBodySlot ? 'mb-0 items-start' : 'mb-2 items-center'}`}>
-        {!showHeader ? (
-          <span aria-hidden className="w-8 shrink-0" />
-        ) : message.role === 'system' ? (
-          <MessageAvatarFrame className="bg-muted text-muted-foreground">
-            <Terminal className={MESSAGE_MODEL_AVATAR_ICON_CLASS} aria-hidden="true" />
-          </MessageAvatarFrame>
-        ) : toggleAuthorProfile ? (
-          <button
-            type="button"
-            aria-label={t('chat.profile_pane.open', { name: authorName || username })}
-            onClick={toggleAuthorProfile}
-            className="shrink-0 cursor-pointer rounded-full outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring">
-            {assistantAvatar}
-          </button>
-        ) : isAssistantMessage ? (
-          assistantAvatar
-        ) : (
-          <MessageAvatar avatar={userAvatar} onClick={canOpenUserProfile ? openUserProfile : undefined} />
-        )}
+        className={`${showHeader ? 'message-header' : 'message-continuation'} group/header relative flex ${hasBodySlot ? 'mb-0 items-start' : 'mb-2 items-center'}`}>
         <div
           className={hasBodySlot ? 'message-body-column flex min-h-0 min-w-0 flex-1 flex-col' : 'flex min-w-0 flex-1'}>
           {showHeader && (
             <div key="identity" className="flex w-full min-w-0 items-center gap-1.5">
-              <span
-                className="truncate text-sm leading-5 font-semibold"
-                style={{
-                  color: isBubbleStyle && theme === 'dark' ? 'white' : 'var(--foreground)'
-                }}>
-                {username}
-              </span>
+              {openProfile ? (
+                <button
+                  type="button"
+                  aria-label={t('chat.profile_pane.open', { name: username })}
+                  onClick={openProfile}
+                  className="cursor-pointer truncate rounded-sm text-[13px] leading-5 font-medium text-foreground outline-none hover:underline focus-visible:underline">
+                  {username}
+                </button>
+              ) : (
+                <span className="truncate text-[13px] leading-5 font-medium text-foreground">{username}</span>
+              )}
               {!isAssistantMessage && delivery && <AgentSessionDeliveryBadge delivery={delivery} />}
               {isAssistantMessage && message.turnOrigin?.kind === 'goal-round' && (
                 <GoalRoundBadge round={message.turnOrigin.round} />
               )}
               {isAssistantMessage && showModelIdentity && displayModelName && (
-                <span className="text-foreground-tertiary flex min-w-0 shrink items-center gap-1 text-xs leading-5">
-                  <span aria-hidden="true" className="shrink-0">
-                    <ModelAvatar className="rounded-full" model={displayModel} size={16} />
-                  </span>
+                <span className="flex min-w-0 shrink items-center gap-1 text-xs leading-5 text-foreground-tertiary">
                   <span
                     className="truncate"
                     title={modelDisplayLabel !== displayModelName ? displayModelName : undefined}>
@@ -269,7 +188,7 @@ const MessageHeader: FC<Props> = memo(
                 </Tooltip>
               )}
               <div
-                className={`message-header-info-wrap text-foreground-tertiary flex shrink-0 items-center gap-1 text-[10px] leading-none opacity-0 transition-opacity duration-150 focus-within:opacity-100 no-hover:opacity-100 ${hiddenContentHoverClass}`}>
+                className={`message-header-info-wrap flex shrink-0 items-center gap-1 text-[10px] leading-none text-foreground-tertiary opacity-0 transition-opacity duration-150 focus-within:opacity-100 no-hover:opacity-100 ${hiddenContentHoverClass}`}>
                 <span>{dayjs(message?.updatedAt ?? message.createdAt).format('MM/DD HH:mm')}</span>
                 {renderConfig.showEstimatedTokens &&
                   isBubbleStyle &&

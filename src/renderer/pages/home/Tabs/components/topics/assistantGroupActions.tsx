@@ -1,20 +1,13 @@
 import type { TFunction } from 'i18next'
-import { Archive, BrushCleaning, Edit3, PinIcon, PinOffIcon, Smile, Tags, Trash2 } from 'lucide-react'
+import { Archive, BrushCleaning, Edit3, PinIcon, PinOffIcon, Tags, Trash2 } from 'lucide-react'
 
 import { createActionRegistry } from '@renderer/components/chat/actions/actionRegistry'
 import type { ResolvedAction } from '@renderer/components/chat/actions/actionTypes'
-import {
-  buildIconTypeActionDescriptors,
-  buildResourceEntityIconTypeActionDescriptor,
-  buildResourceEntityMenuActionDescriptor,
-  RESOURCE_ICON_TYPE_OPTIONS
-} from '@renderer/components/chat/resourceList/base'
+import { buildResourceEntityMenuActionDescriptor } from '@renderer/components/chat/resourceList/base'
 import SidebarShortcutIcon from '@renderer/components/icons/SidebarShortcutIcon'
-import type { AssistantIconType } from '@shared/data/preference/preferenceTypes'
 
 export interface AssistantGroupActionContext {
   assistantId: string
-  assistantIconType: AssistantIconType
   deleteAssistantDisabled?: boolean
   deleteTopicsDisabled?: boolean
   disabled?: boolean
@@ -24,7 +17,6 @@ export interface AssistantGroupActionContext {
   onPermanentDeleteAssistant?: (assistantId: string) => void | Promise<void>
   permanentDeleteShortcut?: string
   onEdit: (assistantId: string) => void
-  onSetAssistantIconType: (iconType: AssistantIconType) => void | Promise<void>
   onToggleGrouping: () => void | Promise<void>
   onTogglePin: (assistantId: string) => void | Promise<void>
   onToggleSidebar: (assistantId: string) => void
@@ -60,13 +52,6 @@ assistantGroupActionRegistry.registerCommand({
   availability: ({ deleteTopicsDisabled }) => ({ enabled: !deleteTopicsDisabled }),
   run: ({ assistantId, onDeleteAllTopics }) => onDeleteAllTopics(assistantId)
 })
-
-for (const type of RESOURCE_ICON_TYPE_OPTIONS) {
-  assistantGroupActionRegistry.registerCommand({
-    id: `assistant-group.set-icon-type.${type}`,
-    run: ({ onSetAssistantIconType }) => onSetAssistantIconType(type)
-  })
-}
 
 assistantGroupActionRegistry.registerCommand({
   id: 'assistant-group.toggle-grouping',
@@ -126,16 +111,6 @@ assistantGroupActionRegistry.registerAction(
     label: ({ t }) => t('assistants.clear.menu_title'),
     icon: () => <BrushCleaning size={14} />,
     order: 25
-  })
-)
-
-assistantGroupActionRegistry.registerAction(
-  buildResourceEntityIconTypeActionDescriptor({
-    id: 'assistant-group.icon-type',
-    label: ({ t }) => t('assistants.icon.type'),
-    icon: () => <Smile size={14} />,
-    order: 30,
-    children: buildIconTypeActionDescriptors<AssistantGroupActionContext>('assistant-group.set-icon-type')
   })
 )
 

@@ -3,9 +3,7 @@ import { type ReactNode } from 'react'
 import { type UseFormReturn, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
-import { Button, EmojiAvatar } from '@cherrystudio/ui'
-import { assistantAvatarContent } from '@renderer/components/Avatar/AssistantAvatarGlyph'
-import { AssistantAvatarImage } from '@renderer/components/Avatar/AssistantAvatarImage'
+import { Button } from '@cherrystudio/ui'
 import type { AutoConfigProgressView } from '@renderer/hooks/resourceCatalog'
 import { useKnowledgeBases } from '@renderer/hooks/useKnowledgeBase'
 import { useMcpServers } from '@renderer/hooks/useMcpServer'
@@ -18,43 +16,23 @@ export type CreatedResource = {
   values: ResourceCreateWizardValues
   /** The configuration came from auto create rather than the manual steps. */
   generated: boolean
-  /** The uploaded avatar, once it was saved onto the resource. */
-  avatarSrc?: string
 }
 
-function ResultAvatar({
-  avatar,
-  imageSrc,
+function ResultHeader({
   name,
   description,
   working = false
 }: {
-  avatar: string
-  imageSrc?: string
   name: string
   description?: string
   working?: boolean
 }) {
-  const { t } = useTranslation()
   return (
     <div className="flex flex-col items-center gap-2 text-center">
-      <div className={working ? 'animation-breathe' : undefined}>
-        <AssistantAvatarImage
-          src={imageSrc}
-          alt={t('common.avatar')}
-          size={84}
-          className="shrink-0 rounded-[28%] border border-border object-cover"
-          fallback={
-            <EmojiAvatar
-              size={84}
-              fontSize={42}
-              className="shrink-0 cursor-default rounded-[28%] border border-border hover:opacity-100">
-              {assistantAvatarContent(avatar, 60)}
-            </EmojiAvatar>
-          }
-        />
+      <div
+        className={`max-w-full truncate text-lg leading-tight font-semibold text-foreground ${working ? 'animation-breathe' : ''}`}>
+        {name}
       </div>
-      <div className="mt-1 max-w-full truncate font-semibold text-foreground text-lg leading-tight">{name}</div>
       {description ? <div className="max-w-full text-[13px] text-muted-foreground">{description}</div> : null}
     </div>
   )
@@ -81,13 +59,13 @@ function WorkingStep({
   children?: ReactNode
 }) {
   return (
-    <div className="fade-in-0 slide-in-from-top-1 flex animate-in flex-col gap-1.5 py-0.5 duration-300 motion-reduce:animate-none">
+    <div className="flex animate-in flex-col gap-1.5 py-0.5 duration-300 fade-in-0 slide-in-from-top-1 motion-reduce:animate-none">
       <div className="flex min-h-7 items-center gap-2.5 text-[13px]">
         <span className="flex size-4 shrink-0 items-center justify-center">
           {state === 'done' ? (
             <Check
               aria-hidden="true"
-              className="zoom-in-50 fade-in-0 size-3.5 animate-in text-success duration-200 motion-reduce:animate-none"
+              className="size-3.5 animate-in text-success duration-200 fade-in-0 zoom-in-50 motion-reduce:animate-none"
               strokeWidth={2.5}
             />
           ) : (
@@ -98,7 +76,7 @@ function WorkingStep({
           )}
         </span>
         <span className={state === 'done' ? 'text-muted-foreground' : 'text-foreground'}>{label}</span>
-        {aside ? <span className="ml-auto text-foreground-tertiary text-xs tabular-nums">{aside}</span> : null}
+        {aside ? <span className="ml-auto text-xs text-foreground-tertiary tabular-nums">{aside}</span> : null}
       </div>
       {children}
     </div>
@@ -112,7 +90,7 @@ function WorkingPicks({ picks }: { picks: string[] }) {
       {picks.map((pick) => (
         <span
           key={pick}
-          className="zoom-in-90 fade-in-0 animate-in rounded-md border border-border-subtle bg-background px-1.5 py-0.5 text-[11px] text-muted-foreground leading-4 duration-200 motion-reduce:animate-none">
+          className="animate-in rounded-md border border-border-subtle bg-background px-1.5 py-0.5 text-[11px] leading-4 text-muted-foreground duration-200 fade-in-0 zoom-in-90 motion-reduce:animate-none">
           {pick}
         </span>
       ))}
@@ -133,10 +111,7 @@ export function ResourceCreateWorkingView({
   progress: AutoConfigProgressView | null
 }) {
   const { t } = useTranslation()
-  const [avatar, avatarImage, name, purpose] = useWatch({
-    control: form.control,
-    name: ['avatar', 'avatarImage', 'name', 'description']
-  })
+  const [name, purpose] = useWatch({ control: form.control, name: ['name', 'description'] })
   const fallbackName = t('library.config.dialogs.create.result.assistant_fallback_name')
   const prompt = progress?.prompt ?? ''
   const promptLines = prompt.split('\n').filter((line) => line.trim())
@@ -148,13 +123,7 @@ export function ResourceCreateWorkingView({
 
   return (
     <div className="flex flex-col gap-5 px-6 pt-6 pb-5">
-      <ResultAvatar
-        avatar={avatar}
-        imageSrc={avatarImage?.previewUrl}
-        name={name.trim() || fallbackName}
-        description={purpose.trim()}
-        working
-      />
+      <ResultHeader name={name.trim() || fallbackName} description={purpose.trim()} working />
       <div
         role="status"
         aria-label={t('library.config.dialogs.create.result.working_title')}
@@ -173,7 +142,7 @@ export function ResourceCreateWorkingView({
           }>
           {!promptDone && promptLines.length > 0 ? (
             // The newest lines of the prompt as it is written; older ones scroll away above.
-            <div className="mb-1 ml-[26px] flex h-15 flex-col justify-end overflow-hidden rounded-md bg-muted/50 px-2.5 py-1.5 text-muted-foreground text-xs leading-5">
+            <div className="mb-1 ml-[26px] flex h-15 flex-col justify-end overflow-hidden rounded-md bg-muted/50 px-2.5 py-1.5 text-xs leading-5 text-muted-foreground">
               {promptLines.slice(-3).map((line, index) => (
                 <div key={`${promptLines.length}-${index}`} className="truncate">
                   {line}
@@ -231,12 +200,7 @@ export function ResourceCreateResultView({
   return (
     <>
       <div className="flex flex-col gap-5 px-6 pt-6 pb-5">
-        <ResultAvatar
-          avatar={values.avatar}
-          imageSrc={created.avatarSrc}
-          name={values.name}
-          description={values.description}
-        />
+        <ResultHeader name={values.name} description={values.description} />
         <div className="rounded-xl border border-border-subtle px-3.5 py-1.5">
           <SummaryRow label={t('library.config.prompt.label')}>{promptState}</SummaryRow>
           <SummaryRow label={t('common.model')}>{model?.name ?? values.modelId}</SummaryRow>

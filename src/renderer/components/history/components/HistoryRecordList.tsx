@@ -123,7 +123,6 @@ function HistoryRecordListScopedRow<T>({
     <HistoryRecordRow
       actions={rowActions.actions}
       rowRef={rowRef}
-      avatar={descriptor.renderAvatar(item)}
       deleteLabel={descriptor.strings.deleteLabel}
       isPinned={pinned}
       isSelected={!pinned && isSelected(id)}
@@ -171,7 +170,6 @@ export function HistoryRecordList<T>({
     isPinned,
     onOpen,
     onRename,
-    renderAvatar,
     renderRowMenu,
     rowHeight,
     strings: { deleteLabel, pinLabel, unpinLabel }
@@ -192,7 +190,6 @@ export function HistoryRecordList<T>({
       isPinned,
       onOpen,
       pinLabel,
-      renderAvatar,
       renderRowMenu,
       rowHeight,
       unpinLabel

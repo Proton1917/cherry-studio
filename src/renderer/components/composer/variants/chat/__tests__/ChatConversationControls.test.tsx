@@ -5,7 +5,7 @@ import { ChatConversationControls } from '../ChatConversationControls'
 
 vi.unmock('@cherrystudio/ui')
 
-const renderControls = (props: { assistantEmoji?: string; assistantAvatarSrc?: string; onAvatarClick?: () => void }) =>
+const renderControls = (props: { assistantName?: string; iconOnly?: boolean } = {}) =>
   render(
     <ChatConversationControls
       assistantId="assistant-1"
@@ -29,32 +29,17 @@ const renderControls = (props: { assistantEmoji?: string; assistantAvatarSrc?: s
   )
 
 describe('ChatConversationControls', () => {
-  // An Assistant keeps its emoji after an image upload, so the header must not prefer the emoji.
-  it("shows the Assistant's uploaded avatar instead of its emoji", () => {
-    renderControls({ assistantEmoji: '📧', assistantAvatarSrc: 'file:///avatars/translator.webp' })
-
-    const trigger = screen.getByRole('button', { name: /Translator/ })
-    expect(trigger.querySelector('img')).toHaveAttribute('src', 'file:///avatars/translator.webp')
-    expect(trigger).not.toHaveTextContent('📧')
-  })
-
-  it('shows the uploaded avatar on the button that opens the profile pane', () => {
-    renderControls({
-      assistantEmoji: '📧',
-      assistantAvatarSrc: 'file:///avatars/translator.webp',
-      onAvatarClick: vi.fn()
-    })
-
-    const profileButton = screen.getByRole('button', { name: /的资料|profile/i })
-    expect(profileButton.querySelector('img')).toHaveAttribute('src', 'file:///avatars/translator.webp')
-    expect(profileButton).not.toHaveTextContent('📧')
-  })
-
-  it('shows the emoji when the Assistant has no uploaded avatar', () => {
-    renderControls({ assistantEmoji: '📧' })
+  it('names the Assistant in the top bar without an avatar or emoji', () => {
+    renderControls({ assistantName: '📧 Translator' })
 
     const trigger = screen.getByRole('button', { name: /Translator/ })
     expect(trigger.querySelector('img')).toBeNull()
-    expect(trigger).toHaveTextContent('📧')
+    expect(screen.queryByRole('button', { name: /的资料|profile/i })).toBeNull()
+  })
+
+  it('leaves no empty edit button when the bar collapses to icons', () => {
+    renderControls({ iconOnly: true })
+
+    expect(screen.queryByRole('button', { name: /Translator/ })).toBeNull()
   })
 })

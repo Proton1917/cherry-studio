@@ -6,7 +6,6 @@ import { useWatch } from 'react-hook-form'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AutoConfigProgressView } from '@renderer/hooks/resourceCatalog'
-import { toast } from '@renderer/services/toast'
 import type { AgentType } from '@shared/data/types/agent'
 import type { McpServer } from '@shared/data/types/mcpServer'
 import type { Model, UniqueModelId } from '@shared/data/types/model'
@@ -223,7 +222,6 @@ const dialogCloseButton = () => document.querySelector<HTMLElement>('[data-slot=
 const BASIC = /library\.config\.dialogs\.create\.step\.basic$/
 const KNOWLEDGE = /library\.config\.dialogs\.create\.step\.knowledge$/
 const onSubmitSpy = vi.fn()
-const UPLOADED_AVATAR = { data: new Uint8Array([1, 2, 3]), previewUrl: 'data:image/webp;base64,AQID' }
 const draft = {
   name: '  Activity draft  ',
   description: '  Description preserved across tabs  ',
@@ -256,31 +254,17 @@ function StepHarness({ form }: { form: ReactHookForm.UseFormReturn<ResourceCreat
       <button type="button" onClick={() => form.setValue('modelId', 'provider::model')}>
         fill model
       </button>
-      <button type="button" onClick={() => form.setValue('avatar', '🦊')}>
-        pick avatar
-      </button>
-      <button type="button" onClick={() => form.setValue('avatarImage', UPLOADED_AVATAR, { shouldDirty: true })}>
-        upload avatar
-      </button>
-      <button
-        type="button"
-        onClick={() =>
-          form.setValue('avatarImage', { data: new Uint8Array([7, 8, 9]), previewUrl: 'data:image/webp;base64,BwgJ' })
-        }>
-        choose draft image
-      </button>
     </>
   )
 }
 
 function DraftValues({ form }: { form: ReactHookForm.UseFormReturn<ResourceCreateWizardFormValues> }) {
-  const [name, description, prompt, knowledgeBaseIds, avatar] = useWatch({
+  const [name, description, prompt, knowledgeBaseIds] = useWatch({
     control: form.control,
-    name: ['name', 'description', 'prompt', 'knowledgeBaseIds', 'avatar']
+    name: ['name', 'description', 'prompt', 'knowledgeBaseIds']
   })
   return (
     <>
-      <div data-testid="draft-avatar">{avatar}</div>
       <div data-testid="draft-name">{name}</div>
       <div data-testid="draft-description">{description}</div>
       <div data-testid="draft-prompt">{prompt}</div>
@@ -396,7 +380,7 @@ describe('ResourceCreateWizard', () => {
     await user.click(screen.getByRole('button', { name: 'common.discard_changes' }))
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
-  it('preserves image bytes across steps and a failed submit, guards repeated activation, and resets on reopen', async () => {
+  it('guards repeated activation, allows a retry after a failed submit, and resets on reopen', async () => {
     const user = userEvent.setup()
     modelHook.defaultModel = makeModel()
     let fail!: (error: Error) => void
@@ -414,7 +398,6 @@ describe('ResourceCreateWizard', () => {
     const { rerender } = render(<ResourceCreateWizard {...props} open />)
     await user.click(screen.getByRole('button', { name: MANUAL }))
     await user.click(screen.getByRole('button', { name: 'fill name' }))
-    await user.click(screen.getByRole('button', { name: 'choose draft image' }))
     await walkToLastStep(user)
     const create = screen.getByRole('button', { name: CREATE })
     act(() => {
@@ -428,17 +411,13 @@ describe('ResourceCreateWizard', () => {
     expect(screen.getByText('upload failed')).toBeInTheDocument()
     await user.click(create)
     expect(onSubmit).toHaveBeenCalledTimes(2)
-    expect(window.api.ipcApi.request).toHaveBeenCalledWith('assistant.set_avatar', {
-      assistantId: 'created-assistant',
-      avatar: { kind: 'image', data: new Uint8Array([7, 8, 9]) }
-    })
     rerender(<ResourceCreateWizard {...props} open={false} />)
     rerender(<ResourceCreateWizard {...props} open />)
     await user.click(screen.getByRole('button', { name: MANUAL }))
     await user.click(screen.getByRole('button', { name: 'fill name' }))
     await walkToLastStep(user)
     await user.click(screen.getByRole('button', { name: CREATE }))
-    expect(onSubmit.mock.calls[2][0]).not.toHaveProperty('avatarImage')
+    expect(onSubmit).toHaveBeenCalledTimes(3)
   })
 
   it.each(['assistant'] as const)(
@@ -796,14 +775,6 @@ describe('ResourceCreateWizard auto create', () => {
     }
   )
 
-  it.each([['assistant', '💬']] as const)('starts a new %s with the %s avatar', (kind, avatar) => {
-    render(
-      <ResourceCreateWizard kind={kind} open onOpenChange={vi.fn()} onStartConversation={vi.fn()} onSubmit={vi.fn()} />
-    )
-
-    expect(screen.getByTestId('draft-avatar')).toHaveTextContent(avatar)
-  })
-
   it('keeps Auto create disabled until the installed catalogs have loaded', async () => {
     const user = userEvent.setup()
     autoConfigure.ready = false
@@ -823,7 +794,7 @@ describe('ResourceCreateWizard auto create', () => {
     expect(screen.getByRole('button', { name: AUTO })).toBeDisabled()
   })
 
-  it('carries avatar, name, model and purpose into the first manual step', async () => {
+  it('carries name, model and purpose into the first manual step', async () => {
     const user = userEvent.setup()
     render(
       <ResourceCreateWizard
@@ -835,14 +806,12 @@ describe('ResourceCreateWizard auto create', () => {
       />
     )
 
-    await user.click(screen.getByRole('button', { name: 'pick avatar' }))
     await user.type(screen.getByRole('textbox', { name: 'draft name' }), 'Reviewer')
     await describePurpose(user)
     await user.click(screen.getByRole('button', { name: 'fill model' }))
     await user.click(screen.getByRole('button', { name: MANUAL }))
 
     expect(screen.getByRole('button', { name: BASIC })).toHaveAttribute('aria-current', 'step')
-    expect(screen.getByTestId('draft-avatar')).toHaveTextContent('🦊')
     expect(screen.getByRole('textbox', { name: 'draft name' })).toHaveValue('Reviewer')
     expect(screen.getByRole('textbox', { name: 'draft description' })).toHaveValue('Review my GitHub PRs')
     expect(screen.getByTestId('model-id')).toHaveTextContent('provider::model')
@@ -869,7 +838,7 @@ describe('ResourceCreateWizard auto create', () => {
     }
   )
 
-  it('keeps a name the user typed and an avatar they picked over the generated ones', async () => {
+  it('keeps a name the user typed over the generated one', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()
     autoConfigure.generate.mockResolvedValue(generated)
@@ -884,13 +853,12 @@ describe('ResourceCreateWizard auto create', () => {
     )
 
     await user.type(screen.getByRole('textbox', { name: 'draft name' }), 'My Reviewer')
-    await user.click(screen.getByRole('button', { name: 'pick avatar' }))
     await describeEntry(user)
     await user.click(screen.getByRole('button', { name: 'fill model' }))
     await user.click(screen.getByRole('button', { name: AUTO }))
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ name: 'My Reviewer', avatar: '🦊' }))
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ name: 'My Reviewer' }))
   })
 
   it.each([
@@ -1308,67 +1276,6 @@ describe('ResourceCreateWizard result page', () => {
     expect(await screen.findByTestId('edit-host')).toHaveTextContent('assistant:agent-1')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(onStartConversation).not.toHaveBeenCalled()
-  })
-})
-
-describe('ResourceCreateWizard uploaded avatar', () => {
-  const request = () => vi.mocked(window.api.ipcApi.request)
-  const avatarImage = () => screen.queryByRole('img', { name: 'common.avatar' })
-
-  beforeEach(() => {
-    request().mockReset().mockResolvedValue({ ok: true, data: undefined })
-  })
-
-  // An Agent's image is created with it in one transaction, so no separate save can fail afterwards.
-
-  it('keeps the result page with the emoji and says so when the image cannot be saved', async () => {
-    request().mockRejectedValue(new Error('disk full'))
-    const user = userEvent.setup()
-    render(<ResultHost kind="assistant" onSubmit={vi.fn().mockResolvedValue('assistant-1')} />)
-
-    await user.click(screen.getByRole('button', { name: 'upload avatar' }))
-    await user.click(screen.getByRole('button', { name: 'fill basic' }))
-    await user.click(screen.getByRole('button', { name: MANUAL }))
-    await walkToLastStep(user)
-    await user.click(screen.getByRole('button', { name: CREATE }))
-
-    await screen.findByRole('heading', { name: 'library.config.dialogs.create.result.assistant_title' })
-    expect(request()).toHaveBeenCalledWith(
-      'assistant.set_avatar',
-      expect.objectContaining({ assistantId: 'assistant-1' })
-    )
-    expect(toast.error).toHaveBeenCalledWith(
-      expect.stringContaining('library.config.dialogs.create.avatar_save_failed')
-    )
-    expect(avatarImage()).not.toBeInTheDocument()
-    expect(screen.getByText('💬')).toBeVisible()
-  })
-
-  it('keeps an uploaded image over the emoji auto create generates', async () => {
-    modelHook.defaultModel = makeModel()
-    autoConfigure.installFeaturedMcpServers.mockImplementation(async (ids) => ids)
-    autoConfigure.generate.mockResolvedValue({
-      name: 'PR Reviewer',
-      emoji: '🔍',
-      description: 'Reviews pull requests',
-      prompt: 'You review pull requests.',
-      knowledgeBaseIds: [],
-      mcpServerIds: [],
-      enableWebSearch: false
-    })
-    const user = userEvent.setup()
-    const onSubmit = vi.fn().mockResolvedValue('agent-1')
-    render(<ResultHost kind="assistant" onSubmit={onSubmit} />)
-
-    await user.click(screen.getByRole('button', { name: 'upload avatar' }))
-    await user.type(screen.getByRole('textbox', { name: 'draft name' }), 'PR Reviewer')
-    await user.click(screen.getByRole('button', { name: 'fill model' }))
-    await user.click(screen.getByRole('button', { name: AUTO }))
-
-    await screen.findByRole('heading', { name: 'library.config.dialogs.create.result.assistant_title' })
-    // The generated emoji is still stored as the fallback behind the image.
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ avatar: '🔍' }))
-    expect(avatarImage()).toHaveAttribute('src', UPLOADED_AVATAR.previewUrl)
   })
 })
 

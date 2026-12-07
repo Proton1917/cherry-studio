@@ -20,7 +20,6 @@ import {
 } from '@cherrystudio/ui'
 import { useDataChange, useQuery } from '@data/hooks/useDataApi'
 import { useReorder } from '@data/hooks/useReorder'
-import { AssistantAvatarGlyph } from '@renderer/components/Avatar/AssistantAvatarGlyph'
 import CollapsibleSearchBar from '@renderer/components/CollapsibleSearchBar'
 import { PromptEditDialog } from '@renderer/components/resourceCatalog/dialogs/edit'
 import { SettingsContentBody, SettingTitle } from '@renderer/components/SettingsPrimitives'
@@ -81,8 +80,7 @@ export function PromptSettings() {
         value: `assistant:${assistant.id}`,
         label: assistant.name,
         group: t('common.assistant_other'),
-        target: { type: 'assistant' as const, id: assistant.id },
-        icon: <AssistantAvatarGlyph emoji={assistant.emoji} size={24} />
+        target: { type: 'assistant' as const, id: assistant.id }
       }))
     ],
     [assistantData, t]
@@ -413,10 +411,10 @@ function PromptRow({
         variant="ghost"
         aria-label={`${t('common.edit')} ${prompt.title}`}
         onClick={onEdit}
-        className="h-auto min-w-0 flex-1 justify-start whitespace-normal rounded-md p-0 text-left hover:bg-transparent">
+        className="h-auto min-w-0 flex-1 justify-start rounded-md p-0 text-left whitespace-normal hover:bg-transparent">
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium text-foreground text-sm leading-5">{prompt.title}</span>
-          <span className="mt-0.5 block truncate text-muted-foreground text-xs leading-5">{summary}</span>
+          <span className="block truncate text-sm leading-5 font-medium text-foreground">{prompt.title}</span>
+          <span className="mt-0.5 block truncate text-xs leading-5 text-muted-foreground">{summary}</span>
         </span>
       </Button>
       {prompt.visibility === 'global' ? (

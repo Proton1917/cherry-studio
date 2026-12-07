@@ -6,7 +6,6 @@ export { AskUserQuestionCard } from './AskUserQuestionCard'
 export { AskUserQuestionOptimisticInputProvider } from './AskUserQuestionOptimisticContext'
 export { MessageChannelConfigTool } from './MessageChannelConfigTool'
 export { getLocalWrittenFilePaths, isReportArtifactsToolResponse, MessageReportArtifacts } from './ReportArtifacts'
-export { ResourceIdentityRow } from './ResourceIdentityRow'
 export {
   getSessionToolTargets,
   isCherrySessionToolResponse,

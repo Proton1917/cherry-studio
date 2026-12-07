@@ -15,8 +15,6 @@ import {
 import { ScrollArea } from '@cherrystudio/ui'
 import { Checkbox, EmptyState } from '@cherrystudio/ui'
 import { cn } from '@cherrystudio/ui/lib/utils'
-import { assistantAvatarContent } from '@renderer/components/Avatar/AssistantAvatarGlyph'
-import { AssistantAvatarImage } from '@renderer/components/Avatar/AssistantAvatarImage'
 import {
   MODEL_SELECTOR_ROW_CHECKBOX_CLASS,
   ModelSelectorRow,
@@ -33,8 +31,6 @@ import { matchesSearchText } from '@renderer/utils/pinyin'
 export type ResourceSelectorShellItem = {
   id: string
   name: string
-  emoji?: string
-  avatarSrc?: string
   icon?: ReactNode
   description?: string
   groupId?: string
@@ -224,15 +220,8 @@ function ResourceSelectorOptionRowComponent<T extends ResourceSelectorShellItem>
   renderEditAction,
   renderPinAction
 }: ResourceSelectorOptionRowProps<T>) {
-  const leading =
-    item.icon ??
-    (item.emoji ? (
-      <span className="flex size-5 shrink-0 items-center justify-center text-base leading-none">
-        {assistantAvatarContent(item.emoji, 20)}
-      </span>
-    ) : fallbackIcon ? (
-      <span className="flex size-5 shrink-0 items-center justify-center">{fallbackIcon}</span>
-    ) : null)
+  const icon = item.icon ?? fallbackIcon
+  const leading = icon ? <span className="flex size-5 shrink-0 items-center justify-center">{icon}</span> : null
 
   const trailing = item.groupName ? (
     <div
@@ -259,14 +248,7 @@ function ResourceSelectorOptionRowComponent<T extends ResourceSelectorShellItem>
             />
           ) : null
         }
-        leading={
-          <AssistantAvatarImage
-            src={item.avatarSrc}
-            alt={item.name}
-            className="size-5 shrink-0 rounded-full object-cover"
-            fallback={leading}
-          />
-        }
+        leading={leading}
         trailing={trailing}
         actions={
           <>

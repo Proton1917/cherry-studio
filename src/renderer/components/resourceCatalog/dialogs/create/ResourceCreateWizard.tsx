@@ -7,13 +7,10 @@ import { Button, Dialog, DialogContent, DialogTitle, Form, MenuItem, ScrollArea 
 import { cn } from '@cherrystudio/ui/lib/utils'
 import { DiscardChangesDialog } from '@renderer/components/DiscardChangesDialog'
 import { type ModelSelectorFilter } from '@renderer/components/ModelSelector'
-import { useInvalidateCache } from '@renderer/data/hooks/useDataApi'
 import { useIsCherryCloudModelSelectable } from '@renderer/hooks/cherryCloud/useIsCherryCloudModelSelectable'
 import { type AutoConfigProgressView, useResourceAutoConfigure } from '@renderer/hooks/resourceCatalog'
 import { useDefaultModel, useModels } from '@renderer/hooks/useModel'
 import { useProviderById } from '@renderer/hooks/useProvider'
-import { ipcApi } from '@renderer/ipc'
-import { toast } from '@renderer/services/toast'
 import type { ResourceEditDialogTarget } from '@renderer/types/resourceCatalog'
 import { formatErrorMessageWithPrefix, getErrorMessage } from '@renderer/utils/error'
 import type { AutoConfigDraft } from '@renderer/utils/resourceCatalog'
@@ -63,18 +60,12 @@ type WizardView = 'entry' | 'steps' | 'working' | 'result'
 
 const AUTO_CREATE_TIMEOUT_MS = 60_000
 
-/** The avatar a brand-new resource starts with — exported so callers can preview what they'd create. */
-export function getResourceCreateDefaultAvatar() {
-  return DEFAULT_ASSISTANT_CREATE_AVATAR
-}
-
 function getDefaultValues(
   initialName = '',
   initialValues: ResourceCreateWizardProps['initialValues'] = {}
 ): ResourceCreateWizardFormValues {
   return {
-    avatar: getResourceCreateDefaultAvatar(),
-    avatarImage: null,
+    avatar: DEFAULT_ASSISTANT_CREATE_AVATAR,
     name: initialName,
     description: '',
     modelId: null,
@@ -91,15 +82,13 @@ function getInitialView(initialValues: ResourceCreateWizardProps['initialValues'
   return initialValues?.prompt ? 'steps' : 'entry'
 }
 
-/** A name the user typed or an avatar they picked wins over the generated one. */
+/** A name the user typed wins over the generated one. */
 function applyAutoConfigDraft(
   values: ResourceCreateWizardFormValues,
-  draft: AutoConfigDraft,
-  avatarPicked: boolean
+  draft: AutoConfigDraft
 ): Partial<ResourceCreateWizardFormValues> {
   return {
     name: values.name.trim() || draft.name,
-    avatar: avatarPicked ? values.avatar : (draft.emoji ?? values.avatar),
     description: draft.description || values.description,
     prompt: draft.prompt,
     knowledgeBaseIds: draft.knowledgeBaseIds,
@@ -118,28 +107,26 @@ function EntryFooter({
   kind,
   form,
   isSubmitting,
-  imagePending,
   onManual,
   onAuto
 }: {
   kind: ResourceCreateWizardKind
   form: UseFormReturn<ResourceCreateWizardFormValues>
   isSubmitting: boolean
-  imagePending: boolean
   onManual: () => void
   onAuto: (autoConfigure: AutoConfigure) => void
 }) {
   const { t } = useTranslation()
   const { ready: catalogsReady, generate, installFeaturedMcpServers } = useResourceAutoConfigure(kind)
   const [name, modelId] = useWatch({ control: form.control, name: ['name', 'modelId'] })
-  const busy = isSubmitting || form.formState.isSubmitting || imagePending
+  const busy = isSubmitting || form.formState.isSubmitting
   const rootError = form.formState.errors.root?.message
   const canAuto = (name?.trim().length ?? 0) > 0 && Boolean(modelId) && catalogsReady
 
   return (
     <div className="flex shrink-0 items-center justify-end gap-2 px-6 pb-5">
       {rootError ? (
-        <span role="alert" className="mr-auto text-destructive text-xs">
+        <span role="alert" className="mr-auto text-xs text-destructive">
           {rootError}
         </span>
       ) : null}
@@ -168,7 +155,6 @@ function WizardFooter({
   stepIndex,
   isLast,
   isSubmitting,
-  imagePending,
   onCancel,
   onBack,
   onNext,
@@ -178,7 +164,6 @@ function WizardFooter({
   stepIndex: number
   isLast: boolean
   isSubmitting: boolean
-  imagePending: boolean
   onCancel: () => void
   onBack: () => void
   onNext: () => void
@@ -192,22 +177,22 @@ function WizardFooter({
   const canProceed = stepIndex !== 0 || basicValid
 
   return (
-    <div className="flex shrink-0 items-center justify-end gap-2 border-border-subtle border-t px-6 py-3">
-      {rootError ? <span className="mr-auto text-destructive text-xs">{rootError}</span> : null}
+    <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border-subtle px-6 py-3">
+      {rootError ? <span className="mr-auto text-xs text-destructive">{rootError}</span> : null}
       <Button type="button" variant="ghost" disabled={submitting} className="text-muted-foreground" onClick={onCancel}>
         {t('common.cancel')}
       </Button>
       {stepIndex > 0 ? (
-        <Button type="button" variant="outline" disabled={submitting || imagePending} onClick={onBack}>
+        <Button type="button" variant="outline" disabled={submitting} onClick={onBack}>
           {t('library.config.dialogs.create.back')}
         </Button>
       ) : null}
       {isLast ? (
-        <Button type="button" loading={submitting} disabled={!basicValid || imagePending} onClick={onCreate}>
+        <Button type="button" loading={submitting} disabled={!basicValid} onClick={onCreate}>
           {t('library.config.dialogs.create.submit')}
         </Button>
       ) : (
-        <Button type="button" disabled={!canProceed || submitting || imagePending} onClick={onNext}>
+        <Button type="button" disabled={!canProceed || submitting} onClick={onNext}>
           {t('library.config.dialogs.create.next')}
         </Button>
       )}
@@ -216,7 +201,7 @@ function WizardFooter({
 }
 
 /**
- * The shell intentionally does NOT subscribe to form values — avatar/footer
+ * The shell intentionally does NOT subscribe to form values — footer
  * watching lives in leaf components — so ordinary field edits do not re-render
  * DialogContent. This preserves the ref stability required by the dialog body.
  */
@@ -232,7 +217,6 @@ export function ResourceCreateWizard({
   initialValues
 }: ResourceCreateWizardProps) {
   const { t } = useTranslation()
-  const invalidate = useInvalidateCache()
   const form = useForm<ResourceCreateWizardFormValues>({
     defaultValues: getDefaultValues(initialName, initialValues)
   })
@@ -252,7 +236,6 @@ export function ResourceCreateWizard({
       : null
   const autoSelectedDefaultModelIdRef = useRef<UniqueModelId | null>(null)
   const [stepIndex, setStepIndex] = useState(0)
-  const [imagePending, setImagePending] = useState(false)
   const submitPendingRef = useRef(false)
   const [view, setView] = useState<WizardView>(() => getInitialView(initialValues))
   const [confirmDiscard, setConfirmDiscard] = useState(false)
@@ -270,7 +253,7 @@ export function ResourceCreateWizard({
   // otherwise a failure would write its error into an already-closed form.
   const { isSubmitting: isFormSubmitting, isDirty } = useFormState({ control: form.control })
   const submitting = isSubmitting || isFormSubmitting
-  const hasDraft = view !== 'result' && (isDirty || !!initialValues || view === 'working' || imagePending)
+  const hasDraft = view !== 'result' && (isDirty || !!initialValues || view === 'working')
   const requestClose = () => {
     if (submitPendingRef.current || submitting) return
     if (hasDraft) setConfirmDiscard(true)
@@ -391,19 +374,6 @@ export function ResourceCreateWizard({
     return () => window.cancelAnimationFrame(frameId)
   }, [open, runPendingCloseAction])
 
-  /** Saves an uploaded Assistant avatar onto the new Assistant; resolves whether it was saved. */
-  const saveAssistantAvatar = async (id: string, data: Uint8Array<ArrayBuffer>): Promise<boolean> => {
-    try {
-      await ipcApi.request('assistant.set_avatar', { assistantId: id, avatar: { kind: 'image', data } })
-      await invalidate([`/assistants/${id}`, '/assistants'])
-      return true
-    } catch (error) {
-      // The resource already exists with its emoji, so this is reported without failing the create.
-      toast.error(formatErrorMessageWithPrefix(error, t('library.config.dialogs.create.avatar_save_failed')))
-      return false
-    }
-  }
-
   /** Resolves whether the resource was created; on success the dialog moves to the result page. */
   const submitValues = async (values: ResourceCreateWizardFormValues, generated = false): Promise<boolean> => {
     if (!values.modelId) return false
@@ -420,10 +390,7 @@ export function ResourceCreateWizard({
     }
     try {
       const id = await onSubmit(payload)
-      const image = values.avatarImage
-      const saved = image && (await saveAssistantAvatar(id, image.data))
-      const avatarSrc = saved ? image.previewUrl : undefined
-      setCreated({ id, values: payload, generated, avatarSrc })
+      setCreated({ id, values: payload, generated })
       setView('result')
       return true
     } catch (error) {
@@ -435,7 +402,7 @@ export function ResourceCreateWizard({
   }
   const submitForm = form.handleSubmit((values) => submitValues(values))
   const handleCreate = async () => {
-    if (submitPendingRef.current || submitting || imagePending) return
+    if (submitPendingRef.current || submitting) return
     submitPendingRef.current = true
     try {
       await submitForm()
@@ -511,7 +478,7 @@ export function ResourceCreateWizard({
       await form.handleSubmit(async (current) => {
         const merged = {
           ...current,
-          ...applyAutoConfigDraft(current, generated, current.avatar !== form.formState.defaultValues?.avatar)
+          ...applyAutoConfigDraft(current, generated)
         }
         // Featured MCP servers install before the resource is created, so a failed install creates no resource;
         // servers installed before the failure stay installed for reuse.
@@ -580,11 +547,9 @@ export function ResourceCreateWizard({
                     <AutoCreateEntry
                       form={form}
                       portalContainer={dialogContentElement}
-                      fallbackAvatar={getResourceCreateDefaultAvatar()}
                       modelFilter={activeModelFilter}
                       includeAgentOnlyModels={false}
                       disabled={submitting}
-                      onImagePendingChange={setImagePending}
                       onSettingsNavigate={closeBeforeAction}
                     />
                   </div>
@@ -592,7 +557,6 @@ export function ResourceCreateWizard({
                     kind={kind}
                     form={form}
                     isSubmitting={isSubmitting}
-                    imagePending={imagePending}
                     onManual={() => {
                       form.clearErrors('root')
                       setView('steps')
@@ -613,7 +577,7 @@ export function ResourceCreateWizard({
                 <>
                   <div className="flex min-h-0 flex-1">
                     {/* Step rail */}
-                    <ol className="w-48 shrink-0 space-y-1 border-border border-r-[0.5px] bg-background-subtle p-3">
+                    <ol className="w-48 shrink-0 space-y-1 border-r-[0.5px] border-border bg-background-subtle p-3">
                       {steps.map((step, index) => {
                         const active = index === stepIndex
                         const done = index < stepIndex
@@ -623,7 +587,7 @@ export function ResourceCreateWizard({
                               icon={
                                 <span
                                   className={cn(
-                                    'flex size-5 shrink-0 items-center justify-center rounded-full font-medium text-[11px]',
+                                    'flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-medium',
                                     active
                                       ? 'bg-foreground text-background'
                                       : done
@@ -635,7 +599,7 @@ export function ResourceCreateWizard({
                               }
                               label={step.label}
                               active={active}
-                              disabled={!done || submitting || imagePending}
+                              disabled={!done || submitting}
                               onClick={() => done && setStepIndex(index)}
                               aria-current={active ? 'step' : undefined}
                               className={cn(resourceDialogRailItemClassName, 'disabled:opacity-100')}
@@ -651,11 +615,8 @@ export function ResourceCreateWizard({
                       className="min-w-0 flex-1">
                       {currentStep.id === 'basic' ? (
                         <BasicInfoStep
-                          disabled={submitting}
-                          onImagePendingChange={setImagePending}
                           form={form}
                           portalContainer={dialogContentElement}
-                          fallbackAvatar={getResourceCreateDefaultAvatar()}
                           modelFilter={activeModelFilter}
                           onSettingsNavigate={closeBeforeAction}
                         />
@@ -674,7 +635,6 @@ export function ResourceCreateWizard({
                     stepIndex={stepIndex}
                     isLast={isLast}
                     isSubmitting={isSubmitting}
-                    imagePending={imagePending}
                     onCancel={requestClose}
                     onBack={goBack}
                     onNext={goNext}

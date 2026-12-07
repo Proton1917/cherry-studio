@@ -1,4 +1,3 @@
-import { Bot } from 'lucide-react'
 import { type ReactElement, type ReactNode, useCallback, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -7,11 +6,9 @@ import { loggerService } from '@logger'
 import type { ResolvedAction } from '@renderer/components/chat/actions/actionTypes'
 import type { TopicActionContext } from '@renderer/components/chat/actions/topicContextMenuActions'
 import { createTopicActionContext, useTopicMenuPreset } from '@renderer/components/chat/actions/useTopicMenuActions'
-import { renderAssistantEntityIcon } from '@renderer/components/chat/resourceList/base'
 import { AssistantSelector } from '@renderer/components/resourceCatalog/selectors'
 import { dataApiService } from '@renderer/data/DataApiService'
 import { useSharedCacheValue } from '@renderer/data/hooks/useCache'
-import { usePreference } from '@renderer/data/hooks/usePreference'
 import { useClearTopicMessages } from '@renderer/hooks/chat/useClearTopicMessages'
 import { useConversationExportMenuOptions } from '@renderer/hooks/chat/useConversationExportMenuOptions'
 import { useTopicRenameState } from '@renderer/hooks/chat/useTopicRenameState'
@@ -42,7 +39,6 @@ import { sortTopicsForDisplayGroups } from '@renderer/utils/chat/topicsHelpers'
 import { getErrorMessage } from '@renderer/utils/error'
 import { matchesSearchText } from '@renderer/utils/pinyin'
 import { classifyTurn } from '@shared/ai/transport'
-import { DEFAULT_ASSISTANT_EMOJI } from '@shared/data/presets/defaultAssistant'
 import type { Topic as ApiTopic } from '@shared/data/types/topic'
 import { isTrashTargetNotFoundError, isTrashTopicBusyError } from '@shared/ipc/errors/trash'
 
@@ -112,8 +108,6 @@ const AssistantHistoryRecords = ({
 
   const { topics: rawTopics, rendererTopics, isLoadingAll: isTopicsLoading, refetch } = useAssistantTopicsSource()
   const { assistants } = useAssistants()
-  const [assistantIconType] = usePreference('assistant.icon_type')
-  const [defaultModelId] = usePreference('chat.default_model_id')
   const {
     updateTopic: patchTopic,
     deleteTopic: deleteTopicById,
@@ -199,8 +193,7 @@ const AssistantHistoryRecords = ({
     () =>
       assistants.map((assistant) => ({
         id: assistant.id,
-        label: assistant.name || t('common.unnamed'),
-        icon: assistant.emoji ? <span className="text-sm leading-none">{assistant.emoji}</span> : <Bot size={14} />
+        label: assistant.name || t('common.unnamed')
       })),
     [assistants, t]
   )
@@ -446,20 +439,6 @@ const AssistantHistoryRecords = ({
       getUpdatedAt: (topic: HistoryTopicItem) => topic.lastActivityAt,
       getSourceLabel: (topic: HistoryTopicItem) =>
         (topic.assistantId ? assistantById.get(topic.assistantId)?.name : undefined) ?? unlinkedAssistantLabel,
-      renderAvatar: (topic: HistoryTopicItem) => {
-        const assistant = topic.assistantId ? assistantById.get(topic.assistantId) : undefined
-        return (
-          renderAssistantEntityIcon(
-            assistantIconType,
-            {
-              emoji: assistant?.emoji ?? DEFAULT_ASSISTANT_EMOJI,
-              modelId: assistant?.modelId ?? defaultModelId,
-              modelName: assistant?.modelName
-            },
-            defaultModelId
-          ) ?? <Bot size={14} />
-        )
-      },
       rowHeight: 32,
       getSelectLabel: (topic: HistoryTopicItem) =>
         `${t('common.select')} ${topic.name || t('chat.default.topic.name')}`,
@@ -489,16 +468,7 @@ const AssistantHistoryRecords = ({
           row
         )
     }),
-    [
-      assistantById,
-      assistantIconType,
-      defaultModelId,
-      handlePinTopic,
-      handleTopicSelect,
-      t,
-      topicMenuPreset,
-      unlinkedAssistantLabel
-    ]
+    [assistantById, handlePinTopic, handleTopicSelect, t, topicMenuPreset, unlinkedAssistantLabel]
   )
 
   const descriptor: HistoryRecordDescriptor<HistoryTopicItem> = {
@@ -524,17 +494,6 @@ const AssistantHistoryRecords = ({
           hasValue={!!selectedId}
           clearLabel={t('common.clear')}
           onClear={() => onSelect(null)}
-          icon={
-            selectedId ? (
-              source?.icon ? (
-                source.icon
-              ) : assistant?.emoji ? (
-                <span aria-hidden>{assistant.emoji}</span>
-              ) : (
-                <Bot size={14} />
-              )
-            ) : undefined
-          }
           selector={(trigger) => (
             <AssistantSelector
               multi={false}

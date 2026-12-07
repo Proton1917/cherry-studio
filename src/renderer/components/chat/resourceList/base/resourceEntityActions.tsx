@@ -1,7 +1,6 @@
 import type {
   ActionAvailability,
   ActionDescriptor,
-  ActionNode,
   ResolvedAction
 } from '@renderer/components/chat/actions/actionTypes'
 
@@ -47,19 +46,4 @@ export function buildResolvedResourceEntityMenuAction<TContext = unknown>({
     availability,
     children
   }
-}
-
-type ResourceEntityIconTypeActionDescriptorParams<TContext> = {
-  id: string
-  commandId?: string
-  label: ActionNode<TContext>
-  icon: ActionNode<TContext>
-  order: number
-  children: readonly ActionDescriptor<TContext>[]
-}
-
-export function buildResourceEntityIconTypeActionDescriptor<TContext>(
-  params: ResourceEntityIconTypeActionDescriptorParams<TContext>
-): ActionDescriptor<TContext> {
-  return buildResourceEntityMenuActionDescriptor(params)
 }

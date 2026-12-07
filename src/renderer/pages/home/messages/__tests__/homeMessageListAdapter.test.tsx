@@ -161,12 +161,6 @@ vi.mock('@renderer/components/chat/messages/hooks/useMessageExportActions', () =
   useMessageExportActions: () => exportActionsMock
 }))
 
-vi.mock('@renderer/components/chat/messages/hooks/useMessageHeaderCapabilities', () => ({
-  useMessageHeaderCapabilities: () => ({
-    userProfile: undefined
-  })
-}))
-
 vi.mock('@renderer/components/chat/messages/hooks/useMessageLeafCapabilities', () => ({
   useMessageLeafCapabilities: () => leafCapabilitiesMock
 }))
@@ -205,7 +199,6 @@ vi.mock('@renderer/components/chat/messages/hooks/useMessageUiStateCache', () =>
 }))
 
 vi.mock('@renderer/components/chat/messages/messageListProviderBuilder', () => ({
-  pickMessageHeaderActions: vi.fn(() => ({})),
   pickMessageLeafActions: vi.fn(() => ({})),
   pickMessageLeafState: vi.fn(() => ({}))
 }))

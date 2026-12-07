@@ -54,7 +54,6 @@ import type { Model, UniqueModelId } from '@shared/data/types/model'
 import { clampThresholdPercent } from '@shared/utils/contextSettings'
 import { isNonChatModel } from '@shared/utils/model'
 
-import { AssistantAvatarPicker } from '../components/AssistantAvatarPicker'
 import { AssistantEditDialogShell, type AssistantEditDialogTab } from '../components/AssistantEditDialogShell'
 import {
   CompactModelField,
@@ -421,20 +420,6 @@ function AssistantEditDialogContent({
       setDialogContentElement={setDialogContentElement}>
       <TabsContent value="basic" forceMount hidden={activeTab !== 'basic'} className="m-0">
         <div className="divide-y divide-border-subtle border-b border-border-subtle [&>*:first-child]:pt-0">
-          <div className={editDialogFormRowClassName}>
-            <span className={editDialogFormRowLabelClassName}>{t('common.avatar')}</span>
-            <div>
-              <AssistantAvatarPicker
-                key={`${resource.id}:${open}`}
-                assistantId={resource.id}
-                emoji={resource.emoji}
-                avatarSrc={resource.avatarSrc}
-                ariaLabel={t('library.config.dialogs.create.avatar_aria')}
-                portalContainer={dialogContentElement}
-                size="sm"
-              />
-            </div>
-          </div>
           <TextInputField
             form={form}
             name="name"
@@ -689,7 +674,7 @@ function AssistantModelFields({
     form.setValue(key, value as never, { shouldDirty: true })
 
   return (
-    <div className="divide-y divide-border-subtle [&>*:first-child]:pt-0 [&>*]:py-4">
+    <div className="divide-y divide-border-subtle [&>*]:py-4 [&>*:first-child]:pt-0">
       <ToggleFieldGroup
         label={labels.temperature}
         valueLabel={values.enableTemperature ? values.temperature.toFixed(1) : modelDefault}
@@ -970,14 +955,14 @@ function ContextManagementFields({
       {!globalDefaults.enabled ? (
         // Stored but inert while the global master switch is off — say so
         // rather than showing live-looking controls.
-        <div className="-mt-2 text-muted-foreground text-xs leading-5">
+        <div className="-mt-2 text-xs leading-5 text-muted-foreground">
           {t('library.config.basic.context_globally_disabled')}
         </div>
       ) : null}
       {!values.contextOverrideEnabled && globalDefaults.enabled ? (
         // Name what is being inherited: the values only become visible once the
         // override is on, so without this the user overrides a blank.
-        <div className="-mt-2 text-muted-foreground text-xs leading-5">
+        <div className="-mt-2 text-xs leading-5 text-muted-foreground">
           {t('library.config.basic.context_inherited', {
             compress: globalDefaults.compressEnabled
               ? t('library.config.basic.context_inherited_compress_on')
@@ -1289,7 +1274,7 @@ function CustomParameterRow({
             placeholder='{"key": "value"}'
             hasError={jsonInvalid}
           />
-          {jsonInvalid ? <p className="mt-1 text-error text-xs">{t('library.config.basic.json_invalid')}</p> : null}
+          {jsonInvalid ? <p className="mt-1 text-xs text-error">{t('library.config.basic.json_invalid')}</p> : null}
         </div>
       ) : null}
     </div>

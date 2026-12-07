@@ -1,4 +1,4 @@
-import { Archive, BrushCleaning, Edit3, PinIcon, PinOffIcon, Plus, Smile, Tags } from 'lucide-react'
+import { Archive, BrushCleaning, Edit3, PinIcon, PinOffIcon, Plus, Tags } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -35,16 +35,9 @@ import {
   getSidebarShortcutResourceIds,
   SIDEBAR_SHORTCUT_PROVIDER_IDS
 } from '@renderer/utils/sidebar'
-import type { AssistantIconType } from '@shared/data/preference/preferenceTypes'
 import { isTrashTargetNotFoundError, isTrashTopicBusyError } from '@shared/ipc/errors/trash'
 
-import {
-  buildResolvedIconTypeMenuAction,
-  buildResolvedResourceEntityMenuAction,
-  renderAssistantEntityIcon,
-  ResourceList,
-  TopicListOptionsMenu
-} from './base'
+import { buildResolvedResourceEntityMenuAction, ResourceList, TopicListOptionsMenu } from './base'
 import { ResourceEntityRail, type ResourceEntityRailItem } from './ResourceEntityRail'
 import { type ResourceEntityRailReorderAnchor, useResourceEntityRail } from './useResourceEntityRail'
 
@@ -54,7 +47,6 @@ const ASSISTANT_ENTITY_EDIT_ACTION_ID = 'assistant-entity.edit'
 const ASSISTANT_ENTITY_TOGGLE_PIN_ACTION_ID = 'assistant-entity.toggle-pin'
 const ASSISTANT_ENTITY_CLEAR_TOPICS_ACTION_ID = 'assistant-entity.clear-topics'
 const ASSISTANT_ENTITY_TOGGLE_GROUPING_ACTION_ID = 'assistant-entity.toggle-grouping'
-const ASSISTANT_ENTITY_ICON_TYPE_ACTION_ID = 'assistant-entity.icon-type'
 const ASSISTANT_ENTITY_ARCHIVE_ACTION_ID = 'assistant-entity.archive'
 const ASSISTANT_ENTITY_TOGGLE_SIDEBAR_ACTION_ID = 'assistant-entity.toggle-sidebar'
 const UNLINKED_ASSISTANT_ENTITY_ID = 'assistant-entity:unlinked'
@@ -97,8 +89,6 @@ export function AssistantResourceList({
 }: AssistantResourceListProps) {
   const { t } = useTranslation()
   const [assistantSortType, setAssistantSortType] = usePreference('assistant.tab.sort_type')
-  const [assistantIconType, setAssistantIconType] = usePreference('assistant.icon_type')
-  const [defaultModelId] = usePreference('chat.default_model_id')
   const [topicDisplayMode, setTopicDisplayMode] = usePreference('topic.tab.display_mode')
   const [collapsedGroupIds, setCollapsedGroupIds] = usePersistCache('ui.assistant.entity_rail.expansion')
   // Keep the persisted legacy token (`tags`) for preference compatibility; runtime grouping uses Group rows.
@@ -225,17 +215,6 @@ export function AssistantResourceList({
     return [
       ...assistants.map((assistant) => {
         const group = assistant.groupId ? assistantGroupById.get(assistant.groupId) : undefined
-        const icon = renderAssistantEntityIcon(
-          assistantIconType,
-          {
-            emoji: assistant.emoji,
-            avatarSrc: assistant.avatarSrc,
-            modelId: assistant.modelId,
-            modelName: assistant.modelName
-          },
-          defaultModelId
-        )
-
         return {
           id: assistant.id,
           name: assistant.name,
@@ -244,7 +223,6 @@ export function AssistantResourceList({
           groupId: group?.id,
           groupName: group?.name,
           groupOrderKey: group?.orderKey,
-          icon,
           trailingAction: (
             <Tooltip title={t('chat.conversation.new')} delay={500}>
               <ResourceList.GroupHeaderActionButton
@@ -261,16 +239,7 @@ export function AssistantResourceList({
       }),
       ...unlinkedAssistantEntity
     ]
-  }, [
-    assistantGroupById,
-    assistantIconType,
-    assistants,
-    assistantPinnedIdSet,
-    defaultModelId,
-    handleCreateTopic,
-    hasUnlinkedAssistantTopics,
-    t
-  ])
+  }, [assistantGroupById, assistants, assistantPinnedIdSet, handleCreateTopic, hasUnlinkedAssistantTopics, t])
 
   const loadLatestTopicForAssistant = useCallback(
     async (assistantId: string) => {
@@ -498,14 +467,6 @@ export function AssistantResourceList({
               })
             ]
           : []),
-        buildResolvedIconTypeMenuAction(
-          ASSISTANT_ENTITY_ICON_TYPE_ACTION_ID,
-          t('assistants.icon.type'),
-          <Smile size={14} />,
-          30,
-          assistantIconType,
-          t
-        ),
         buildResolvedResourceEntityMenuAction({
           id: ASSISTANT_ENTITY_TOGGLE_GROUPING_ACTION_ID,
           label: isGroupGrouping ? t('assistants.groups.ungroup') : t('assistants.groups.group_by'),
@@ -523,7 +484,6 @@ export function AssistantResourceList({
       ]
     },
     [
-      assistantIconType,
       assistantIdsWithTopics,
       assistantPinnedIdSet,
       clearingTopicsAssistantId,
@@ -559,10 +519,6 @@ export function AssistantResourceList({
         void setAssistantSortType(isGroupGrouping ? 'list' : 'tags')
         return
       }
-      if (action.id.startsWith(`${ASSISTANT_ENTITY_ICON_TYPE_ACTION_ID}.`)) {
-        void setAssistantIconType(action.id.slice(ASSISTANT_ENTITY_ICON_TYPE_ACTION_ID.length + 1) as AssistantIconType)
-        return
-      }
       if (action.id === ASSISTANT_ENTITY_ARCHIVE_ACTION_ID) {
         void archiveAssistant(item.id)
         return
@@ -575,7 +531,6 @@ export function AssistantResourceList({
       isGroupGrouping,
       openAssistantEditor,
       removeSidebarShortcut,
-      setAssistantIconType,
       setAssistantSortType,
       sidebarAssistantFavoriteIdSet,
       setSidebarShortcutPinned

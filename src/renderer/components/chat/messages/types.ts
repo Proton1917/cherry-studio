@@ -443,7 +443,6 @@ export interface MessageListActions {
   openBrowserUrl?: (url: string) => void
   openExternalUrl?: (url: string) => void | Promise<void>
   navigateToRoute?: (target: { path: string; query?: Record<string, string> }) => void | Promise<void>
-  openUserProfile?: () => void | Promise<void>
   /** Opens or closes the profile of the conversation's current Assistant or Agent. */
   toggleAuthorProfile?: () => void
   copyText?: (text: string, options?: { successMessage?: string; emptyMessage?: string }) => void | Promise<void>
@@ -516,11 +515,7 @@ export interface MessageListActions {
 
 export interface MessageListMeta {
   selectionLayer: boolean
-  userProfile?: MessageUserProfile
   assistantProfile?: MessageUserProfile
-  /** Current avatars keyed by author id; absent authors retain their message snapshot. */
-  authorAvatars?: ReadonlyMap<string, string>
-  assistantAvatarSources?: ReadonlyMap<string, string>
   imageExportFileName?: string
   /** Usage-record partition this surface's messages belong to. Defaults to 'chat'. */
   aiUsageMessageKind?: AiUsageRecordMessageKind

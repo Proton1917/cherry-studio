@@ -1,10 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type * as Ui from '@cherrystudio/ui'
-import type * as Naming from '@renderer/utils/naming'
 
 import type { MessageListMeta } from '../../types'
 import MessageHeader from '../MessageHeader'
@@ -51,17 +50,7 @@ vi.mock('@cherrystudio/ui', async (original) => {
   }
 })
 
-vi.mock('@renderer/utils/model', () => ({
-  getModelLogoRef: () => undefined
-}))
-
-vi.mock('@renderer/hooks/useTheme', () => ({
-  useTheme: () => ({ theme: 'light' })
-}))
-
-vi.mock('@renderer/utils/naming', async (original) => ({
-  firstLetter: (value: string) => value.slice(0, 1),
-  isEmoji: (await original<typeof Naming>()).isEmoji,
+vi.mock('@renderer/utils/naming', () => ({
   removeLeadingEmoji: (value: string) => value
 }))
 
@@ -70,7 +59,6 @@ vi.mock('../../MessageListProvider', () => ({
   useOptionalMessageListActions: () => providerState.actions,
   useMessageListMeta: () => ({
     assistantProfile: undefined,
-    userProfile: undefined,
     ...providerState.meta
   }),
   useMessageListSelection: () => providerState.selection,
@@ -145,100 +133,23 @@ describe('MessageHeader', () => {
     expect(tool).toHaveFocus()
   })
 
-  it('updates historical author avatars and restores the snapshot after deletion', () => {
-    const message = createMessage('assistant', {
-      messageSnapshot: { id: 'agent-1', name: 'Original name', emoji: '🎓' }
-    })
-    providerState.meta = { authorAvatars: new Map([['agent-1', '🐱']]) }
-    const { rerender } = render(<MessageHeader message={message} />)
-    expect(screen.getAllByText('🐱')[0]).toBeVisible()
-    expect(screen.getByText('Original name')).toBeVisible()
-
-    providerState.meta = { authorAvatars: new Map([['agent-1', '🐶']]) }
-    rerender(<MessageHeader message={{ ...message }} />)
-    expect(screen.getAllByText('🐶')[0]).toBeVisible()
-    expect(screen.queryByText('🐱')).not.toBeInTheDocument()
-
-    providerState.meta = { authorAvatars: new Map([['other-agent', '🐶']]) }
-    rerender(<MessageHeader message={{ ...message }} />)
-    expect(screen.getAllByText('🎓')[0]).toBeVisible()
-    expect(screen.queryByText('🐶')).not.toBeInTheDocument()
-
-    providerState.meta = {}
-    rerender(<MessageHeader message={{ ...message }} />)
-    expect(screen.getAllByText('🎓')[0]).toBeVisible()
-  })
-
-  it('uses an explicit current avatar and retains snapshot images as the fallback', async () => {
-    class LoadedImage {
-      complete = true
-      naturalWidth = 1
-      src = ''
-      addEventListener() {}
-      removeEventListener() {}
-    }
-    vi.stubGlobal('Image', LoadedImage)
-    providerState.meta = {
-      assistantProfile: { name: 'Live', avatar: 'file:///live.webp' },
-      assistantAvatarSources: new Map([['file:frozen', 'file:///frozen.webp']])
-    }
-    try {
-      const message = createMessage('assistant', {
-        messageSnapshot: { id: 'a1', name: 'Frozen', emoji: '🎓', avatarFileId: 'file:frozen' }
-      })
-      const { rerender } = render(<MessageHeader message={message} />)
-      expect(await screen.findByRole('img')).toHaveAttribute('src', 'file:///frozen.webp')
-      providerState.meta = { ...providerState.meta, authorAvatars: new Map([['a1', 'file:///live.webp']]) }
-      rerender(<MessageHeader message={{ ...message }} />)
-      await waitFor(() => expect(screen.getByRole('img')).toHaveAttribute('src', 'file:///live.webp'))
-      providerState.meta = { ...providerState.meta, authorAvatars: new Map([['a1', '🤖']]) }
-      rerender(<MessageHeader message={{ ...message }} />)
-      expect(screen.queryByRole('img')).not.toBeInTheDocument()
-      expect(screen.getAllByText('🤖')[0]).toBeVisible()
-      providerState.meta = { ...providerState.meta, authorAvatars: undefined }
-      rerender(<MessageHeader message={{ ...message }} />)
-      await waitFor(() => expect(screen.getByRole('img')).toHaveAttribute('src', 'file:///frozen.webp'))
-      fireEvent.error(screen.getByRole('img'))
-      expect(screen.getAllByText('🎓')[0]).toBeVisible()
-      expect(screen.queryByRole('img')).not.toBeInTheDocument()
-    } finally {
-      vi.unstubAllGlobals()
-    }
-  })
-
-  it('falls back to the frozen emoji when its file is missing', () => {
-    providerState.meta = { assistantProfile: { name: 'Live', avatar: 'file:///live.webp' } }
+  it('shows the author by name only, never an emoji or image avatar', () => {
+    providerState.meta = { assistantProfile: { name: 'Live', avatar: '😀' } }
     render(
       <MessageHeader
         message={createMessage('assistant', {
-          messageSnapshot: { id: 'a1', name: 'Frozen', emoji: '🎓', avatarFileId: 'file:missing' }
+          messageSnapshot: { id: 'a1', name: 'Frozen', emoji: '🎓', avatarFileId: 'file:frozen' }
         })}
       />
     )
-    expect(screen.getAllByText('🎓')[0]).toBeVisible()
-    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    expect(screen.getByText('Frozen')).toBeVisible()
+    expect(screen.queryByText('🎓')).toBeNull()
+    expect(screen.queryByText('😀')).toBeNull()
+    expect(screen.queryByRole('img')).toBeNull()
   })
 
-  it('uses the live avatar when the message has no snapshot', async () => {
-    class LoadedImage {
-      complete = true
-      naturalWidth = 1
-      src = ''
-      addEventListener() {}
-      removeEventListener() {}
-    }
-    vi.stubGlobal('Image', LoadedImage)
-    providerState.meta = { assistantProfile: { name: 'Live', avatar: 'file:///live.webp' } }
-    try {
-      render(<MessageHeader message={createMessage()} />)
-      expect(await screen.findByRole('img')).toHaveAttribute('src', 'file:///live.webp')
-    } finally {
-      vi.unstubAllGlobals()
-    }
-  })
-
-  it('turns the assistant avatar into the profile toggle only when the conversation offers a profile', () => {
-    providerState.meta = { assistantProfile: { name: 'Writer', avatar: '✍️' } }
+  it('turns the assistant name into the profile toggle only when the conversation offers a profile', () => {
+    providerState.meta = { assistantProfile: { name: 'Writer' } }
     const { rerender } = render(<MessageHeader message={createMessage()} />)
     expect(screen.queryByRole('button', { name: 'chat.profile_pane.open' })).toBeNull()
 
@@ -248,7 +159,7 @@ describe('MessageHeader', () => {
     fireEvent.click(screen.getByRole('button', { name: 'chat.profile_pane.open' }))
     expect(opened).toBe(1)
 
-    // A user message never opens the Assistant's profile from its own avatar.
+    // A user message never opens the Assistant's profile from its own name.
     rerender(<MessageHeader message={createMessage('user', { id: 'message-3' })} />)
     expect(screen.queryByRole('button', { name: 'chat.profile_pane.open' })).toBeNull()
   })

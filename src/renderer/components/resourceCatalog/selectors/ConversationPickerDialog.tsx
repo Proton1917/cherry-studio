@@ -32,7 +32,7 @@ const logger = loggerService.withContext('ConversationPickerDialog')
 export type ConversationPickerItem = {
   id: string
   name: string
-  icon: ReactNode
+  icon?: ReactNode
   searchText?: string
 }
 
@@ -294,9 +294,11 @@ export function ConversationPickerDialog<T extends ConversationPickerItem>({
                           logger.error('Conversation picker onSelect rejected', error as Error)
                         )
                       }>
-                      <span className="flex size-6 shrink-0 items-center justify-center rounded-lg text-muted-foreground group-hover:text-foreground group-focus-visible:text-foreground group-data-[selected=true]:text-foreground [&_svg]:size-4 [&_svg]:shrink-0">
-                        {item.icon}
-                      </span>
+                      {item.icon && (
+                        <span className="flex size-6 shrink-0 items-center justify-center rounded-lg text-muted-foreground group-hover:text-foreground group-focus-visible:text-foreground group-data-[selected=true]:text-foreground [&_svg]:size-4 [&_svg]:shrink-0">
+                          {item.icon}
+                        </span>
+                      )}
                       <span className="min-w-0 flex-1 truncate text-sm leading-5 font-medium text-foreground">
                         {item.name}
                       </span>
