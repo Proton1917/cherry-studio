@@ -4,18 +4,7 @@ export {
   type ConversationRowStatusValue
 } from './ConversationRowStatus'
 export { resolveDefaultCollapsedGroupIds } from './defaultCollapsedGroups'
-export {
-  buildResolvedResourceEntityMenuAction,
-  buildResourceEntityIconTypeActionDescriptor,
-  buildResourceEntityMenuActionDescriptor
-} from './resourceEntityActions'
-export {
-  buildIconTypeActionDescriptors,
-  buildResolvedIconTypeActions,
-  buildResolvedIconTypeMenuAction,
-  renderAssistantEntityIcon,
-  RESOURCE_ICON_TYPE_OPTIONS
-} from './resourceEntityIcon'
+export { buildResolvedResourceEntityMenuAction, buildResourceEntityMenuActionDescriptor } from './resourceEntityActions'
 export type {
   ResourceListActionMap,
   ResourceListContextValue,
@@ -54,6 +43,7 @@ export {
   useResourceListRowState,
   useResourceListView
 } from './ResourceList'
+export { SlidingRowLens } from './SlidingRowLens'
 export { remapResourceListCollapsedGroupIds } from './resourceListExpansion'
 export { SESSION_DISPLAY_LABEL_KEYS, SessionListOptionsMenu } from './SessionListOptionsMenu'
 export { TopicListOptionsMenu } from './TopicListOptionsMenu'

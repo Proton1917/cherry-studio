@@ -1,5 +1,5 @@
 /**
- * Cherry Studio product semantics.
+ * Neutron Studio product semantics.
  *
  * Product semantics share the unprefixed public namespace with the official
  * Shadcn contract. Internal Cherry Studio value providers remain under
@@ -15,7 +15,7 @@
   --border-subtle: var(--cs-border-subtle);
   --border-strong: var(--cs-border-strong);
   --border-selected: var(--cs-border-selected);
-  --link: var(--cs-blue-600);
+  --link: var(--cs-brand-700);
 
   /* Feedback */
   --success: var(--cs-success);
@@ -36,9 +36,9 @@
   --error-border: var(--cs-error-border);
 
   /* Stable product domain: rich text and code */
-  --code-block: oklch(0.968 0.004 252);
-  --inline-code: oklch(0.2 0.018 252 / 0.058);
-  --inline-code-foreground: oklch(0.35 0.082 250);
+  --code-block: oklch(0.962 0.008 90);
+  --inline-code: oklch(0.3 0.02 80 / 0.065);
+  --inline-code-foreground: oklch(0.47 0.11 38);
 
   /* Default code theme: cherryCodeTheme maps syntax to these; `background` stays transparent */
   --cherry-code-background: transparent;
@@ -56,20 +56,18 @@
   --cherry-code-deleted: var(--cs-red-600);
 
   /* Stable product domain: references and search highlights */
-  --reference: #cfe1ff;
+  --reference: oklch(0.92 0.04 50);
   --reference-foreground: #000;
-  --reference-subtle: #f1f7ff;
+  --reference-subtle: oklch(0.975 0.012 60);
   --highlight-foreground: var(--foreground);
   --highlight: var(--cs-amber-200);
   --highlight-accent: var(--cs-orange-400);
   --markdown-important: var(--cs-violet-600);
 
   /* Stable product domain: conversation surfaces.
-   * The conversation is a three-level stack: `--chat-message-well` is the recessed
-   * well the messages sit in, the surrounding rails keep `--background`, and
-   * `--composer-surface` / `--chat-user` are the blocks that float above the well.
-   * In light mode the well and the composer are both plain white, so the stack
-   * only becomes visible in dark mode.
+   * The conversation is a three-level stack: `--chat-message-well` is a tint laid over
+   * the app's `--background` ground (never a second ground, which would stack the
+   * translucency), and `--composer-surface` / `--chat-user` float above it.
    *
    * `--composer-surface` covers EVERY `ComposerSurface` instance on purpose —
    * hence the domain-free name — so the painting prompt bar lifts off its page
@@ -78,29 +76,29 @@
    * `--chat-message-well-solid` is the tone `--chat-message-well` resolves to over the
    * rails in a normal window. Image exports need a concrete fill and have no
    * window behind them, so they use this instead of the translucent value. */
-  --chat-message-well: var(--cs-background);
+  --chat-message-well: transparent;
   --chat-message-well-solid: var(--cs-background);
   --composer-surface: var(--cs-card);
 
   /* Stable product domain: user-message surface */
-  --chat-user: oklch(0.22 0.015 252 / 0.05);
+  --chat-user: oklch(0.35 0.03 80 / 0.07);
 
   /* Stable product domain: cross-surface resource-list rows */
   /* Hover and selected share one fill */
   --resource-list-row-hover: var(--resource-list-row-selected);
   --resource-list-row-active: var(--accent);
   --resource-list-row-active-foreground: var(--accent-foreground);
-  --resource-list-row-selected: oklch(0 0 0 / 0.08);
+  --resource-list-row-selected: oklch(0.3 0.02 80 / 0.08);
   --resource-list-row-selected-foreground: var(--accent-foreground);
 }
 
 .dark {
   /* Shared product semantics */
-  --link: var(--cs-blue-400);
+  --link: var(--cs-brand-300);
 
   /* Stable product domain: rich text and code */
-  --code-block: oklch(0.226 0.007 254 / 0.78);
-  --inline-code: oklch(1 0 0 / 0.075);
+  --code-block: oklch(0.215 0.004 90 / 0.78);
+  --inline-code: oklch(0.98 0.01 95 / 0.075);
 
   /* Default code theme: one lightness band so no hue dominates */
   --cherry-code-keyword: var(--cs-violet-300);
@@ -115,28 +113,24 @@
   /* Stable product domain: references and search highlights */
   --reference: #404040;
   --reference-foreground: #fff;
-  --reference-subtle: #0b0e12;
+  --reference-subtle: oklch(0.17 0.004 90);
   --highlight-foreground: var(--foreground);
   --highlight: var(--cs-amber-900);
   --highlight-accent: var(--cs-orange-800);
   --markdown-important: var(--cs-violet-400);
 
   /* Stable product domain: conversation surfaces.
-   * `--chat-message-well` carries the same 0.55 alpha as `--background`, so the
-   * conversation keeps the macOS transparent-window vibrancy the rest of the
-   * window shows instead of punching an opaque slab through it. Sharing the
-   * alpha also fixes the step: both surfaces composite over the same backdrop,
-   * so the well stays `0.55 × (0.209 − 0.1727)` below the rails whatever is
-   * behind the window — the hierarchy cannot invert on a light wallpaper.
-   * Over the rails in a normal window this lands on `--chat-message-well-solid`. */
-  --chat-message-well: oklch(0.175 0.005 254 / 0.56);
-  --chat-message-well-solid: oklch(0.192 0.005 254);
-  --composer-surface: oklch(0.245 0.007 254);
+   * The well darkens the shared ground a little, so the conversation sits a step below
+   * the rails while the window's vibrancy still shows through.
+   * `--chat-message-well-solid` is that result over an opaque window; image exports use it. */
+  --chat-message-well: oklch(0.1 0.004 85 / 0.14);
+  --chat-message-well-solid: oklch(0.215 0.004 85);
+  --composer-surface: oklch(0.27 0.005 90);
 
   /* Stable product domain: user-message surface.
    * Sits between the well and the composer so a sent message never reads as
    * the still-editable input. */
-  --chat-user: oklch(0.26 0.008 254 / 0.74);
+  --chat-user: oklch(0.29 0.006 90 / 0.74);
 
-  --resource-list-row-selected: oklch(1 0 0 / 0.14);
+  --resource-list-row-selected: oklch(0.98 0.01 95 / 0.12);
 }

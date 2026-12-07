@@ -74,7 +74,7 @@ body[os='mac'] .mac-sliding-row-lens {
   inset: 0 auto auto 0;
   z-index: -1;
   border-radius: 0.5rem;
-  background-color: var(--mac-glass-row-hover-fill);
+  background-color: var(--mac-glass-row-selected-fill);
   background-image: var(--mac-glass-row-sheen);
   box-shadow: var(--mac-glass-row-shadow);
   opacity: 0;
@@ -82,15 +82,6 @@ body[os='mac'] .mac-sliding-row-lens {
   transition:
     transform 195ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 100ms ease-out;
-}
-
-body[os='mac'] .mac-sliding-row-lens[data-current] {
-  background-color: var(--mac-glass-row-selected-fill);
-}
-
-body[os='mac'] .mac-sliding-row-lens[data-keyboard] {
-  outline: 2px solid var(--ring);
-  outline-offset: -2px;
 }
 
 body[os='mac'] .mac-sliding-row-lens[data-visible] {
@@ -122,6 +113,18 @@ body[os='mac']
   background-image: none;
   box-shadow: none;
   transition-property: color;
+}
+
+/* The lens marks only the selection; hover and keyboard focus get a quiet fill of their own. */
+body[os='mac']
+  .mac-sliding-row-list
+  :is(.mac-resource-row, [data-model-selector-row]):is(:hover, [data-focused], [data-active-descendant='true']):not(
+    [aria-selected='true'],
+    [data-resource-current='true'],
+    :has([aria-selected='true']),
+    [data-resource-drop-target='true']
+  ) {
+  background-color: var(--mac-glass-row-hover-fill);
 }
 
 body[os='mac']

@@ -22,7 +22,7 @@ import { useIcon } from '@cherrystudio/ui/icons'
 import { cn } from '@cherrystudio/ui/lib/utils'
 import { usePersistCache } from '@data/hooks/useCache'
 import { loggerService } from '@logger'
-import { SlidingRowLens } from '@renderer/components/chat/resourceList/base/SlidingRowLens'
+import { SlidingRowLens } from '@renderer/components/chat/resourceList/base'
 import { ModelTag } from '@renderer/components/tags/Model'
 import { DynamicVirtualList, type DynamicVirtualListRef } from '@renderer/components/VirtualList'
 import { useCommandHandler } from '@renderer/hooks/command'
@@ -307,10 +307,10 @@ const ModelRow = memo(function ModelRow({
           'data-testid': `model-selector-item-${item.modelId}`
         }}>
         <DeferredTooltip content={item.model.name} delay={300} overflowOnly>
-          <span className="model-display-name min-w-0 max-w-full shrink-0 truncate">{item.model.name}</span>
+          <span className="model-display-name max-w-full min-w-0 shrink-0 truncate">{item.model.name}</span>
         </DeferredTooltip>
         {disambiguationLabel && (
-          <span className="min-w-0 flex-[1_999_0%] truncate text-muted-foreground text-xs" title={disambiguationLabel}>
+          <span className="min-w-0 flex-[1_999_0%] truncate text-xs text-muted-foreground" title={disambiguationLabel}>
             | {disambiguationLabel}
           </span>
         )}
@@ -370,7 +370,7 @@ export function ModelSelectorFilterTags({
       ref={scrollRef}
       onScroll={updateFadeState}
       style={maskImage ? { maskImage } : undefined}
-      className="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="flex min-w-0 flex-1 [scrollbar-width:none] flex-nowrap items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden"
       data-testid="model-selector-filter-tags">
       {tags.map((tag) => (
         <ModelTag
@@ -935,7 +935,7 @@ export function ModelSelector(props: ModelSelectorProps) {
                   variant="ghost"
                   size="icon-sm"
                   aria-label={t('navigate.provider_settings')}
-                  className="size-4 shrink-0 p-0 text-muted-foreground opacity-0 transition hover:opacity-100! focus-visible:opacity-100 group-hover:opacity-60"
+                  className="size-4 shrink-0 p-0 text-muted-foreground opacity-0 transition group-hover:opacity-60 hover:opacity-100! focus-visible:opacity-100"
                   onClick={(event) => {
                     event.stopPropagation()
                     handleNavigateToProviderSettings(item.provider!.id)
@@ -960,7 +960,7 @@ export function ModelSelector(props: ModelSelectorProps) {
             onSelect={() => handleSelectItem(item)}
             rootProps={{ className: 'pr-0.5', 'data-model-picker-focused': focusedItemKey === item.key || undefined }}
             optionProps={{ id: getModelSelectorOptionDomId(listboxId, item.key) }}>
-            <span className="min-w-0 max-w-full shrink-0 truncate" title={item.label}>
+            <span className="max-w-full min-w-0 shrink-0 truncate" title={item.label}>
               {item.label}
             </span>
           </ModelSelectorRow>
@@ -1155,7 +1155,6 @@ export function ModelSelector(props: ModelSelectorProps) {
               aria-multiselectable={multiple && multiSelectMode}
               style={{ height: visibleListHeight }}>
               <SlidingRowLens
-                keyboardRef={inputRef}
                 rowSelector="[data-model-selector-row]:not(:has([aria-disabled='true']))"
                 selectedSelector="[data-model-selector-row]:has([aria-selected='true'])"
               />
@@ -1183,7 +1182,7 @@ export function ModelSelector(props: ModelSelectorProps) {
             </div>
           ) : (
             <div
-              className="flex flex-col items-center justify-center gap-2 px-3 py-4 text-muted-foreground text-xs"
+              className="flex flex-col items-center justify-center gap-2 px-3 py-4 text-xs text-muted-foreground"
               style={{ height: visibleListHeight }}
               data-testid="model-selector-empty">
               {t('models.no_matches')}

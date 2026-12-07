@@ -28,13 +28,8 @@
     outline-offset: 1px;
   }
 
-  body[os='mac'] .mac-glass-chat-controls:has(button[data-model-picker-trigger]:not([data-model-picker-icon-only])) {
-    background: transparent;
-    box-shadow: none;
-    backdrop-filter: none;
-  }
-
-  body[os='mac'] .mac-glass-chat-controls button[data-model-picker-trigger][data-model-picker-icon-only] {
+  /* Inside the top bar's glass capsule the trigger is a plain segment, like the other toolbar buttons. */
+  body[os='mac'] .mac-glass-chat-controls button[data-model-picker-trigger] {
     background: transparent;
     box-shadow: none;
     backdrop-filter: none;
@@ -42,12 +37,8 @@
 
   body[os='mac']
     .mac-glass-chat-controls
-    button[data-model-picker-trigger][data-model-picker-icon-only]:not(:disabled):is(
-      :hover,
-      [data-state='open'],
-      [aria-expanded='true']
-    ) {
-    background-color: var(--accent);
+    button[data-model-picker-trigger]:not(:disabled):is(:hover, [data-state='open'], [aria-expanded='true']) {
+    background-color: color-mix(in srgb, var(--foreground) 9%, transparent);
   }
 
   body[os='mac'] .model-picker[data-selector-shell-content],

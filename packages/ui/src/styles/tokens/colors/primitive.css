@@ -294,16 +294,16 @@
   --cs-black: oklch(0 0 0);
   --cs-white: oklch(1 0 0);
 
-  /* Brand (Neutron Studio Cherenkov Cobalt-Cyan) */
-  --cs-brand-50: oklch(0.975 0.012 246);
-  --cs-brand-100: oklch(0.94 0.028 246);
-  --cs-brand-200: oklch(0.885 0.056 246);
-  --cs-brand-300: oklch(0.81 0.095 245);
-  --cs-brand-400: oklch(0.73 0.128 245);
-  --cs-brand-500: oklch(0.61 0.145 247);
-  --cs-brand-600: oklch(0.54 0.145 248);
-  --cs-brand-700: oklch(0.47 0.128 249);
-  --cs-brand-800: oklch(0.4 0.104 250);
-  --cs-brand-900: oklch(0.33 0.078 251);
-  --cs-brand-950: oklch(0.25 0.054 252);
+  /* Brand (Neutron clay: warm terracotta accent, 500 = #D97757) */
+  --cs-brand-50: oklch(0.975 0.012 50);
+  --cs-brand-100: oklch(0.94 0.03 48);
+  --cs-brand-200: oklch(0.885 0.06 45);
+  --cs-brand-300: oklch(0.81 0.095 42);
+  --cs-brand-400: oklch(0.74 0.12 40);
+  --cs-brand-500: oklch(0.672 0.131 39);
+  --cs-brand-600: oklch(0.608 0.138 39);
+  --cs-brand-700: oklch(0.53 0.124 38);
+  --cs-brand-800: oklch(0.45 0.1 37);
+  --cs-brand-900: oklch(0.37 0.075 36);
+  --cs-brand-950: oklch(0.28 0.05 35);
 }

@@ -42,7 +42,7 @@ function DialogOverlay({ className, onPointerDown, ...props }: React.ComponentPr
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        'fixed inset-0 z-[80] bg-black/50',
+        'fixed inset-0 z-[80] bg-black/30',
         'data-[state=open]:animate-in data-[state=open]:ease-[cubic-bezier(0.16,1,0.3,1)] data-[state=open]:animation-duration-[220ms] data-[state=open]:fade-in-0',
         'data-[state=closed]:animate-out data-[state=closed]:ease-[cubic-bezier(0.4,0,1,1)] data-[state=closed]:animation-duration-[200ms] data-[state=closed]:fade-out-0',
         'fill-mode-both motion-reduce:animate-none',

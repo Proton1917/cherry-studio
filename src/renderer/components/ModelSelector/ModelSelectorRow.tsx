@@ -71,6 +71,7 @@ export function ModelSelectorRow({
         rootClassName
       )}
       data-model-selector-row
+      data-focused={(!disabled && focused) || undefined}
       onClick={(event) => {
         // 选项内容负责自身点击，外层只处理行边距和装饰所在的区域。
         const target = event.target
