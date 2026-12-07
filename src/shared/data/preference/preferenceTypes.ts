@@ -37,6 +37,7 @@ export type PreferenceShortcutType = {
 }
 
 /** Global menu presentation mode: native system menus or Cherry custom menus. */
+// Stored value 'cherry' is kept for backward compatibility with existing user preferences; UI labels it "Built-in".
 export type MenuPresentationMode = 'native' | 'cherry'
 
 /** Side of a wide Agent file pane that holds the file tree. */

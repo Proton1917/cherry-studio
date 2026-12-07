@@ -1144,7 +1144,7 @@ export const exportMarkdownToYuque = async (title: string, content: string): Pro
       headers: {
         'Content-Type': 'application/json',
         'X-Auth-Token': yuqueToken,
-        'User-Agent': 'CherryAI'
+        'User-Agent': 'NeutronStudio'
       },
       body: JSON.stringify({
         title: title,
@@ -1166,7 +1166,7 @@ export const exportMarkdownToYuque = async (title: string, content: string): Pro
       headers: {
         'Content-Type': 'application/json',
         'X-Auth-Token': yuqueToken,
-        'User-Agent': 'CherryAI'
+        'User-Agent': 'NeutronStudio'
       },
       body: JSON.stringify({
         action: 'appendNode',
@@ -1335,7 +1335,7 @@ export const exportMarkdownToJoplin = async (
       body: JSON.stringify({
         title: title,
         body: content,
-        source: 'Cherry Studio'
+        source: 'Neutron Studio'
       })
     })
 
@@ -1404,7 +1404,7 @@ export const exportMarkdownToSiyuan = async (title: string, content: string): Pr
     }
 
     // 确保根路径以/开头
-    const rootPath = siyuanRootPath?.startsWith('/') ? siyuanRootPath : `/${siyuanRootPath || 'CherryStudio'}`
+    const rootPath = siyuanRootPath?.startsWith('/') ? siyuanRootPath : `/${siyuanRootPath || 'NeutronStudio'}`
     const renderedRootPath = await renderSprigTemplate(siyuanApiUrl, siyuanToken, rootPath)
     // 创建文档
     const docTitle = `${title.replace(/[#|\\^\\[\]]/g, '')}`

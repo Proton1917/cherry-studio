@@ -1,7 +1,7 @@
 {
   "agent.session.new": "Nouvelle tâche",
   "ai.pro_mode.summary_unavailable": "Le message a été transmis. Son résumé n’a pas pu être généré.",
-  "apiGateway.docs.description": "API HTTP de Neutron Studio compatible OpenAI, Anthropic et Gemini, ainsi que les endpoints propres à Cherry (modèles, bases de connaissances)",
+  "apiGateway.docs.description": "API HTTP de Neutron Studio compatible OpenAI, Anthropic et Gemini, ainsi que les endpoints propres à Neutron Studio (modèles, bases de connaissances)",
   "apiGateway.docs.language_switcher_label": "Langue de la documentation",
   "apiGateway.docs.operations.chat_completions": "Crée une complétion de conversation. Les corps de requête et de réponse suivent le format OpenAI Chat Completions ; avec `stream: true`, la sortie est incrémentale.",
   "apiGateway.docs.operations.count_tokens": "Estime le nombre de tokens d'entrée consommés par un ensemble de messages au format Anthropic.",

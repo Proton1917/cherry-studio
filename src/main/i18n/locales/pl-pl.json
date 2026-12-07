@@ -1,7 +1,7 @@
 {
   "agent.session.new": "Nowe zadanie",
   "ai.pro_mode.summary_unavailable": "Wiadomość została dostarczona. Nie udało się utworzyć jej podsumowania.",
-  "apiGateway.docs.description": "Zgodne z OpenAI, Anthropic i Gemini API HTTP dla Neutron Studio oraz punkty końcowe specyficzne dla Cherry (modele, bazy wiedzy)",
+  "apiGateway.docs.description": "Zgodne z OpenAI, Anthropic i Gemini API HTTP dla Neutron Studio oraz punkty końcowe specyficzne dla Neutron Studio (modele, bazy wiedzy)",
   "apiGateway.docs.language_switcher_label": "Język dokumentacji",
   "apiGateway.docs.operations.chat_completions": "Utwórz uzupełnienie czatu. Treści żądania i odpowiedzi są zgodne z formatem OpenAI Chat Completions; ustaw `stream: true` dla odpowiedzi strumieniowej.",
   "apiGateway.docs.operations.count_tokens": "Szacuj, ile tokenów wejściowych zużywa zestaw wiadomości w formacie Anthropic.",

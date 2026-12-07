@@ -1,7 +1,7 @@
 {
   "agent.session.new": "Nuova attività",
   "ai.pro_mode.summary_unavailable": "Il messaggio è stato consegnato. Non è stato possibile generare il riepilogo.",
-  "apiGateway.docs.description": "API HTTP di Neutron Studio compatibile con OpenAI, Anthropic e Gemini, con endpoint specifici di Cherry (modelli, basi di conoscenza)",
+  "apiGateway.docs.description": "API HTTP di Neutron Studio compatibile con OpenAI, Anthropic e Gemini, con endpoint specifici di Neutron Studio (modelli, basi di conoscenza)",
   "apiGateway.docs.language_switcher_label": "Lingua della documentazione",
   "apiGateway.docs.operations.chat_completions": "Crea un completamento di chat. I corpi della richiesta e della risposta seguono il formato OpenAI Chat Completions; imposta `stream: true` per un output incrementale.",
   "apiGateway.docs.operations.count_tokens": "Stima quanti token di input utilizza un insieme di messaggi in formato Anthropic.",

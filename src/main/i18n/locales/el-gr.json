@@ -1,7 +1,7 @@
 {
   "agent.session.new": "Νέα εργασία",
   "ai.pro_mode.summary_unavailable": "Το μήνυμα παραδόθηκε. Η δημιουργία της περίληψης απέτυχε.",
-  "apiGateway.docs.description": "HTTP API του Neutron Studio συμβατό με OpenAI, Anthropic και Gemini, καθώς και endpoints αποκλειστικά του Cherry (μοντέλα, βάσεις γνώσης)",
+  "apiGateway.docs.description": "HTTP API του Neutron Studio συμβατό με OpenAI, Anthropic και Gemini, καθώς και endpoints αποκλειστικά του Neutron Studio (μοντέλα, βάσεις γνώσης)",
   "apiGateway.docs.language_switcher_label": "Γλώσσα τεκμηρίωσης",
   "apiGateway.docs.operations.chat_completions": "Δημιουργεί ένα chat completion. Το σώμα αιτήματος και απόκρισης ακολουθεί τη μορφή OpenAI Chat Completions· με `stream: true` η έξοδος γίνεται σταδιακά.",
   "apiGateway.docs.operations.count_tokens": "Υπολογίζει πόσα tokens εισόδου καταναλώνει ένα σύνολο μηνυμάτων σε μορφή Anthropic.",
