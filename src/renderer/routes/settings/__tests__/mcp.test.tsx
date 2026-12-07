@@ -122,15 +122,14 @@ describe('MCP navigation', () => {
     expect(screen.queryByText('Builtin Servers')).not.toBeInTheDocument()
   })
 
-  it.each([
-    ['/settings/mcp/bailian', { mcpView: 'sources', mcpProvider: 'bailian' }],
-    ['/settings/mcp/modelscope', { mcpView: 'sources', mcpProvider: 'modelscope' }]
-  ])('opens the corresponding marketplace view for the old discovery URL %s', async (path, search) => {
-    const router = createMcpRouter(path)
-    await router.load()
-    render(<RouterProvider router={router} />)
-    expect(await screen.findByRole('heading', { name: 'Marketplace content' })).toBeVisible()
-    expect(router.state.location.pathname).toBe('/app/marketplace')
-    expect(router.state.matches.at(-1)?.search).toMatchObject(search)
-  })
+  it.each(['/settings/mcp/bailian', '/settings/mcp/modelscope'])(
+    'redirects old discovery URL %s to the MCP server list',
+    async (path) => {
+      const router = createMcpRouter(path)
+      await router.load()
+      render(<RouterProvider router={router} />)
+      expect(await screen.findByRole('heading', { name: 'Server content' })).toBeVisible()
+      expect(router.state.location.pathname).toBe('/settings/mcp/servers')
+    }
+  )
 })

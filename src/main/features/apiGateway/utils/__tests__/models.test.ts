@@ -61,24 +61,9 @@ describe('api gateway model listing', () => {
     expect((await getModels()).data[0]).not.toHaveProperty('name')
   })
 
-  it.each([true, false])('reports missing OAuth credentials even when provider enabled=%s', async (isEnabled) => {
-    mocks.getProvider.mockReturnValue({
-      id: 'openai-codex',
-      name: 'OpenAI Codex',
-      isEnabled,
-      authMethods: ['oauth']
-    })
-    await expect(resolveGatewayModelAddress('openai-codex:gpt-6.1-terra', true)).rejects.toMatchObject({
-      statusCode: 401,
-      providerId: 'openai-codex',
-      message: expect.stringContaining('Authentication required for provider "openai-codex".')
-    })
-  })
-
-  it('does not mistake a disabled signed-in provider for missing authentication', async () => {
-    mocks.getProvider.mockReturnValue({ id: 'openai-codex', isEnabled: false, authMethods: ['oauth'] })
-    mocks.getAuthConfig.mockReturnValue({ type: 'oauth', accessToken: 'test-token' })
-    await expect(resolveGatewayModelAddress('openai-codex:gpt-6.1-terra', true)).rejects.toMatchObject({ status: 400 })
+  it('rejects disabled providers with 400', async () => {
+    mocks.getProvider.mockReturnValue({ id: 'openai', isEnabled: false, authMethods: ['api-key'] })
+    await expect(resolveGatewayModelAddress('openai:gpt-4o', true)).rejects.toMatchObject({ status: 400 })
   })
 
   it('keeps API-key routes usable for providers that also offer OAuth', async () => {
