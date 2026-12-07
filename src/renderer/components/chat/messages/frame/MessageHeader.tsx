@@ -153,7 +153,35 @@ const MessageHeader: FC<Props> = memo(
           className={hasBodySlot ? 'message-body-column flex min-h-0 min-w-0 flex-1 flex-col' : 'flex min-w-0 flex-1'}>
           {showHeader && (
             <div key="identity" className="flex w-full min-w-0 items-center gap-1.5">
-              {openProfile ? (
+              {isAssistantMessage ? (
+                <span className="message-assistant-pill inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full px-2.5 py-0.5">
+                  {openProfile ? (
+                    <button
+                      type="button"
+                      aria-label={t('chat.profile_pane.open', { name: username })}
+                      onClick={openProfile}
+                      className="cursor-pointer truncate rounded-sm text-[13px] leading-5 font-medium text-foreground outline-none hover:underline focus-visible:underline">
+                      {username}
+                    </button>
+                  ) : (
+                    <span className="truncate text-[13px] leading-5 font-medium text-foreground">{username}</span>
+                  )}
+                  {showModelIdentity && displayModelName && (
+                    <span className="flex min-w-0 shrink items-center gap-1 text-xs leading-5 text-foreground-tertiary">
+                      <span
+                        className="truncate"
+                        title={modelDisplayLabel !== displayModelName ? displayModelName : undefined}>
+                        {modelDisplayLabel}
+                      </span>
+                      {message.proMode && (
+                        <span data-message-pro-badge className="inline-flex shrink-0">
+                          <ProModeTag size={9} />
+                        </span>
+                      )}
+                    </span>
+                  )}
+                </span>
+              ) : openProfile ? (
                 <button
                   type="button"
                   aria-label={t('chat.profile_pane.open', { name: username })}
@@ -167,20 +195,6 @@ const MessageHeader: FC<Props> = memo(
               {!isAssistantMessage && delivery && <AgentSessionDeliveryBadge delivery={delivery} />}
               {isAssistantMessage && message.turnOrigin?.kind === 'goal-round' && (
                 <GoalRoundBadge round={message.turnOrigin.round} />
-              )}
-              {isAssistantMessage && showModelIdentity && displayModelName && (
-                <span className="flex min-w-0 shrink items-center gap-1 text-xs leading-5 text-foreground-tertiary">
-                  <span
-                    className="truncate"
-                    title={modelDisplayLabel !== displayModelName ? displayModelName : undefined}>
-                    {modelDisplayLabel}
-                  </span>
-                  {message.proMode && (
-                    <span data-message-pro-badge className="inline-flex shrink-0">
-                      <ProModeTag size={9} />
-                    </span>
-                  )}
-                </span>
               )}
               {isGroupContextMessage && (
                 <Tooltip content={t('chat.message.useful.tip')}>
