@@ -3,6 +3,8 @@ import path from 'node:path'
 
 import { createAnthropic } from '@ai-sdk/anthropic'
 import { createOpenAI } from '@ai-sdk/openai'
+import { createXai } from '@ai-sdk/xai'
+import { createOpenRouter } from '@openrouter/ai-sdk-provider'
 import { describe, expect, it } from 'vitest'
 
 interface RustStreamEvent {
@@ -24,8 +26,10 @@ interface RustSseStreamParser {
   finish(): RustStreamEvent[]
 }
 
+type RustProtocol = 'openai' | 'xai' | 'openai-responses' | 'anthropic'
+
 interface SseStreamAddon {
-  SseStreamParser: new (protocol: 'openai' | 'anthropic') => RustSseStreamParser
+  SseStreamParser: new (protocol: RustProtocol) => RustSseStreamParser
 }
 
 interface ReducedStream {
@@ -128,7 +132,7 @@ function reduceRustEvents(events: RustStreamEvent[]): ReducedStream {
 }
 
 function runRust(
-  protocol: 'openai' | 'anthropic',
+  protocol: RustProtocol,
   raw: Uint8Array,
   chunkSize: number
 ): {
@@ -144,12 +148,20 @@ function runRust(
   return { reduced: reduceRustEvents(events), events }
 }
 
-async function runAiSdk(protocol: 'openai' | 'anthropic', raw: Uint8Array, chunkSize: number): Promise<ReducedStream> {
+type SdkTarget = 'openai' | 'openai-responses' | 'anthropic' | 'xai' | 'openrouter'
+
+async function runAiSdk(target: SdkTarget, raw: Uint8Array, chunkSize: number): Promise<ReducedStream> {
   const fetchImpl = makeSseFetch(chunkBytes(raw, chunkSize))
   const model =
-    protocol === 'openai'
+    target === 'openai'
       ? createOpenAI({ apiKey: 'test-key', fetch: fetchImpl }).chat('gpt-4o')
-      : createAnthropic({ apiKey: 'test-key', fetch: fetchImpl })('claude-sonnet-4-5')
+      : target === 'openai-responses'
+        ? createOpenAI({ apiKey: 'test-key', fetch: fetchImpl }).responses('gpt-5')
+        : target === 'xai'
+          ? createXai({ apiKey: 'test-key', fetch: fetchImpl }).chat('grok-3-mini')
+          : target === 'openrouter'
+            ? createOpenRouter({ apiKey: 'test-key', fetch: fetchImpl }).chat('deepseek/deepseek-r1')
+            : createAnthropic({ apiKey: 'test-key', fetch: fetchImpl })('claude-sonnet-4-5')
 
   const { stream } = await model.doStream({
     prompt: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }]
@@ -423,5 +435,135 @@ describe('Rust SseStreamParser parity against Vercel AI SDK', () => {
       const res = runRust('anthropic', new TextEncoder().encode(sse), 16).reduced
       expect(res.errors).toEqual(['Overloaded'])
     })
+  })
+
+  describe('OpenAI Responses API protocol', () => {
+    it.each([1, 5, 2048])(
+      'matches @ai-sdk/openai responses() on reasoning summary + text + function_call + usage (chunkSize=%i)',
+      async (size) => {
+        const sse = [
+          'event: response.created',
+          'data: {"type":"response.created","response":{"id":"resp_1","created_at":1,"model":"gpt-5"}}',
+          '',
+          'event: response.output_item.added',
+          'data: {"type":"response.output_item.added","output_index":0,"item":{"type":"reasoning","id":"rs_1","summary":[]}}',
+          '',
+          'event: response.reasoning_summary_text.delta',
+          'data: {"type":"response.reasoning_summary_text.delta","item_id":"rs_1","output_index":0,"summary_index":0,"delta":"先分析约束条件，"}',
+          '',
+          'event: response.reasoning_summary_text.delta',
+          'data: {"type":"response.reasoning_summary_text.delta","item_id":"rs_1","output_index":0,"summary_index":0,"delta":"再调用工具。"}',
+          '',
+          'event: response.output_item.done',
+          'data: {"type":"response.output_item.done","output_index":0,"item":{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"先分析约束条件，再调用工具。"}]}}',
+          '',
+          'event: response.output_item.added',
+          'data: {"type":"response.output_item.added","output_index":1,"item":{"type":"message","id":"msg_1","role":"assistant","content":[]}}',
+          '',
+          'event: response.output_text.delta',
+          'data: {"type":"response.output_text.delta","item_id":"msg_1","output_index":1,"content_index":0,"delta":"结果如下 🚀"}',
+          '',
+          'event: response.output_item.done',
+          'data: {"type":"response.output_item.done","output_index":1,"item":{"type":"message","id":"msg_1","status":"completed","role":"assistant","content":[{"type":"output_text","text":"结果如下 🚀","annotations":[]}]}}',
+          '',
+          'event: response.output_item.added',
+          'data: {"type":"response.output_item.added","output_index":2,"item":{"type":"function_call","id":"fc_1","call_id":"call_resp_1","name":"lookup","arguments":""}}',
+          '',
+          'event: response.function_call_arguments.delta',
+          'data: {"type":"response.function_call_arguments.delta","item_id":"fc_1","output_index":2,"delta":"{\\"k\\":"}',
+          '',
+          'event: response.function_call_arguments.delta',
+          'data: {"type":"response.function_call_arguments.delta","item_id":"fc_1","output_index":2,"delta":"\\"值\\"}"}',
+          '',
+          'event: response.output_item.done',
+          'data: {"type":"response.output_item.done","output_index":2,"item":{"type":"function_call","id":"fc_1","status":"completed","call_id":"call_resp_1","name":"lookup","arguments":"{\\"k\\":\\"值\\"}"}}',
+          '',
+          'event: response.completed',
+          'data: {"type":"response.completed","response":{"id":"resp_1","status":"completed","incomplete_details":null,"usage":{"input_tokens":80,"output_tokens":32,"total_tokens":112,"input_tokens_details":{"cached_tokens":16},"output_tokens_details":{"reasoning_tokens":14}}}}',
+          '',
+          ''
+        ].join('\n')
+        const raw = new TextEncoder().encode(sse)
+
+        const sdk = await runAiSdk('openai-responses', raw, size)
+        const rust = runRust('openai-responses', raw, size).reduced
+
+        expect(rust.reasoning).toBe(sdk.reasoning)
+        expect(rust.text).toBe(sdk.text)
+        expect(rust.toolCalls).toEqual(sdk.toolCalls)
+        expect(rust.finishReason).toBe(sdk.finishReason)
+        expect(rust.usage.inputTokens).toBe(sdk.usage.inputTokens)
+        expect(rust.usage.outputTokens).toBe(sdk.usage.outputTokens)
+        expect(rust.usage.cacheReadTokens).toBe(sdk.usage.cacheReadTokens)
+        expect(rust.usage.reasoningTokens).toBe(sdk.usage.reasoningTokens)
+        expect(rust.errors).toEqual([])
+      }
+    )
+
+    it('handles response.incomplete (max_output_tokens) and response.failed', () => {
+      const inc =
+        'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"incomplete_details":{"reason":"max_output_tokens"},"usage":{"input_tokens":10,"output_tokens":50}}}\n\n'
+      const incRes = runRust('openai-responses', new TextEncoder().encode(inc), 32).reduced
+      expect(incRes.finishReason).toBe('length')
+      expect(incRes.usage.outputTokens).toBe(50)
+
+      const fail =
+        'event: response.failed\ndata: {"type":"response.failed","response":{"error":{"message":"server_error"}}}\n\n'
+      const failRes = runRust('openai-responses', new TextEncoder().encode(fail), 32).reduced
+      expect(failRes.errors).toEqual(['server_error'])
+    })
+  })
+
+  describe('xAI and OpenRouter provider variants', () => {
+    it.each([1, 7, 1024])('matches @ai-sdk/xai on reasoning_content + text + usage (chunkSize=%i)', async (size) => {
+      const sse = [
+        'data: {"id":"xai-1","object":"chat.completion.chunk","created":1,"model":"grok-3-mini","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":"Grok 推理过程"},"finish_reason":null}]}',
+        '',
+        'data: {"id":"xai-1","object":"chat.completion.chunk","created":1,"model":"grok-3-mini","choices":[{"index":0,"delta":{"content":"Grok 回复内容"},"finish_reason":null}]}',
+        '',
+        'data: {"id":"xai-1","object":"chat.completion.chunk","created":1,"model":"grok-3-mini","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":25,"completion_tokens":15,"total_tokens":40,"completion_tokens_details":{"reasoning_tokens":7}}}',
+        '',
+        'data: [DONE]',
+        ''
+      ].join('\n')
+      const raw = new TextEncoder().encode(sse)
+
+      const sdk = await runAiSdk('xai', raw, size)
+      const rust = runRust('xai', raw, size).reduced
+
+      expect(rust.reasoning).toBe(sdk.reasoning)
+      expect(rust.text).toBe(sdk.text)
+      expect(rust.finishReason).toBe(sdk.finishReason)
+      expect(rust.usage.inputTokens).toBe(sdk.usage.inputTokens)
+      expect(rust.usage.outputTokens).toBe(sdk.usage.outputTokens)
+    })
+
+    it.each([1, 7, 1024])(
+      'matches @openrouter/ai-sdk-provider on comments + reasoning + text + usage (chunkSize=%i)',
+      async (size) => {
+        const sse = [
+          ': OPENROUTER PROCESSING',
+          '',
+          'data: {"id":"gen-1","object":"chat.completion.chunk","created":1,"model":"deepseek/deepseek-r1","choices":[{"index":0,"delta":{"role":"assistant","reasoning":"深度思考中..."},"finish_reason":null}]}',
+          '',
+          'data: {"id":"gen-1","object":"chat.completion.chunk","created":1,"model":"deepseek/deepseek-r1","choices":[{"index":0,"delta":{"content":"最终回答。"},"finish_reason":null}]}',
+          '',
+          'data: {"id":"gen-1","object":"chat.completion.chunk","created":1,"model":"deepseek/deepseek-r1","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":30,"completion_tokens":20,"total_tokens":50}}',
+          '',
+          'data: [DONE]',
+          ''
+        ].join('\n')
+        const raw = new TextEncoder().encode(sse)
+
+        const sdk = await runAiSdk('openrouter', raw, size)
+        const rust = runRust('openai', raw, size).reduced
+
+        expect(rust.reasoning).toBe(sdk.reasoning)
+        expect(rust.text).toBe(sdk.text)
+        expect(rust.finishReason).toBe(sdk.finishReason)
+        expect(rust.usage.inputTokens).toBe(sdk.usage.inputTokens)
+        expect(rust.usage.outputTokens).toBe(sdk.usage.outputTokens)
+      }
+    )
   })
 })

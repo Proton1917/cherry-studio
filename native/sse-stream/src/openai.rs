@@ -89,6 +89,17 @@ pub struct OpenAiNormalizer {
     finish_reason: Option<String>,
     usage: Option<StreamEvent>,
     finished: bool,
+    /// xAI reports reasoning_tokens separately from completion_tokens, unlike OpenAI.
+    xai_separate_reasoning_tokens: bool,
+}
+
+impl OpenAiNormalizer {
+    pub fn new_xai() -> Self {
+        Self {
+            xai_separate_reasoning_tokens: true,
+            ..Self::default()
+        }
+    }
 }
 
 fn map_finish_reason(raw: &str) -> &'static str {
@@ -134,10 +145,15 @@ impl OpenAiNormalizer {
         }
 
         if let Some(usage) = chunk.usage {
+            let reasoning_tokens = usage.completion_tokens_details.and_then(|d| d.reasoning_tokens);
+            let output_tokens = match (usage.completion_tokens, reasoning_tokens, self.xai_separate_reasoning_tokens) {
+                (Some(c), Some(r), true) => Some(c.saturating_add(r)),
+                (c, _, _) => c,
+            };
             self.usage = Some(StreamEvent::usage(
                 usage.prompt_tokens,
-                usage.completion_tokens,
-                usage.completion_tokens_details.and_then(|d| d.reasoning_tokens),
+                output_tokens,
+                reasoning_tokens,
                 usage.prompt_tokens_details.and_then(|d| d.cached_tokens),
                 None,
             ));

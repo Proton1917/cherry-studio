@@ -1,5 +1,6 @@
 mod anthropic;
 mod openai;
+mod openai_responses;
 mod sse;
 
 use napi::bindgen_prelude::*;
@@ -7,6 +8,7 @@ use napi_derive::napi;
 
 use anthropic::AnthropicNormalizer;
 use openai::OpenAiNormalizer;
+use openai_responses::OpenAiResponsesNormalizer;
 use sse::{SseDecoder, SseFrame};
 
 #[napi(object)]
@@ -133,6 +135,7 @@ pub(crate) fn push_coalesced(out: &mut Vec<StreamEvent>, next: StreamEvent) {
 
 enum ProtocolState {
     OpenAi(OpenAiNormalizer),
+    OpenAiResponses(OpenAiResponsesNormalizer),
     Anthropic(AnthropicNormalizer),
 }
 
@@ -149,10 +152,12 @@ impl SseStreamParser {
     pub fn new(protocol: String) -> Result<Self> {
         let protocol = match protocol.as_str() {
             "openai" => ProtocolState::OpenAi(OpenAiNormalizer::default()),
+            "xai" => ProtocolState::OpenAi(OpenAiNormalizer::new_xai()),
+            "openai-responses" => ProtocolState::OpenAiResponses(OpenAiResponsesNormalizer::default()),
             "anthropic" => ProtocolState::Anthropic(AnthropicNormalizer::default()),
             other => {
                 return Err(Error::from_reason(format!(
-                    "Unsupported SSE protocol: {other} (expected 'openai' or 'anthropic')"
+                    "Unsupported SSE protocol: {other} (expected 'openai', 'xai', 'openai-responses', or 'anthropic')"
                 )))
             }
         };
@@ -171,6 +176,7 @@ impl SseStreamParser {
         for frame in &self.frames_buf {
             match &mut self.protocol {
                 ProtocolState::OpenAi(n) => n.process_frame(frame, &mut events),
+                ProtocolState::OpenAiResponses(n) => n.process_frame(frame, &mut events),
                 ProtocolState::Anthropic(n) => n.process_frame(frame, &mut events),
             }
         }
@@ -185,11 +191,13 @@ impl SseStreamParser {
         for frame in &self.frames_buf {
             match &mut self.protocol {
                 ProtocolState::OpenAi(n) => n.process_frame(frame, &mut events),
+                ProtocolState::OpenAiResponses(n) => n.process_frame(frame, &mut events),
                 ProtocolState::Anthropic(n) => n.process_frame(frame, &mut events),
             }
         }
         match &mut self.protocol {
             ProtocolState::OpenAi(n) => n.finish(&mut events),
+            ProtocolState::OpenAiResponses(n) => n.finish(&mut events),
             ProtocolState::Anthropic(n) => n.finish(&mut events),
         }
         events

@@ -196,6 +196,9 @@ export function createMockApplication(overrides: ServiceOverrides = {}) {
       if (key === 'feature.tokens.native_file') {
         return resolve(process.cwd(), 'resources/binaries', `${process.platform}-${process.arch}`, 'tokens.node')
       }
+      if (key === 'feature.sse_stream.native_file') {
+        return resolve(process.cwd(), 'resources/binaries', `${process.platform}-${process.arch}`, 'sse-stream.node')
+      }
       return resolve('/mock', key, filename ?? '')
     }),
     registerAll: vi.fn(),
