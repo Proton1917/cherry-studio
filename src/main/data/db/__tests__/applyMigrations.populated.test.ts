@@ -79,97 +79,24 @@ describe('applyMigrations over a populated database', () => {
     rmSync(tempDir, { recursive: true, force: true })
   })
 
-  it('adds mirror_enabled when upgrading a populated pre-export database', () => {
-    applyMigrations(db, baselineMigrationsFolder(join(tempDir, 'baseline'), '0030_skill_mirror_export'))
-    sqlite
-      .prepare(`INSERT INTO agent_global_skill
-      (id, name, folder_name, source, content_hash, is_enabled, created_at, updated_at)
-      VALUES ('existing-skill', 'Existing skill', 'existing-skill', 'local', 'hash', 1, 1000, 2000)`)
-      .run()
-    sqlite.close()
-    sqlite = new Database(join(tempDir, 'test.db'))
-    db = drizzle({ client: sqlite, casing: 'snake_case' })
+  it('drops retired channel, skill, note, remote_command, and diagnostic_report tables cleanly', () => {
     applyMigrations(db, resolveMigrationsPath())
-    expect(sqlite.prepare('SELECT name, mirror_enabled, is_enabled FROM agent_global_skill').all()).toEqual([
-      { name: 'Existing skill', mirror_enabled: 1, is_enabled: 1 }
-    ])
-    sqlite.prepare('UPDATE agent_global_skill SET mirror_enabled = 0').run()
-    applyMigrations(db, resolveMigrationsPath())
-    expect(sqlite.prepare('SELECT mirror_enabled FROM agent_global_skill').get()).toEqual({ mirror_enabled: 0 })
-    expect(sqlite.pragma('integrity_check', { simple: true })).toBe('ok')
-  })
-
-  it('adds diagnostic history to a populated database and retains it after reopening', () => {
-    applyMigrations(db, baselineMigrationsFolder(join(tempDir, 'baseline')))
-    const now = Date.now()
-    sqlite
-      .prepare(
-        'INSERT INTO user_provider (provider_id, name, order_key, created_at, updated_at) VALUES (?, ?, ?, ?, ?)'
-      )
-      .run('existing', 'Existing', 'a0', now, now)
-
-    sqlite.close()
-    sqlite = new Database(join(tempDir, 'test.db'))
-    db = drizzle({ client: sqlite, casing: 'snake_case' })
-    applyMigrations(db, resolveMigrationsPath())
-
-    expect(sqlite.prepare('SELECT name FROM user_provider WHERE provider_id = ?').get('existing')).toEqual({
-      name: 'Existing'
-    })
-    sqlite
-      .prepare('INSERT INTO diagnostic_report (report_id, submitted_at, processing_status) VALUES (?, ?, ?)')
-      .run('report-1', now, 'pending')
-    sqlite.close()
-    sqlite = new Database(join(tempDir, 'test.db'))
-    expect(sqlite.prepare('SELECT report_id, submitted_at, processing_status FROM diagnostic_report').all()).toEqual([
-      { report_id: 'report-1', submitted_at: now, processing_status: 'pending' }
-    ])
-    expect(String(sqlite.pragma('integrity_check', { simple: true }))).toBe('ok')
-  })
-
-  it('preserves legacy paired devices and creates durable receipts with device cascade', () => {
-    sqlite.pragma('foreign_keys = ON')
-    applyMigrations(db, baselineMigrationsFolder(join(tempDir, 'baseline'), '0025_remote-access'))
-    const insertDevice = sqlite.prepare(`INSERT INTO api_gateway_paired_device
-      (id, name, platform, token_hash, created_at, updated_at)
-      VALUES (?, ?, 'ios', ?, 1000, 2000)`)
-    for (const id of ['phone', 'tablet']) insertDevice.run(id, id, id)
-    applyMigrations(db, resolveMigrationsPath())
-    expect(sqlite.prepare('SELECT * FROM api_gateway_paired_device ORDER BY id').all()).toEqual(
-      ['phone', 'tablet'].map((id) => ({
-        id,
-        name: id,
-        platform: 'ios',
-        created_at: 1000,
-        updated_at: 2000,
-        peer_identity: null,
-        configuration_grant_id: null,
-        agent_grant_id: null
-      }))
-    )
-    const insertReceipt = sqlite.prepare(`INSERT INTO remote_command
-      (device_id, grant_id, command_id, method, identity_digest, status, session_id, execution_id,
-       result, error, admitted_at, created_at, updated_at)
-      VALUES (?, ?, 'command', 'agent.messages.send', 'digest', 'applied', 'session', 'execution',
-              '{"executionId":"execution"}', NULL, 1000, 1000, 2000)`)
-    insertReceipt.run('phone', 'previous-grant')
-    insertReceipt.run('phone', 'current-grant')
-    insertReceipt.run('tablet', 'current-grant')
-    const owned = sqlite.prepare('SELECT * FROM remote_command ORDER BY device_id, grant_id').all() as Array<{
-      device_id: string
-    }>
-
-    applyMigrations(db, resolveMigrationsPath())
-    applyMigrations(db, resolveMigrationsPath())
-
-    expect(sqlite.prepare('SELECT * FROM remote_command ORDER BY device_id, grant_id').all()).toEqual(owned)
+    const tables = (
+      sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>
+    ).map((row) => row.name)
+    for (const dropped of [
+      'agent_channel',
+      'agent_channel_session',
+      'agent_channel_task',
+      'agent_global_skill',
+      'agent_skill',
+      'diagnostic_report',
+      'note',
+      'remote_command'
+    ]) {
+      expect(tables).not.toContain(dropped)
+    }
     expect(sqlite.pragma('foreign_key_check')).toEqual([])
-    expect(sqlite.pragma('foreign_keys', { simple: true })).toBe(1)
-    expect(() => insertReceipt.run('deleted-device', 'old-grant')).toThrow('FOREIGN KEY constraint failed')
-    sqlite.prepare("DELETE FROM api_gateway_paired_device WHERE id = 'phone'").run()
-    expect(sqlite.prepare('SELECT * FROM remote_command').all()).toEqual(
-      owned.filter((row) => row.device_id === 'tablet')
-    )
     expect(sqlite.pragma('integrity_check', { simple: true })).toBe('ok')
   })
 
@@ -433,77 +360,6 @@ describe('applyMigrations over a populated database', () => {
     ])
     const columns = sqlite.pragma('table_info(user_provider)') as Array<{ name: string }>
     expect(columns.some(({ name }) => name === 'api_features')).toBe(false)
-  })
-
-  it('quarantines legacy channel sessions without changing conversation history', () => {
-    applyMigrations(db, baselineMigrationsFolder(join(tempDir, 'baseline'), '0011_rare_vertigo'))
-    const now = Date.now()
-    sqlite
-      .prepare(
-        `INSERT INTO agent
-           (id, type, name, instructions, order_key, created_at, updated_at)
-         VALUES ('agent-channel-migration', 'claude-code', 'Agent', '', 'a0', ?, ?)`
-      )
-      .run(now, now)
-    sqlite
-      .prepare(
-        `INSERT INTO agent_workspace
-           (id, name, path, type, order_key, created_at, updated_at)
-         VALUES ('workspace-channel-migration', 'Workspace', '/tmp/channel-migration', 'user', 'a0', ?, ?)`
-      )
-      .run(now, now)
-    for (const [index, sessionId] of ['session-shared', 'session-unique'].entries()) {
-      sqlite
-        .prepare(
-          `INSERT INTO agent_session
-             (id, agent_id, name, workspace_id, order_key, last_activity_at, created_at, updated_at)
-           VALUES (?, 'agent-channel-migration', ?, 'workspace-channel-migration', ?, ?, ?, ?)`
-        )
-        .run(sessionId, sessionId, `a${index}`, now, now, now)
-      sqlite
-        .prepare(
-          `INSERT INTO agent_session_message
-             (id, session_id, role, data, status, created_at, updated_at)
-           VALUES (?, ?, 'user', '{"parts":[{"type":"text","text":"private history"}]}', 'success', ?, ?)`
-        )
-        .run(`message-${index}`, sessionId, now, now)
-    }
-
-    const insertChannel = sqlite.prepare(
-      `INSERT INTO agent_channel
-         (id, type, name, agent_id, session_id, workspace, config, created_at, updated_at)
-       VALUES (?, 'feishu', ?, 'agent-channel-migration', ?, '{"type":"system"}', '{}', ?, ?)`
-    )
-    insertChannel.run('channel-stale', 'Stale', 'session-shared', now, now - 10)
-    insertChannel.run('channel-recent', 'Recent', 'session-shared', now, now)
-    insertChannel.run('channel-unique', 'Unique', 'session-unique', now, now)
-
-    applyMigrations(db, resolveMigrationsPath())
-
-    expect(
-      sqlite
-        .prepare(
-          `SELECT session_id, channel_id, conversation_id, is_active
-           FROM agent_channel_session ORDER BY session_id`
-        )
-        .all()
-    ).toEqual([
-      {
-        session_id: 'session-shared',
-        channel_id: 'channel-recent',
-        conversation_id: null,
-        is_active: 0
-      },
-      {
-        session_id: 'session-unique',
-        channel_id: 'channel-unique',
-        conversation_id: null,
-        is_active: 0
-      }
-    ])
-    expect(sqlite.prepare("SELECT count(*) AS count FROM agent_session_message WHERE role != 'root'").get()).toEqual({
-      count: 2
-    })
   })
 
   it('preserves every file_entry row and its references across the cleanup_policy recreate', () => {
@@ -1038,40 +894,6 @@ describe('applyMigrations over a populated database', () => {
     expect(sqlite.prepare(`SELECT cleanup_policy FROM file_entry WHERE id = ?`).get(fileEntryId)).toEqual({
       cleanup_policy: 'manual'
     })
-  })
-
-  it('enables existing skills globally without changing per-agent preferences', () => {
-    applyMigrations(db, baselineMigrationsFolder(join(tempDir, 'baseline'), '0008_abnormal_may_parker'))
-    const now = Date.now()
-    sqlite
-      .prepare(
-        `INSERT INTO agent (id, type, name, instructions, order_key, created_at, updated_at)
-         VALUES ('agent-skill-migrate', 'claude-code', 'Agent', '', 'a0', ?, ?)`
-      )
-      .run(now, now)
-    sqlite
-      .prepare(
-        `INSERT INTO agent_global_skill
-          (id, name, folder_name, source, tags, content_hash, is_enabled, created_at, updated_at)
-         VALUES ('skill-migrate', 'Skill', 'skill', 'local', '[]', 'hash', 0, ?, ?)`
-      )
-      .run(now, now)
-    sqlite
-      .prepare(
-        `INSERT INTO agent_skill (agent_id, skill_id, is_enabled, created_at, updated_at)
-         VALUES ('agent-skill-migrate', 'skill-migrate', 1, ?, ?)`
-      )
-      .run(now, now)
-
-    applyMigrations(db, resolveMigrationsPath())
-
-    expect(sqlite.prepare(`SELECT is_enabled FROM agent_global_skill WHERE id = 'skill-migrate'`).get()).toEqual({
-      is_enabled: 1
-    })
-    expect(sqlite.prepare(`SELECT is_enabled FROM agent_skill WHERE skill_id = 'skill-migrate'`).get()).toEqual({
-      is_enabled: 1
-    })
-    expect(sqlite.pragma('foreign_key_check')).toEqual([])
   })
 
   it('preserves populated prompts when adding visibility and bindings', () => {
