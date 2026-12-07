@@ -69,15 +69,26 @@ export interface FootprintOptions {
  * best-effort number.
  */
 export function estimateModelMessagesSync(messages: ModelMessage[], options: FootprintOptions): number {
+  const pendingTexts = options.tokenizer.countMany ? ([] as string[]) : undefined
+  const countText = pendingTexts
+    ? (text: string) => {
+        if (text) pendingTexts.push(text)
+        return 0
+      }
+    : (text: string) => options.tokenizer.count(text)
+
   let total = 0
   for (const message of messages) {
     total += MESSAGE_OVERHEAD
     const content = message.content
     if (typeof content === 'string') {
-      total += options.tokenizer.count(content)
+      total += countText(content)
       continue
     }
-    for (const part of content as ContentPart[]) total += partTokens(part, options)
+    for (const part of content as ContentPart[]) total += partTokens(part, options, countText)
+  }
+  if (pendingTexts && pendingTexts.length > 0) {
+    total += options.tokenizer.countMany!(pendingTexts)
   }
   return total
 }
@@ -95,43 +106,47 @@ export async function estimateModelMessagesFootprint(
   return estimateModelMessagesSync(messages, { ...options, measure })
 }
 
-function partTokens(part: ContentPart, options: FootprintOptions): number {
-  const { dialect, tokenizer, measure } = options
+function partTokens(part: ContentPart, options: FootprintOptions, countText: (text: string) => number): number {
+  const { dialect, measure } = options
   switch (part.type) {
     case 'text':
     case 'reasoning':
-      return tokenizer.count(part.text)
+      return countText(part.text)
     case 'image':
       return imageTokensFor(dialect, measure?.get(part)?.dims)
     case 'file': {
       if (isImageMediaType(part.mediaType)) return imageTokensFor(dialect, measure?.get(part)?.dims)
       const kind = mediaKindOf(part.mediaType)
       if (kind) return mediaTokensFor(dialect, kind, measure?.get(part)?.durationSec)
-      return FILE_OVERHEAD + tokenizer.count(part.filename ?? '')
+      return FILE_OVERHEAD + countText(part.filename ?? '')
     }
     case 'tool-call':
-      return TOOL_OVERHEAD + tokenizer.count(part.toolName) + tokenizer.count(stringify(part.input))
+      return TOOL_OVERHEAD + countText(part.toolName) + countText(stringify(part.input))
     case 'tool-result':
-      return TOOL_OVERHEAD + toolResultTokens(part.output, options)
+      return TOOL_OVERHEAD + toolResultTokens(part.output, options, countText)
     default:
       // tool-approval-request / tool-approval-response — negligible framing.
       return 0
   }
 }
 
-function toolResultTokens(output: ToolResultOutput, options: FootprintOptions): number {
+function toolResultTokens(
+  output: ToolResultOutput,
+  options: FootprintOptions,
+  countText: (text: string) => number
+): number {
   switch (output.type) {
     case 'text':
     case 'error-text':
-      return options.tokenizer.count(output.value)
+      return countText(output.value)
     case 'json':
     case 'error-json':
-      return options.tokenizer.count(stringify(output.value))
+      return countText(stringify(output.value))
     case 'execution-denied':
-      return options.tokenizer.count(output.reason ?? '')
+      return countText(output.reason ?? '')
     case 'content': {
       let total = 0
-      for (const item of output.value) total += contentItemTokens(item, options)
+      for (const item of output.value) total += contentItemTokens(item, options, countText)
       return total
     }
     default:
@@ -139,10 +154,14 @@ function toolResultTokens(output: ToolResultOutput, options: FootprintOptions): 
   }
 }
 
-function contentItemTokens(item: MultimodalItem, { dialect, tokenizer, measure }: FootprintOptions): number {
+function contentItemTokens(
+  item: MultimodalItem,
+  { dialect, measure }: FootprintOptions,
+  countText: (text: string) => number
+): number {
   switch (item.type) {
     case 'text':
-      return tokenizer.count(item.text)
+      return countText(item.text)
     case 'image-data':
       // Raw base64 (no data: prefix).
       return imageTokensFor(dialect, measure?.get(item)?.dims)

@@ -1,0 +1,62 @@
+use napi_derive::napi;
+use tiktoken_rs::o200k_base_singleton;
+
+#[napi]
+pub fn count_o200k(text: String) -> u32 {
+    if text.is_empty() {
+        return 0;
+    }
+    o200k_base_singleton().encode_ordinary(&text).len() as u32
+}
+
+#[napi]
+pub fn count_o200k_batch(texts: Vec<String>) -> u32 {
+    let bpe = o200k_base_singleton();
+    let mut total: usize = 0;
+    for text in &texts {
+        if !text.is_empty() {
+            total += bpe.encode_ordinary(text).len();
+        }
+    }
+    total as u32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn empty_string_returns_zero() {
+        assert_eq!(count_o200k(String::new()), 0);
+        assert_eq!(count_o200k_batch(vec![]), 0);
+        assert_eq!(count_o200k_batch(vec![String::new(), String::new()]), 0);
+    }
+
+    #[test]
+    fn counts_special_token_literals_as_ordinary_text() {
+        for literal in [
+            "<|im_start|>",
+            "<|im_end|>",
+            "<|endoftext|>",
+            "<|endofturn|>",
+            "<|endofmessage|>",
+        ] {
+            let literal_count = count_o200k(literal.to_string());
+            assert!(literal_count > 1, "expected multi-token count for {literal}");
+            let wrapped = format!("Before {literal} after");
+            assert!(count_o200k(wrapped) > literal_count);
+        }
+    }
+
+    #[test]
+    fn batch_equals_sum_of_individual_counts() {
+        let samples = vec![
+            "Hello, world!".to_string(),
+            "中文和 English 混合测试，包含公式 $E = mc^2$。".to_string(),
+            String::new(),
+            "```rust\nfn main() { println!(\"ok\"); }\n```".to_string(),
+        ];
+        let expected: u32 = samples.iter().cloned().map(count_o200k).sum();
+        assert_eq!(count_o200k_batch(samples), expected);
+    }
+}

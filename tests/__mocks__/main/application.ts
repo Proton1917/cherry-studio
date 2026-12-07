@@ -192,7 +192,12 @@ export function createMockApplication(overrides: ServiceOverrides = {}) {
     getContainer: vi.fn(() => container),
     // Keep registry paths absolute on every host, including a drive on Windows.
     // Override per-test with vi.spyOn when a fixture needs a specific location.
-    getPath: vi.fn((key: string, filename?: string) => resolve('/mock', key, filename ?? '')),
+    getPath: vi.fn((key: string, filename?: string) => {
+      if (key === 'feature.tokens.native_file') {
+        return resolve(process.cwd(), 'resources/binaries', `${process.platform}-${process.arch}`, 'tokens.node')
+      }
+      return resolve('/mock', key, filename ?? '')
+    }),
     registerAll: vi.fn(),
     initPathRegistry: vi.fn(),
     bootstrap: vi.fn().mockResolvedValue(undefined),
