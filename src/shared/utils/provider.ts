@@ -9,7 +9,6 @@ import {
   type ServerToolConfig,
   supportsServerToolFunctionMixing
 } from '@cherrystudio/provider-registry'
-import { CHERRYAI_PROVIDER_ID, isManagedCherryProviderId } from '@shared/data/presets/cherryai'
 import { ENDPOINT_TYPE, type EndpointType, type Model } from '@shared/data/types/model'
 import type { EndpointDialect, Provider } from '@shared/data/types/provider'
 
@@ -91,12 +90,8 @@ export function isPerplexityProvider(provider: Provider): boolean {
   return provider.id === 'perplexity' || provider.presetProviderId === 'perplexity'
 }
 
-export function isCherryAIProvider(provider: Provider): boolean {
-  return isManagedCherryProviderId(provider.id) || provider.presetProviderId === CHERRYAI_PROVIDER_ID
-}
-
 export function isNewApiProvider(provider: Provider): boolean {
-  return matchesPreset(provider, 'new-api') || matchesPreset(provider, 'cherryin') || matchesPreset(provider, 'aionly')
+  return matchesPreset(provider, 'new-api') || matchesPreset(provider, 'aionly')
 }
 
 export function isAIGatewayProvider(provider: Provider): boolean {

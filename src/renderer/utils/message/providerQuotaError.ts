@@ -1,6 +1,5 @@
 import type { SerializedError } from '@renderer/types/error'
 import { classifyError } from '@renderer/utils/errorClassifier'
-import { isManagedCherryCloudModel } from '@shared/data/presets/cherryai'
 import type { CherryUIMessage } from '@shared/data/types/message'
 import { isUniqueModelId, parseUniqueModelId } from '@shared/data/types/model'
 
@@ -28,6 +27,6 @@ export function endsWithProviderQuotaError(
     messageSnapshot?.model?.provider ??
     (isUniqueModelId(modelId) ? parseUniqueModelId(modelId).providerId : undefined) ??
     (typeof error.providerId === 'string' ? error.providerId : undefined)
-  if (!providerId || isManagedCherryCloudModel(providerId)) return false
+  if (!providerId) return false
   return classifyError(error, providerId).category === 'quota'
 }

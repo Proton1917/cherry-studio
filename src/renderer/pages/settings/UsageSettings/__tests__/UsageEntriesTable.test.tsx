@@ -312,18 +312,6 @@ describe('UsageEntriesTable', () => {
           isFreeQuota: true,
           capturedAt: '2026-07-28T08:23:00.000Z'
         }
-      },
-      {
-        ...entry,
-        id: '019c0800-0000-7000-8000-000000000012',
-        providerId: 'cherryai-subscription',
-        providerName: 'CherryAI',
-        modelId: 'amd/qwen3-free-live',
-        modelName: 'Qwen3',
-        totalTokens: 500,
-        cost: 0.0003,
-        costCurrency: 'USD',
-        costSource: 'computed'
       }
     ] satisfies AiUsageRecordEntry[]
 
@@ -341,9 +329,6 @@ describe('UsageEntriesTable', () => {
         getProviderInfo={(_id, snapshotName) => ({ id: 'cherryai-subscription', name: snapshotName ?? 'CherryAI' })}
         dateFormatter={formatter('Jul 28, 2026')}
         timeFormatter={formatter('16:23')}
-        isCherryCloudModelFree={(uniqueId) =>
-          uniqueId === 'cherryai-subscription::amd/qwen3-free-live' ? true : undefined
-        }
       />
     )
 
@@ -356,10 +341,6 @@ describe('UsageEntriesTable', () => {
     expect(within(snapshotFreeRow).getByText('免费')).toBeVisible()
     expect(within(snapshotFreeRow).queryByText('$0.0008')).not.toBeInTheDocument()
 
-    const liveFreeRow = screen.getByRole('row', { name: /Qwen3/ })
-    expect(within(liveFreeRow).getByText('免费')).toBeVisible()
-    expect(within(liveFreeRow).queryByText('$0.0003')).not.toBeInTheDocument()
-
     await user.click(within(freeRow).getByRole('button', { name: '本地估算详情' }))
     const dialog = await screen.findByText('免费额度 · 未实际扣费')
     expect(dialog).toBeVisible()
@@ -368,7 +349,7 @@ describe('UsageEntriesTable', () => {
     expect(screen.getByText('基于公开模型定价 × Token 用量在本地估算，仅供参考，不代表实际扣费。')).toBeVisible()
   })
 
-  it('keeps provider-billed, paid-entitlement, and non-variant substring rows on regular cost display', () => {
+  it('keeps provider-billed and non-variant substring rows on regular cost display', () => {
     const entries = [
       {
         ...entry,
@@ -380,17 +361,6 @@ describe('UsageEntriesTable', () => {
         cost: 0.015,
         costCurrency: 'USD',
         costSource: 'provider'
-      },
-      {
-        ...entry,
-        id: '019c0800-0000-7000-8000-000000000021',
-        providerId: 'cherryai-subscription',
-        providerName: 'CherryAI',
-        modelId: 'deepseek-free',
-        modelName: 'Paid Cloud Plan Model',
-        cost: 0.0042,
-        costCurrency: 'USD',
-        costSource: 'computed'
       },
       {
         ...entry,
@@ -419,18 +389,12 @@ describe('UsageEntriesTable', () => {
         getProviderInfo={(id, snapshotName) => ({ id, name: snapshotName ?? id })}
         dateFormatter={formatter('Jul 28, 2026')}
         timeFormatter={formatter('16:23')}
-        isCherryCloudModelFree={(uniqueId) => (uniqueId === 'cherryai-subscription::deepseek-free' ? false : undefined)}
       />
     )
 
     const providerRow = within(screen.getByRole('row', { name: /Provider billed free name/ }))
     expect(providerRow.getByText('$0.0150')).toBeVisible()
     expect(providerRow.queryByText('免费')).not.toBeInTheDocument()
-
-    const paidCloudRow = within(screen.getByRole('row', { name: /Paid Cloud Plan Model/ }))
-    expect(paidCloudRow.getByText('本地估算')).toBeVisible()
-    expect(paidCloudRow.getByText('$0.0042')).toBeVisible()
-    expect(paidCloudRow.queryByText('免费')).not.toBeInTheDocument()
 
     const freedomRow = within(screen.getByRole('row', { name: /Freedom 70B/ }))
     expect(freedomRow.getByText('本地估算')).toBeVisible()

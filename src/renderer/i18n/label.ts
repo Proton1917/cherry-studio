@@ -29,8 +29,6 @@ const providerKeyMap = {
   baichuan: 'provider.baichuan',
   'baidu-cloud': 'provider.baidu-cloud',
   burncloud: 'provider.burncloud',
-  cherryai: 'provider.cherryai',
-  cherryin: 'provider.cherryin',
   commandcode: 'provider.commandcode',
   dashscope: 'provider.dashscope',
   deepseek: 'provider.deepseek',

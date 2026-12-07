@@ -41,7 +41,6 @@ import { useChatWrite } from '@renderer/hooks/chat/ChatWriteContext'
 import { useCommandHandler } from '@renderer/hooks/command'
 import { useIsActiveTab } from '@renderer/hooks/tab'
 import { useAssistant } from '@renderer/hooks/useAssistant'
-import { useCherryCloudQuotaExhaustion } from '@renderer/hooks/useCherryCloudQuotaExhaustion'
 import { useKnowledgeBases } from '@renderer/hooks/useKnowledgeBase'
 import { useLatest } from '@renderer/hooks/useLatest'
 import { useModelById, useModels } from '@renderer/hooks/useModel'
@@ -60,7 +59,6 @@ import { createComposerFileTokenSourceId } from '@renderer/utils/message/compose
 import { canEditAssistantMessageParts } from '@renderer/utils/message/partsHelpers'
 import { isOpenAIWebSearchModel } from '@renderer/utils/model'
 import type { ComposerChatTarget, ComposerQueuedMessagePayload } from '@shared/ai/transport'
-import { isManagedCherryCloudModel } from '@shared/data/presets/cherryai'
 import type { KnowledgeBase } from '@shared/data/types/knowledge'
 import type { CherryMessagePart } from '@shared/data/types/message'
 import {
@@ -78,7 +76,6 @@ import { getProModeEffort, resolveProMode } from '@shared/utils/proMode'
 
 import { createComposerUserMessageParts, trimComposerDraftBoundaryBlankLines } from '../composerDraft'
 import type { InputHistoryDirection } from '../inputHistoryNavigation'
-import { ModelSetupNotice } from '../ModelSetupNotice'
 import { ProviderQuotaNotice } from '../ProviderQuotaNotice'
 import { QueuedFollowupsDock } from '../QueuedFollowupsDock'
 import type { ComposerDraftToken, ComposerSerializedDraft, ComposerSerializedToken } from '../tokens'
@@ -971,8 +968,6 @@ const ChatComposerInner = ({
     useMentionedModelSelector && !isMentionedModelSelectorLocked && mentionedModelSelectorValue.length === 0
       ? t('code.model_required')
       : undefined
-  const quotaExhaustion = useCherryCloudQuotaExhaustion(effectiveSubmittedModel)
-  const quotaBlocksSend = !!quotaExhaustion && quotaExhaustion.reason !== 'unknown'
   const isModelUnavailable =
     !missingAssistantMessage &&
     !runtimeModelPending &&
@@ -989,10 +984,7 @@ const ChatComposerInner = ({
   }, [scopeKey])
 
   const loading = isPending || isSending || awaitingApproval
-  const showProviderQuotaNotice =
-    providerQuotaExhausted &&
-    !loading &&
-    !effectiveSubmittedModels.some((model) => isManagedCherryCloudModel(model.providerId))
+  const showProviderQuotaNotice = providerQuotaExhausted && !loading
   const clearContextDisabled =
     loading ||
     Boolean(editingMessageForCurrentTopic) ||
@@ -1775,7 +1767,6 @@ const ChatComposerInner = ({
       }
 
       if (editingMessageForCurrentTopic) {
-        if (quotaBlocksSend && editingMessageForCurrentTopic.message.role !== 'assistant') return
         await commitEditedMessage(draft, true)
         return
       }
@@ -1831,7 +1822,6 @@ const ChatComposerInner = ({
       loading,
       missingAssistantMessage,
       missingSelectedModelMessage,
-      quotaBlocksSend,
       runtimeModel,
       runtimeModelPending,
       selectedModelForMissingAssistantDefault,
@@ -1982,8 +1972,7 @@ const ChatComposerInner = ({
             hasPendingReference ||
             !!missingAssistantMessage ||
             !!missingModelMessage ||
-            !!missingSelectedModelMessage ||
-            (quotaBlocksSend && !editingMessageForCurrentTopic)
+            !!missingSelectedModelMessage
           }
           sendBlockedReason={
             isSavingEdit || isDirectSending || sendDisabled || hasPendingReference
@@ -2019,9 +2008,9 @@ const ChatComposerInner = ({
           }
           onPause={onPause}
           queueContent={
-            quotaExhaustion || showProviderQuotaNotice ? (
+            showProviderQuotaNotice ? (
               <>
-                {quotaExhaustion ? <ModelSetupNotice /> : <ProviderQuotaNotice />}
+                <ProviderQuotaNotice />
                 {followupsDock}
               </>
             ) : (

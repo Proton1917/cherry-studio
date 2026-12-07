@@ -131,7 +131,7 @@ describe('install-native-modules', () => {
       status: 'fail',
       attribution: 'app-bug',
       detail: { variant: 'unavailable' },
-      actions: [{ kind: 'report' }],
+      actions: [],
       evidence: [
         { key: 'module', value: 'node-screenshots', dataClass: 'public' },
         { key: 'error', value: 'Screen capture backend is unavailable', dataClass: 'consent_required' },
@@ -213,7 +213,7 @@ describe('install-provider-registry-readable', () => {
       status: 'warn',
       attribution: 'user-fixable',
       detail: { variant: 'unreadable', params: { file: 'providers.json' } },
-      actions: [{ kind: 'navigate', target: '/settings/dependencies' }, { kind: 'report' }],
+      actions: [{ kind: 'navigate', target: '/settings/dependencies' }],
       evidence: expect.arrayContaining([
         { key: 'file', value: 'providers.json', dataClass: 'public' },
         { key: 'namespace', value: 'bundled', dataClass: 'public' },
@@ -260,7 +260,7 @@ describe('install-provider-registry-readable', () => {
       status: 'warn',
       attribution: 'user-fixable',
       detail: { variant: 'unreadable_override', params: { file: 'provider-models.json' } },
-      actions: [{ kind: 'navigate', target: '/settings/dependencies' }, { kind: 'report' }],
+      actions: [{ kind: 'navigate', target: '/settings/dependencies' }],
       evidence: expect.arrayContaining([
         { key: 'file', value: 'provider-models.json', dataClass: 'public' },
         { key: 'namespace', value: 'override', dataClass: 'public' },

@@ -2,12 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createExecutor } from '@cherrystudio/ai-core'
 import { extensionRegistry } from '@cherrystudio/ai-core/provider'
-import {
-  applyReasoningModelMaxTokensConversion,
-  createCherryIn,
-  isOpenAIReasoningModelId
-} from '@cherrystudio/ai-sdk-provider'
-import { CHERRYAI_PROVIDER_ID } from '@shared/data/presets/cherryai'
+import { applyReasoningModelMaxTokensConversion, isOpenAIReasoningModelId } from '@cherrystudio/ai-sdk-provider'
 import { ENDPOINT_TYPE } from '@shared/data/types/model'
 
 import { makeModel } from '../../__tests__/fixtures/model'
@@ -321,58 +316,5 @@ describe('wire-body regression through real construction paths', () => {
     const body = JSON.parse(fetchSpy.mock.calls[0][1].body)
     expect(body).toMatchObject({ model: 'gpt-4o', max_completion_tokens: 1500 })
     expect(body).not.toHaveProperty('max_tokens')
-  })
-
-  it('CherryIn createCherryIn path rewrites max_tokens on the wire', async () => {
-    const fetchSpy = vi.fn().mockResolvedValue(fakeSuccessResponse())
-    const provider = createCherryIn({
-      baseURL: 'https://open.cherryin.net/v1',
-      apiKey: 'sk-test',
-      fetch: fetchSpy,
-      endpointType: 'openai'
-    })
-
-    const model = provider.chat('gpt-5')
-    await model.doGenerate({
-      prompt: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
-      maxOutputTokens: 4096
-    })
-
-    const body = JSON.parse(fetchSpy.mock.calls[0][1].body)
-    expect(body.max_completion_tokens).toBe(4096)
-    expect(body.max_tokens).toBeUndefined()
-  })
-
-  it('CherryAI path (own providerSettings builder) rewrites max_tokens on the wire', async () => {
-    const provider = makeProvider({
-      id: CHERRYAI_PROVIDER_ID,
-      defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
-      endpointConfigs: {
-        [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: { baseUrl: 'https://cherryai.example.com' }
-      }
-    })
-    const model = makeModel({ apiModelId: 'gpt-5', endpointTypes: [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS] })
-
-    const config = await providerToAiSdkConfig(provider, model)
-    expect(config.providerId).toBe('openai-compatible')
-
-    const fetchSpy = vi.fn().mockResolvedValue(fakeSuccessResponse())
-    const executor = await createExecutor(
-      config.providerId as Parameters<typeof createExecutor>[0],
-      {
-        ...config.providerSettings,
-        fetch: fetchSpy
-      } as Parameters<typeof createExecutor>[1]
-    )
-    const languageModel = await executor.languageModel('gpt-5')
-
-    await languageModel.doGenerate({
-      prompt: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
-      maxOutputTokens: 512
-    })
-
-    const body = JSON.parse(fetchSpy.mock.calls[0][1].body)
-    expect(body.max_completion_tokens).toBe(512)
-    expect(body.max_tokens).toBeUndefined()
   })
 })

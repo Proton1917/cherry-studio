@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 
-import { CHERRY_CLOUD_PROVIDER_ID, CHERRYAI_PROVIDER_ID } from '@shared/data/presets/cherryai'
 import type { AiUsageRecordEntry } from '@shared/data/types/aiUsageRecord'
 
 import { hasFreeVariantModelId, isFreeUsageRecord } from '../usagePricing'
@@ -54,7 +53,7 @@ describe('isFreeUsageRecord', () => {
     expect(
       isFreeUsageRecord(
         makeEntry({
-          providerId: CHERRY_CLOUD_PROVIDER_ID,
+          providerId: 'openrouter',
           modelId: 'deepseek-v4.1-flash-1017-free',
           costSource: 'provider',
           pricingSnapshot: {
@@ -68,11 +67,11 @@ describe('isFreeUsageRecord', () => {
     ).toBe(false)
   })
 
-  it('prefers the persisted pricingSnapshot.isFreeQuota flag over live state and model id suffixes', () => {
+  it('prefers the persisted pricingSnapshot.isFreeQuota flag over model id suffixes', () => {
     expect(
       isFreeUsageRecord(
         makeEntry({
-          providerId: CHERRY_CLOUD_PROVIDER_ID,
+          providerId: 'openrouter',
           modelId: 'amd/kimi-k2.5',
           pricingSnapshot: {
             currency: 'USD',
@@ -80,15 +79,14 @@ describe('isFreeUsageRecord', () => {
             isFreeQuota: true,
             capturedAt: '2026-11-01T00:00:00.000Z'
           }
-        }),
-        { isCherryCloudModelFree: () => false }
+        })
       )
     ).toBe(true)
 
     expect(
       isFreeUsageRecord(
         makeEntry({
-          providerId: CHERRY_CLOUD_PROVIDER_ID,
+          providerId: 'openrouter',
           modelId: 'deepseek-free',
           pricingSnapshot: {
             currency: 'USD',
@@ -96,51 +94,29 @@ describe('isFreeUsageRecord', () => {
             isFreeQuota: false,
             capturedAt: '2026-11-01T00:00:00.000Z'
           }
-        }),
-        { isCherryCloudModelFree: () => true }
+        })
       )
     ).toBe(false)
   })
 
-  it('treats built-in managed CherryAI records as free without needing a snapshot flag', () => {
+  it('treats historical cherryai records as free without needing a snapshot flag', () => {
     expect(
       isFreeUsageRecord(
         makeEntry({
-          providerId: CHERRYAI_PROVIDER_ID,
+          providerId: 'cherryai',
           modelId: 'qwen'
         })
       )
     ).toBe(true)
   })
 
-  it('uses live Cherry Cloud availability for historical Cloud rows without an explicit snapshot flag', () => {
+  it('falls back to explicit free-variant model id suffix when snapshot flag is absent', () => {
     expect(
       isFreeUsageRecord(
         makeEntry({
-          providerId: CHERRY_CLOUD_PROVIDER_ID,
-          modelId: 'amd/kimi-k2.5'
-        }),
-        { isCherryCloudModelFree: (id) => (id === `${CHERRY_CLOUD_PROVIDER_ID}::amd/kimi-k2.5` ? true : undefined) }
-      )
-    ).toBe(true)
-
-    expect(
-      isFreeUsageRecord(
-        makeEntry({
-          providerId: CHERRY_CLOUD_PROVIDER_ID,
-          modelId: 'deepseek-free'
-        }),
-        { isCherryCloudModelFree: () => false }
-      )
-    ).toBe(false)
-
-    expect(
-      isFreeUsageRecord(
-        makeEntry({
-          providerId: CHERRY_CLOUD_PROVIDER_ID,
+          providerId: 'openrouter',
           modelId: 'deepseek-v4.1-flash-1017-free'
-        }),
-        { isCherryCloudModelFree: () => undefined }
+        })
       )
     ).toBe(true)
   })

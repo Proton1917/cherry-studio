@@ -7,7 +7,6 @@ import { Button, Dialog, DialogContent, DialogTitle, Form, MenuItem, ScrollArea 
 import { cn } from '@cherrystudio/ui/lib/utils'
 import { DiscardChangesDialog } from '@renderer/components/DiscardChangesDialog'
 import { type ModelSelectorFilter } from '@renderer/components/ModelSelector'
-import { useIsCherryCloudModelSelectable } from '@renderer/hooks/cherryCloud/useIsCherryCloudModelSelectable'
 import { type AutoConfigProgressView, useResourceAutoConfigure } from '@renderer/hooks/resourceCatalog'
 import { useDefaultModel, useModels } from '@renderer/hooks/useModel'
 import { useProviderById } from '@renderer/hooks/useProvider'
@@ -221,7 +220,6 @@ export function ResourceCreateWizard({
     defaultValues: getDefaultValues(initialName, initialValues)
   })
   const activeModelFilter = modelFilter
-  const isModelSelectable = useIsCherryCloudModelSelectable({ includeAgentOnlyModels: false, enabled: open })
   const { models: availableModels } = useModels({ enabled: true }, { fetchEnabled: open })
   const { defaultModel, isDefaultModelLoading } = useDefaultModel({ enabled: open })
   const { provider: defaultModelProvider } = useProviderById(open ? defaultModel?.providerId : undefined)
@@ -230,8 +228,7 @@ export function ResourceCreateWizard({
     defaultModel?.isEnabled &&
     availableModels.some((model) => model.id === defaultModel.id) &&
     defaultModelProvider?.isEnabled &&
-    (!activeModelFilter || activeModelFilter(defaultModel, defaultModelProvider)) &&
-    isModelSelectable(defaultModel)
+    (!activeModelFilter || activeModelFilter(defaultModel, defaultModelProvider))
       ? defaultModel.id
       : null
   const autoSelectedDefaultModelIdRef = useRef<UniqueModelId | null>(null)

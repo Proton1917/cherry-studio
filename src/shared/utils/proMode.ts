@@ -1,5 +1,4 @@
 import { REASONING_EFFORT_ORDER } from '@cherrystudio/provider-registry'
-import { isManagedCherryAiDefaultModel } from '@shared/data/presets/cherryai'
 import type { CherryUIMessage } from '@shared/data/types/message'
 import {
   type EndpointType,
@@ -32,7 +31,7 @@ export function getProModeHarnessDefault(model: Model): boolean {
 function isProModeHarnessModel(model: Model): boolean {
   if (!model.supportsStreaming || isNonChatModel(model)) return false
   const modelId = getRawModelId(model)
-  return !isManagedCherryAiDefaultModel(model.providerId, modelId) && !isOpenAIProModelId(modelId)
+  return !isOpenAIProModelId(modelId)
 }
 
 export function canConfigureProModeHarness(provider: Provider, model: Model, endpointType?: EndpointType): boolean {

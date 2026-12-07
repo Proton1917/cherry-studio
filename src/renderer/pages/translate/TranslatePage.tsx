@@ -9,8 +9,7 @@ import { useIcon } from '@cherrystudio/ui/icons'
 import { useCache } from '@data/hooks/useCache'
 import { usePreference } from '@data/hooks/usePreference'
 import { loggerService } from '@logger'
-import { CherryCloudModelSelector as ModelSelector } from '@renderer/components/cherryCloud/CherryCloudModelSelector'
-import { type ModelSelectorFilter } from '@renderer/components/ModelSelector'
+import { ModelSelector, type ModelSelectorFilter } from '@renderer/components/ModelSelector'
 import { ModelSpeedControl } from '@renderer/components/ModelSpeedControl'
 import { Navbar } from '@renderer/components/Navbar'
 import TranslateSettings from '@renderer/components/translate/TranslateSettings'
@@ -69,7 +68,7 @@ import type { TranslationFiles } from './translationFiles'
 const PdfTranslationView = lazy(() => import('./pdf/PdfTranslationView'))
 
 const logger = loggerService.withContext('TranslatePage')
-const PRIORITIZED_PROVIDER_IDS = ['cherryai', 'openai', 'anthropic', 'google', 'gemini', 'openrouter']
+const PRIORITIZED_PROVIDER_IDS = ['openai', 'anthropic', 'google', 'gemini', 'openrouter']
 const useBabelDoc = (enabled: boolean) => {
   const { t } = useTranslation()
   const [availability, setAvailability] = useState<BabelDocAvailability>('checking')
@@ -886,7 +885,7 @@ const TranslatePage: FC = () => {
       <Navbar />
 
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-3 border-border-subtle border-b p-3">
+        <div className="flex shrink-0 items-center gap-3 border-b border-border-subtle p-3">
           <TranslateLanguageBar
             className="px-0 py-0 lg:px-0"
             sourceLanguage={sourceLanguage}
@@ -902,7 +901,7 @@ const TranslatePage: FC = () => {
             <button
               type="button"
               onClick={onAbort}
-              className="flex h-8 items-center gap-1.5 rounded-md bg-secondary px-3 text-secondary-foreground text-sm transition-all hover:bg-secondary-hover focus-visible:bg-secondary-hover focus-visible:outline-none">
+              className="flex h-8 items-center gap-1.5 rounded-md bg-secondary px-3 text-sm text-secondary-foreground transition-all hover:bg-secondary-hover focus-visible:bg-secondary-hover focus-visible:outline-none">
               <CirclePause size={14} className="lucide-custom" />
               <span>{t('common.stop')}</span>
             </button>
@@ -929,7 +928,6 @@ const TranslatePage: FC = () => {
               value={selectedModelId}
               onSelect={handleModelIdSelect}
               filter={modelSelectorFilter}
-              forUtilityTask
               showTagFilter={false}
               showPinnedModels
               prioritizedProviderIds={PRIORITIZED_PROVIDER_IDS}
@@ -1005,7 +1003,7 @@ const TranslatePage: FC = () => {
           <Suspense
             fallback={
               <div className="flex min-h-0 flex-1 items-center justify-center" aria-busy="true">
-                <LoaderCircle size={20} className="animate-spin text-foreground-muted" />
+                <LoaderCircle size={20} className="text-foreground-muted animate-spin" />
               </div>
             }>
             <PdfTranslationView
@@ -1067,7 +1065,7 @@ const TranslatePage: FC = () => {
                 selecting={selecting}
               />
             </section>
-            <section className="flex min-h-0 min-w-0 flex-col border-border-subtle border-l">
+            <section className="flex min-h-0 min-w-0 flex-col border-l border-border-subtle">
               <TranslateOutputPane
                 key={outputRevision}
                 ref={outputTextRef}

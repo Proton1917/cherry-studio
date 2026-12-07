@@ -10,7 +10,6 @@ import { loggerService } from '@logger'
 import { useTimer } from '@renderer/hooks/useTimer'
 import { getHttpMessageLabelKey, getProviderLabelKey } from '@renderer/i18n/label'
 import type { SerializedError } from '@renderer/types/error'
-import { getCherryCloudErrorPresentation } from '@renderer/utils/cherryCloudErrorPresentation'
 import { formatErrorMessageWithPrefix, providerErrorText } from '@renderer/utils/error'
 import {
   classifyError,
@@ -165,16 +164,12 @@ const MessageErrorInfo: React.FC<{
   const providerId = authentication?.providerId ?? getMessageListItemModel(message)?.provider ?? errorProviderId
   const classification = useMemo(() => classifyError(error, providerId), [error, providerId])
   const localModelFailure = useMemo(() => getLocalModelResolutionFailure(error), [error])
-  const cloudPresentation = getCherryCloudErrorPresentation(error, providerId, classification.category)
-  const cherryCloudQuotaRejection = cloudPresentation.quota
-  const cherryCloudQuotaText = cherryCloudQuotaRejection ? cloudPresentation.text : ''
   // An app-owned i18nKey is the throwing code's own display text — prefer it over a
   // pattern-matched category heading, which can name the wrong subsystem entirely (an
   // OCR-fallback failure must not present as a chat-provider auth error). Keys that
   // interpolate <provider> still go through the classification branch: plain `t()`
   // would render the raw tags, and the provider branch needs the <Trans> link form.
   const localizedErrorMessage = useMemo(() => {
-    if (cherryCloudQuotaRejection) return t('models.detail.quota_insufficient_for_request')
     if (hasAppOwnedI18nKey && !providerId) return t(appOwnedErrorKey)
     if (localModelFailure) {
       const { providerId: failedProviderId, modelId } = localModelFailure
@@ -186,16 +181,7 @@ const MessageErrorInfo: React.FC<{
     }
     if (isUnattributedClaudeCodeExit(error)) return getClaudeCodeExitMessage(error, t)
     return t(classification.i18nKey, providerId ? { provider: t(getProviderLabelKey(providerId)) } : undefined)
-  }, [
-    cherryCloudQuotaRejection,
-    hasAppOwnedI18nKey,
-    appOwnedErrorKey,
-    classification.i18nKey,
-    error,
-    localModelFailure,
-    providerId,
-    t
-  ])
+  }, [hasAppOwnedI18nKey, appOwnedErrorKey, classification.i18nKey, error, localModelFailure, providerId, t])
 
   const canDiagnose =
     dataCollectionEnabled &&
@@ -261,12 +247,12 @@ const MessageErrorInfo: React.FC<{
 
   const canOpenDetail = !!openErrorDetail
   const canRemoveErrorPart = !!removeMessageErrorPart
-  const canNavigate = !!classification.navTarget && !!navigateErrorTarget && !cherryCloudQuotaRejection
+  const canNavigate = !!classification.navTarget && !!navigateErrorTarget
 
   return (
     <div
       className={cn(
-        'group relative my-2 rounded-lg border border-border border-l-[3px] border-l-error-border bg-transparent px-3.5 py-3 text-[13px] transition-all duration-200',
+        'group relative my-2 rounded-lg border border-l-[3px] border-border border-l-error-border bg-transparent px-3.5 py-3 text-[13px] transition-all duration-200',
         canOpenDetail && 'cursor-pointer'
       )}
       onClick={canOpenDetail ? showErrorDetail : undefined}>
@@ -287,7 +273,7 @@ const MessageErrorInfo: React.FC<{
         <div className="flex shrink-0 items-center justify-center text-error">
           <AlertTriangle size={15} className="lucide-custom" />
         </div>
-        <div className="pr-5 font-medium text-[13px] leading-[1.4]">
+        <div className="pr-5 text-[13px] leading-[1.4] font-medium">
           {(canDiagnose && aiSummary) || localizedErrorMessage}
         </div>
       </div>
@@ -296,7 +282,7 @@ const MessageErrorInfo: React.FC<{
       <div
         className="ml-5.75 line-clamp-3 text-xs leading-normal [overflow-wrap:anywhere] [&_a]:text-link"
         style={{ color: ERROR_DESCRIPTION_COLOR }}>
-        {cherryCloudQuotaText || <ErrorMessage error={error} category={classification.category} />}
+        <ErrorMessage error={error} category={classification.category} />
       </div>
 
       {canDiagnose && diagnosisError && (

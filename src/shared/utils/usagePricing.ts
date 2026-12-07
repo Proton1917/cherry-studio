@@ -1,16 +1,11 @@
 import { stripDateSnapshot } from '@cherrystudio/provider-registry'
 import {
-  CHERRY_CLOUD_PROVIDER_ID,
-  isManagedCherryAiProviderId,
-  isManagedCherryCloudModel
-} from '@shared/data/presets/cherryai'
-import {
   type AiUsageCostBreakdown,
   type AiUsagePricingSnapshot,
   AiUsagePricingSnapshotSchema,
   type AiUsageRecordEntry
 } from '@shared/data/types/aiUsageRecord'
-import { createUniqueModelId, type RuntimeModelPricing, type UniqueModelId } from '@shared/data/types/model'
+import type { RuntimeModelPricing } from '@shared/data/types/model'
 
 const PER_MILLION = 1_000_000
 const PROTECTED_FREE_COMPOUND_PREFIXES = ['non', 'no', 'pre', 'anti', 'post'] as const
@@ -53,29 +48,12 @@ export function hasFreeVariantModelId(modelId: string | null | undefined): boole
  * public-list estimates are never presented as an actual charge.
  */
 export function isFreeUsageRecord(
-  entry: Pick<AiUsageRecordEntry, 'providerId' | 'modelId' | 'costSource' | 'pricingSnapshot'>,
-  options?: {
-    isCherryCloudModelFree?: (uniqueModelId: UniqueModelId) => boolean | undefined
-  }
+  entry: Pick<AiUsageRecordEntry, 'providerId' | 'modelId' | 'costSource' | 'pricingSnapshot'>
 ): boolean {
   if (entry.costSource === 'provider') return false
   if (entry.pricingSnapshot?.isFreeQuota !== undefined) return entry.pricingSnapshot.isFreeQuota
-  if (entry.providerId && isManagedCherryAiProviderId(entry.providerId)) return true
-
-  if (
-    entry.providerId &&
-    isManagedCherryCloudModel(entry.providerId) &&
-    entry.modelId &&
-    options?.isCherryCloudModelFree
-  ) {
-    try {
-      const uniqueModelId = createUniqueModelId(CHERRY_CLOUD_PROVIDER_ID, extractRawModelId(entry.modelId))
-      const liveDecision = options.isCherryCloudModelFree(uniqueModelId)
-      if (liveDecision !== undefined) return liveDecision
-    } catch {
-      // Malformed modelId cannot form a UniqueModelId; fall through to suffix check.
-    }
-  }
+  // Retired managed provider: usage recorded under it was free and stays shown as free.
+  if (entry.providerId === 'cherryai') return true
 
   return hasFreeVariantModelId(entry.modelId)
 }

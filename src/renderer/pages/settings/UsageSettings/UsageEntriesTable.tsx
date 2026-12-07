@@ -25,7 +25,6 @@ import {
   type AiUsageRecordModality,
   getAiUsageRecordTotalTokens
 } from '@shared/data/types/aiUsageRecord'
-import type { UniqueModelId } from '@shared/data/types/model'
 import { isFreeUsageRecord } from '@shared/utils/usagePricing'
 
 import { displayModelId, getGenerationTokensPerSecond } from './usageAnalytics'
@@ -62,7 +61,6 @@ interface UsageEntriesTableProps {
   timeFormatter: Intl.DateTimeFormat
   activeFilterLabel?: string
   onClearFilter?: () => void
-  isCherryCloudModelFree?: (uniqueModelId: UniqueModelId) => boolean | undefined
 }
 
 export function UsageEntriesTable({
@@ -80,8 +78,7 @@ export function UsageEntriesTable({
   dateFormatter,
   timeFormatter,
   activeFilterLabel,
-  onClearFilter,
-  isCherryCloudModelFree
+  onClearFilter
 }: UsageEntriesTableProps) {
   const { t, i18n } = useTranslation()
   const locale = i18n.resolvedLanguage
@@ -124,7 +121,7 @@ export function UsageEntriesTable({
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <UsagePanelTitle>{t('settings.usage.explore.entries')}</UsagePanelTitle>
           {activeFilterLabel && onClearFilter && (
-            <div className="inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-muted px-2 py-0.5 text-foreground text-xs">
+            <div className="inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-muted px-2 py-0.5 text-xs text-foreground">
               <span className="truncate">{activeFilterLabel}</span>
               <Button
                 type="button"
@@ -197,7 +194,7 @@ export function UsageEntriesTable({
                   const providerName = getProviderInfo(entry.providerId ?? '', entry.providerName).name || EMPTY_VALUE
                   const createdAt = new Date(entry.createdAt)
                   const createdAtLabel = `${dateFormatter.format(createdAt)} ${timeFormatter.format(createdAt)}`
-                  const isFree = isFreeUsageRecord(entry, { isCherryCloudModelFree })
+                  const isFree = isFreeUsageRecord(entry)
                   const formattedCost =
                     entry.cost !== null && entry.cost !== undefined ? formatCost(entry.cost, entry.costCurrency) : null
 
@@ -259,7 +256,7 @@ export function UsageEntriesTable({
                                   </Button>
                                 </PopoverTrigger>
                                 <PopoverContent align="end" className="w-72 space-y-2 p-3 text-left whitespace-normal">
-                                  <div className="font-medium text-foreground text-xs leading-4">
+                                  <div className="text-xs leading-4 font-medium text-foreground">
                                     {t('settings.usage.table.freeNotCharged')}
                                   </div>
                                   <div className="flex items-center justify-between gap-3 text-xs leading-5">
@@ -268,7 +265,7 @@ export function UsageEntriesTable({
                                     </span>
                                     <span className="font-medium text-foreground tabular-nums">{formattedCost}</span>
                                   </div>
-                                  <p className="text-[11px] text-muted-foreground leading-4">
+                                  <p className="text-[11px] leading-4 text-muted-foreground">
                                     {t('settings.usage.table.freeEstimateBasis')}
                                   </p>
                                 </PopoverContent>
@@ -278,7 +275,7 @@ export function UsageEntriesTable({
                         ) : formattedCost !== null ? (
                           <span className="inline-flex flex-wrap items-baseline justify-end gap-x-1.5">
                             {entry.costSource === 'computed' ? (
-                              <span className="text-[11px] text-foreground-tertiary leading-5">
+                              <span className="text-[11px] leading-5 text-foreground-tertiary">
                                 {t('chat.message.token_details.cost_estimated')}
                               </span>
                             ) : null}

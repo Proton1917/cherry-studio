@@ -7,7 +7,6 @@ import { appHandlers } from './app'
 import { backupHandlers } from './backup'
 import { binaryHandlers } from './binary'
 import { browserHandlers } from './browser'
-import { cherryCloudHandlers } from './cherryCloud'
 import { citationHandlers } from './citation'
 import { computerUseHandlers } from './computerUse'
 import { diagnosticsHandlers } from './diagnostics'
@@ -58,7 +57,6 @@ export const ipcHandlers: IpcHandlersFor<IpcRequestSchemas> = {
   ...backupHandlers,
   ...binaryHandlers,
   ...browserHandlers,
-  ...cherryCloudHandlers,
   ...citationHandlers,
   ...computerUseHandlers,
   ...diagnosticsHandlers,

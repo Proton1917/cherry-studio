@@ -27,7 +27,6 @@ export const recentLogFindings = defineDoctorCheck({
     }
 
     const actions: DoctorAction<'logs-recent-findings'>[] = []
-    if (findings.some((finding) => finding.attribution === 'app-bug')) actions.push({ kind: 'report' })
     const targets = new Set<DoctorNavigateTarget>()
     for (const finding of findings) {
       if (finding.attribution !== 'user-fixable') continue

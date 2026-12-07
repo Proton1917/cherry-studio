@@ -102,7 +102,6 @@ describe('ApiHost', () => {
     useProviderMetaMock.mockReturnValue({
       isConnectionFieldVisible: true,
       isAzureOpenAI: false,
-      isCherryIN: false,
       isChineseUser: false
     })
   })
@@ -304,7 +303,6 @@ describe('ApiHost', () => {
     useProviderMetaMock.mockReturnValue({
       isConnectionFieldVisible: false,
       isAzureOpenAI: false,
-      isCherryIN: false,
       isChineseUser: false
     })
     useProviderHostPreviewMock.mockReturnValue({

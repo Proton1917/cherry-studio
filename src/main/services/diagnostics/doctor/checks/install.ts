@@ -89,7 +89,7 @@ export const installNativeModules = defineDoctorCheck({
         status: 'fail',
         attribution: 'app-bug',
         detail: { variant: 'unavailable' },
-        actions: [{ kind: 'report' }],
+        actions: [],
         devMessage: 'The screenshot native backend is unavailable; this check covers node-screenshots only',
         evidence: [
           { key: 'module', value: 'node-screenshots', dataClass: 'public' },
@@ -125,7 +125,7 @@ function unreadableRegistry(
     status: 'warn',
     attribution: 'user-fixable',
     detail: { variant: namespace === 'override' ? 'unreadable_override' : 'unreadable', params: { file } },
-    actions: [{ kind: 'navigate', target: '/settings/dependencies' }, { kind: 'report' }],
+    actions: [{ kind: 'navigate', target: '/settings/dependencies' }],
     devMessage: `Using the in-bundle provider registry for ${file} (namespace: ${namespace})`,
     evidence: [
       { key: 'file', value: file, dataClass: 'public' },

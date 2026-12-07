@@ -1,5 +1,3 @@
-import { isManagedCherryAiDefaultModel } from '@shared/data/presets/cherryai'
-
 /** Base for Grok's auxiliary Chat Completions client, relative to the authenticated /v1 API. */
 export const GROK_SESSION_SUMMARY_PATH = '/agents/grok-build/session-summary'
 
@@ -30,9 +28,6 @@ export function formatGatewayModelId(providerId: string, apiModelId: string): st
   // Fail loudly rather than emit an address that silently targets the wrong provider.
   if (providerId.includes(':')) {
     throw new Error(`Provider id "${providerId}" contains ":" and cannot be addressed through the API gateway`)
-  }
-  if (isManagedCherryAiDefaultModel(providerId, apiModelId)) {
-    throw new Error('CherryAI managed default model is not available through the API gateway')
   }
   return `${providerId}:${apiModelId}`
 }

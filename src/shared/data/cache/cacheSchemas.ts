@@ -8,7 +8,6 @@ import type { LocalModelStatusSnapshots } from '@shared/data/presets/localModel'
 import type { ChannelStatus } from '@shared/data/types/channel'
 import type { FileProcessingTask } from '@shared/data/types/fileProcessing'
 import type { Currency } from '@shared/data/types/model'
-import type { CherryCloudPlanModel } from '@shared/ipc/schemas/cherryCloud'
 import type { AutoBackupEvent, AutoBackupType } from '@shared/types/backup'
 import type { SelectionAgentCapsule } from '@shared/types/selection'
 import type { StorageHealth } from '@shared/types/storageMonitor'
@@ -414,7 +413,6 @@ export const DefaultSharedCache: SharedCacheSchema = {
  */
 export type RendererPersistCacheSchema = {
   'ui.model_selector.presentation': 'popover' | 'dialog'
-  'ui.model_selector.cherryai_pinned': boolean
   'ui.browser.import_prompt_hidden': boolean
   // Set by the composer's "don't ask again" when another surface replaces a non-empty draft.
   'ui.composer.prefill_confirm_hidden': boolean
@@ -490,16 +488,10 @@ export type RendererPersistCacheSchema = {
   'ui.screenshot.annotation_color': string
   'ui.screenshot.annotation_stroke_width': number
   'ui.screenshot.annotation_font_size': number
-  // Set once any Subscribe touchpoint is used; hides the account-avatar subscription dot for good.
-  'ui.cherry_cloud.subscribe_prompt_seen': boolean
-  // Paid plan models last seen while signed in; the plans API needs a session, and the model picker
-  // keeps offering them as locked rows after sign-out.
-  'ui.cherry_cloud.plan_models': CherryCloudPlanModel[]
 }
 
 export const DefaultRendererPersistCache: RendererPersistCacheSchema = {
   'ui.model_selector.presentation': 'popover',
-  'ui.model_selector.cherryai_pinned': true,
   'ui.browser.import_prompt_hidden': false,
   'ui.composer.prefill_confirm_hidden': false,
   'ui.browser.last_urls': {},
@@ -550,9 +542,7 @@ export const DefaultRendererPersistCache: RendererPersistCacheSchema = {
   // or the overlay opens with no swatch, width or size marked as current.
   'ui.screenshot.annotation_color': '#F54A45',
   'ui.screenshot.annotation_stroke_width': 4,
-  'ui.screenshot.annotation_font_size': 20,
-  'ui.cherry_cloud.subscribe_prompt_seen': false,
-  'ui.cherry_cloud.plan_models': []
+  'ui.screenshot.annotation_font_size': 20
 }
 
 /**

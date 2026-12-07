@@ -257,39 +257,6 @@ describe('useDoctorController', () => {
     )
   })
 
-  it('switches a report action to the report panel without copying Doctor results into the draft', async () => {
-    mocks.doctorState = { status: 'canceled', runId: 'run-1', selectedCheckIds: [] }
-    const { result } = renderHook(() =>
-      useDoctorController({
-        subject: { kind: 'global' },
-        initialPanel: 'checks',
-        initialDescription: 'confirmed safe description',
-        onNavigate: vi.fn()
-      })
-    )
-
-    await act(async () => result.current.executeAction('install-native-modules', { kind: 'report' }))
-
-    expect(result.current.session.activePanel).toBe('report')
-    expect(result.current.session.descriptionDraft).toBe('confirmed safe description')
-    expect(mocks.request.mock.calls.some(([route]) => String(route).startsWith('diagnostics.bundle.'))).toBe(false)
-  })
-
-  it('hands an empty report draft to an embedded host using only public check identity', async () => {
-    mocks.doctorState = { status: 'canceled', runId: 'run-1', selectedCheckIds: [] }
-    const onReportProblem = vi.fn()
-    const { result } = renderHook(() =>
-      useDoctorController({ subject: { kind: 'global' }, initialPanel: 'checks', onNavigate: vi.fn(), onReportProblem })
-    )
-
-    await act(async () => result.current.executeAction('logs-recent-findings', { kind: 'report' }, 'run-1'))
-
-    expect(onReportProblem).toHaveBeenCalledWith(
-      'settings.doctor.checks.logs-recent-findings.title [logs-recent-findings]'
-    )
-    expect(result.current.session.activePanel).toBe('checks')
-  })
-
   it('releases evidence confirmation when another window replaces the run and clears the finding', () => {
     mocks.doctorState = completedWithSensitiveEvidence()
     const { rerender, result } = renderHook(() =>

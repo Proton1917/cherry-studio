@@ -10,8 +10,7 @@ type DependenciesSearch = Partial<Record<typeof DOCTOR_OPEN_QUERY_PARAM, DoctorP
 
 const DOCTOR_PANEL_VALUES = {
   checks: true,
-  export: true,
-  report: true
+  export: true
 } as const satisfies Record<DoctorPanel, true>
 
 function isDoctorPanel(value: unknown): value is DoctorPanel {

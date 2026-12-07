@@ -1,9 +1,8 @@
 import { app, type BrowserWindow, Menu } from 'electron'
 
 import { application } from '@application'
-import { loggerService } from '@logger'
 import { BaseService, Conditional, Injectable, onPlatform, Phase, ServicePhase } from '@main/core/lifecycle'
-import { getAppLanguage, t } from '@main/i18n'
+import { t } from '@main/i18n'
 import { openSettingsInMainWindow } from '@main/services/mainWindowNavigation'
 import type { NativeCommandMenuItem, NativeMenuItem } from '@main/services/menu/adapters/nativeMenuAdapter'
 import { toElectronMenuTemplate } from '@main/services/menu/adapters/nativeMenuAdapter'
@@ -18,8 +17,6 @@ import {
   resolveMenu
 } from '@shared/utils/command'
 import { doctorSettingsPath } from '@shared/utils/doctor'
-
-const logger = loggerService.withContext('AppMenuService')
 
 const appMenuCommands: CommandId[] = ['app.settings.open', 'app.zoom.in', 'app.zoom.out', 'app.zoom.reset']
 
@@ -65,7 +62,6 @@ export class AppMenuService extends BaseService {
   }
 
   private setupApplicationMenu(): void {
-    const websiteUrl = getAppLanguage().startsWith('zh') ? 'https://cherryai.com.cn' : 'https://cherryai.com'
     const commandItems = this.resolveAppMenuCommandItems({
       'app.settings.open': t('settings.title'),
       'app.zoom.reset': t('appMenu.resetZoom'),
@@ -152,49 +148,9 @@ export class AppMenuService extends BaseService {
         children: [
           {
             type: 'custom',
-            label: t('appMenu.website'),
-            click: () => {
-              void application
-                .get('MainWindowService')
-                .openWebsite(websiteUrl)
-                .catch((error) => logger.warn('Failed to open website', { error }))
-            }
-          },
-          {
-            type: 'custom',
-            label: t('appMenu.documentation'),
-            click: () => {
-              void application
-                .get('MainWindowService')
-                .openWebsite(`${websiteUrl}/docs`)
-                .catch((error) => logger.warn('Failed to open website', { error }))
-            }
-          },
-          {
-            type: 'custom',
             label: t('appMenu.doctor'),
             click: () => {
               openSettingsInMainWindow(doctorSettingsPath('checks'))
-            }
-          },
-          {
-            type: 'custom',
-            label: t('appMenu.feedback'),
-            click: () => {
-              void application
-                .get('MainWindowService')
-                .openWebsite('https://github.com/CherryHQ/cherry-studio/issues/new/choose')
-                .catch((error) => logger.warn('Failed to open website', { error }))
-            }
-          },
-          {
-            type: 'custom',
-            label: t('appMenu.releases'),
-            click: () => {
-              void application
-                .get('MainWindowService')
-                .openWebsite('https://github.com/CherryHQ/cherry-studio/releases')
-                .catch((error) => logger.warn('Failed to open website', { error }))
             }
           }
         ]

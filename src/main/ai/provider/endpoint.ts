@@ -143,8 +143,6 @@ export function resolveProviderOptionsKey(
       return 'ollama'
     case 'openai-compatible':
       return context?.actualProviderId ?? providerId
-    case 'cherryin':
-    case 'cherryin-chat':
     case 'newapi':
     case 'aihubmix':
     case SystemProviderIds.dmxapi:

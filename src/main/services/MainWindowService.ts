@@ -498,22 +498,15 @@ export class MainWindowService extends BaseService {
     if (!isMac || !app.runningUnderARM64Translation || this.architectureWarningShown) return
     this.architectureWarningShown = true
 
-    const { response } = await dialog.showMessageBox(mainWindow, {
+    await dialog.showMessageBox(mainWindow, {
       type: 'warning',
       message: t('dialog.architecture_mismatch.title'),
       detail: t('dialog.architecture_mismatch.detail'),
-      buttons: [t('dialog.architecture_mismatch.download'), t('dialog.architecture_mismatch.later')],
+      buttons: [t('dialog.architecture_mismatch.later')],
       defaultId: 0,
-      cancelId: 1,
+      cancelId: 0,
       noLink: true
     })
-    if (response === 0) {
-      await shell.openExternal(
-        application.get('DesktopRegionService').getEdition() === 'cn'
-          ? 'https://cherryai.com.cn/download'
-          : 'https://cherryai.com/download'
-      )
-    }
   }
 
   private setupWindowEvents(mainWindow: BrowserWindow) {

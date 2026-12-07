@@ -8,7 +8,6 @@ import { asSchema, generateText, jsonSchema, tool, wrapLanguageModel } from 'ai'
 import { describe, expect, it } from 'vitest'
 import * as z from 'zod'
 
-import { createCherryIn } from '@cherrystudio/ai-sdk-provider'
 import { createAihubmix } from '@main/ai/provider/custom/aihubmix/aihubmixProvider'
 import { createMcpInputSchema } from '@main/ai/tools/adapters/aiSdk/mcpSchema'
 import { ENDPOINT_TYPE, type EndpointType, type Model } from '@shared/data/types/model'
@@ -376,16 +375,6 @@ describe('parameterless function-tool schemas', () => {
       provider: 'aihubmix',
       createModel: (fetch: typeof globalThis.fetch) =>
         createAihubmix({ apiKey: 'test-key', baseURL: 'http://127.0.0.1:1', fetch })('claude-sonnet-4-6')
-    },
-    {
-      provider: 'cherryin',
-      createModel: (fetch: typeof globalThis.fetch) =>
-        createCherryIn({
-          apiKey: 'test-key',
-          endpointType: 'anthropic',
-          anthropicBaseURL: 'http://127.0.0.1:1',
-          fetch
-        })('anthropic/claude-haiku-5.5')
     }
   ])(
     'always emits input_schema.type === "object" on $provider for non-object and $ref root schemas',

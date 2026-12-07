@@ -5,7 +5,6 @@ import { type AppEventSchemas, appRequestSchemas } from './app'
 import { type BackupEventSchemas, backupRequestSchemas } from './backup'
 import { type BinaryEventSchemas, binaryRequestSchemas } from './binary'
 import { type BrowserEventSchemas, browserRequestSchemas } from './browser'
-import { type CherryCloudEventSchemas, cherryCloudRequestSchemas } from './cherryCloud'
 import { citationRequestSchemas } from './citation'
 import { type ComputerUseEventSchemas, computerUseRequestSchemas } from './computerUse'
 import { diagnosticsRequestSchemas } from './diagnostics'
@@ -54,7 +53,6 @@ export const ipcRequestSchemas = {
   ...backupRequestSchemas,
   ...binaryRequestSchemas,
   ...browserRequestSchemas,
-  ...cherryCloudRequestSchemas,
   ...citationRequestSchemas,
   ...computerUseRequestSchemas,
   ...diagnosticsRequestSchemas,
@@ -103,7 +101,6 @@ export type IpcEventSchemas = AiEventSchemas &
   BackupEventSchemas &
   BinaryEventSchemas &
   BrowserEventSchemas &
-  CherryCloudEventSchemas &
   ComputerUseEventSchemas &
   FileEventSchemas &
   FileObservationEventSchemas &

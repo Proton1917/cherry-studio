@@ -19,13 +19,13 @@ import {
 } from '@cherrystudio/ui'
 import { cn } from '@cherrystudio/ui/lib/utils'
 import { usePreference } from '@data/hooks/usePreference'
-import { useCherryCloudModelSelectorData } from '@renderer/components/cherryCloud/useCherryCloudModelSelectorData'
 import CopyButton from '@renderer/components/CopyButton'
 import { ModelSelector } from '@renderer/components/ModelSelector'
 import {
   countStaleSelectedModelIds,
   hasStaleSelectedModelIds,
-  type ModelSelectorFilter
+  type ModelSelectorFilter,
+  useModelSelectorData
 } from '@renderer/components/ModelSelector'
 import { AgentLanguageField } from '@renderer/components/resourceCatalog/dialogs/components/AgentLanguageField'
 import Selector from '@renderer/components/Selector'
@@ -48,8 +48,7 @@ import { popup } from '@renderer/services/popup'
 import { toast } from '@renderer/services/toast'
 import { formatErrorMessage } from '@renderer/utils/error'
 import { isValidProxyUrl } from '@renderer/utils/url'
-import { isManagedCherryCloudModel } from '@shared/data/presets/cherryai'
-import { isUniqueModelId, parseUniqueModelId, type UniqueModelId } from '@shared/data/types/model'
+import type { UniqueModelId } from '@shared/data/types/model'
 import type { OutputFor } from '@shared/ipc/types'
 import { defaultLanguage } from '@shared/utils/languages'
 import { isNonChatModel } from '@shared/utils/model'
@@ -135,35 +134,21 @@ const GeneralSettings: FC = () => {
     resolvedSelectedModelIds: resolvedRetryFallbackModelIds,
     isLoading: isFallbackSelectorDataLoading,
     modelsError: fallbackModelsCatalogError,
-    providersError: fallbackProvidersCatalogError,
-    cloudAvailabilityReady: fallbackCloudAvailabilityReady,
-    cloudAvailabilityError: fallbackCloudAvailabilityError
-  } = useCherryCloudModelSelectorData({
+    providersError: fallbackProvidersCatalogError
+  } = useModelSelectorData({
     filter: chatModelFilter,
     selectedModelIds: configuredRetryFallbackModelIds,
     searchText: '',
     showTagFilter: false,
     showPinnedModels: false
   })
-  // Catalog failures make all selections unknown. Cloud sync only affects managed
-  // Cloud IDs, so it must not hide known stale non-Cloud selections.
+  // Catalog failures make all selections unknown.
   const canEvaluateFallbackStale =
     !isFallbackSelectorDataLoading && fallbackModelsCatalogError == null && fallbackProvidersCatalogError == null
-  const isFallbackCloudAvailabilityKnown = fallbackCloudAvailabilityReady && fallbackCloudAvailabilityError == null
-  const classifiedRetryFallbackModelIds = useMemo(() => {
-    if (isFallbackCloudAvailabilityKnown) return resolvedRetryFallbackModelIds
-    const unknownCloudIds = configuredRetryFallbackModelIds.filter(
-      (id) => isUniqueModelId(id) && isManagedCherryCloudModel(parseUniqueModelId(id).providerId)
-    )
-    // Presentation-only: keep unknown Cloud selections neutral. Do not change
-    // selector resolution, persisted IDs, or runtime fallback behavior.
-    return [...new Set([...resolvedRetryFallbackModelIds, ...unknownCloudIds])]
-  }, [configuredRetryFallbackModelIds, isFallbackCloudAvailabilityKnown, resolvedRetryFallbackModelIds])
   const hasInvalidRetryFallbackModels =
-    canEvaluateFallbackStale &&
-    hasStaleSelectedModelIds(configuredRetryFallbackModelIds, classifiedRetryFallbackModelIds)
+    canEvaluateFallbackStale && hasStaleSelectedModelIds(configuredRetryFallbackModelIds, resolvedRetryFallbackModelIds)
   const retryFallbackModelsTriggerLabel = canEvaluateFallbackStale
-    ? getRetryFallbackModelsTriggerLabel(configuredRetryFallbackModelIds, classifiedRetryFallbackModelIds, t)
+    ? getRetryFallbackModelsTriggerLabel(configuredRetryFallbackModelIds, resolvedRetryFallbackModelIds, t)
     : configuredRetryFallbackModelIds.length > 0
       ? t('settings.models.retry.fallback_models_count', { count: configuredRetryFallbackModelIds.length })
       : t('settings.models.empty')
@@ -562,7 +547,7 @@ const GeneralSettings: FC = () => {
                       className={cn(
                         'h-7.5 min-w-0 flex-1 justify-between px-2.5 text-left font-normal',
                         hasInvalidRetryFallbackModels &&
-                          'aria-expanded:border-error-border aria-expanded:ring-error/20 aria-invalid:border-error-border aria-invalid:ring-error/20 dark:aria-invalid:ring-error/40 dark:aria-expanded:ring-error/40'
+                          'aria-expanded:border-error-border aria-expanded:ring-error/20 aria-invalid:border-error-border aria-invalid:ring-error/20 dark:aria-expanded:ring-error/40 dark:aria-invalid:ring-error/40'
                       )}>
                       <span className="min-w-0 flex-1 truncate">{retryFallbackModelsTriggerLabel}</span>
                       <ChevronDown size={14} className="shrink-0 text-muted-foreground" />
@@ -661,7 +646,7 @@ const GeneralSettings: FC = () => {
             <SettingRow className="gap-3">
               <SettingRowTitle>{t('settings.developer.client_id')}</SettingRowTitle>
               <div className="flex min-w-0 items-center gap-2">
-                <span className="select-text break-all text-right font-mono text-foreground-tertiary text-xs">
+                <span className="text-right font-mono text-xs break-all text-foreground-tertiary select-text">
                   {clientId}
                 </span>
                 <CopyButton textToCopy={clientId} successFeedback="icon" />

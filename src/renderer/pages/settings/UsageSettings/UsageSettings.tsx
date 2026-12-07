@@ -13,8 +13,6 @@ import {
   Skeleton
 } from '@cherrystudio/ui'
 import { usePersistCache } from '@data/hooks/useCache'
-import { useCherryCloudModelAvailability } from '@renderer/hooks/useCherryCloudModelAvailability'
-import { useCherryCloudReceipt } from '@renderer/hooks/useCherryCloudReceipt'
 import { useCurrentDayStart } from '@renderer/hooks/useCurrentDayStart'
 import { useProviders } from '@renderer/hooks/useProvider'
 import { formatCompactNumber } from '@renderer/utils/number'
@@ -25,8 +23,7 @@ import type {
   AiUsageRecordListSortBy,
   AiUsageRecordStatsBucket
 } from '@shared/data/api/schemas/aiUsageRecords'
-import { isManagedCherryCloudModel } from '@shared/data/presets/cherryai'
-import type { Currency, UniqueModelId } from '@shared/data/types/model'
+import type { Currency } from '@shared/data/types/model'
 
 import { LocalAgentUsage } from './LocalAgentUsage'
 import {
@@ -120,34 +117,6 @@ const UsageEntriesSection = memo(function UsageEntriesSection({
     sortOrder,
     groupFilter
   })
-  const hasUnresolvedCherryCloudEntries = useMemo(
-    () =>
-      entries.some(
-        (entry) =>
-          entry.costSource !== 'provider' &&
-          entry.pricingSnapshot?.isFreeQuota === undefined &&
-          entry.providerId !== null &&
-          isManagedCherryCloudModel(entry.providerId)
-      ),
-    [entries]
-  )
-  useCherryCloudModelAvailability(hasUnresolvedCherryCloudEntries)
-  const { receipt } = useCherryCloudReceipt(hasUnresolvedCherryCloudEntries)
-  const isCherryCloudModelFree = useCallback(
-    (uniqueModelId: UniqueModelId): boolean | undefined => {
-      const modelsFact = receipt?.models
-      if (!modelsFact || modelsFact.freshness === 'unknown') return undefined
-      if (modelsFact.value.freeModelIds.includes(uniqueModelId)) return true
-      if (
-        modelsFact.value.entitledModelIds.includes(uniqueModelId) ||
-        modelsFact.value.catalogModelIds?.includes(uniqueModelId)
-      ) {
-        return false
-      }
-      return undefined
-    },
-    [receipt?.models]
-  )
   const handleSort = (nextSortBy: AiUsageRecordListSortBy) => {
     setSortOrder((currentOrder) => (sortBy === nextSortBy && currentOrder === 'desc' ? 'asc' : 'desc'))
     setSortBy(nextSortBy)
@@ -170,7 +139,6 @@ const UsageEntriesSection = memo(function UsageEntriesSection({
       timeFormatter={timeFormatter}
       activeFilterLabel={activeFilterLabel}
       onClearFilter={onClearFilter}
-      isCherryCloudModelFree={isCherryCloudModelFree}
     />
   )
 })
@@ -484,10 +452,10 @@ function UsageSettings() {
       <UsageResponsiveShell>
         <div
           id="setting-usage-overview"
-          className="flex min-w-0 @[640px]/usage:flex-row flex-col @[640px]/usage:items-start @[640px]/usage:justify-between gap-3">
+          className="flex min-w-0 flex-col gap-3 @[640px]/usage:flex-row @[640px]/usage:items-start @[640px]/usage:justify-between">
           <div className="min-w-0">
             <UsageSectionTitle>{t('settings.usage.overview.title')}</UsageSectionTitle>
-            <p className="mt-1 text-muted-foreground text-sm">
+            <p className="mt-1 text-sm text-muted-foreground">
               {t('settings.usage.summary', {
                 window: t(WINDOW_LABEL_KEYS[windowKey]),
                 tokens: formatCompactNumber(totalTokens),
@@ -516,8 +484,8 @@ function UsageSettings() {
             ) : (
               <div
                 className={cn(
-                  'grid min-w-0 @[560px]/usage:grid-cols-2 @[900px]/usage:grid-cols-4 grid-cols-1 gap-px bg-border',
-                  hasUsage && 'border-border border-b'
+                  'grid min-w-0 grid-cols-1 gap-px bg-border @[560px]/usage:grid-cols-2 @[900px]/usage:grid-cols-4',
+                  hasUsage && 'border-b border-border'
                 )}>
                 <MetricCell
                   label={t('settings.usage.cards.totalCost')}
@@ -569,7 +537,7 @@ function UsageSettings() {
             )}
 
             {!isInitialLoading && hasUsage && (
-              <div className="grid min-w-0 @[560px]/usage:grid-cols-2 @[900px]/usage:grid-cols-4 grid-cols-1 gap-px bg-border">
+              <div className="grid min-w-0 grid-cols-1 gap-px bg-border @[560px]/usage:grid-cols-2 @[900px]/usage:grid-cols-4">
                 <InsightCell
                   label={t('settings.usage.cards.activeDays')}
                   value={activeDays}
@@ -614,7 +582,7 @@ function UsageSettings() {
           )}
 
           {!hasUsage && !isInitialLoading && (
-            <UsagePanel className="@[640px]/usage:p-4 p-3">
+            <UsagePanel className="p-3 @[640px]/usage:p-4">
               <EmptyState
                 compact
                 title={t('settings.usage.empty.title')}
@@ -628,7 +596,7 @@ function UsageSettings() {
           <UsageSectionHeader>
             <div className="min-w-0">
               <UsageSectionTitle>{t('settings.usage.explore.analysis')}</UsageSectionTitle>
-              <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1 text-foreground-tertiary text-xs">
+              <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1 text-xs text-foreground-tertiary">
                 <span>{t(WINDOW_LABEL_KEYS[windowKey])}</span>
                 {exploreStatsError ? (
                   <span className="ml-1 text-muted-foreground">· {t('common.error')}</span>

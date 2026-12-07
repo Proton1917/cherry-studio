@@ -71,7 +71,6 @@ describe('logs-recent-findings', () => {
       attribution: 'app-bug',
       detail: { variant: 'findings', params: { count: 3, occurrences: 4 } },
       actions: [
-        { kind: 'report' },
         { kind: 'navigate', target: '/settings/provider' },
         { kind: 'navigate', target: '/settings/mcp' }
       ]

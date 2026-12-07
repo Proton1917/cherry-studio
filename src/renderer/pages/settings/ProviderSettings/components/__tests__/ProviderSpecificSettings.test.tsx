@@ -31,10 +31,6 @@ vi.mock('@renderer/pages/settings/ProviderSettings/ProviderSpecific/ProviderOaut
   }
 })
 
-vi.mock('@renderer/pages/settings/ProviderSettings/ProviderSpecific/CherryInOauth', () => ({
-  default: ({ providerId }: any) => <div>{`cherryin-oauth-${providerId}`}</div>
-}))
-
 vi.mock('@renderer/pages/settings/ProviderSettings/ProviderSpecific/DmxapiSettings', () => ({
   default: ({ providerId }: any) => <div>{`dmxapi-settings-${providerId}`}</div>
 }))
@@ -71,7 +67,6 @@ describe('ProviderSpecificSettings', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     useProviderMetaMock.mockReturnValue({
-      isCherryIN: false,
       isDmxapi: false
     })
     isProviderSupportAuthMock.mockReturnValue(false)
@@ -103,7 +98,7 @@ describe('ProviderSpecificSettings', () => {
     useProviderMock.mockReturnValue({
       provider: { id: 'radeon-cloud', name: 'AMD GPU Cloud', isEnabled: true }
     })
-    useProviderMetaMock.mockReturnValue({ isCherryIN: false, isDmxapi: false })
+    useProviderMetaMock.mockReturnValue({ isDmxapi: false })
     isProviderSupportAuthMock.mockReturnValue(false)
 
     const { container } = render(<ProviderSpecificSettings providerId="radeon-cloud" placement="beforeAuth" />)

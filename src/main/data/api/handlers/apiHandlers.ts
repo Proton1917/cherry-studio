@@ -19,7 +19,6 @@ import { archiveHandlers } from './archives'
 import { artifactHandlers } from './artifacts'
 import { assistantHandlers } from './assistants'
 import { browserVisitHandlers } from './browserVisits'
-import { diagnosticReportHandlers } from './diagnosticReports'
 import { fileHandlers } from './files'
 import { groupHandlers } from './groups'
 import { jobHandlers } from './jobs'
@@ -50,7 +49,6 @@ export const apiHandlers: ApiImplementation = {
   ...archiveHandlers,
   ...assistantHandlers,
   ...browserVisitHandlers,
-  ...diagnosticReportHandlers,
   ...topicHandlers,
   ...messageHandlers,
   ...fileHandlers,

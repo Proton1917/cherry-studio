@@ -98,7 +98,7 @@ describe('network-tls-handshake', () => {
     expect(result).toMatchObject({
       status: 'fail',
       detail: { variant: 'certificate', params: { code: 'ERR_CERT_AUTHORITY_INVALID' } },
-      actions: [{ kind: 'report' }]
+      actions: []
     })
     expect(result.evidence).toContainEqual({ key: 'issuer', value: 'Corp CA', dataClass: 'local_only' })
     expect(JSON.stringify(result.detail)).not.toContain('update.example')
@@ -140,9 +140,9 @@ describe('network-proxy-applied', () => {
 
 describe('network-endpoint-*', () => {
   it('reports healthy endpoints even when another host fails DNS', async () => {
-    only('cloud', { dns: failed('dns', 'ENOTFOUND'), http: skipped('dns_failed'), verdict: 'unreachable' })
+    only('registry', { dns: failed('dns', 'ENOTFOUND'), http: skipped('dns_failed'), verdict: 'unreachable' })
     const results = await runDoctorChecks<DoctorCheckId, DoctorProbeOutcome<DoctorCheckId>>({
-      checks: [checks.online, checks.dnsResolution, checks.endpointUpdate, checks.endpointCloud].map((check) => ({
+      checks: [checks.online, checks.dnsResolution, checks.endpointUpdate, checks.endpointRegistry].map((check) => ({
         id: check.id,
         requires: DOCTOR_CHECK_CATALOG[check.id].requires,
         timeoutMs: 1000,
@@ -154,16 +154,14 @@ describe('network-endpoint-*', () => {
       expect.arrayContaining([
         expect.objectContaining({ id: 'network-dns-resolution', status: 'fail' }),
         expect.objectContaining({ id: 'network-endpoint-update', status: 'pass' }),
-        expect.objectContaining({ id: 'network-endpoint-cloud', status: 'fail' })
+        expect.objectContaining({ id: 'network-endpoint-registry', status: 'fail' })
       ])
     )
   })
 
   it.each([
     ['update', checks.endpointUpdate],
-    ['registry', checks.endpointRegistry],
-    ['cloud', checks.endpointCloud],
-    ['diagnostics', checks.endpointDiagnostics]
+    ['registry', checks.endpointRegistry]
   ] as const)('%s reports its own endpoint only', async (id, check) => {
     only(id, { http: failed('timeout', 'ERR_TIMED_OUT'), verdict: 'unreachable' })
     const result = await check.run(ctx())
@@ -188,7 +186,7 @@ describe('network-endpoint-*', () => {
       status: 'fail',
       detail: { variant: 'proxy_auth' }
     })
-    await expect(checks.endpointCloud.run(ctx())).resolves.toMatchObject({
+    await expect(checks.endpointRegistry.run(ctx())).resolves.toMatchObject({
       status: 'warn',
       attribution: 'transient',
       detail: { variant: 'server_error' }
@@ -357,13 +355,13 @@ it('skips contextual network probes for a deleted provider while global network 
   }
 })
 
-it('keeps a reachable cloud check running when the unrelated update host cannot resolve', async () => {
+it('keeps a reachable registry check running when the unrelated update host cannot resolve', async () => {
   network.isOnline.mockReturnValue(true)
   only('update', { dns: failed('dns', 'ENOTFOUND'), http: skipped('dns_failed') })
   const definitions = [
     { id: 'network-online' as const, run: () => checks.online.run(ctx()) },
     { id: 'network-dns-resolution' as const, run: () => checks.dnsResolution.run({ ...ctx(), subject: null }) },
-    { id: 'network-endpoint-cloud' as const, run: () => checks.endpointCloud.run(ctx()) }
+    { id: 'network-endpoint-registry' as const, run: () => checks.endpointRegistry.run(ctx()) }
   ]
   const results = await runDoctorChecks<DoctorCheckId, DoctorProbeOutcome<DoctorCheckId>>({
     checks: definitions.map((definition) => ({
@@ -374,5 +372,5 @@ it('keeps a reachable cloud check running when the unrelated update host cannot 
     }))
   })
   expect(results.find(({ id }) => id === 'network-dns-resolution')?.status).toBe('fail')
-  expect(results.find(({ id }) => id === 'network-endpoint-cloud')?.status).toBe('pass')
+  expect(results.find(({ id }) => id === 'network-endpoint-registry')?.status).toBe('pass')
 })

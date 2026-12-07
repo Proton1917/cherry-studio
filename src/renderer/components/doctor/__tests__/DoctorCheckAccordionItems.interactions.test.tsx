@@ -62,12 +62,10 @@ function createController(overrides: ControllerOverrides = {}) {
     scope: 'global',
     session: {
       activePanel: 'checks',
-      descriptionDraft: '',
       fixedCheckIds: [],
       interaction: { kind: 'idle' },
       relaunchRequired: false
     },
-    setDescription: vi.fn<DoctorController['setDescription']>(),
     setPanel: vi.fn<DoctorController['setPanel']>(),
     setPanelInteraction: vi.fn<DoctorController['setPanelInteraction']>(),
     toggleDevTools: vi.fn<DoctorController['toggleDevTools']>(),
@@ -177,15 +175,15 @@ function createSecondaryEvidencePanelController() {
   const controller = createCompletedPanelController()
   const evidenceRow = controller.viewModel.rows[0]
   const firstRow = {
-    domain: 'runtime',
+    domain: 'storage',
     status: 'warn',
-    id: 'runtime-managed-tools',
+    id: 'storage-disk-space',
     result: {
-      id: 'runtime-managed-tools',
+      id: 'storage-disk-space',
       status: 'warn',
       durationMs: 1,
       attribution: 'user-fixable',
-      detail: { variant: 'failed' },
+      detail: { variant: 'low' },
       evidence: [],
       actions: []
     },
@@ -252,7 +250,7 @@ describe('DoctorCheckAccordionItems interactions', () => {
           durationMs: 1,
           attribution: 'app-bug',
           detail: { variant: 'findings' },
-          actions: [{ kind: 'report' }]
+          actions: []
         },
         {
           id: 'network-online',
@@ -275,10 +273,6 @@ describe('DoctorCheckAccordionItems interactions', () => {
         within(otherChecks).getByRole('button', { name: new RegExp(`settings.doctor.checks.${id}.title`) })
       ).toBeVisible()
     }
-    await userEvent
-      .setup()
-      .click(within(otherChecks).getByRole('button', { name: /settings\.doctor\.checks\.logs-recent-findings\.title/ }))
-    expect(within(otherChecks).getByRole('button', { name: 'settings.doctor.actions.report_problem' })).toBeVisible()
     expect(screen.queryByText('settings.doctor.summary.basic_healthy')).not.toBeInTheDocument()
 
     view.rerender(

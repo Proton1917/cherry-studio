@@ -44,7 +44,6 @@ const layerEvidence = (diagnoses: readonly EndpointDiagnosis[], layer: 'dns' | '
   diagnoses.map((d) => ({ key: `${d.endpointId}:${d.host}`, value: layerValue(d[layer]), dataClass: 'local_only' }))
 
 const NAVIGATE_PROXY = { kind: 'navigate', target: '/settings/general' } as const
-const REPORT = { kind: 'report' } as const
 
 export const online = defineDoctorCheck({
   id: 'network-online',
@@ -97,7 +96,7 @@ export const tlsHandshake = defineDoctorCheck({
         status: 'fail',
         attribution: 'user-fixable',
         detail: { variant: 'certificate', params: { code: cert.tls.code ?? '' } },
-        actions: [REPORT],
+        actions: [],
         devMessage: `TLS certificate rejected for ${cert.host}: ${cert.tls.code}`,
         evidence: [...evidence, ...(issuer ? [{ key: 'issuer', value: issuer, dataClass: 'local_only' as const }] : [])]
       }
@@ -196,8 +195,6 @@ function endpointCheck<Id extends Extract<DoctorCheckId, `network-endpoint-${str
 
 export const endpointUpdate = endpointCheck('network-endpoint-update', 'update')
 export const endpointRegistry = endpointCheck('network-endpoint-registry', 'registry')
-export const endpointCloud = endpointCheck('network-endpoint-cloud', 'cloud')
-export const endpointDiagnostics = endpointCheck('network-endpoint-diagnostics', 'diagnostics')
 
 function diagnoseProvider(ctx: DoctorContextBase, providerId: string): Promise<EndpointDiagnosis | null> {
   return ctx.share(`network:provider:${providerId}`, (signal) => {

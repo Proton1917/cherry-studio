@@ -7,7 +7,6 @@ import { usePins } from '@renderer/hooks/usePins'
 import { useProviders } from '@renderer/hooks/useProvider'
 import { getSearchMatchScore } from '@renderer/utils/model'
 import { isProviderSettingsListVisibleProvider } from '@renderer/utils/providerSettings'
-import { isManagedCherryProviderId } from '@shared/data/presets/cherryai'
 import { isUniqueModelId, type Model, parseUniqueModelId } from '@shared/data/types/model'
 import type { Provider } from '@shared/data/types/provider'
 import { isExternalCliProvider } from '@shared/utils/provider'
@@ -131,11 +130,7 @@ export function useModelSelectorData({
   }, [providers])
 
   const sortedProviders = useMemo(
-    () =>
-      sortProvidersByPriority(
-        providers.filter((provider) => !isManagedCherryProviderId(provider.id)),
-        prioritizedProviderIds
-      ),
+    () => sortProvidersByPriority(providers, prioritizedProviderIds),
     [prioritizedProviderIds, providers]
   )
 

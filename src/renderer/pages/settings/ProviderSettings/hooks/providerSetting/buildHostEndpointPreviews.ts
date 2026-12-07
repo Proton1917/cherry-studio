@@ -2,13 +2,7 @@ import { formatApiHost, formatVertexApiHost, isWithTrailingSharp } from '@render
 import { ENDPOINT_TYPE, type EndpointType } from '@shared/data/types/model'
 import type { AuthConfig, Provider } from '@shared/data/types/provider'
 import { formatOllamaApiHost } from '@shared/utils/api'
-import {
-  isAzureOpenAIProvider,
-  isCherryAIProvider,
-  isNewApiProvider,
-  isPerplexityProvider,
-  isVertexProvider
-} from '@shared/utils/provider'
+import { isAzureOpenAIProvider, isNewApiProvider, isPerplexityProvider, isVertexProvider } from '@shared/utils/provider'
 
 export function buildHostEndpointPreviews(params: {
   provider: Provider
@@ -25,12 +19,7 @@ export function buildHostEndpointPreviews(params: {
 
   if (primaryEndpoint === ENDPOINT_TYPE.ANTHROPIC_MESSAGES) {
     formattedHost = formatApiHost(anthropicApiHost || apiHost, appendVersion)
-  } else if (
-    isCherryAIProvider(provider) ||
-    isPerplexityProvider(provider) ||
-    isNewApiProvider(provider) ||
-    isAzureOpenAIProvider(provider)
-  ) {
+  } else if (isPerplexityProvider(provider) || isNewApiProvider(provider) || isAzureOpenAIProvider(provider)) {
     formattedHost = formatApiHost(apiHost, false)
   } else if (primaryEndpoint === ENDPOINT_TYPE.OLLAMA_CHAT) {
     formattedHost = formatOllamaApiHost(apiHost)
