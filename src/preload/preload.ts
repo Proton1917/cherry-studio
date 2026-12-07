@@ -17,7 +17,12 @@ import { IpcError } from '@shared/ipc/errors/IpcError'
 import { IpcChannel } from '@shared/IpcChannel'
 import type { BackupResult, LocalBackupConfig, S3Config, WebDavConfig } from '@shared/types/backup'
 import type { MenuAnchor, NativePopupMenuModel, NativePopupMenuResult } from '@shared/types/command'
-import type { AbsoluteFilePath, CreateInternalEntryIpcParams, GetPhysicalPathIpcParams } from '@shared/types/file'
+import type {
+  AbsoluteFilePath,
+  CreateInternalEntryIpcParams,
+  EnsureExternalEntryIpcParams,
+  GetPhysicalPathIpcParams
+} from '@shared/types/file'
 import type { ShortcutPreferenceKey } from '@shared/types/shortcut'
 import type { CommandId } from '@shared/utils/command'
 import { resolveSafeExternalUrl } from '@shared/utils/externalUrlSafety'
@@ -78,6 +83,8 @@ const api = {
       ipcRenderer.invoke(IpcChannel.File_Select, options),
     createInternalEntry: (params: CreateInternalEntryIpcParams): Promise<FileEntry> =>
       ipcRenderer.invoke(IpcChannel.File_CreateInternalEntry, params),
+    ensureExternalEntry: (params: EnsureExternalEntryIpcParams): Promise<FileEntry> =>
+      ipcRenderer.invoke(IpcChannel.File_EnsureExternalEntry, params),
     getPhysicalPath: (params: GetPhysicalPathIpcParams): Promise<AbsoluteFilePath> =>
       ipcRenderer.invoke(IpcChannel.File_GetPhysicalPath, params),
     readExternal: (filePath: string, detectEncoding?: boolean) =>
