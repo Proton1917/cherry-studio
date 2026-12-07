@@ -300,10 +300,11 @@ body[os='mac'] [data-ui~='chat.composer'].inputbar-container:focus-within:not(:h
 }
 
 body[os='mac']
-  :is(.bubble.messages-container, .bubble .messages-container):not(.multi-select-mode)
+  :is(.messages-container, .bubble .messages-container):not(.multi-select-mode)
   .message-user
   .message-content-container {
   border-radius: 16px;
+  background-image: linear-gradient(168deg, var(--mac-glass-glint), transparent 55%);
   box-shadow:
     inset 0 0 0 1px color-mix(in srgb, var(--mac-glass-edge) 72%, transparent),
     inset 0 1px 0 var(--mac-glass-glint);

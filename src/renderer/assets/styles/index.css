@@ -227,6 +227,43 @@
     display: flow-root;
   }
 
+  /* Claude-style left-aligned warm card for user messages in plain mode so user turns
+     read clearly apart from bare-flow serif assistant replies without divider lines. */
+  .messages-container:not(.bubble):not(.multi-select-mode) .message-user {
+    padding-top: 20px;
+  }
+
+  .messages-container:not(.bubble):not(.multi-select-mode) .message-user .message-content-container {
+    width: fit-content;
+    max-width: 100%;
+    margin-top: 4px;
+    border-radius: 16px;
+    padding: 11px 16px;
+    background-color: var(--chat-user);
+  }
+
+  .messages-container:not(.bubble):not(.multi-select-mode) .message-user .message-content-container > *:last-child,
+  .messages-container:not(.bubble):not(.multi-select-mode)
+    .message-user
+    .message-content-container
+    .block-wrapper:last-child
+    > *:last-child,
+  .messages-container:not(.bubble):not(.multi-select-mode)
+    .message-user
+    .message-content-container
+    .markdown
+    > p:last-child {
+    margin-bottom: 0;
+  }
+
+  .messages-container:not(.bubble):not(.multi-select-mode) .message-user .MessageFooter {
+    margin-top: 4px;
+  }
+
+  .messages-container:not(.bubble):not(.multi-select-mode) .message-assistant {
+    padding-top: 12px;
+  }
+
   ::highlight(message-search-matches),
   ::highlight(rich-editor-search-matches) {
     background-color: var(--highlight);
