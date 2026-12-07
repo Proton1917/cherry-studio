@@ -64,7 +64,7 @@ export function resolveUserDataLocation(): void {
 
   const exe = getNormalizedExecutablePath()
   const resolved = bootConfigService.get('app.user_data_path')?.[exe]
-  if (process.platform === 'darwin' && app.name === 'CherryStudio Personal') {
+  if (process.platform === 'darwin' && (app.name === 'Neutron Studio' || app.name === 'CherryStudio Personal')) {
     const appData = app.getPath('appData')
     const defaultData = path.join(appData, 'CherryStudio')
     const userData = app.commandLine.hasSwitch('user-data-dir')
@@ -72,7 +72,13 @@ export function resolveUserDataLocation(): void {
       : resolved && isUsableDataDir(resolved)
         ? resolved
         : defaultData
-    const sessionData = userData === defaultData ? path.join(appData, app.name) : path.join(userData, 'PersonalSession')
+    const legacyPersonalSession = path.join(appData, 'CherryStudio Personal')
+    const sessionData =
+      userData === defaultData
+        ? fs.existsSync(legacyPersonalSession)
+          ? legacyPersonalSession
+          : path.join(appData, app.name)
+        : path.join(userData, 'PersonalSession')
     fs.mkdirSync(sessionData, { recursive: true })
     app.setPath('userData', userData)
     app.setPath('sessionData', sessionData)

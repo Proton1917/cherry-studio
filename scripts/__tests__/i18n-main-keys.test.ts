@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { collectMainTranslationKeys } from '../i18n-main-keys'
+import { collectMainTranslationKeys } from '../i18n/i18n-main-keys'
 
 describe('main translation key coverage', () => {
   it('ignores regexes, comments and quoted examples while retaining real keys', () => {

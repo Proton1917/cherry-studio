@@ -101,7 +101,7 @@ describe('buildPathRegistry', () => {
     'reads %s from the extraResources directory electron-builder ships',
     (key) => {
       const repoRoot = path.resolve(import.meta.dirname, '../../../../..')
-      const { extraResources } = parse(readFileSync(path.join(repoRoot, 'electron-builder.yml'), 'utf8')) as {
+      const { extraResources } = parse(readFileSync(path.join(repoRoot, 'config/electron-builder.yml'), 'utf8')) as {
         extraResources: { from: string; to: string }[]
       }
       vi.stubGlobal(

@@ -21,7 +21,7 @@ import {
   sweepUnreferencedVersions,
   TOOLS,
   verifyBundledBinaries
-} from '../download-binaries'
+} from '../build/download-binaries'
 
 const FIXTURE_ZIP = path.join(__dirname, 'fixtures', 'mingit-tree.zip')
 

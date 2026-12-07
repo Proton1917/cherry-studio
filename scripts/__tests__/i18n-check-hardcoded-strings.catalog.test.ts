@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { HardcodedStringDetector, main } from '../i18n-check-hardcoded-strings'
+import { HardcodedStringDetector, main } from '../i18n/i18n-check-hardcoded-strings'
 
 const filesystem = vi.hoisted(() => ({ existsSync: vi.fn(), readdirSync: vi.fn() }))
 vi.mock('fs', async (importOriginal) => ({ ...(await importOriginal<typeof FileSystem>()), ...filesystem }))

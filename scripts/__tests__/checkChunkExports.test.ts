@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { chunkExportGuardPlugin } from '../checkChunkExports'
+import { chunkExportGuardPlugin } from '../build/checkChunkExports'
 
 const FACADE = `const require_target = require("./target.js");
 exports.createOpenAI = require_target.createOpenAI;`

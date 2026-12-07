@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { checkTranslationKeyFormat } from '../i18n-key-format'
+import { checkTranslationKeyFormat } from '../i18n/i18n-key-format'
 
 it.each(['agent_import_missing_file', 'title', '', '.title', 'agent.', 'agent..title', 'agent. title'])(
   'rejects the non-namespaced or malformed catalog key %j',

@@ -7,35 +7,42 @@
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; connect-src blob: cherry-media: *; script-src 'self' 'unsafe-eval' 'unsafe-inline' *; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' *; font-src 'self' data: *; img-src 'self' cherry-media: data: file: * blob:; media-src 'self' cherry-media: file: http: https: blob:; frame-src * file:" />
-    <title>Cherry Studio</title>
+    <title>Neutron Studio</title>
 
     <style>
       html,
       body {
         margin: 0;
+        background: transparent;
       }
 
       #spinner {
         position: fixed;
-        width: 100vw;
-        height: 100vh;
-        flex-direction: row;
+        inset: 0;
+        display: flex;
         justify-content: center;
         align-items: center;
-        display: flex;
+        pointer-events: none;
+        color: rgba(132, 168, 208, 0.55);
       }
 
-      #spinner img {
-        width: 100px;
-        border-radius: 50px;
+      #spinner svg {
+        width: 30px;
+        height: 30px;
       }
     </style>
   </head>
 
   <body>
     <div id="root"></div>
-    <div id="spinner">
-      <img src="/assets/images/logo.png" />
+    <div id="spinner" aria-hidden="true">
+      <svg viewBox="0 0 40 40" fill="none">
+        <g transform="translate(20,20)">
+          <ellipse rx="14.5" ry="5.8" transform="rotate(-32)" stroke="currentColor" stroke-width="1.6" opacity="0.85" />
+          <ellipse rx="14.5" ry="5.8" transform="rotate(58)" stroke="currentColor" stroke-width="1.4" opacity="0.58" />
+          <circle r="4.1" fill="currentColor" opacity="0.92" />
+        </g>
+      </svg>
     </div>
     <script>
       console.time('init')

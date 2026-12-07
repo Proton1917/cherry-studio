@@ -101,7 +101,7 @@ describe('release tool preparation', () => {
         const scripts = path.join(directory, sourcePath, 'scripts')
         fs.mkdirSync(path.join(scripts, 'release'), { recursive: true })
         fs.copyFileSync(
-          path.resolve(import.meta.dirname, '../download-binaries.js'),
+          path.resolve(import.meta.dirname, '../build/download-binaries.js'),
           path.join(scripts, 'download-binaries.js')
         )
         fs.copyFileSync(
@@ -123,7 +123,7 @@ describe('release tool preparation', () => {
       const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tool-interface-'))
       try {
         fs.mkdirSync(path.join(directory, sourcePath, 'scripts'), { recursive: true })
-        fs.writeFileSync(path.join(directory, sourcePath, 'scripts/download-binaries.js'), 'module.exports = {}')
+        fs.writeFileSync(path.join(directory, sourcePath, 'scripts/build/download-binaries.js'), 'module.exports = {}')
         const result = spawnSync('bash', ['-c', check], { cwd: directory, encoding: 'utf8' })
         expect(result.status).not.toBe(0)
         expect(result.stderr).toContain('does not support packaging tool assets v1')

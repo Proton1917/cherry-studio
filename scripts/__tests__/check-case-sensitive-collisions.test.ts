@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { findCaseOnlyStemCollisions } from '../check-case-sensitive-collisions'
+import { findCaseOnlyStemCollisions } from '../lint/check-case-sensitive-collisions'
 
 describe('findCaseOnlyStemCollisions', () => {
   test('flags the #23890 PlanModeHint component/hook pair', () => {

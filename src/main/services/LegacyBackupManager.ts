@@ -1011,7 +1011,7 @@ class BackupManager {
   private async readDirectBackupMetadata(extractionDir: string): Promise<DirectBackupMetadata> {
     const raw = (await fs.readJson(path.join(extractionDir, 'metadata.json'))) as Record<string, unknown>
 
-    if (!raw || typeof raw !== 'object' || raw.appName !== 'Cherry Studio') {
+    if (!raw || typeof raw !== 'object' || (raw.appName !== 'Cherry Studio' && raw.appName !== 'Neutron Studio')) {
       throw new BackupInputError('This backup file is not from Cherry Studio and cannot be restored')
     }
     if (typeof raw.version === 'number' && raw.version > DIRECT_BACKUP_VERSION) {

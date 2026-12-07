@@ -16,7 +16,8 @@ import { ReasoningHeaderContext } from './MessagePartsContext'
 import ThinkingEffect from './ThinkingEffect'
 import { useScrollAnchor } from './useScrollAnchor'
 
-const panelClass = 'relative rounded-b-xl border-x border-b border-border p-4 text-muted-foreground'
+const panelClass =
+  'neutron-disclosure-panel relative rounded-b-[12px] border-x-[0.5px] border-b-[0.5px] border-border bg-background-subtle/50 p-4 text-muted-foreground'
 const reasoningText = (part: CherryMessagePart | undefined): string | undefined =>
   part?.type === 'reasoning' ? part.text : undefined
 

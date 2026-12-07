@@ -1,7 +1,7 @@
 /** Covers known broken translations and prevents false positives from stranding valid text. */
 import { describe, expect, it } from 'vitest'
 
-import { checkTranslationValues, validate, validateSource } from '../i18n-check-values'
+import { checkTranslationValues, validate, validateSource } from '../i18n/i18n-check-values'
 
 describe('validate rejects broken translations', () => {
   it('rejects a translation that drops an interpolation variable', () => {

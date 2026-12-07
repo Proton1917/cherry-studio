@@ -8,7 +8,7 @@ import { getApplicationId, getPackageEdition } from '../appEdition'
 
 describe('app edition', () => {
   it('reports the unified installer identity', () => {
-    const config = parse(readFileSync(path.resolve(import.meta.dirname, '../../../../electron-builder.yml'), 'utf8'))
+    const config = parse(readFileSync(path.resolve(import.meta.dirname, '../../../../config/electron-builder.yml'), 'utf8'))
     expect(getApplicationId()).toBe(config.appId)
     expect(getPackageEdition()).toBe('global')
   })

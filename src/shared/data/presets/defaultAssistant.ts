@@ -1,12 +1,12 @@
 import { DEFAULT_ASSISTANT_SETTINGS } from '@shared/data/types/assistant'
 
-export const DEFAULT_ASSISTANT_NAME = 'Cherie' as const
+export const DEFAULT_ASSISTANT_NAME = 'Neutron' as const
 export const DEFAULT_ASSISTANT_EMOJI = '⚫' as const
 export const LEGACY_DEFAULT_ASSISTANT_EMOJI = '😀' as const
 export const DEFAULT_ASSISTANT_PROMPT = '' as const
 
 export function getDefaultAssistantNameForLocale(locale?: string | null): string {
-  return locale?.toLowerCase().startsWith('zh') ? 'Cherry 助手' : DEFAULT_ASSISTANT_NAME
+  return locale?.toLowerCase().startsWith('zh') ? 'Neutron 助手' : DEFAULT_ASSISTANT_NAME
 }
 
 export const DEFAULT_ASSISTANT_SEED = {

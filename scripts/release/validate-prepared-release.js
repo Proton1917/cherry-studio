@@ -27,8 +27,8 @@ function validatePreparedRelease({ cwd, targetVersion }) {
 
   const stableRelease = semverPrerelease(targetVersion) === null
   const expectedPaths = stableRelease
-    ? ['electron-builder.yml', 'package.json', 'resources/cherry-studio/release-history.json']
-    : ['electron-builder.yml', 'package.json']
+    ? ['config/electron-builder.yml', 'package.json', 'resources/cherry-studio/release-history.json']
+    : ['config/electron-builder.yml', 'package.json']
   const actualPaths = changedPaths(cwd)
   assert.deepStrictEqual(actualPaths, expectedPaths, 'Release preparation changed an unexpected set of source files')
   for (const filePath of actualPaths) {
@@ -48,8 +48,8 @@ function validatePreparedRelease({ cwd, targetVersion }) {
   const packageWithoutVersion = { ...preparedPackage, version: basePackage.version }
   assert.deepStrictEqual(packageWithoutVersion, basePackage, 'package.json may change only the version field')
 
-  const baseBuilder = parseYaml(readBaseFile(cwd, 'electron-builder.yml'))
-  const preparedBuilder = parseYaml(fs.readFileSync(path.join(cwd, 'electron-builder.yml'), 'utf8'))
+  const baseBuilder = parseYaml(readBaseFile(cwd, 'config/electron-builder.yml'))
+  const preparedBuilder = parseYaml(fs.readFileSync(path.join(cwd, 'config/electron-builder.yml'), 'utf8'))
   const baseReleaseNotes = baseBuilder?.releaseInfo?.releaseNotes
   const preparedReleaseNotes = preparedBuilder?.releaseInfo?.releaseNotes
   if (typeof baseReleaseNotes !== 'string' || typeof preparedReleaseNotes !== 'string') {

@@ -8,8 +8,8 @@ sources:
   - src/main/services/readableContent/ReadableContentService.ts
   - scripts/utility-process-smoke
   - electron.vite.config.ts
-  - electron.vite.entries.config.ts
-  - scripts/utilityProcessEntryGuard.ts
+  - config/electron.vite.entries.config.ts
+  - scripts/build/utilityProcessEntryGuard.ts
   - src/main/ai/localModel/runtime/inferenceProcess.ts
 ---
 
@@ -131,7 +131,7 @@ The exact deadlines and error codes live in the
   The [source README](../../../../src/main/core/utilityProcess/README.md) lists the sanctioned paths.
   A resolved-path `import-x/no-restricted-paths` lint zone catches both relative and aliased
   direct imports into main-only modules; the production and smoke builds share an entry-graph guard
-  in `scripts/utilityProcessEntryGuard.ts` that checks transitive imports.
+  in `scripts/build/utilityProcessEntryGuard.ts` that checks transitive imports.
 
 ## Entry build and production integration
 

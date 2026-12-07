@@ -4,6 +4,8 @@ import * as z from 'zod'
 
 import { application } from '@application'
 
+export type ProReasoningPolicy = 'best_of_n' | 'fixed_peer' | 'adaptive'
+
 export interface NativeCoordinatorConfig {
   userQuestion: string
   communicationEnabled?: boolean
@@ -16,25 +18,66 @@ export interface NativeCoordinatorConfig {
   preemptMinChars?: number
   minExploreMs?: number
   maxExploreMs?: number
+  policy?: ProReasoningPolicy
+  initialRoutes?: number
+  maxRoutes?: number
+  totalTokenBudget?: number
+  maxCostUsd?: number
+  independentExploreMs?: number
+  locale?: 'zh' | 'en'
 }
 
 export interface NativeCoordinatorAction {
-  kind: 'start_step' | 'abort_step' | 'run_summary' | 'start_synthesis' | 'finish' | 'fail'
+  kind: 'spawn_route' | 'start_step' | 'abort_step' | 'run_summary' | 'start_synthesis' | 'finish' | 'fail'
   routeId?: string
   stepIndex?: number
   summarySeq?: number
   prompt?: string
   reason?: string
+  claimId?: string
 }
 
 export interface NativeToolResolution {
   kind: 'immediate' | 'cached' | 'inflight' | 'execute'
   dedupKey?: string
   output?: string
+  candidateAccepted?: boolean
 }
 
 export interface NativeProCoordinator {
   sharedSystemPrompt(): string
+  claimGraphEnabled(): boolean
+  communicationEnabled(): boolean
+  locale(): 'zh' | 'en'
+  activeRouteLabels(): string[]
+  isActiveStep(routeId: string, stepIndex: number): boolean
+  recordUsage(
+    model: string,
+    inputTokens: number,
+    outputTokens: number,
+    reasoningTokens: number,
+    cacheReadTokens: number,
+    cacheWriteTokens: number,
+    nowMs: number
+  ): NativeCoordinatorAction[]
+  proposeClaim(
+    routeId: string,
+    stepIndex: number,
+    statement: string,
+    dependsOn: string[] | undefined,
+    blocking: boolean | undefined,
+    evidence: string | undefined,
+    verifierRef: string | undefined,
+    nowMs: number
+  ): { output: string; actions: NativeCoordinatorAction[] }
+  refuteClaim(
+    routeId: string,
+    stepIndex: number,
+    claimId: string,
+    counterexample: string,
+    verifierRef: string | undefined,
+    nowMs: number
+  ): { output: string; actions: NativeCoordinatorAction[] }
   cancel(): void
   isCancelled(): boolean
   pollNextActions(nowMs: number): NativeCoordinatorAction[]

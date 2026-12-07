@@ -3,11 +3,11 @@ description: i18n workflow covering locale catalogs, the en-us source of truth, 
 sources:
   - src/renderer/i18n
   - src/main/i18n/locales
-  - scripts/i18n-sync.ts
-  - scripts/i18n-check.ts
-  - scripts/i18n-key-format.ts
-  - scripts/i18n-plurals.ts
-  - scripts/i18n-glossary.json
+  - scripts/i18n/i18n-sync.ts
+  - scripts/i18n/i18n-check.ts
+  - scripts/i18n/i18n-key-format.ts
+  - scripts/i18n/i18n-plurals.ts
+  - scripts/i18n/i18n-glossary.json
 ---
 
 # Internationalization (i18n) Guide
@@ -153,7 +153,7 @@ pnpm i18n:check
 `en-us.json` only carries `<key>_one` and `<key>_other`, but i18next selects the suffix from `Intl.PluralRules` of the active language. A missing form falls back to English, not to the same locale's `_other`.
 
 - Any locale may add the extra forms its language uses, such as `_few` and `_many` in `ru-ru.json`. Forms the language does not use are rejected.
-- Locales in `COMPLETE_PLURAL_LOCALES` (`scripts/i18n-plurals.ts`, currently `pl-pl`) must carry every form. `i18n:sync` scaffolds missing forms from the English `_other` text.
+- Locales in `COMPLETE_PLURAL_LOCALES` (`scripts/i18n/i18n-plurals.ts`, currently `pl-pl`) must carry every form. `i18n:sync` scaffolds missing forms from the English `_other` text.
 - Removing an unused `_other` key also removes its locale-only forms.
 
 ### `i18n:unused` - Find Unused Keys
@@ -266,7 +266,7 @@ Complete the i18n translations introduced by this change.
 - Inspect the git diff to identify new or changed keys.
 - Update every non-base locale in src/renderer/i18n/locales and src/main/i18n/locales.
 - Follow the wording and formality of nearby strings in each target locale.
-- Follow scripts/i18n-glossary.json and keep protected product and protocol names unchanged.
+- Follow scripts/i18n/i18n-glossary.json and keep protected product and protocol names unchanged.
 - Preserve every {{interpolation}}, <component> tag, $t() reference, punctuation token, and key structure exactly.
 - Do not add explanations or bracketed translator notes to locale values.
 - Run pnpm i18n:sync before translating, then run pnpm i18n:check.
@@ -283,7 +283,7 @@ The check rejects remaining placeholders, empty translations, missing interpolat
 
 These deterministic checks cannot identify which translation method was used or determine whether a fluent translation preserves the intended meaning. Review semantic quality in the originating pull request.
 
-Terminology lives in [`scripts/i18n-glossary.json`](../../../../scripts/i18n-glossary.json) and is maintained by hand:
+Terminology lives in [`scripts/i18n/i18n-glossary.json`](../../../../scripts/i18n/i18n-glossary.json) and is maintained by hand:
 
 - `doNotTranslate` — product and protocol names that must survive verbatim. Enforced by `i18n:check`.
 - `terms` — preferred translation per locale, plus a `note` disambiguating the English (for example `Agent` vs `Assistant`). Supplied to the model as guidance; not enforced, because most languages inflect these words.

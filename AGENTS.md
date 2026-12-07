@@ -173,7 +173,7 @@ logger.error("message", error);
 
 ### UI Design
 
-For any UI component or page style work, read [DESIGN.md](./DESIGN.md) first and follow its colors, fonts, spacing, and component specs strictly.
+For any UI component or page style work, read [docs/DESIGN.md](./docs/DESIGN.md) first and follow its colors, fonts, spacing, and component specs strictly.
 
 ## Architecture
 

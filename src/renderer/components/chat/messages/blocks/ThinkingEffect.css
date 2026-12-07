@@ -4,26 +4,38 @@
   width: 100%;
   overflow: hidden;
   border: 0.5px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
+  background-color: var(--background-subtle);
   transition:
-    height 150ms,
-    border-radius 150ms;
+    height 180ms cubic-bezier(0.19, 1, 0.22, 1),
+    border-radius 160ms cubic-bezier(0.19, 1, 0.22, 1),
+    background-color 150ms ease-out,
+    border-color 150ms ease-out;
+}
+.thinking-effect:hover {
+  background-color: color-mix(in srgb, var(--foreground) 4%, transparent);
 }
 .thinking-effect[data-expanded='true'] {
-  border-radius: 10px 10px 0 0;
+  border-radius: 12px 12px 0 0;
 }
 .thinking-bulb {
   display: grid;
   width: 34px;
   flex: none;
   place-items: center;
+  color: var(--muted-foreground);
 }
 .thinking-bulb[data-streaming='true'] {
-  animation: thinking-bulb-pulse 1.2s ease-in-out infinite;
+  color: var(--primary);
+  animation: thinking-core-breathe 2.2s ease-in-out infinite;
 }
-@keyframes thinking-bulb-pulse {
+@keyframes thinking-core-breathe {
+  0%,
+  100% {
+    opacity: 0.96;
+  }
   50% {
-    opacity: 0.2;
+    opacity: 0.48;
   }
 }
 .thinking-lines {
@@ -70,7 +82,7 @@
 .thinking-arrow {
   flex: none;
   margin: 0 11px;
-  transition: transform 150ms;
+  transition: transform 170ms cubic-bezier(0.19, 1, 0.22, 1);
 }
 .thinking-effect[data-expanded='true'] .thinking-arrow {
   transform: rotate(90deg);

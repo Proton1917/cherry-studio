@@ -1,7 +1,7 @@
 ---
 description: The data-ui semantic selector contract for themes, tests, and automation, and its build-time generation pipeline
 sources:
-  - scripts/uiContract
+  - scripts/ui-contract
   - packages/ui/docs/variable-catalog.md
 ---
 

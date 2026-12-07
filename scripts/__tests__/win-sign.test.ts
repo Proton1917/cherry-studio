@@ -78,7 +78,7 @@ afterAll(() => execSync.mockRestore())
 describe('Windows signing format policy', () => {
   it('signs each Windows binary once with the effective desktop configuration', async () => {
     const projectDir = path.resolve(import.meta.dirname, '../..')
-    const config = await getConfig(projectDir, path.join(projectDir, 'electron-builder.yml'))
+    const config = await getConfig(projectDir, path.join(projectDir, 'config/electron-builder.yml'))
     const manager = new WindowsSignToolManager({
       platformSpecificBuildOptions: config.win,
       appInfo: { productName: 'Cherry Studio', type: 'commonjs', computePackageUrl: async () => null },

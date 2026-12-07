@@ -3,8 +3,7 @@ description: How clients check for updates through the managed release service, 
 sources:
   - src/main/services/AppUpdaterService.ts
   - resources/cherry-studio/release-history.json
-  - electron-builder.yml
-  - dev-app-update.yml
+  - config/electron-builder.yml
   - package.json
 ---
 

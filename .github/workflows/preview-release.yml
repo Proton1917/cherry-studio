@@ -72,7 +72,7 @@ jobs:
         shell: bash
         run: |
           node scripts/release/js-bundle.js check-source preview-source
-          node -e 'const tools = require("./preview-source/scripts/download-binaries.js"); if (tools.PACKAGING_DOWNLOAD_VERSION !== 1) throw new Error("Preview source does not support packaging tool assets v1"); require("node:fs").accessSync("preview-source/scripts/release/prepare-tools.js")'
+          node -e 'const tools = require("./preview-source/scripts/build/download-binaries.js"); if (tools.PACKAGING_DOWNLOAD_VERSION !== 1) throw new Error("Preview source does not support packaging tool assets v1"); require("node:fs").accessSync("preview-source/scripts/release/prepare-tools.js")'
 
   bundle:
     name: Build JS bundle

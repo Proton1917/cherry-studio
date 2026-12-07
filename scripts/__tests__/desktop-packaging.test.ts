@@ -9,7 +9,7 @@ import { getExpectedReleaseArtifacts, getReleaseChannel } from '../release/artif
 const projectRoot = path.join(import.meta.dirname, '..', '..')
 describe('desktop packaging', () => {
   it('keeps the existing global product and update identity', () => {
-    const config = parse(readFileSync(path.join(projectRoot, 'electron-builder.yml'), 'utf8'))
+    const config = parse(readFileSync(path.join(projectRoot, 'config/electron-builder.yml'), 'utf8'))
 
     expect({
       appId: config.appId,

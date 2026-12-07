@@ -1,4 +1,4 @@
-import { sortedObjectByKeys } from '../sort'
+import { sortedObjectByKeys } from '../i18n/sort'
 
 describe('sortedObjectByKeys', () => {
   test('should sort keys of a flat object alphabetically', () => {

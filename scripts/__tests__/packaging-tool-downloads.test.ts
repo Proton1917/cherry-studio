@@ -6,7 +6,7 @@ import * as path from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { type BundledTool, prepareTools } from '../download-binaries'
+import { type BundledTool, prepareTools } from '../build/download-binaries'
 
 let directory: string
 let server: http.Server

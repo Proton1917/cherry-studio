@@ -1,6 +1,6 @@
 const crypto = require('node:crypto')
 const path = require('node:path')
-const { PACKAGING_DOWNLOAD_VERSION, prepareTools, TOOLS } = require('../download-binaries')
+const { PACKAGING_DOWNLOAD_VERSION, prepareTools, TOOLS } = require('../build/download-binaries')
 
 function getToolTargets(platform, arch) {
   const platforms = { windows: 'win32', mac: 'darwin', linux: 'linux' }

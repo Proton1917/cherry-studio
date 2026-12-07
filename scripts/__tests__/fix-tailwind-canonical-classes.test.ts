@@ -4,7 +4,7 @@ import path from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { loadTailwindDesignSystem, processPath, runCli } from '../fix-tailwind-canonical-classes'
+import { loadTailwindDesignSystem, processPath, runCli } from '../build/fix-tailwind-canonical-classes'
 
 async function createTempDir(): Promise<string> {
   return fs.mkdtemp(path.join(os.tmpdir(), 'tailwind-canonical-'))

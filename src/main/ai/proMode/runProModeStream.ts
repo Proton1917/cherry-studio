@@ -32,7 +32,8 @@ import {
   createNativeProCoordinator,
   type NativeCoordinatorAction,
   type NativeCoordinatorConfig,
-  type NativeProCoordinator
+  type NativeProCoordinator,
+  type ProReasoningPolicy
 } from './nativeBinding'
 
 type AgentOptions = NonNullable<ConstructorParameters<typeof Agent>[0]['options']>
@@ -54,6 +55,13 @@ export interface ProModeTimingOverrides {
   minExploreMs?: number
   maxExploreMs?: number
   summaryTimeoutMs?: number
+  policy?: ProReasoningPolicy
+  initialRoutes?: number
+  maxRoutes?: number
+  totalTokenBudget?: number
+  maxCostUsd?: number
+  independentExploreMs?: number
+  locale?: 'zh' | 'en'
 }
 
 export interface ProModeStreamInput {
@@ -189,10 +197,21 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
     ...(overrides?.preemptAfterMs !== undefined && { preemptAfterMs: overrides.preemptAfterMs }),
     ...(overrides?.preemptMinChars !== undefined && { preemptMinChars: overrides.preemptMinChars }),
     ...(overrides?.minExploreMs !== undefined && { minExploreMs: overrides.minExploreMs }),
-    ...(overrides?.maxExploreMs !== undefined && { maxExploreMs: overrides.maxExploreMs })
+    ...(overrides?.maxExploreMs !== undefined && { maxExploreMs: overrides.maxExploreMs }),
+    ...(overrides?.policy !== undefined && { policy: overrides.policy }),
+    ...(overrides?.initialRoutes !== undefined && { initialRoutes: overrides.initialRoutes }),
+    ...(overrides?.maxRoutes !== undefined && { maxRoutes: overrides.maxRoutes }),
+    ...(overrides?.totalTokenBudget !== undefined && { totalTokenBudget: overrides.totalTokenBudget }),
+    ...(overrides?.maxCostUsd !== undefined && { maxCostUsd: overrides.maxCostUsd }),
+    ...(overrides?.independentExploreMs !== undefined && { independentExploreMs: overrides.independentExploreMs }),
+    ...(overrides?.locale !== undefined && { locale: overrides.locale })
   }
 
   const coordinator: NativeProCoordinator = createNativeProCoordinator(nativeConfig)
+  const locale = coordinator.locale()
+  const claimGraphEnabled = coordinator.claimGraphEnabled()
+  const communicationEnabled = coordinator.communicationEnabled()
+  const wireModelId = input.model.apiModelId ?? input.model.id
   let outputController!: TransformStreamDefaultController<UIMessageChunk>
   const { readable, writable } = new TransformStream<UIMessageChunk, UIMessageChunk>({
     start(controller) {
@@ -211,12 +230,9 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
         waiters: Set<AbortSignal>
       }
     >()
-    const routeHistories = new Map<string, UIMessage[]>([
-      ['A', input.initialMessages.slice()],
-      ['B', input.initialMessages.slice()],
-      ['C', input.initialMessages.slice()],
-      ['D', input.initialMessages.slice()]
-    ])
+    const routeHistories = new Map<string, UIMessage[]>(
+      coordinator.activeRouteLabels().map((label) => [label, input.initialMessages.slice()])
+    )
 
     let cumulativeUsage: LanguageModelUsage = { ...ZERO_USAGE }
     let hasUsage = false
@@ -251,11 +267,28 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
         messageMetadata: { stats: usageToStats(cumulativeUsage) }
       })
 
-    const recordStepUsage = (stepUsage: LanguageModelUsage | undefined) => {
+    const recordStepUsage = (stepUsage: LanguageModelUsage | undefined, modelLabel = wireModelId) => {
       if (!stepUsage) return
       cumulativeUsage = mergeUsage(cumulativeUsage, stepUsage)
       hasUsage = true
       void writeUsageSnapshot()
+      if (!coordinator.isCancelled() && !input.signal.aborted) {
+        const inputTotal = stepUsage.inputTokens ?? 0
+        const outputTotal = stepUsage.outputTokens ?? 0
+        const reasoningTotal = stepUsage.outputTokenDetails?.reasoningTokens ?? 0
+        const cacheRead = stepUsage.inputTokenDetails?.cacheReadTokens ?? 0
+        const cacheWrite = stepUsage.inputTokenDetails?.cacheWriteTokens ?? 0
+        const budgetActions = coordinator.recordUsage(
+          modelLabel,
+          inputTotal,
+          outputTotal,
+          reasoningTotal,
+          cacheRead,
+          cacheWrite,
+          performance.now()
+        )
+        if (budgetActions.length > 0) dispatchActions(budgetActions)
+      }
     }
 
     const openReasoningIfNeeded = async () => {
@@ -413,11 +446,22 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
         }
       }
 
-      if (nativeConfig.communicationEnabled !== false) {
+      const isZh = locale === 'zh'
+      const activeRoutesHint = coordinator.activeRouteLabels().join(', ')
+      if (communicationEnabled) {
         wrapped.check_peers = tool({
-          description: '查看四路公共近况栏、读取本路收件箱中的同伴消息，并查看共享工具验算结果。',
+          description: isZh
+            ? '查看各路公共近况栏、读取本路收件箱中的同伴消息，并查看共享工具验算结果。'
+            : 'Inspect the shared status board across routes, read unread peer messages in your inbox, and view shared verification tool results.',
           inputSchema: z.object({
-            route: z.enum(['A', 'B', 'C', 'D']).optional().describe('可选：仅查看指定路线')
+            route: z
+              .string()
+              .trim()
+              .min(1)
+              .optional()
+              .describe(
+                isZh ? `可选：仅查看指定路线（${activeRoutesHint}）` : `Optional route label (${activeRoutesHint})`
+              )
           }),
           execute: async (args) => {
             const res = coordinator.resolveToolCall(routeId, stepIndex, 'check_peers', stableStringify(args))
@@ -426,14 +470,24 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
         })
         if (communicationMode === 'tools') {
           wrapped.update_peer_status = tool({
-            description: '更新当前路线的研究方向与已核查条件。',
+            description: isZh
+              ? '更新当前路线的研究方向与已核查条件。'
+              : 'Post your current approach and verified conditions to the shared status board.',
             inputSchema: z.object({ text: z.string().trim().min(1) }),
             execute: async ({ text }) => coordinator.updatePeerStatus(routeId, stepIndex, text)
           })
           wrapped.send_peer_message = tool({
-            description: '向其他推理路线发送具体的反例、核查问题或依据。',
+            description: isZh
+              ? '向其他推理路线发送具体的反例、核查问题或依据。'
+              : 'Send a concrete counterexample, verification question, or piece of evidence to other exploration routes.',
             inputSchema: z.object({
-              to: z.enum(['A', 'B', 'C', 'D', 'all']),
+              to: z
+                .string()
+                .trim()
+                .min(1)
+                .describe(
+                  isZh ? `目标路线（${activeRoutesHint} 或 all）` : `Target route (${activeRoutesHint} or all)`
+                ),
               kind: z.enum(['counterexample', 'question', 'evidence']),
               body: z.string().trim().min(1)
             }),
@@ -446,17 +500,89 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
         }
       }
 
+      if (claimGraphEnabled) {
+        wrapped.propose_claim = tool({
+          description: isZh
+            ? '向全局命题图登记关键命题或引理（相近命题自动合并，卡点引理可设 blocking=true 供调度器评估动态增派路线）。'
+            : 'Register a key claim or lemma in the global claim graph (near-duplicates merge; set blocking=true on hard lemmas so the scheduler may allocate an extra route).',
+          inputSchema: z.object({
+            statement: z.string().trim().min(1),
+            depends_on: z.array(z.string().trim().min(1)).optional(),
+            blocking: z.boolean().optional(),
+            evidence: z.string().optional(),
+            verifier_ref: z.string().optional()
+          }),
+          execute: async (args) => {
+            const res = coordinator.proposeClaim(
+              routeId,
+              stepIndex,
+              args.statement,
+              args.depends_on,
+              args.blocking,
+              args.evidence,
+              args.verifier_ref,
+              performance.now()
+            )
+            dispatchActions(res.actions)
+            return res.output
+          }
+        })
+        wrapped.refute_claim = tool({
+          description: isZh
+            ? '用具体反例或验算结果证伪指定命题，自动标脏下游依赖命题并通知受影响路线。'
+            : 'Refute an existing claim with a concrete counterexample or verifier result; downstream dependent claims are marked stale automatically.',
+          inputSchema: z.object({
+            claim_id: z.string().trim().min(1),
+            counterexample: z.string().trim().min(1),
+            verifier_ref: z.string().optional()
+          }),
+          execute: async (args) => {
+            const res = coordinator.refuteClaim(
+              routeId,
+              stepIndex,
+              args.claim_id,
+              args.counterexample,
+              args.verifier_ref,
+              performance.now()
+            )
+            dispatchActions(res.actions)
+            return res.output
+          }
+        })
+        wrapped.query_graph = tool({
+          description: isZh ? '查询全局命题与证据图的当前状态。' : 'Inspect the global claim & evidence graph.',
+          inputSchema: z.object({
+            filter: z.enum(['all', 'active', 'blocking', 'verified', 'refuted', 'stale']).optional()
+          }),
+          execute: async (args) => {
+            const res = coordinator.resolveToolCall(routeId, stepIndex, 'query_graph', stableStringify(args))
+            return res.output ?? ''
+          }
+        })
+      }
+
       wrapped.submit_candidate = tool({
-        description: '提交本路经过推导与边界核查后的候选结论及核心依据。',
+        description: isZh
+          ? '提交本路经过推导与边界核查后的候选结论及核心依据。'
+          : "Submit this route's candidate conclusion and core supporting evidence after verification.",
         inputSchema: z.object({
-          answer: z.string().min(1).describe('候选最终结论与必要条件说明'),
-          evidence: z.string().optional().describe('关键推导步骤、取等点或反例验证'),
-          confidence: z.enum(['high', 'medium', 'low']).optional().describe('结论把握程度')
+          answer: z
+            .string()
+            .min(1)
+            .describe(isZh ? '候选最终结论与必要条件说明' : 'Candidate final answer'),
+          evidence: z
+            .string()
+            .optional()
+            .describe(isZh ? '关键推导步骤、取等点或反例验证' : 'Key supporting evidence'),
+          confidence: z
+            .enum(['high', 'medium', 'low'])
+            .optional()
+            .describe(isZh ? '结论把握程度' : 'Confidence level')
         }),
         execute: async (args) => {
           const res = coordinator.resolveToolCall(routeId, stepIndex, 'submit_candidate', stableStringify(args))
           const out = res.output ?? ''
-          if (!out.startsWith('暂缓结案')) {
+          if (res.candidateAccepted === true) {
             onCandidateAccepted()
           }
           return out
@@ -478,6 +604,12 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
       for (const action of actions) {
         if (coordinator.isCancelled() || input.signal.aborted) return
         switch (action.kind) {
+          case 'spawn_route': {
+            if (action.routeId && !routeHistories.has(action.routeId)) {
+              routeHistories.set(action.routeId, input.initialMessages.slice())
+            }
+            break
+          }
           case 'abort_step': {
             if (action.routeId !== undefined && action.stepIndex !== undefined) {
               const key = `${action.routeId}:${action.stepIndex}`
@@ -622,6 +754,7 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
           }
         })()
 
+        let currentTurnText = ''
         const reader = forScan.getReader()
         try {
           while (true) {
@@ -638,10 +771,15 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
               } else {
                 scheduleReasoningFlush()
               }
+            } else if (value.type === 'text-start') {
+              currentTurnText = ''
             } else if (value.type === 'text-delta') {
-              collectedText += value.delta
+              currentTurnText += value.delta
+            } else if (value.type === 'text-end') {
+              if (currentTurnText.trim()) collectedText = currentTurnText
             }
           }
+          if (currentTurnText.trim()) collectedText = currentTurnText
         } finally {
           clearFlushTimer()
           reader.releaseLock()
@@ -651,12 +789,13 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
         flushReasoning()
         activeStepControllers.delete(stepKey)
 
-        if (stepController.signal.aborted || coordinator.isCancelled() || input.signal.aborted) {
-          if (latestAssistantMessage) {
-            routeHistories.set(routeId, [...history, latestAssistantMessage])
-          } else {
-            routeHistories.set(routeId, history)
-          }
+        // Single-state-owner guard: never let an aborted or preempted step overwrite a newer step's history.
+        if (
+          stepController.signal.aborted ||
+          coordinator.isCancelled() ||
+          input.signal.aborted ||
+          !coordinator.isActiveStep(routeId, stepIndex)
+        ) {
           return
         }
 
@@ -671,8 +810,12 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
       } catch (err) {
         flushReasoning()
         activeStepControllers.delete(stepKey)
-        if (stepController.signal.aborted || coordinator.isCancelled() || input.signal.aborted) {
-          routeHistories.set(routeId, history)
+        if (
+          stepController.signal.aborted ||
+          coordinator.isCancelled() ||
+          input.signal.aborted ||
+          !coordinator.isActiveStep(routeId, stepIndex)
+        ) {
           return
         }
         const message = serializeError(err).message ?? (err instanceof Error ? err.message : String(err))
@@ -719,7 +862,17 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
           separateProSummaryHeading(line, line.length < section.length)
         )
       const result = coordinator.completeSummary(summarySeq, sectionText, performance.now())
-      const section = result.markdown ?? (result.unavailableInteractionKind && t('ai.pro_mode.summary_unavailable'))
+      const fallbackSummary = () => {
+        if (locale === 'en') {
+          return '**Cross-checking Constraints**\n\nVerifying key boundary conditions and candidate derivations.'
+        }
+        try {
+          return t('ai.pro_mode.summary_unavailable')
+        } catch {
+          return '**交叉核对约束条件**\n\n正在核实关键边界条件与候选推演结果。'
+        }
+      }
+      const section = result.markdown ?? (result.unavailableInteractionKind ? fallbackSummary() : undefined)
       if (section) {
         const delta = hasPublishedSummary ? '\n\n' + section : section
         hasPublishedSummary = true

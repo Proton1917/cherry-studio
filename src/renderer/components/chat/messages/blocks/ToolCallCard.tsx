@@ -46,17 +46,25 @@ export const ToolCallCard = memo(function ToolCallCard({
   return (
     <section
       data-ui="chat.tool-call-card"
-      className="group/tool min-w-0 overflow-hidden rounded-lg border border-border text-[13px]">
-      <header className="flex items-center bg-muted/50 pr-3">
+      className="group/tool min-w-0 overflow-hidden rounded-[12px] border-[0.5px] border-border bg-background-subtle/60 text-[13px]">
+      <header className="flex items-center pr-3 transition-colors duration-150 hover:bg-accent/50">
         <button
           type="button"
           aria-expanded={expanded}
           aria-controls={bodyId}
           onClick={() => setExpanded((value) => !value)}
-          className="flex min-h-7 min-w-0 flex-1 items-center gap-2 px-3 py-1 text-left hover:text-foreground">
-          <ChevronRight size={13} aria-hidden className={expanded ? 'shrink-0 rotate-90' : 'shrink-0'} />
+          className="flex min-h-8 min-w-0 flex-1 items-center gap-2 px-3 py-1 text-left hover:text-foreground">
+          <ChevronRight
+            size={13}
+            aria-hidden
+            className={
+              expanded
+                ? 'shrink-0 rotate-90 transition-transform duration-150 ease-out'
+                : 'shrink-0 transition-transform duration-150 ease-out'
+            }
+          />
           <TerminalSquare size={14} aria-hidden className="shrink-0" />
-          <span className="min-w-0 break-all font-medium">
+          <span className="min-w-0 font-medium break-all">
             {server ? `${server} · ` : ''}
             {tool.tool.name}
           </span>
@@ -79,7 +87,7 @@ export const ToolCallCard = memo(function ToolCallCard({
         </button>
       </header>
       {expanded && (
-        <div id={bodyId} className="border-t border-border">
+        <div id={bodyId} className="neutron-disclosure-panel border-t-[0.5px] border-border">
           <ToolCallBody tool={tool} />
           <ToolApprovalOutcome approval={tool.approval} />
         </div>
@@ -132,7 +140,7 @@ function ToolCallBody({ tool }: { tool: ToolResponseLike }) {
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-3 py-2">
         <dt>{t('message.tools.sections.input')}</dt>
         <dd className="m-0 min-w-0">
-          <pre className="m-0 max-h-72 overflow-auto whitespace-pre-wrap break-words font-mono">{input}</pre>
+          <pre className="m-0 max-h-72 overflow-auto font-mono break-words whitespace-pre-wrap">{input}</pre>
         </dd>
       </div>
       {(toolResponse.response !== undefined || deferredOutput) && (
@@ -140,7 +148,7 @@ function ToolCallBody({ tool }: { tool: ToolResponseLike }) {
           <dt>{t('message.tools.sections.output')}</dt>
           <dd className="m-0 min-w-0">
             {output.text && (
-              <pre className="m-0 max-h-72 overflow-auto whitespace-pre-wrap break-words font-mono text-success">
+              <pre className="m-0 max-h-72 overflow-auto font-mono break-words whitespace-pre-wrap text-success">
                 {preview.data}
               </pre>
             )}

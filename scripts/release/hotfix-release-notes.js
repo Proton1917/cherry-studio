@@ -164,7 +164,7 @@ function main() {
 
   const packageManifest = JSON.parse(fs.readFileSync('package.json', 'utf8'))
   updateHotfixReleaseMetadata({
-    builderPath: 'electron-builder.yml',
+    builderPath: 'config/electron-builder.yml',
     historyPath: 'resources/cherry-studio/release-history.json',
     prBody,
     version: packageManifest.version

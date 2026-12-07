@@ -1,0 +1,63 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "extended-srgb:0.16,0.21,0.30,1",
+          "extended-srgb:0.06,0.08,0.13,1"
+        ]
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "extended-srgb:0.11,0.15,0.22,1",
+          "extended-srgb:0.04,0.05,0.09,1"
+        ]
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Neutron",
+      "lighting": "individual",
+      "specular": true,
+      "layers": [
+        {
+          "name": "Orbits",
+          "image-name": "Orbits.svg",
+          "glass": true
+        },
+        {
+          "name": "Core",
+          "image-name": "Core.svg",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.36
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.44
+      }
+    },
+    {
+      "name": "Reflected light",
+      "lighting": "combined",
+      "specular": false,
+      "layers": [
+        {
+          "name": "Optical highlights",
+          "image-name": "Light.svg",
+          "glass": false
+        }
+      ]
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}
