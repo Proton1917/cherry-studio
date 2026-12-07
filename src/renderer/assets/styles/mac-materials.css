@@ -311,6 +311,23 @@ body[os='mac']
 }
 
 body[os='mac']
+  :is(.messages-container, .bubble .messages-container):not(.multi-select-mode)
+  .message-assistant:not(.grid .message-assistant):not(.horizontal .message-assistant)
+  .message-content-container {
+  border-radius: 16px;
+  border-color: transparent;
+  background-color: color-mix(in srgb, var(--mac-glass-control) 52%, transparent);
+  background-image: linear-gradient(
+    172deg,
+    color-mix(in srgb, var(--mac-glass-glint) 65%, transparent),
+    transparent 42%
+  );
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--mac-glass-edge) 58%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--mac-glass-glint) 75%, transparent);
+}
+
+body[os='mac']
   :is(
     [data-slot='popover-content'],
     [data-slot='select-content'],

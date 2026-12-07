@@ -264,6 +264,34 @@
     padding-top: 12px;
   }
 
+  .messages-container:not(.multi-select-mode)
+    :not(.grid):not(.horizontal)
+    > .message-assistant
+    .message-content-container,
+  .messages-container:not(.multi-select-mode)
+    .message-assistant:not(.grid .message-assistant):not(.horizontal .message-assistant)
+    .message-content-container {
+    margin-top: 6px;
+    border-radius: 16px;
+    padding: 13px 18px;
+    background-color: color-mix(in srgb, var(--foreground) 3%, transparent);
+    border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+  }
+
+  .messages-container:not(.multi-select-mode) .message-assistant .message-content-container > *:last-child,
+  .messages-container:not(.multi-select-mode)
+    .message-assistant
+    .message-content-container
+    .block-wrapper:last-child
+    > *:last-child,
+  .messages-container:not(.multi-select-mode) .message-assistant .message-content-container .markdown > p:last-child {
+    margin-bottom: 0;
+  }
+
+  .messages-container:not(.multi-select-mode) .message-assistant .MessageFooter {
+    margin-top: 4px;
+  }
+
   ::highlight(message-search-matches),
   ::highlight(rich-editor-search-matches) {
     background-color: var(--highlight);
