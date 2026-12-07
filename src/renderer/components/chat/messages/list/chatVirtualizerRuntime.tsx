@@ -113,8 +113,6 @@ export interface ChatVirtualizerRuntime<T> {
    * DOM size changes (item growth from streaming text and new items added).
    */
   contentRef: RefObject<HTMLDivElement | null>
-  /** Temporary bottom slack used to preserve scrollTop when frozen content shrinks. */
-  freezeSpacerRef: RefObject<HTMLDivElement | null>
   vlistHandleRef: RefObject<VListHandle | null>
   /** Wrapped items array to pass to virtua's `<Virtualizer data>`. */
   wrappedItems: WrappedItem<T>[]
@@ -201,7 +199,6 @@ export function useChatVirtualizerRuntime<T>({
 }: ChatVirtualizerRuntimeOptions<T>): ChatVirtualizerRuntime<T> {
   const scrollerRef = useRef<HTMLDivElement | null>(null)
   const contentRef = useRef<HTMLDivElement | null>(null)
-  const freezeSpacerRef = useRef<HTMLDivElement | null>(null)
   const vlistHandleRef = useRef<VListHandle | null>(null)
   const smoothScroll = useSmoothScrollAnimation(scrollerRef)
   const bottomScrollAnimatingRef = useRef(false)
@@ -219,10 +216,6 @@ export function useChatVirtualizerRuntime<T>({
   // inside one large MessageGroup. The item-relative offset is the fallback when
   // that element is replaced or virtualized.
   const freezeAnchorRef = useRef<FreezeAnchor | null>(null)
-  // Temporary bottom slack keeps the old scroll range available when a collapse
-  // or late render makes content shorter while the user owns the viewport.
-  const freezeSpacerHeightRef = useRef(0)
-  const freezeBaselineScrollHeightRef = useRef<number | null>(null)
   // Pending input only starts a genuine scroll gesture when a matching scroll arrives.
   // Trackpad/keyboard motion then remains active until scrollend; a native drag has its own latch.
   const pendingUserInputRef = useRef<PendingUserInput | null>(null)
@@ -299,34 +292,11 @@ export function useChatVirtualizerRuntime<T>({
     }
     return base.key
   }, [findDataIndexByKey, getDataKeyAtIndex, topicId, viewportFollow])
-  const bottomFollowInsetRef = useRef(0)
-  bottomFollowInsetRef.current = freezeSpacerHeightRef.current
-  const setFreezeSpacerHeight = useCallback((height: number) => {
-    const next = Math.max(0, height)
-    if (Math.abs(next - freezeSpacerHeightRef.current) <= FREEZE_REASSERT_TOLERANCE_PX) return
-    freezeSpacerHeightRef.current = next
-    bottomFollowInsetRef.current = next
-    if (freezeSpacerRef.current) {
-      freezeSpacerRef.current.style.height = `${next}px`
-    }
-  }, [])
-  const getNaturalScrollHeight = useCallback(() => {
-    const el = scrollerRef.current
-    return el ? Math.max(el.clientHeight, el.scrollHeight - freezeSpacerHeightRef.current) : 0
-  }, [])
-  const maintainFreezeScrollRange = useCallback(() => {
-    const naturalHeight = getNaturalScrollHeight()
-    const baseline = freezeBaselineScrollHeightRef.current ?? naturalHeight
-    freezeBaselineScrollHeightRef.current = baseline
-    setFreezeSpacerHeight(Math.max(0, baseline - naturalHeight))
-  }, [getNaturalScrollHeight, setFreezeSpacerHeight])
   const clearFreeze = useCallback(() => {
     freezeAnchorRef.current = null
-    freezeBaselineScrollHeightRef.current = null
     pendingUserInputRef.current = null
     userScrollGestureRef.current = false
-    setFreezeSpacerHeight(0)
-  }, [setFreezeSpacerHeight])
+  }, [])
 
   const hideScrollToBottomButton = useCallback(() => {
     if (!isScrollToBottomButtonVisibleRef.current) return
@@ -341,14 +311,17 @@ export function useChatVirtualizerRuntime<T>({
       if (!el || !handle || itemsRef.current.length === 0) return
       if (bottomScrollAnimatingRef.current && behavior !== 'smooth') return
       smoothScroll.cancel()
-      const target = getRealBottom(el, bottomFollowInsetRef.current)
+      const target = getRealBottom(el)
       const isAwayFromBottom = Math.abs(el.scrollTop - target) > FREEZE_REASSERT_TOLERANCE_PX
-      if (!isAwayFromBottom) return
+      if (!isAwayFromBottom) {
+        lastScrollOffsetRef.current = el.scrollTop
+        return
+      }
       suppressNextAutoscrollConfirm()
       bottomScrollAnimatingRef.current = behavior === 'smooth'
       if (bottomScrollAnimatingRef.current) {
         handle.scrollToIndex(itemsRef.current.length - 1, { align: 'end', smooth: true })
-        if (Math.abs(getDistanceToBottom(el, bottomFollowInsetRef.current)) <= FREEZE_REASSERT_TOLERANCE_PX) {
+        if (Math.abs(getDistanceToBottom(el)) <= FREEZE_REASSERT_TOLERANCE_PX) {
           bottomScrollAnimatingRef.current = false
         }
       } else {
@@ -368,7 +341,7 @@ export function useChatVirtualizerRuntime<T>({
 
   const updateScrollToBottomButtonVisibility = useCallback(() => {
     const el = scrollerRef.current
-    const nextVisible = el ? isMoreThanOneViewportFromBottom(el, bottomFollowInsetRef.current) : false
+    const nextVisible = el ? isMoreThanOneViewportFromBottom(el) : false
     if (isScrollToBottomButtonVisibleRef.current === nextVisible) return
     isScrollToBottomButtonVisibleRef.current = nextVisible
     setIsScrollToBottomButtonVisible(nextVisible)
@@ -489,24 +462,11 @@ export function useChatVirtualizerRuntime<T>({
       readNavigationActiveRef.current = false
       cancelBottomScroll()
       smoothScroll.cancel()
-      const wasFollowing = viewportFollow.isFollowing()
       viewportFollow.enterReading(reason)
-      if (wasFollowing || freezeBaselineScrollHeightRef.current === null) {
-        setFreezeSpacerHeight(0)
-        freezeBaselineScrollHeightRef.current = getNaturalScrollHeight()
-      }
       captureFreezeAnchor(preferredAnchor)
       updateScrollToBottomButtonVisibility()
     },
-    [
-      captureFreezeAnchor,
-      cancelBottomScroll,
-      getNaturalScrollHeight,
-      setFreezeSpacerHeight,
-      smoothScroll,
-      updateScrollToBottomButtonVisibility,
-      viewportFollow
-    ]
+    [captureFreezeAnchor, cancelBottomScroll, smoothScroll, updateScrollToBottomButtonVisibility, viewportFollow]
   )
 
   const markUserInput = useCallback(
@@ -525,12 +485,8 @@ export function useChatVirtualizerRuntime<T>({
   const beginUserScrollGesture = useCallback(() => {
     if (userScrollGestureRef.current) return
     explicitNavigationBaseRef.current = null
-    // Any slack belongs to the old resting position. Once the user moves the
-    // native thumb, its live scroll range must be the only range in play.
-    setFreezeSpacerHeight(0)
-    freezeBaselineScrollHeightRef.current = getNaturalScrollHeight()
     userScrollGestureRef.current = true
-  }, [getNaturalScrollHeight, setFreezeSpacerHeight])
+  }, [])
 
   const settleUserScrollGesture = useCallback(() => {
     // Native wheel/key input can produce several scroll frames before settling.
@@ -539,13 +495,9 @@ export function useChatVirtualizerRuntime<T>({
       userScrollGestureRef.current = false
       return
     }
-    // Rebase after virtua has measured the newly visited rows. Carrying the
-    // pre-drag estimate forward creates phantom range when the thumb reverses.
-    setFreezeSpacerHeight(0)
-    freezeBaselineScrollHeightRef.current = getNaturalScrollHeight()
     captureFreezeAnchor()
     userScrollGestureRef.current = false
-  }, [captureFreezeAnchor, getNaturalScrollHeight, setFreezeSpacerHeight, viewportFollow])
+  }, [captureFreezeAnchor, viewportFollow])
 
   const endScrollbarDrag = useCallback(() => {
     if (!scrollbarDragActiveRef.current) return
@@ -671,9 +623,8 @@ export function useChatVirtualizerRuntime<T>({
 
   const settleReadingRestore = useCallback(() => {
     if (viewportFollow.getState().reason !== 'restored-anchor' || userScrollGestureRef.current) return
-    freezeBaselineScrollHeightRef.current = getNaturalScrollHeight()
     captureFreezeAnchor()
-  }, [captureFreezeAnchor, getNaturalScrollHeight, viewportFollow])
+  }, [captureFreezeAnchor, viewportFollow])
 
   const enterFollowingAfterRestore = useCallback(() => {
     enterFollowingMode('restored-bottom')
@@ -766,18 +717,8 @@ export function useChatVirtualizerRuntime<T>({
       const isReading = !viewportFollow.isFollowing()
       const shouldHoldRestingViewport =
         isReading && !userScrollGestureRef.current && !scrollbarDragActiveRef.current && !autoscrollActiveRef.current
-      if (shouldHoldRestingViewport) {
-        // Restore range from the currently committed DOM before re-asserting
-        // scrollTop. Disclosure collapse may already have let the browser clamp
-        // the frozen viewport.
-        maintainFreezeScrollRange()
-      }
       autoStick.onContentSizeChange()
       if (shouldHoldRestingViewport) {
-        // The single writer while the user drives: hold the frozen viewport
-        // against whatever just resized (streaming growth, block toggles,
-        // composer/viewport changes, async renders).
-        maintainFreezeScrollRange()
         // A fresh keyboard/pointer intent means a native scroll is in flight
         // but the gesture latch is not set yet (onScroll hasn't fired).
         // Suppress the snap-back so the native scroll can land; onScroll will
@@ -809,14 +750,7 @@ export function useChatVirtualizerRuntime<T>({
       sizeObserver.disconnect()
       cancelPendingFollow()
     }
-  }, [
-    autoStick,
-    isUserScrollIntentPending,
-    maintainFreezeScrollRange,
-    reassertFreeze,
-    updateScrollToBottomButtonVisibility,
-    viewportFollow
-  ])
+  }, [autoStick, isUserScrollIntentPending, reassertFreeze, updateScrollToBottomButtonVisibility, viewportFollow])
 
   // Initial scroll on mount is owned by `useScrollPositionMemory` above: it
   // restores the saved anchor for this topic, or scrolls to the newest message
@@ -916,7 +850,7 @@ export function useChatVirtualizerRuntime<T>({
       // reconciliation below (an End jump to the live bottom resumes following).
     }
 
-    const distanceToBottom = getDistanceToBottom(el, bottomFollowInsetRef.current)
+    const distanceToBottom = getDistanceToBottom(el)
     const shouldReassertBottomAfterProgrammaticDrift =
       !isUserInitiated && viewportFollow.isFollowing() && Math.abs(distanceToBottom) > FREEZE_REASSERT_TOLERANCE_PX
     if (shouldReassertBottomAfterProgrammaticDrift) {
@@ -944,12 +878,6 @@ export function useChatVirtualizerRuntime<T>({
           stickToEffectiveBottom()
         }
       } else {
-        // A content shrink can clamp scrollTop before this runtime's
-        // ResizeObserver runs, and virtua may apply its own remeasure
-        // compensation after that observer. Close both ordering windows at the
-        // scroll boundary: restore any lost range, then re-assert the viewport
-        // anchor synchronously before the browser paints the drift.
-        maintainFreezeScrollRange()
         reassertFreeze()
         updateScrollToBottomButtonVisibility()
         saveScrollPosition()
@@ -968,7 +896,6 @@ export function useChatVirtualizerRuntime<T>({
     cancelBottomScroll,
     enterFollowingMode,
     isUserScrollIntentPending,
-    maintainFreezeScrollRange,
     maybeNotifyReachTop,
     reassertFreeze,
     saveScrollPosition,
@@ -1046,8 +973,7 @@ export function useChatVirtualizerRuntime<T>({
   // Reading navigations can only land within [0, realBottom]; both the scroll
   // itself and any distance measured against it must use this same bound.
   const clampToReachable = useCallback(
-    (scroller: HTMLElement, target: number) =>
-      Math.min(getRealBottom(scroller, bottomFollowInsetRef.current), Math.max(0, target)),
+    (scroller: HTMLElement, target: number) => Math.min(getRealBottom(scroller), Math.max(0, target)),
     []
   )
 
@@ -1222,7 +1148,6 @@ export function useChatVirtualizerRuntime<T>({
   return {
     scrollerRef,
     contentRef,
-    freezeSpacerRef,
     vlistHandleRef,
     wrappedItems,
     wrappedRenderItem: wrappedRenderItem as ChatVirtualizerRuntime<T>['wrappedRenderItem'],

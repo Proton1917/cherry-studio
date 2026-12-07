@@ -36,10 +36,13 @@ describe('PlaceholderBlock', () => {
     vi.useRealTimers()
   })
 
-  it('shows the requested generation stage', () => {
+  it('renders only the loading dots with an accessible status label', () => {
     render(<PlaceholderBlock isProcessing createdAt={new Date().toISOString()} status="thinking" />)
 
-    expect(screen.getByTestId('message-status-text')).toHaveTextContent('Thinking')
+    const placeholder = screen.getByTestId('message-status-placeholder')
+    expect(placeholder).toHaveAttribute('aria-label', 'Thinking')
+    expect(screen.getByTestId('beat-loader')).toBeInTheDocument()
+    expect(screen.queryByTestId('message-status-text')).not.toBeInTheDocument()
   })
 
   it('formats elapsed time across seconds, minutes, hours, and days', () => {

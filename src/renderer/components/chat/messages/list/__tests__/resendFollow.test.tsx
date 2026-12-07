@@ -63,7 +63,6 @@ function ResendRuntimeProbe({
         runtime.scrollerRef.current = element
       }}>
       <div ref={runtime.contentRef}>question</div>
-      <div ref={runtime.freezeSpacerRef} />
     </div>
   )
 }
@@ -209,7 +208,6 @@ function createReadingFixture(handler: ResendHandler) {
     />
   )
   const scroller = runtime.scrollerRef.current!
-  const freezeHeight = () => Number.parseFloat(runtime.freezeSpacerRef.current?.style.height || '0')
   Object.defineProperty(scroller, 'scrollTop', {
     configurable: true,
     get: () => scrollTop,
@@ -218,7 +216,7 @@ function createReadingFixture(handler: ResendHandler) {
     }
   })
   setElementMetric(scroller, 'clientHeight', () => V)
-  setElementMetric(scroller, 'scrollHeight', () => naturalScrollHeight + freezeHeight())
+  setElementMetric(scroller, 'scrollHeight', () => naturalScrollHeight)
   runtime.vlistHandleRef.current = createHandle(scroller)
   raf.tick(60)
   act(() => runtime.scrollToBottom())
@@ -246,7 +244,6 @@ function createReadingFixture(handler: ResendHandler) {
     T,
     F,
     scroller,
-    freezeHeight,
     seedReservedMessages,
     isFollowing: () => handle!.isFollowing(),
     bottomGap: () => Math.max(0, scroller.scrollHeight - scroller.clientHeight) - scroller.scrollTop,
@@ -268,11 +265,10 @@ function createReadingFixture(handler: ResendHandler) {
 function expectReading(fixture: ReturnType<typeof createReadingFixture>) {
   const { H, V, T, F, scroller } = fixture
   expect(H - F).toBeGreaterThan(T + V)
-  expect(scroller.scrollHeight).toBe(H)
+  expect(scroller.scrollHeight).toBe(H - F)
   expect(scroller.clientHeight).toBe(V)
   expect(scroller.scrollTop).toBe(T)
-  expect(fixture.freezeHeight()).toBe(F)
-  expect(fixture.bottomGap()).toBe(H - V - T)
+  expect(fixture.bottomGap()).toBe(H - F - V - T)
   expect(fixture.bottomGap()).toBeGreaterThan(0)
   expect(fixture.isFollowing()).toBe(false)
 }
@@ -309,7 +305,6 @@ describe.each([
           await request
         })
         expect(fixture.isFollowing()).toBe(true)
-        expect(fixture.freezeHeight()).toBe(0)
         expect(fixture.scroller.scrollHeight).toBe(fixture.H - fixture.F)
         expect(Math.abs(fixture.bottomGap())).toBeLessThanOrEqual(2)
         expect(fixture.scroller.scrollTop).toBeGreaterThan(fixture.T)

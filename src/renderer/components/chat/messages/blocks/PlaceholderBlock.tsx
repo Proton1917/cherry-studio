@@ -78,9 +78,9 @@ const PlaceholderBlock: React.FC<PlaceholderBlockProps> = ({ isProcessing, statu
     return (
       <div
         role="status"
-        className="flex min-h-7 flex-row items-center gap-1.5 py-0.5 text-[13px] leading-5 text-foreground-tertiary select-none"
+        aria-label={t(PLACEHOLDER_LABEL_KEYS[status])}
+        className="flex min-h-7 flex-row items-center py-0.5 text-foreground-tertiary select-none"
         data-testid="message-status-placeholder">
-        <span data-testid="message-status-text">{t(PLACEHOLDER_LABEL_KEYS[status])}</span>
         <BeatLoader
           aria-hidden="true"
           className="motion-reduce:[&>span]:animate-none!"

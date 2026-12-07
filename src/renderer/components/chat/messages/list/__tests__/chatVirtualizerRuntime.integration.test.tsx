@@ -44,7 +44,6 @@ function Conversation({ count }: { count: number }) {
           {runtime.wrappedRenderItem}
         </Virtualizer>
       </div>
-      <div ref={runtime.freezeSpacerRef} />
     </div>
   )
 }

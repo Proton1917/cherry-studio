@@ -592,24 +592,19 @@ describe('MessagePartsRenderer', () => {
       expect(screen.getByRole('status')).toBeInTheDocument()
     })
 
-    it('keeps the loading indicator below streamed content until the reply stops streaming', () => {
+    it('hides the loading indicator once streamed content appears', () => {
       activateTurn('streaming')
       renderParts([{ type: 'text', text: 'Partial reply', state: 'streaming' }], msg({ status: 'pending' }))
 
-      expectNodeBefore(screen.getByText('Partial reply'), screen.getByRole('status'))
-
-      activateTurn('awaiting-approval')
+      expect(screen.getByText('Partial reply')).toBeInTheDocument()
       expect(screen.queryByRole('status')).toBeNull()
-
-      activateTurn('streaming')
-      expect(screen.getByRole('status')).toBeInTheDocument()
 
       finishTurn('done')
       expect(screen.queryByRole('status')).toBeNull()
     })
 
     it.each([false, true])(
-      'hands off the reply placeholder with intermediate prose set to %s',
+      'keeps the reply placeholder hidden once reasoning or prose renders with intermediate prose set to %s',
       (keepIntermediateAssistantText) => {
         activateTurn('streaming')
         const message = msg({ status: 'pending' })
@@ -629,7 +624,8 @@ describe('MessagePartsRenderer', () => {
 
         const settledReasoning = { ...reasoning, state: 'done' } satisfies CherryMessagePart
         rerender(renderPartsTree([settledReasoning, prose], message, {}, config))
-        expectNodeBefore(screen.getByText(prose.text), screen.getByRole('status'))
+        expect(screen.getByText(prose.text)).toBeInTheDocument()
+        expect(screen.queryByRole('status')).toBeNull()
 
         const process = [settledReasoning, prose, tool]
         rerender(renderPartsTree([...process, { type: 'text', text: '', state: 'streaming' }], message, {}, config))
@@ -643,7 +639,8 @@ describe('MessagePartsRenderer', () => {
             config
           )
         )
-        expectNodeBefore(screen.getByText('Here is the result.'), screen.getByRole('status'))
+        expect(screen.getByText('Here is the result.')).toBeInTheDocument()
+        expect(screen.queryByRole('status')).toBeNull()
       }
     )
 
@@ -784,7 +781,7 @@ describe('MessagePartsRenderer', () => {
           patches: [{ type: 'part-append', partId: 'answer', text: 'First words' }]
         })
       )
-      expectNodeBefore(screen.getByTestId('mock-markdown'), screen.getByRole('status'))
+      expect(screen.queryByRole('status')).toBeNull()
       expect(screen.getByTestId('mock-markdown')).toHaveTextContent('First words')
       tree.unmount()
       stop()

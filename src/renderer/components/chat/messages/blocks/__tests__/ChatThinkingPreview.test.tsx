@@ -108,7 +108,7 @@ it('keeps the latest published reasoning visible through tools and synthesis, th
       { type: 'part-append', partId: 'answer', text: 'Writing the final answer' }
     ])
     expect(screen.getByRole('button', { name: /^Reasoned/ })).toBeVisible()
-    expect(header().getByText('Verified the edge case')).toBeVisible()
+    expect(header().queryByText('Verified the edge case')).toBeNull()
     view.rerender(tree({ ...message, thinkingTokens: { count: 1251, estimated: true } }, parts))
     expect(header().getByTitle('≈1,251 tokens')).toHaveTextContent('≈1.3k tokens')
 

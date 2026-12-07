@@ -87,7 +87,6 @@ function RuntimeDomProbe({
         runtime.scrollerRef.current = element
       }}>
       <div ref={runtime.contentRef}>{content}</div>
-      <div ref={runtime.freezeSpacerRef} />
     </div>
   )
 }
@@ -1753,181 +1752,6 @@ describe('useChatVirtualizerRuntime', () => {
     }
   })
 
-  it('keeps disclosure reading intent when shrink creates freeze slack', () => {
-    const callbacks: ResizeObserverCallback[] = []
-    const restoreResizeObserver = installResizeObserverMock(callbacks)
-    const raf = installQueuedAnimationFrame()
-
-    try {
-      let runtime: ChatVirtualizerRuntime<string> | undefined
-      let handle: MessageVirtualListHandle | null = null
-      const handleRef: Ref<MessageVirtualListHandle> = (nextHandle) => {
-        handle = nextHandle
-      }
-      let scrollTop = 800
-      let naturalScrollHeight = 1200
-      render(
-        <RuntimeDomProbe
-          items={['message-a']}
-          handleRef={handleRef}
-          onRuntime={(nextRuntime) => (runtime = nextRuntime)}
-        />
-      )
-      const scroller = runtime!.scrollerRef.current!
-      Object.defineProperty(scroller, 'scrollTop', {
-        configurable: true,
-        get: () => scrollTop,
-        set: (value) => {
-          scrollTop = value
-        }
-      })
-      setElementMetric(scroller, 'clientHeight', () => 400)
-      setElementMetric(scroller, 'scrollHeight', () => {
-        const slack = Number.parseFloat(runtime!.freezeSpacerRef.current?.style.height || '0')
-        return naturalScrollHeight + slack
-      })
-      runtime!.vlistHandleRef.current = createHandle(scroller)
-      raf.tick(60)
-
-      act(() => runtime!.scrollerProps.onScroll(800))
-      act(() => runtime!.takeUserControl('disclosure'))
-
-      naturalScrollHeight = 700
-      scrollTop = 300
-      act(() => callbacks[0]?.([], {} as ResizeObserver))
-      expect(runtime!.freezeSpacerRef.current).toHaveStyle({ height: '500px' })
-      expect(scrollTop).toBe(800)
-
-      raf.tick(2)
-
-      expect(runtime!.freezeSpacerRef.current).toHaveStyle({ height: '500px' })
-      expect(scrollTop).toBe(800)
-      expect(handle!.isFollowing()).toBe(false)
-
-      naturalScrollHeight = 900
-      act(() => callbacks[0]?.([], {} as ResizeObserver))
-      raf.tick(20)
-      expect(scrollTop).toBe(800)
-    } finally {
-      restoreResizeObserver()
-      raf.restore()
-    }
-  })
-
-  it('keeps reading mode when disclosure shrink passes the viewport', () => {
-    const callbacks: ResizeObserverCallback[] = []
-    const restoreResizeObserver = installResizeObserverMock(callbacks)
-    const raf = installQueuedAnimationFrame()
-
-    try {
-      let runtime: ChatVirtualizerRuntime<string> | undefined
-      let handle: MessageVirtualListHandle | null = null
-      const handleRef: Ref<MessageVirtualListHandle> = (nextHandle) => {
-        handle = nextHandle
-      }
-      let scrollTop = 0
-      let naturalScrollHeight = 1200
-      render(
-        <RuntimeDomProbe
-          items={['current-user-message', 'assistant-message']}
-          handleRef={handleRef}
-          onRuntime={(nextRuntime) => (runtime = nextRuntime)}
-        />
-      )
-      const scroller = runtime!.scrollerRef.current!
-      Object.defineProperty(scroller, 'scrollTop', {
-        configurable: true,
-        get: () => scrollTop,
-        set: (value) => {
-          scrollTop = value
-        }
-      })
-      setElementMetric(scroller, 'clientHeight', () => 400)
-      setElementMetric(scroller, 'scrollHeight', () => {
-        const slack = Number.parseFloat(runtime!.freezeSpacerRef.current?.style.height || '0')
-        return naturalScrollHeight + slack
-      })
-      runtime!.vlistHandleRef.current = createHandle(scroller, {
-        findItemIndex: vi.fn(() => 1),
-        getItemOffset: vi.fn((index) => (index === 1 ? 500 : 0))
-      })
-      raf.tick(60)
-
-      // The user has moved the sent message above the viewport but is still
-      // reading 200px above the real bottom when they collapse the process run.
-      scrollTop = 600
-      act(() => runtime!.takeUserControl('disclosure'))
-
-      // The collapse moves the new real bottom above the preserved reading
-      // position. Freeze slack restores that position after the browser clamp.
-      naturalScrollHeight = 700
-      scrollTop = 300
-      act(() => callbacks[0]?.([], {} as ResizeObserver))
-      expect(runtime!.freezeSpacerRef.current).toHaveStyle({ height: '500px' })
-      expect(scrollTop).toBe(600)
-
-      // Layout clamp and temporary slack must not reinterpret the mode as
-      // following; only a real user arrival at the bottom can do that.
-      raf.tick(2)
-      expect(runtime!.freezeSpacerRef.current).toHaveStyle({ height: '500px' })
-      expect(scrollTop).toBe(600)
-      expect(handle!.isFollowing()).toBe(false)
-    } finally {
-      restoreResizeObserver()
-      raf.restore()
-    }
-  })
-
-  it('restores a frozen reading viewport when shrink clamps scroll before resize observation', () => {
-    const raf = installQueuedAnimationFrame()
-    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(1_000_000)
-
-    try {
-      let runtime: ChatVirtualizerRuntime<string> | undefined
-      let scrollTop = 600
-      let naturalScrollHeight = 1200
-      render(
-        <RuntimeDomProbe
-          items={['current-user-message', 'assistant-message']}
-          onRuntime={(nextRuntime) => (runtime = nextRuntime)}
-        />
-      )
-      const scroller = runtime!.scrollerRef.current!
-      Object.defineProperty(scroller, 'scrollTop', {
-        configurable: true,
-        get: () => scrollTop,
-        set: (value) => {
-          scrollTop = value
-        }
-      })
-      setElementMetric(scroller, 'clientHeight', () => 400)
-      setElementMetric(scroller, 'scrollHeight', () => {
-        const slack = Number.parseFloat(runtime!.freezeSpacerRef.current?.style.height || '0')
-        return naturalScrollHeight + slack
-      })
-      runtime!.vlistHandleRef.current = createHandle(scroller, {
-        findItemIndex: vi.fn(() => 1),
-        getItemOffset: vi.fn((index) => (index === 1 ? 500 : 0))
-      })
-      raf.tick(60)
-
-      scrollTop = 600
-      act(() => runtime!.takeUserControl('user-scrolled-up'))
-
-      // The disclosure shrinks and the browser clamps immediately. This scroll
-      // can arrive before the runtime observer, or after virtua's own observer.
-      naturalScrollHeight = 700
-      scrollTop = 300
-      act(() => runtime!.scrollerProps.onScroll(300))
-
-      expect(runtime!.freezeSpacerRef.current).toHaveStyle({ height: '500px' })
-      expect(scrollTop).toBe(600)
-    } finally {
-      nowSpy.mockRestore()
-      raf.restore()
-    }
-  })
-
   it('re-asserts the frozen viewport when a programmatic nudge drifts it', () => {
     const callbacks: ResizeObserverCallback[] = []
     const restoreResizeObserver = installResizeObserverMock(callbacks)
@@ -2176,10 +2000,7 @@ describe('useChatVirtualizerRuntime', () => {
         }
       })
       setElementMetric(scroller, 'clientHeight', () => 400)
-      setElementMetric(scroller, 'scrollHeight', () => {
-        const slack = Number.parseFloat(runtime!.freezeSpacerRef.current?.style.height || '0')
-        return naturalScrollHeight + slack
-      })
+      setElementMetric(scroller, 'scrollHeight', () => naturalScrollHeight)
       runtime!.vlistHandleRef.current = createHandle(scroller)
 
       act(() => {
@@ -2189,11 +2010,8 @@ describe('useChatVirtualizerRuntime', () => {
         runtime!.scrollerProps.onScroll(600)
       })
 
-      // Measuring the newly visited rows changes virtua's natural extent. It
-      // must not be converted into freeze slack while the thumb is held.
       naturalScrollHeight = 1500
       act(() => callbacks[0]?.([], {} as ResizeObserver))
-      expect(Number.parseFloat(runtime!.freezeSpacerRef.current?.style.height || '0')).toBe(0)
 
       // virtua may report scroll-end during the pause before the user reverses.
       act(() => runtime!.scrollerProps.onScrollEnd())
@@ -2203,14 +2021,12 @@ describe('useChatVirtualizerRuntime', () => {
       })
 
       expect(scrollTop).toBe(900)
-      expect(Number.parseFloat(runtime!.freezeSpacerRef.current?.style.height || '0')).toBe(0)
 
       act(() => runtime!.endScrollbarDrag())
 
       // Once released, ordinary resting-position protection is active again.
       naturalScrollHeight = 1400
       act(() => callbacks[0]?.([], {} as ResizeObserver))
-      expect(runtime!.freezeSpacerRef.current).toHaveStyle({ height: '100px' })
       expect(scrollTop).toBe(900)
     } finally {
       restoreResizeObserver()
@@ -2373,43 +2189,6 @@ describe('useChatVirtualizerRuntime', () => {
       act(() => callbacks[0]?.([], {} as ResizeObserver))
 
       expect(scrollTop).toBe(500)
-    } finally {
-      restoreResizeObserver()
-    }
-  })
-
-  it('adds temporary bottom slack so a frozen viewport survives content shrink', () => {
-    const callbacks: ResizeObserverCallback[] = []
-    const restoreResizeObserver = installResizeObserverMock(callbacks)
-
-    try {
-      let runtime: ChatVirtualizerRuntime<string> | undefined
-      let scrollTop = 800
-      let naturalScrollHeight = 1200
-      render(<RuntimeDomProbe items={['message-a']} onRuntime={(nextRuntime) => (runtime = nextRuntime)} />)
-      const scroller = runtime!.scrollerRef.current!
-      Object.defineProperty(scroller, 'scrollTop', {
-        configurable: true,
-        get: () => scrollTop,
-        set: (value) => {
-          scrollTop = value
-        }
-      })
-      setElementMetric(scroller, 'clientHeight', () => 400)
-      setElementMetric(scroller, 'scrollHeight', () => {
-        const slack = Number.parseFloat(runtime!.freezeSpacerRef.current?.style.height || '0')
-        return naturalScrollHeight + slack
-      })
-      runtime!.vlistHandleRef.current = createHandle(scroller)
-
-      act(() => runtime!.takeUserControl('user-scrolled-up'))
-
-      naturalScrollHeight = 700
-      scrollTop = 300 // browser clamp after the collapse
-      act(() => callbacks[0]?.([], {} as ResizeObserver))
-
-      expect(runtime!.freezeSpacerRef.current).toHaveStyle({ height: '500px' })
-      expect(scrollTop).toBe(800)
     } finally {
       restoreResizeObserver()
     }

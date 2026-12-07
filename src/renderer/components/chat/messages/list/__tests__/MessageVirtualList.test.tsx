@@ -77,7 +77,6 @@ vi.mock('../chatVirtualizerRuntime', async () => {
   return {
     useChatVirtualizerRuntime: vi.fn(({ items, renderItem }) => ({
       contentRef: { current: null },
-      freezeSpacerRef: { current: null },
       keepMounted: [],
       scrollerProps: {
         onScroll: vi.fn(),

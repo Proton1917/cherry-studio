@@ -1415,7 +1415,7 @@ function renderNestedHistory(
           defaultExpanded={nestedDefaultExpanded}
           isLiveProgress={isLiveProgress}
           thinkingPart={thinkingPart}>
-          <div className="flex w-full flex-col gap-1 [&>.block-wrapper+.block-wrapper]:mt-0! [&>.block-wrapper]:mt-0! [&_.message-thought-container]:mt-0! [&_.message-thought-container]:mb-0!">
+          <div className="flex w-full flex-col gap-1 [&_.message-thought-container]:mt-0! [&_.message-thought-container]:mb-0! [&>.block-wrapper]:mt-0! [&>.block-wrapper+.block-wrapper]:mt-0!">
             {visibleEntries.map((entry) =>
               renderGroupedEntry(entry, message, false, {
                 ...options,
@@ -1609,11 +1609,10 @@ const MessageProcessLayout = React.memo(function MessageProcessLayout({
   const resultOptions = isActive ? activeResultRenderOptions : completedRenderOptions
   const openTextTailIndex = isActive && isStreamLive && !liveLayout ? findOpenTextTailIndex(entries) : null
   const { processDisplay } = useMessageRenderConfig()
-  const animateThinkingTokens =
-    processDisplay === 'thinking' &&
-    isActive &&
-    isStreamLive &&
-    !(liveLayout ? liveLayout.trailingAnswer : tail.some(({ part }) => isSubstantiveAnswerPart(part)))
+  const hasTrailingAnswer = liveLayout
+    ? liveLayout.trailingAnswer
+    : tail.some(({ part }) => isSubstantiveAnswerPart(part))
+  const animateThinkingTokens = processDisplay === 'thinking' && isActive && isStreamLive && !hasTrailingAnswer
 
   return (
     <>
@@ -1623,7 +1622,7 @@ const MessageProcessLayout = React.memo(function MessageProcessLayout({
           boundary={boundary}
           live={liveLayout}
           streaming={isActive && isStreamLive && (liveLayout ? !liveLayout.tail : !tail.length)}
-          previewActive={isActive}
+          previewActive={isActive && !hasTrailingAnswer}
           animateThinkingTokens={animateThinkingTokens}
           message={message}
           options={resultOptions}
@@ -2154,10 +2153,6 @@ const MessagePartsRendererContent = React.memo(function MessagePartsRendererCont
       ),
     [projectedLiveItems]
   )
-  const showTrailingPlaceholder =
-    isStreamLive &&
-    !message.isBeforeLatestRunInput &&
-    (liveLayout ? liveLayout.trailingAnswer : liveTail?.kind === 'part' && isSubstantiveAnswerPart(liveTail.entry.part))
   // Settled tool parts keep their identity across streaming chunks, so citations only re-resolve
   // when a source part changes, not on every text delta.
   const nextCitationSourceParts = useMemo(() => messageParts.filter(isCitationSourcePart), [messageParts])
@@ -2340,11 +2335,7 @@ const MessagePartsRendererContent = React.memo(function MessagePartsRendererCont
       )}
       <MessageCompactionStatus
         messageId={message.id}
-        fallback={
-          isActiveTurnProcessing ? (
-            <ActiveTurnStatusView fallback={showTrailingPlaceholder ? placeholder : null} />
-          ) : null
-        }
+        fallback={isActiveTurnProcessing ? <ActiveTurnStatusView fallback={null} /> : null}
       />
     </AnimatePresence>
   )
@@ -2415,7 +2406,7 @@ const AddressedHistoryRun = React.memo(function AddressedHistoryRun({
         defaultExpanded={options.expandToolGroups}
         isLiveProgress={last}
         thinkingPart={thinking}>
-        <div className="flex w-full flex-col gap-1 [&>.block-wrapper+.block-wrapper]:mt-0! [&>.block-wrapper]:mt-0! [&_.message-thought-container]:mt-0! [&_.message-thought-container]:mb-0!">
+        <div className="flex w-full flex-col gap-1 [&_.message-thought-container]:mt-0! [&_.message-thought-container]:mb-0! [&>.block-wrapper]:mt-0! [&>.block-wrapper+.block-wrapper]:mt-0!">
           {run.hasIntent && run.folds ? (
             <PartRuns runs={run.folds} render={renderFold} />
           ) : (
