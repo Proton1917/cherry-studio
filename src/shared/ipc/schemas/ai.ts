@@ -14,18 +14,8 @@ import type {
   StreamDonePayload,
   StreamErrorPayload
 } from '@shared/ai/transport'
-import { AgentChannelDraftSchema } from '@shared/data/api/schemas/agentChannels'
-import {
-  AgentBaseSchema,
-  AgentEntitySchema,
-  AgentSkillIdSetSchema,
-  CreateLocalAgentBindingSchema,
-  TimeoutMinutesAtomSchema
-} from '@shared/data/api/schemas/agents'
-import { AgentSessionWorkspaceSourceSchema } from '@shared/data/api/schemas/agentWorkspaces'
-import { JobScheduleNameAtomSchema, TriggerSchema } from '@shared/data/api/schemas/jobs'
 import { CreateTopicSchema } from '@shared/data/api/schemas/topics'
-import { ContentHashSchema, CleanupPolicySchema, type FileEntry, FileEntrySchema } from '@shared/data/types/file'
+import { CleanupPolicySchema, type FileEntry, FileEntrySchema } from '@shared/data/types/file'
 import type { CherryMessagePart } from '@shared/data/types/message'
 import {
   ImageGenerationModeSchema,
@@ -35,10 +25,8 @@ import {
 } from '@shared/data/types/model'
 import { TopicSchema } from '@shared/data/types/topic'
 import { ReasoningEffortOptionSchema } from '@shared/types/aiSdk'
-import { FileVersionSchema } from '@shared/types/file'
 
 import { defineRoute } from '../define'
-import { ImageBytesSchema } from './entityImage'
 
 /**
  * AI IPC schemas — `AiService`'s non-streaming model operations (text/embedding/image
@@ -61,65 +49,6 @@ import { ImageBytesSchema } from './entityImage'
  * `output`, and these are built by trusted main, so a field mirror buys nothing
  * (see ipc-migration-guide.md).
  */
-
-export const HeartbeatDocumentSchema = z.strictObject({
-  content: z.string(),
-  version: FileVersionSchema,
-  contentHash: ContentHashSchema
-})
-export type HeartbeatDocument = z.infer<typeof HeartbeatDocumentSchema>
-export const HeartbeatRunResultSchema = z.enum(['started', 'empty', 'disabled', 'busy', 'paused'])
-export type HeartbeatRunResult = z.infer<typeof HeartbeatRunResultSchema>
-
-export const CreateAgentCommandSchema = AgentBaseSchema.extend({
-  model: UniqueModelIdSchema.nullable(),
-  type: AgentEntitySchema.shape.type,
-  localRuntime: CreateLocalAgentBindingSchema.optional(),
-  avatarImage: ImageBytesSchema.optional(),
-  /**
-   * Create-only: ids of pre-existing global skills to enable for the new
-   * Agent. Join rows are written in the same DB transaction as the Agent.
-   */
-  skillIds: AgentSkillIdSetSchema.optional(),
-  /**
-   * Create-only: channels owned by the new Agent, created in the same DB transaction.
-   * QR-login channels are always created inactive.
-   */
-  channels: z.array(AgentChannelDraftSchema).optional()
-}).refine(
-  (value) =>
-    value.type === 'local' ? !!value.localRuntime && value.model === null : !value.localRuntime && value.model !== null,
-  { message: 'Local agents require localRuntime; provider agents require a model' }
-)
-export type CreateAgentCommand = z.infer<typeof CreateAgentCommandSchema>
-
-/**
- * Agent scheduled-task command DTOs. The task *command* surface lives here on
- * IpcApi (`ai.agent.task.*` → AgentJobsService); the read surface stays on
- * DataApi (`GET /agents/:agentId/tasks…`). Entity/read-model schemas remain in
- * `@shared/data/api/schemas/agents` — only the command inputs are owned here.
- */
-const agentTaskFormSchema = z.strictObject({
-  name: JobScheduleNameAtomSchema,
-  prompt: z.string().min(1),
-  trigger: TriggerSchema,
-  workspace: AgentSessionWorkspaceSourceSchema,
-  timeoutMinutes: TimeoutMinutesAtomSchema,
-  /**
-   * Continue one sticky session across fires instead of creating a fresh one.
-   * Defaults to off. To start a clean conversation, disable and save, then
-   * enable and save in a separate update.
-   */
-  reuseSession: z.boolean().optional(),
-  channelIds: z.array(z.string()).optional()
-})
-export type AgentTaskForm = z.infer<typeof agentTaskFormSchema>
-
-/** Edit-save patch: form fields only — pause/resume are separate commands, so no `enabled` here. */
-const agentTaskPatchSchema = agentTaskFormSchema.partial()
-export type AgentTaskPatch = z.infer<typeof agentTaskPatchSchema>
-
-/** Task identity carried by every by-id command; `agentId` doubles as the ownership guard input. */
 
 /** Clone-safe subset of `AiTransportOptions` (no signal). */
 const aiTransportOptionsSchema = z.object({

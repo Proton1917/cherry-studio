@@ -25,7 +25,6 @@ export const windowRequestSchemas = {
   // by no caller, so the route output is void (see ipc-migration-guide.md, return-value
   // rule: a result with no meaning to the caller is void).
   'window.close': defineRoute({ input: z.void(), output: z.void() }),
-  'window.minimize': defineRoute({ input: z.void(), output: z.void() }),
   'window.set_full_screen': defineRoute({ input: z.boolean(), output: z.void() }),
   // Queries whose result the caller reads.
   'window.is_full_screen': defineRoute({ input: z.void(), output: z.boolean() }),

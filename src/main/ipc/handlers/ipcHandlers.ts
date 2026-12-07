@@ -24,7 +24,6 @@ import { notificationHandlers } from './notification'
 import { oauthHandlers } from './oauth'
 import { ovmsHandlers } from './ovms'
 import { pdfjsHandlers } from './pdfjs'
-import { printHandlers } from './print'
 import { providerHandlers } from './provider'
 import { proxyHandlers } from './proxy'
 import { quickAssistantHandlers } from './quickAssistant'
@@ -74,7 +73,6 @@ export const ipcHandlers: IpcHandlersFor<IpcRequestSchemas> = {
   ...oauthHandlers,
   ...ovmsHandlers,
   ...pdfjsHandlers,
-  ...printHandlers,
   ...proxyHandlers,
   ...providerHandlers,
   ...quickAssistantHandlers,

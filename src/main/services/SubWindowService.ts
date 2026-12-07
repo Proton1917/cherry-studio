@@ -1,17 +1,15 @@
-import { BrowserWindow, ipcMain, type IpcMainEvent, nativeImage, nativeTheme } from 'electron'
+import { type BrowserWindow, nativeImage, nativeTheme } from 'electron'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
 import { BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
 import { isLinux, isMac, isWin } from '@main/core/platform'
-import { validateSender } from '@main/core/security/validateSender'
 import { syncTitleBarOverlayWithTheme } from '@main/core/window/titleBarOverlay'
 import type { WindowOptions } from '@main/core/window/types'
 import { WindowType } from '@main/core/window/types'
 import { openTabInMainWindow } from '@main/services/mainWindowNavigation'
 import type { Tab } from '@shared/data/cache/cacheValueTypes'
 import type { WindowId } from '@shared/ipc/types'
-import { IpcChannel } from '@shared/IpcChannel'
 import type { SubWindowInitData } from '@shared/types/subWindow'
 
 import iconPath from '../../../build/icon.png?asset'
@@ -56,7 +54,6 @@ export class SubWindowService extends BaseService {
   private windowState: Map<number, SubWindowState> = new Map()
 
   protected async onInit() {
-    this.registerIpcHandlers()
     this.registerZoomTracking()
     if (isWin || isLinux) {
       // Registry gives Windows and Linux sub-windows WCO; covers pre-warmed standbys like registerZoomTracking.
@@ -92,57 +89,6 @@ export class SubWindowService extends BaseService {
         }
       })
     )
-  }
-
-  private registerIpcHandlers() {
-    // Tab_MoveWindow is the repo's only per-frame R→M escape hatch (see docs Not-In-Scope):
-    // it stays on native IPC rather than IpcApi. Registered with native ipcMain.on + an explicit
-    // validateSender gate (mirroring the data subsystems), cleaned up via registerDisposable —
-    // NOT the `this.ipcOn` sugar (slated for removal). Tab_Attach / Tab_Detach / Tab_DragEnd /
-    // SubWindow_SetAlwaysOnTop moved to IpcApi (tab.* / window.*).
-    const onMoveWindow = (event: IpcMainEvent, payload: { tabId: string; x: number; y: number }) => {
-      if (!validateSender(event)) return
-      const wm = application.get('WindowManager')
-      // Prefer tabId lookup: when the main window sends this IPC, event.sender is the main window,
-      // but we want to move the sub window identified by tabId.
-      const targetWindowId = this.tabIdToWindowId.get(payload.tabId)
-      const win = (targetWindowId && wm.getWindow(targetWindowId)) || BrowserWindow.fromWebContents(event.sender)
-      if (win && !win.isDestroyed()) {
-        const x = Math.round(payload.x)
-        const y = Math.round(payload.y)
-        this.moveWindow(win, x, y)
-        if (!win.isVisible()) {
-          win.show()
-        }
-        // Only apply opacity when the sub window is dragging its own tab (preparing to reattach).
-        // Keep object-identity compare: wm.getWindow() returns the same BrowserWindow instance
-        // that BrowserWindow.fromWebContents(sender) returns for the same webContents.
-        const senderWindow = BrowserWindow.fromWebContents(event.sender)
-        if (senderWindow === win && win.getOpacity() !== 0.85) {
-          win.setOpacity(0.85)
-        }
-      }
-    }
-    ipcMain.on(IpcChannel.Tab_MoveWindow, onMoveWindow)
-    this.registerDisposable(() => ipcMain.removeListener(IpcChannel.Tab_MoveWindow, onMoveWindow))
-  }
-
-  /**
-   * Moves a sub window to (x, y).
-   * On Win/Linux uses setContentBounds with cached size to avoid electron#27651 outer-bounds creep.
-   * On macOS uses setPosition (no reported creep issue).
-   */
-  private moveWindow(win: BrowserWindow, x: number, y: number) {
-    if (USE_CONTENT_BOUNDS_MOVE) {
-      const state = this.windowState.get(win.id)
-      if (state) {
-        state.lastMoveAt = Date.now()
-      }
-      const { width, height } = state ?? { width: SUB_WINDOW_DEFAULT_WIDTH, height: SUB_WINDOW_DEFAULT_HEIGHT }
-      win.setContentBounds({ x, y, width, height })
-    } else {
-      win.setPosition(x, y)
-    }
   }
 
   /**

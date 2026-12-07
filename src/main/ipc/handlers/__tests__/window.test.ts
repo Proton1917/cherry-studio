@@ -52,11 +52,6 @@ describe('windowHandlers', () => {
     expect(windowManager.close).toHaveBeenCalledWith('w2')
   })
 
-  it('minimize acts on the caller window by its senderId', async () => {
-    await windowHandlers['window.minimize'](undefined, ctx('w2'))
-    expect(windowManager.minimize).toHaveBeenCalledWith('w2')
-  })
-
   it('set_full_screen forwards the value and the caller senderId', async () => {
     await windowHandlers['window.set_full_screen'](true, ctx('w1'))
     expect(windowManager.setFullScreen).toHaveBeenCalledWith('w1', true)
@@ -75,11 +70,9 @@ describe('windowHandlers', () => {
 
   it('void controls are a no-op when the caller is not a tracked window (senderId null)', async () => {
     await windowHandlers['window.close'](undefined, ctx(null))
-    await windowHandlers['window.minimize'](undefined, ctx(null))
     await windowHandlers['window.set_full_screen'](true, ctx(null))
     expect(mainWindowService.requestClose).not.toHaveBeenCalled()
     expect(windowManager.close).not.toHaveBeenCalled()
-    expect(windowManager.minimize).not.toHaveBeenCalled()
     expect(windowManager.setFullScreen).not.toHaveBeenCalled()
   })
 

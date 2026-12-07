@@ -23,9 +23,6 @@ export const windowHandlers: IpcHandlersFor<typeof windowRequestSchemas> = {
       application.get('WindowManager').close(senderId)
     }
   },
-  'window.minimize': async (_input, { senderId }) => {
-    if (senderId) application.get('WindowManager').minimize(senderId)
-  },
   'window.set_full_screen': async (value, { senderId }) => {
     if (senderId) application.get('WindowManager').setFullScreen(senderId, value)
   },

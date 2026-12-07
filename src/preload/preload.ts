@@ -17,14 +17,7 @@ import { IpcError } from '@shared/ipc/errors/IpcError'
 import { IpcChannel } from '@shared/IpcChannel'
 import type { BackupResult, LocalBackupConfig, S3Config, WebDavConfig } from '@shared/types/backup'
 import type { MenuAnchor, NativePopupMenuModel, NativePopupMenuResult } from '@shared/types/command'
-import type {
-  AbsoluteFilePath,
-  CreateInternalEntryIpcParams,
-  DirectoryEntry,
-  DirectoryListOptions,
-  EnsureExternalEntryIpcParams,
-  GetPhysicalPathIpcParams
-} from '@shared/types/file'
+import type { AbsoluteFilePath, CreateInternalEntryIpcParams, GetPhysicalPathIpcParams } from '@shared/types/file'
 import type { ShortcutPreferenceKey } from '@shared/types/shortcut'
 import type { CommandId } from '@shared/utils/command'
 import { resolveSafeExternalUrl } from '@shared/utils/externalUrlSafety'
@@ -85,17 +78,8 @@ const api = {
       ipcRenderer.invoke(IpcChannel.File_Select, options),
     createInternalEntry: (params: CreateInternalEntryIpcParams): Promise<FileEntry> =>
       ipcRenderer.invoke(IpcChannel.File_CreateInternalEntry, params),
-    ensureExternalEntry: (params: EnsureExternalEntryIpcParams): Promise<FileEntry> =>
-      ipcRenderer.invoke(IpcChannel.File_EnsureExternalEntry, params),
     getPhysicalPath: (params: GetPhysicalPathIpcParams): Promise<AbsoluteFilePath> =>
       ipcRenderer.invoke(IpcChannel.File_GetPhysicalPath, params),
-    runSweep: () => ipcRenderer.invoke(IpcChannel.File_RunSweep),
-    deleteExternalFile: (filePath: string) => ipcRenderer.invoke(IpcChannel.File_DeleteExternalFile, filePath),
-    deleteExternalDir: (dirPath: string) => ipcRenderer.invoke(IpcChannel.File_DeleteExternalDir, dirPath),
-    move: (path: string, newPath: string) => ipcRenderer.invoke(IpcChannel.File_Move, path, newPath),
-    moveDir: (dirPath: string, newDirPath: string) => ipcRenderer.invoke(IpcChannel.File_MoveDir, dirPath, newDirPath),
-    rename: (path: string, newName: string) => ipcRenderer.invoke(IpcChannel.File_Rename, path, newName),
-    renameDir: (dirPath: string, newName: string) => ipcRenderer.invoke(IpcChannel.File_RenameDir, dirPath, newName),
     readExternal: (filePath: string, detectEncoding?: boolean) =>
       ipcRenderer.invoke(IpcChannel.File_ReadExternal, filePath, detectEncoding),
     get: (filePath: string): Promise<FileMetadata | null> => ipcRenderer.invoke(IpcChannel.File_Get, filePath),
@@ -110,11 +94,7 @@ const api = {
     saveImage: (name: string, data: string): Promise<boolean> =>
       ipcRenderer.invoke(IpcChannel.File_SaveImage, name, data),
     binaryImage: (fileId: string) => ipcRenderer.invoke(IpcChannel.File_BinaryImage, fileId),
-    getPathForFile: (file: File) => webUtils.getPathForFile(file),
-    listDirectory: (dirPath: string, options?: DirectoryListOptions) =>
-      ipcRenderer.invoke(IpcChannel.File_ListDirectory, dirPath, options),
-    listDirectoryEntries: (dirPath: string, options?: DirectoryListOptions): Promise<DirectoryEntry[]> =>
-      ipcRenderer.invoke(IpcChannel.File_ListDirectoryEntries, dirPath, options)
+    getPathForFile: (file: File) => webUtils.getPathForFile(file)
   },
   fs: {
     read: (pathOrUrl: string, encoding?: BufferEncoding) => ipcRenderer.invoke(IpcChannel.Fs_Read, pathOrUrl, encoding),

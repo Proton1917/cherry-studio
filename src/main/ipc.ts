@@ -5,10 +5,6 @@ import { dialog } from 'electron'
 import { loggerService } from '@logger'
 import { handleGuarded } from '@main/core/security/guardedIpc'
 import { runManualBackup } from '@main/services/backupNotifications'
-import {
-  listDirectory as searchListDirectory,
-  listDirectoryEntries as searchListDirectoryEntries
-} from '@main/services/file'
 import { isSameOrInside } from '@main/utils/file'
 import { hasWritePermission, untildify } from '@main/utils/legacyFile'
 import { IpcChannel } from '@shared/IpcChannel'
@@ -110,12 +106,6 @@ export async function registerIpc() {
   handleGuarded(IpcChannel.File_Save, fileManager.save.bind(fileManager))
   handleGuarded(IpcChannel.File_Select, fileManager.selectFile.bind(fileManager))
   handleGuarded(IpcChannel.File_ReadExternal, fileManager.readExternalFile.bind(fileManager))
-  handleGuarded(IpcChannel.File_DeleteExternalFile, fileManager.deleteExternalFile.bind(fileManager))
-  handleGuarded(IpcChannel.File_DeleteExternalDir, fileManager.deleteExternalDir.bind(fileManager))
-  handleGuarded(IpcChannel.File_Move, fileManager.moveFile.bind(fileManager))
-  handleGuarded(IpcChannel.File_MoveDir, fileManager.moveDir.bind(fileManager))
-  handleGuarded(IpcChannel.File_Rename, fileManager.renameFile.bind(fileManager))
-  handleGuarded(IpcChannel.File_RenameDir, fileManager.renameDir.bind(fileManager))
   handleGuarded(IpcChannel.File_Get, fileManager.getFile.bind(fileManager))
   handleGuarded(IpcChannel.File_SelectFolder, fileManager.selectFolder.bind(fileManager))
   handleGuarded(IpcChannel.File_CreateTempFile, fileManager.createTempFile.bind(fileManager))
@@ -123,10 +113,6 @@ export async function registerIpc() {
   handleGuarded(IpcChannel.File_Write, fileManager.writeFile.bind(fileManager))
   handleGuarded(IpcChannel.File_SaveImage, fileManager.saveImage.bind(fileManager))
   handleGuarded(IpcChannel.File_BinaryImage, fileManager.binaryImage.bind(fileManager))
-  handleGuarded(IpcChannel.File_ListDirectory, (_e, dirPath, options) => searchListDirectory(dirPath, options))
-  handleGuarded(IpcChannel.File_ListDirectoryEntries, (_e, dirPath, options) =>
-    searchListDirectoryEntries(dirPath, options)
-  )
 
   // fs
   handleGuarded(IpcChannel.Fs_Read, FileService.readFile.bind(FileService))

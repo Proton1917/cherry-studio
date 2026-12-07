@@ -40,7 +40,6 @@ export type {
 export { FileManager } from './FileManager'
 export { classifyFileFailure } from './failureFacts'
 export { ContentCommittedMetadataPendingError, StaleVersionError } from './FileManager'
-export { DirectoryTreeManager, DirectoryTreeStoppedError, type TreeOwner } from './tree/DirectoryTreeManager'
 
 // DanglingCache: interface and singleton are both exported for in-process
 // callers (orphanSweep, business services querying live state). External
@@ -81,10 +80,6 @@ export { readByPath, readChunkByPath, writeIfUnchangedByPath } from './utils/con
 export { assertOutsideManagedStorageMutation, isInsideManagedStorage } from './utils/managedStorageGuard'
 export { getMetadataByPath } from './utils/metadata'
 export { openRequestPath, resolveRequestedPath } from './utils/requestedPath'
-
-// Directory listing primitives. Consumed by legacy IPC directory routes
-// (pending IpcApi migration).
-export { listDirectory, listDirectoryEntries } from './tree/search'
 
 export { FileIntakeService, FileIntakeError, type FileIntakeOwner } from './FileIntakeService'
 

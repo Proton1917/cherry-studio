@@ -24,21 +24,4 @@ export {
   type WindowsRelativeFilePath,
   WindowsRelativeFilePathSchema
 } from './relativeFilePath'
-export {
-  type CreateTreeIpcResult,
-  type DirectoryTreeOptions,
-  DirectoryTreeOptionsSchema,
-  fromSerialized,
-  rootFromSerialized,
-  type SerializedTreeNode,
-  TreeDir,
-  TreeDirRoot,
-  TreeFile,
-  type TreeMutationEvent,
-  type TreeMutationPushPayload,
-  TreeNode,
-  type TreeNodeInit,
-  type TreeNodeStats,
-  type TreeRootPath
-} from './tree'
 export { fileUrlToPath, isDangerExt, normalizeExt, toFileUrl, toSafeFileUrl, tryFileUrlToPath } from './url'

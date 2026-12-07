@@ -14,29 +14,13 @@ import {
   showInFolder as showPathInFolder,
   writeIfUnchangedByPath
 } from '@main/services/file'
-import { DirectoryTreeStoppedError, StaleVersionError, type TreeOwner } from '@main/services/file'
+import { StaleVersionError } from '@main/services/file'
 import { copyNew, PathStaleVersionError, probeReadable } from '@main/utils/file'
 import type { FileHandle } from '@shared/data/types/file'
 import { fileErrorCodes } from '@shared/ipc/errors/file'
 import { IpcError } from '@shared/ipc/errors/IpcError'
 import type { fileRequestSchemas } from '@shared/ipc/schemas/file'
-import type { IpcHandlersFor, WindowId } from '@shared/ipc/types'
-
-/**
- * The caller window's WebContents — the directory tree addresses its mutation
- * stream by it (class-B topic stream, see the schema's `FileEventSchemas`).
- * A tree whose owner is not a managed window could never receive a push, so
- * `file.tree.create` refuses instead of leaking a watcher nobody reads.
- */
-function senderWebContents(senderId: WindowId | null): Electron.WebContents | undefined {
-  return senderId == null ? undefined : application.get('WindowManager').getWindow(senderId)?.webContents
-}
-
-function requireManagedSender(senderId: WindowId | null): TreeOwner {
-  const webContents = senderWebContents(senderId)
-  if (senderId == null || !webContents) throw new Error('file.tree.create requires a managed window sender')
-  return { windowId: senderId, webContents }
-}
+import type { IpcHandlersFor } from '@shared/ipc/types'
 
 /**
  * Thin adapters for FileManager-backed file routes. Pure SQL file-entry reads stay
@@ -193,39 +177,10 @@ const handlers: IpcHandlersFor<typeof fileRequestSchemas> = {
   'file.show_in_folder': async (handle) => {
     const fileManager = application.get('FileManager')
     return dispatchHandle(handle as FileHandle, (entryId) => fileManager.showInFolder(entryId), showPathInFolder)
-  },
-  'file.tree.create': async ({ rootPath, options, refresh }, { senderId }) => {
-    try {
-      return await application
-        .get('DirectoryTreeManager')
-        .create(requireManagedSender(senderId), rootPath, options, refresh)
-    } catch (error) {
-      // Shutdown-in-flight, not a failure the user should be toasted about — carry a
-      // domain code so the renderer can stay quiet (`error.name` does not survive IpcApi).
-      if (error instanceof DirectoryTreeStoppedError) {
-        throw new IpcError(fileErrorCodes.DIRECTORY_TREE_STOPPED, error.message)
-      }
-      throw error
-    }
-  },
-  // Follow-up operations carry the caller's identity: the manager refuses a treeId
-  // that belongs to another window, so ownership never rests on the id's secrecy.
-  'file.tree.activate': async ({ treeId, revision }, { senderId }) => {
-    const owner = senderWebContents(senderId)
-    return owner ? application.get('DirectoryTreeManager').activateTree(treeId, revision, owner.id) : false
-  },
-  'file.tree.dispose': async ({ treeId }, { senderId }) => {
-    const owner = senderWebContents(senderId)
-    if (owner) application.get('DirectoryTreeManager').dispose(treeId, owner.id)
-  },
-  'file.tree.rename': async ({ treeId, oldPath, newName }, { senderId }) => {
-    const owner = senderWebContents(senderId)
-    return owner ? application.get('DirectoryTreeManager').rename(treeId, oldPath, newName, owner.id) : false
   }
 }
 
-function usesExternalPath(route: string, input: unknown): boolean {
-  if (['file.tree.create', 'file.tree.rename'].includes(route)) return true
+function usesExternalPath(_route: string, input: unknown): boolean {
   if (!input || typeof input !== 'object') return false
   const handle = 'handle' in input ? input.handle : input
   return !!handle && typeof handle === 'object' && 'kind' in handle && handle.kind === 'path'

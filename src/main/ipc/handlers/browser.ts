@@ -11,19 +11,5 @@ export const browserHandlers: IpcHandlersFor<typeof browserRequestSchemas> = {
     if (!window) throw new Error('Browser import requires an app window')
     return application.get('BrowserSessionService').pickAndImport(options, window)
   },
-  'browser.data.clear': async ({ kind }) => application.get('BrowserSessionService').clearData(kind),
-  'browser.pane.attach': async ({ sessionId, webviewId, pageId }, { senderId }) =>
-    application.get('BrowserSessionService').topicBrowser.attach(sessionId, webviewId, senderId, pageId),
-  'browser.cursor.present': async ({ sessionId, tabId, presented }, { senderId }) =>
-    application
-      .get('BrowserSessionService')
-      .topicBrowser.getCursor(sessionId, tabId, senderId)
-      ?.setPresented(presented),
-  'browser.cursor.arrive': async (arrival, { senderId }) =>
-    application
-      .get('BrowserSessionService')
-      .topicBrowser.getCursor(arrival.sessionId, arrival.tabId, senderId)
-      ?.arrive(arrival),
-  'browser.pane.detach': async ({ sessionId, tabId }, { senderId }) =>
-    application.get('BrowserSessionService').topicBrowser.detach(sessionId, tabId, senderId)
+  'browser.data.clear': async ({ kind }) => application.get('BrowserSessionService').clearData(kind)
 }

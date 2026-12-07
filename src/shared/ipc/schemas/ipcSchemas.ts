@@ -11,7 +11,7 @@ import { diagnosticsRequestSchemas } from './diagnostics'
 import { doctorRequestSchemas } from './doctor'
 import { exportRequestSchemas } from './export'
 import { externalAppRequestSchemas } from './externalApp'
-import { type FileEventSchemas, fileRequestSchemas } from './file'
+import { fileRequestSchemas } from './file'
 import { type FileObservationEventSchemas, fileObservationRequestSchemas } from './fileObservation'
 import { fileProcessingRequestSchemas } from './fileProcessing'
 import { knowledgeRequestSchemas } from './knowledge'
@@ -22,7 +22,6 @@ import { type NotificationEventSchemas, notificationRequestSchemas } from './not
 import { oauthRequestSchemas } from './oauth'
 import { ovmsRequestSchemas } from './ovms'
 import { pdfjsRequestSchemas } from './pdfjs'
-import { printRequestSchemas } from './print'
 import { providerRequestSchemas } from './provider'
 import { proxyRequestSchemas } from './proxy'
 import { type QuickAssistantEventSchemas, quickAssistantRequestSchemas } from './quickAssistant'
@@ -70,7 +69,6 @@ export const ipcRequestSchemas = {
   ...oauthRequestSchemas,
   ...ovmsRequestSchemas,
   ...pdfjsRequestSchemas,
-  ...printRequestSchemas,
   ...proxyRequestSchemas,
   ...providerRequestSchemas,
   ...quickAssistantRequestSchemas,
@@ -102,7 +100,6 @@ export type IpcEventSchemas = AiEventSchemas &
   BinaryEventSchemas &
   BrowserEventSchemas &
   ComputerUseEventSchemas &
-  FileEventSchemas &
   FileObservationEventSchemas &
   McpEventSchemas &
   NavigationEventSchemas &

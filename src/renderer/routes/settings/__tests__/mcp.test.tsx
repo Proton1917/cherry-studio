@@ -15,8 +15,6 @@ import { Route as MarketplaceRoute } from '../../app/marketplace'
 import { Route } from '../mcp'
 import { redirectToMcpServers } from '../mcp.index'
 import { redirectToMcpProvider } from '../mcp/$'
-import { redirectToMcpCatalog } from '../mcp/builtin'
-import { redirectToMcpSources } from '../mcp/marketplaces'
 import { Route as ServersRoute } from '../mcp/servers'
 import { Route as DetailRoute } from '../mcp/settings.$serverId'
 
@@ -48,16 +46,6 @@ function createMcpRouter(initialEntry: string) {
     validateSearch: DetailRoute.options.validateSearch,
     component: DetailRoute.options.component
   })
-  const builtin = createRoute({
-    getParentRoute: () => mcp,
-    path: 'builtin',
-    beforeLoad: redirectToMcpCatalog
-  })
-  const markets = createRoute({
-    getParentRoute: () => mcp,
-    path: 'marketplaces',
-    beforeLoad: redirectToMcpSources
-  })
   const provider = createRoute({
     getParentRoute: () => mcp,
     path: '$',
@@ -71,7 +59,7 @@ function createMcpRouter(initialEntry: string) {
   })
   return createRouter({
     routeTree: root.addChildren([
-      settings.addChildren([prompts, mcp.addChildren([index, servers, detail, builtin, markets, provider])]),
+      settings.addChildren([prompts, mcp.addChildren([index, servers, detail, provider])]),
       marketplace
     ]),
     history: createMemoryHistory({ initialEntries: [initialEntry] })
@@ -135,8 +123,6 @@ describe('MCP navigation', () => {
   })
 
   it.each([
-    ['/settings/mcp/builtin', { mcpView: 'curated' }],
-    ['/settings/mcp/marketplaces', { mcpView: 'sources' }],
     ['/settings/mcp/bailian', { mcpView: 'sources', mcpProvider: 'bailian' }],
     ['/settings/mcp/modelscope', { mcpView: 'sources', mcpProvider: 'modelscope' }]
   ])('opens the corresponding marketplace view for the old discovery URL %s', async (path, search) => {

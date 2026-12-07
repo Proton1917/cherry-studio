@@ -11,38 +11,6 @@ export const browserRequestSchemas = {
     input: z.strictObject({ kind: z.enum(['site_data', 'cache', 'history']) }),
     output: z.void()
   }),
-  'browser.pane.attach': defineRoute({
-    input: z.strictObject({
-      sessionId: z.uuid(),
-      scope: z.enum(['agent', 'topic']).optional(),
-      pageId: z.uuid(),
-      webviewId: z.number().int().positive()
-    }),
-    output: z.strictObject({ tabId: z.uuid() })
-  }),
-  'browser.cursor.present': defineRoute({
-    input: z.strictObject({
-      sessionId: z.uuid(),
-      scope: z.enum(['agent', 'topic']).optional(),
-      tabId: z.uuid(),
-      presented: z.boolean()
-    }),
-    output: z.void()
-  }),
-  'browser.cursor.arrive': defineRoute({
-    input: z.strictObject({
-      sessionId: z.uuid(),
-      scope: z.enum(['agent', 'topic']).optional(),
-      tabId: z.uuid(),
-      documentId: z.string().min(1),
-      sequence: z.number().int().positive()
-    }),
-    output: z.void()
-  }),
-  'browser.pane.detach': defineRoute({
-    input: z.strictObject({ sessionId: z.uuid(), scope: z.enum(['agent', 'topic']).optional(), tabId: z.uuid() }),
-    output: z.void()
-  }),
   'browser.input.focused': defineRoute({
     input: z.strictObject({
       sessionId: z.uuid(),

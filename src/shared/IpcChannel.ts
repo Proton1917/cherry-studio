@@ -28,20 +28,11 @@ export enum IpcChannel {
 
   NativeCommandPopupMenu_Show = 'native-command-popup-menu:show',
 
-  // Tab
-  Tab_MoveWindow = 'tab:move-window',
-
   //file
   File_Open = 'file:open',
   File_Save = 'file:save',
   File_Select = 'file:select',
   File_ReadExternal = 'file:readExternal',
-  File_DeleteExternalFile = 'file:deleteExternalFile',
-  File_DeleteExternalDir = 'file:deleteExternalDir',
-  File_Move = 'file:move',
-  File_MoveDir = 'file:moveDir',
-  File_Rename = 'file:rename',
-  File_RenameDir = 'file:renameDir',
   File_Get = 'file:get',
   File_SelectFolder = 'file:selectFolder',
   File_CreateTempFile = 'file:createTempFile',
@@ -51,8 +42,6 @@ export enum IpcChannel {
   File_BinaryImage = 'file:binaryImage',
   Fs_Read = 'fs:read',
   Fs_ReadText = 'fs:readText',
-  File_ListDirectory = 'file:listDirectory',
-  File_ListDirectoryEntries = 'file:listDirectoryEntries',
   // FileManager v2 surface (Phase 2)
   File_CreateInternalEntry = 'file:createInternalEntry',
   File_EnsureExternalEntry = 'file:ensureExternalEntry',
@@ -95,7 +84,6 @@ export enum IpcChannel {
 
   // Data: Cache
   Cache_Sync = 'cache:sync',
-  Cache_SyncBatch = 'cache:sync-batch',
   Cache_GetAllShared = 'cache:get-all-shared',
 
   // Data: API Channels
