@@ -1,5 +1,3 @@
-import { estimateTokenCount } from 'tokenx'
-
 import { loadNativeTokensAddon } from './nativeBinding'
 
 /**
@@ -13,10 +11,11 @@ export interface TextTokenizer {
   countMany?(texts: string[]): number
 }
 
-/** Heuristic tokenizer — `tokenx` character approximation. Used where no exact BPE fits. */
+/** Heuristic tokenizer — Rust port of `tokenx` character approximation. Used where no exact BPE fits. */
 export const tokenxTokenizer: TextTokenizer = {
   id: 'tokenx',
-  count: (text) => (text ? estimateTokenCount(text) : 0)
+  count: (text) => (text ? loadNativeTokensAddon().countTokenx(text) : 0),
+  countMany: (texts) => (texts.length > 0 ? loadNativeTokensAddon().countTokenxBatch(texts) : 0)
 }
 
 let o200k: TextTokenizer | undefined

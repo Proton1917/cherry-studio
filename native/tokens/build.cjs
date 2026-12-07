@@ -5,7 +5,9 @@ const path = require('node:path')
 const root = path.resolve(__dirname, '../..')
 const sourceFiles = [
   __filename,
-  ...['Cargo.toml', 'Cargo.lock', 'build.rs', 'src/lib.rs'].map((name) => path.join(__dirname, name))
+  ...['Cargo.toml', 'Cargo.lock', 'build.rs', 'src/lib.rs', 'src/tokenx.rs', 'src/splitter.rs'].map((name) =>
+    path.join(__dirname, name)
+  )
 ]
 
 function resolveCargoTarget(platform, arch) {

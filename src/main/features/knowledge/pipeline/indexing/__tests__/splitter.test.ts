@@ -209,4 +209,17 @@ describe('splitTextWithOffsets — separator and strategy', () => {
       expectVerbatimSlices(text, chunks)
     }
   })
+
+  it('avoids cutting inside fenced code blocks and handles surrogate-pair chunkSize=1', () => {
+    const fenced =
+      'Intro paragraph.\n\n```ts\nconst a = 1\n\n## Fake heading inside fence\n\nconst b = 2\n```\n\n## Real Heading\nOutro.'
+    const chunks = splitTextWithOffsets(fenced, { chunkSize: 18, chunkOverlap: 0, strategy: 'structured' })
+    expectVerbatimSlices(fenced, chunks)
+    expect(chunks.some((c) => c.text.startsWith('## Fake heading'))).toBe(false)
+
+    const emojiOnly = '😀🚀𠮷😀🚀'
+    const tiny = splitTextWithOffsets(emojiOnly, { chunkSize: 1, chunkOverlap: 0, strategy: 'structured' })
+    expect(tiny.length).toBeGreaterThan(0)
+    expectVerbatimSlices(emojiOnly, tiny)
+  })
 })

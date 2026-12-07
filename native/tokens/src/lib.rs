@@ -1,3 +1,6 @@
+mod splitter;
+mod tokenx;
+
 use std::sync::Once;
 
 use bpe_openai::o200k_base;
@@ -32,6 +35,39 @@ pub fn count_o200k_batch(texts: Vec<String>) -> u32 {
         }
     }
     total as u32
+}
+
+#[napi]
+pub fn count_tokenx(text: String) -> u32 {
+    tokenx::estimate_tokenx(&text) as u32
+}
+
+#[napi]
+pub fn count_tokenx_batch(texts: Vec<String>) -> u32 {
+    let mut total: usize = 0;
+    for text in &texts {
+        if !text.is_empty() {
+            total += tokenx::estimate_tokenx(text);
+        }
+    }
+    total as u32
+}
+
+#[napi]
+pub fn split_text_offsets(
+    text: String,
+    chunk_size: f64,
+    chunk_overlap: f64,
+    separator: Option<String>,
+    structured: bool,
+) -> Vec<u32> {
+    splitter::split_text_offsets(
+        &text,
+        chunk_size,
+        chunk_overlap,
+        separator.as_deref(),
+        structured,
+    )
 }
 
 #[cfg(test)]
