@@ -3,10 +3,8 @@ import type { TFunction } from 'i18next'
 import {
   AtSign,
   Check,
-  CirclePause,
   CopyPlus,
   FilePenLine,
-  Languages,
   ListChecks,
   Menu,
   Save,
@@ -50,8 +48,7 @@ import { getMessageListItemModelName } from '../utils/messageListItem'
 import {
   renderDeleteToolbarAction,
   renderModelPickerToolbarAction,
-  renderMoreMenuToolbarAction,
-  renderTranslateToolbarAction
+  renderMoreMenuToolbarAction
 } from './MessageMenuBarToolbarRenderers'
 
 export interface MessageMenuBarActionContext {
@@ -450,31 +447,6 @@ registerToolbarAction({
     'assistant-mention-model',
     ({ actions, isAssistantMessage }) => isAssistantMessage && !!actions.renderRegenerateModelPicker
   )
-})
-
-registerToolbarAction({
-  id: 'translate',
-  renderToolbar: renderTranslateToolbarAction,
-  commandId: 'message.abortTranslation',
-  label: ({ t }) => t('chat.translate'),
-  icon: ({ isTranslating }) => (isTranslating ? <CirclePause size={15} /> : <Languages size={15} />),
-  availability: (context) => {
-    const canTranslate =
-      !!context.actions.translateMessage &&
-      (context.translateLanguages.length > 0 || !!context.actions.requestTranslationLanguages)
-    const canCopyTranslation = context.hasTranslationBlocks && !!context.actions.copyText
-    const canRemoveTranslation = context.hasTranslationBlocks && !!context.actions.removeMessageTranslation
-    const canAbortTranslation = context.isTranslating && !!context.actions.abortMessageTranslation
-    const visible =
-      !context.isUserMessage && (canTranslate || canCopyTranslation || canRemoveTranslation || canAbortTranslation)
-
-    return {
-      visible,
-      enabled:
-        visible &&
-        (context.isTranslating ? canAbortTranslation : canTranslate || canCopyTranslation || canRemoveTranslation)
-    }
-  }
 })
 
 registerToolbarAction({

@@ -1272,7 +1272,17 @@ function FullCommandPopupMenu({
         ? combineContextMenuItems(commandItems, activeExtraItems)
         : combinedItems
       const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
-      const anchor = { x: Math.round(rect.left), y: Math.round(rect.bottom) }
+      // Native macOS NSMenu clamps upward when near the window bottom, which slides
+      // an anchor at rect.bottom back over the trigger button. Place beside the trigger
+      // (to its right when room exists, else above) whenever side is 'top' or bottom-clamping would occur.
+      const estimatedHeight = activeCombinedItems.reduce((h, item) => h + (item.type === 'separator' ? 12 : 28), 16)
+      const wouldOverflowBottom = rect.bottom + estimatedHeight > window.innerHeight
+      const placeBesideRight = (side === 'top' || wouldOverflowBottom) && rect.right + 220 <= window.innerWidth
+      const anchor = placeBesideRight
+        ? { x: Math.round(rect.right + 6), y: Math.round(rect.top) }
+        : side === 'top' || wouldOverflowBottom
+          ? { x: Math.round(rect.left), y: Math.max(8, Math.round(rect.top - estimatedHeight)) }
+          : { x: Math.round(rect.left), y: Math.round(rect.bottom + 4) }
       const nativeItems = activeCombinedItems.map(toNativePopupMenuItem)
       if (!nativeItems.length) return
       const model: NativePopupMenuModel<CommandId> = {
@@ -1306,7 +1316,8 @@ function FullCommandPopupMenu({
       getExtraItems,
       location,
       mode,
-      onOpenChange
+      onOpenChange,
+      side
     ]
   )
 

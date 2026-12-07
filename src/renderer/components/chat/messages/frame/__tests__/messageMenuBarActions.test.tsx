@@ -140,8 +140,7 @@ import {
 import {
   renderDeleteToolbarAction,
   renderModelPickerToolbarAction,
-  renderMoreMenuToolbarAction,
-  renderTranslateToolbarAction
+  renderMoreMenuToolbarAction
 } from '../MessageMenuBarToolbarRenderers'
 
 const t = ((key: string) => key) as any
@@ -467,84 +466,6 @@ describe('messageMenuBarActions', () => {
     expect(executeAction).toHaveBeenCalledWith(expect.objectContaining({ id: 'copy' }))
   })
 
-  it('keeps the translate tooltip controlled while opening the language menu with one click', () => {
-    tooltipOpenValues.length = 0
-
-    const context = createActionContext({
-      actions: {
-        translateMessage: vi.fn()
-      } as unknown as MessageListActions,
-      translateLanguages: [{ langCode: 'fr', label: 'French' } as any]
-    })
-    const action = resolveMessageMenuBarToolbarActions(context).find((item) => item.id === 'translate')
-    const onSelect = vi.fn()
-
-    expect(action).toBeTruthy()
-
-    render(
-      renderTranslateToolbarAction({
-        action: action!,
-        actionContext: context,
-        executeAction: vi.fn(),
-        hasMenuActions: false,
-        getMenuActions: () => [],
-        softHoverBg: false,
-        hasTranslationItems: true,
-        getTranslationItems: () => [{ key: 'fr', label: 'French', onSelect }]
-      })
-    )
-
-    // Simulate opening the tooltip
-    fireEvent.click(screen.getByTestId('mock-tooltip-trigger'))
-
-    // Click to open the translate menu by its accessible name
-    fireEvent.click(screen.getByRole('button', { name: 'chat.translate' }))
-
-    expect(screen.getByRole('menu')).toBeInTheDocument()
-    // The tooltip must be immediately hidden when the menu opens
-
-    fireEvent.click(screen.getByRole('button', { name: 'French' }))
-
-    expect(onSelect).toHaveBeenCalled()
-  })
-
-  it('keeps translate available and requests languages when its menu first opens', () => {
-    const requestTranslationLanguages = vi.fn()
-    const context = createActionContext({
-      actions: {
-        requestTranslationLanguages,
-        translateMessage: vi.fn()
-      }
-    })
-    const action = resolveMessageMenuBarToolbarActions(context).find((item) => item.id === 'translate')
-    const translationItems = resolveMessageMenuBarTranslationItems(context)
-
-    expect(action).toBeTruthy()
-    expect(translationItems).toEqual([
-      expect.objectContaining({ key: 'translate-loading', label: 'common.loading', enabled: false })
-    ])
-
-    render(
-      renderTranslateToolbarAction({
-        action: action!,
-        actionContext: context,
-        executeAction: vi.fn(),
-        hasMenuActions: false,
-        getMenuActions: () => [],
-        softHoverBg: false,
-        hasTranslationItems: true,
-        getTranslationItems: () => translationItems
-      })
-    )
-
-    expect(requestTranslationLanguages).not.toHaveBeenCalled()
-
-    fireEvent.click(screen.getByRole('button', { name: 'chat.translate' }))
-
-    expect(requestTranslationLanguages).toHaveBeenCalledOnce()
-    expect(screen.getByRole('menu')).toHaveTextContent('common.loading')
-  })
-
   it('offers an actionable retry item when the language load failed, then recovers', async () => {
     const retryTranslationLanguages = vi.fn()
     const failedContext = createActionContext({
@@ -669,17 +590,6 @@ describe('messageMenuBarActions', () => {
     await closeItem.onSelect()
 
     expect(removeMessageTranslation).toHaveBeenCalledWith('message-1')
-  })
-
-  it('enables the translate toolbar action as abort while translation is running', () => {
-    const toolbarActions = resolveMessageMenuBarToolbarActions(
-      createActionContext({
-        actions: { abortMessageTranslation: vi.fn() },
-        isTranslating: true
-      })
-    )
-
-    expect(toolbarActions.find((action) => action.id === 'translate')?.availability.enabled).toBe(true)
   })
 
   it('routes copy through the injected clipboard action', async () => {
