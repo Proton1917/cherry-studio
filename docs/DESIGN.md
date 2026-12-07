@@ -1,8 +1,8 @@
-# Cherry Studio Design System
+# Neutron Studio Design System
 
-This document defines Cherry Studio's product-wide visual direction and the rules for choosing shared design
-semantics. It is intentionally not a component API reference, a copy of Tailwind classes, or a specification for
-individual feature pages.
+This document defines Neutron Studio's product-wide visual direction — **Warm Liquid Glass** — and the rules for
+choosing shared design semantics. It is intentionally not a component API reference, a copy of Tailwind classes, or a
+specification for individual feature pages.
 
 ## Sources of truth
 
@@ -21,12 +21,17 @@ only when the product-wide design intent has changed.
 
 ## 1. Design direction
 
-Cherry Studio is a content-first AI workspace. The interface should feel calm, precise, and utilitarian so that
-conversation, code, documents, and user-created content remain the visual focus.
+Neutron Studio is a content-first personal AI workspace unified on a single **Warm Liquid Glass** aesthetic (no theme
+style switching): Apple Liquid Glass translucency, pill controls, and layered glass materials paired with Claude's warm
+restraint — warm neutral surfaces, terracotta (`#D97757`) accent, and serif reading typography so conversation, code,
+and documents remain the calm visual focus.
 
 The shared direction is:
 
-- **Neutral first:** application chrome is predominantly neutral; color communicates action or meaning.
+- **Warm Liquid Glass (single style):** translucent layered chrome, pill-shaped controls, and native glass materials
+  backed by warm neutral tones and a terracotta (`#D97757`) accent. Do not add competing visual style switches.
+- **Warm neutral first & serif reading:** application chrome stays predominantly warm neutral; color communicates
+  action or meaning, and long-form reading uses warm serif typography.
 - **Semantic color:** use product roles such as primary, destructive, success, warning, and info instead of
   page-local hues.
 - **Content before decoration:** avoid ornamental containers, gradients, shadows, and color that do not clarify

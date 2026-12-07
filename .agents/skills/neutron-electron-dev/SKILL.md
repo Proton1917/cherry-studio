@@ -1,9 +1,9 @@
 ---
-name: cherry-electron-dev
-description: Develop, fix, profile, and test PRs in a tracked Cherry Studio Electron instance. Use for implementation, UI and interaction work, runtime debugging, DevTools inspection, performance analysis, and interactive PR verification with a test report. Reuse a verified workspace instance and manage its lifetime according to the selected workflow.
+name: neutron-electron-dev
+description: Develop, fix, profile, and test changes in a tracked Neutron Studio Electron instance. Use for implementation, UI and interaction work, runtime debugging, DevTools inspection, performance analysis, and interactive verification. Reuse a verified workspace instance and manage its lifetime according to the selected workflow.
 ---
 
-# Cherry Studio Development
+# Neutron Studio Development
 
 ## Choose the workflow
 

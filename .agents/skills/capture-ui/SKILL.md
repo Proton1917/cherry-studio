@@ -5,7 +5,7 @@ description: Take screenshots, GIFs, or videos of the running Cherry Studio app.
 
 # Capturing Cherry Studio UI
 
-Get a verified CDP endpoint through `cherry-electron-dev`, which owns instance discovery and launch.
+Get a verified CDP endpoint through `neutron-electron-dev`, which owns instance discovery and launch.
 Capture through that endpoint: it reaches only the renderer, so the desktop and other windows stay
 out of frame and focus stays where it is.
 

@@ -7,12 +7,12 @@ create-skill
 gh-create-issue
 gh-pr-review
 vercel-react-best-practices
-cherry-electron-dev
+neutron-electron-dev
 agent-notes
 docs-governance
 translate-docs
 find-simplifications
-cherry-regression-test
+neutron-regression-test
 product-guide
 gh-attach
 capture-ui

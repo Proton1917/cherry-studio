@@ -1,11 +1,11 @@
 ---
-name: cherry-regression-test
-description: Run Cherry Studio critical-path system regression tasks through the repository-owned Playwright E2E workflow. Use for full regression, release acceptance, development-branch system validation, or a named cherry-regression-test task on GitHub-hosted macOS and Windows runners.
+name: neutron-regression-test
+description: Run Neutron Studio critical-path system regression tasks through the repository-owned Playwright E2E workflow. Use for full regression, release acceptance, development-branch system validation, or a named neutron-regression-test task.
 ---
 
-# Cherry Regression Test
+# Neutron Regression Test
 
-Run deterministic Playwright E2E tests against one driver-owned Cherry Studio
+Run deterministic Playwright E2E tests against one driver-owned Neutron Studio
 process per platform. The tested product includes Chat, Agents, MCP, Skills,
 knowledge bases, translation, image generation, and code tools; an LLM test
 agent does not control the test run.
@@ -72,7 +72,7 @@ CHERRY_TEST_RUN_DIR=/tmp/cherry-regression-list pnpm test:e2e:regression --list
 ```
 
 Do not call the regression cleanup command for an Electron instance owned by
-`cherry-electron-dev`; cleanup is only for an app record created by this driver.
+`neutron-electron-dev`; cleanup is only for an app record created by this driver.
 
 ## Verification when changing the framework
 

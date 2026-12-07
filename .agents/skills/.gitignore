@@ -8,10 +8,10 @@
 !agent-notes/**
 !capture-ui/
 !capture-ui/**
-!cherry-electron-dev/
-!cherry-electron-dev/**
-!cherry-regression-test/
-!cherry-regression-test/**
+!neutron-electron-dev/
+!neutron-electron-dev/**
+!neutron-regression-test/
+!neutron-regression-test/**
 !create-skill/
 !create-skill/**
 !docs-governance/

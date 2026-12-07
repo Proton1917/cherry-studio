@@ -33,7 +33,7 @@ If the moved control is driven by a user-customizable default (a preference such
 
 ## 2. Locate the target in the real UI
 
-- Read the target component's source and take a current screenshot from a running dev instance (`cherry-electron-dev`). Name the exact component and element the guide points at. Never place a guide from memory or from an older design.
+- Read the target component's source and take a current screenshot from a running dev instance (`neutron-electron-dev`). Name the exact component and element the guide points at. Never place a guide from memory or from an older design.
 - Do not modify the target component's look, layout, or behavior. The only allowed change is exposing an anchor: an optional ref prop or a `data-*` attribute.
 - If the guide triggers an action (for example switching a model), route it through the target's own handler so its state reconciliation stays in one place.
 
@@ -88,7 +88,7 @@ Run them with explicit paths (`pnpm test:renderer <files>`).
 
 ## 9. Verify in Electron
 
-Follow `cherry-electron-dev`: one dev instance at a time, a dedicated `CS_DEV_USER_DATA_SUFFIX` profile, and CDP for driving the app.
+Follow `neutron-electron-dev`: one dev instance at a time, a dedicated `CS_DEV_USER_DATA_SUFFIX` profile, and CDP for driving the app.
 
 1. Seed the profile with the real data from step 5, or with the user state that makes the guide due when the guide shows no data.
 2. If the guide needs an event you cannot trigger locally, add a temporary trigger marked `// TEMP-VERIFY`. It must never be committed.
