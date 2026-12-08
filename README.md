@@ -53,7 +53,9 @@ Neutron Studio 聚焦**深度阅读、推理对话与本地知识研究**，彻�
 | --- | --- | --- |
 | `native/pro-mode` | Pro Mode V2 多路径推理状态机（`ClaimGraph` / `BudgetLedger` / `ReasoningPolicy`） | 原生零 GC 协调状态机，确定性动作调度 |
 | `native/tokens` | `o200k_base` BPE 计数（`bpe-openai` + 启动后台预热）、`tokenx` 启发式批量估算、知识库结构化文档切分 | 84 KB 真实文本：BPE 速度 **1.73x** 且进程常驻内存 **-60%（省 72.8 MB RSS）**；`tokenx` **3.25x**；文档切分 **2.72x**（0 偏移分歧） |
+| `native/knowledge-core` | 知识库 `refineChunksByTokenLimit` 二分细切、混合检索 RRF 分数融合（`fuseWithRrfIds`）与 Rerank 排序合并 | 84 KB 文档细切 **4.32x** 提速（`187.7 ms → 43.5 ms`），22/22 自动化对拍 100% 一致，仅 608 KB |
 | `native/sse-stream` | WHATWG 增量 SSE 字节流解码 + OpenAI Chat / Responses / Anthropic / xAI / OpenRouter 事件归一与帧内合并 | 1,000 帧长流解析 **4.92x** 加速，跨边界事件对象数 **-90%**，四家 AI SDK 26/26 自动化对拍 100% 一致 |
+| `native/storage-ops` | 只读 SQLite FTS5 / LIKE 消息检索、Markdown 剥离、UTF-16 摘要截断与 libuv 后台 `AsyncTask` 非阻塞查询 | 真实迁移库全边界 + 并发异步对拍 100% 一致，大库检索脱离主线程阻塞 |
 | `native/external-app` | macOS 外部应用探测与系统集成 | 原生系统调用，轻量无常驻开销 |
 
 ---
@@ -80,14 +82,17 @@ flowchart LR
   subgraph Native["Rust N-API Native Addons (resources/binaries)"]
     Pro["pro-mode.node"]
     Tok["tokens.node"]
+    Kb["knowledge-core.node"]
     Sse["sse-stream.node"]
+    Sto["storage-ops.node"]
   end
 
   UI --> Store --> IPC --> AI & KB
   AI --> DB
   KB --> DB
   AI --> Pro & Tok & Sse
-  KB --> Tok
+  KB --> Tok & Kb
+  DB -. readonly .-> Sto
 ```
 
 ---
@@ -110,7 +115,7 @@ Neutron Studio 采用统一的 **Warm Liquid Glass** 视觉体系（详见 [docs
 ├── dist/           # 个人版 macOS 应用打包产物（Neutron Studio.app）
 ├── docs/           # 视觉规范（DESIGN.md）与工程架构文档（docs/dev/）
 ├── migrations/     # SQLite / Drizzle 数据库结构迁移
-├── native/         # Rust N-API 原生模块（pro-mode、tokens、sse-stream、external-app）
+├── native/         # Rust N-API 原生模块（pro-mode、tokens、knowledge-core、sse-stream、storage-ops、external-app）
 ├── out/            # Electron 主进程、预加载、渲染进程与子进程编译产物
 ├── packages/       # 工作区子包（@cherrystudio/ui、aiCore、provider-registry 等）
 ├── patches/        # pnpm 依赖补丁
