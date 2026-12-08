@@ -1,0 +1,17 @@
+[package]
+name = "neutron_storage_ops"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+napi = { version = "=3.16.3", default-features = false, features = ["napi8"] }
+napi-derive = "=3.7.2"
+regex = "1"
+rusqlite = { version = "0.32", features = ["bundled"] }
+
+[build-dependencies]
+napi-build = "2"

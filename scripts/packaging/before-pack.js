@@ -11,6 +11,7 @@ const { buildProMode } = require('../../native/pro-mode/build.cjs')
 const { buildTokens } = require('../../native/tokens/build.cjs')
 const { buildSseStream } = require('../../native/sse-stream/build.cjs')
 const { buildKnowledgeCore } = require('../../native/knowledge-core/build.cjs')
+const { buildStorageOps } = require('../../native/storage-ops/build.cjs')
 
 // if you want to add new prebuild binaries packages with different architectures, you can add them here
 // please add to allX64 and allArm64 from pnpm-lock.yaml
@@ -204,6 +205,7 @@ exports.default = async function (context) {
   buildTokens({ platform, arch })
   buildSseStream({ platform, arch })
   buildKnowledgeCore({ platform, arch })
+  buildStorageOps({ platform, arch })
   assertPrebuiltPackages(platform, arch)
 
   console.log(`Downloading bundled binaries for ${platform}-${arch}...`)

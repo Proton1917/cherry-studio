@@ -207,6 +207,9 @@ export function createMockApplication(overrides: ServiceOverrides = {}) {
           'knowledge-core.node'
         )
       }
+      if (key === 'feature.storage_ops.native_file') {
+        return resolve(process.cwd(), 'resources/binaries', `${process.platform}-${process.arch}`, 'storage-ops.node')
+      }
       return resolve('/mock', key, filename ?? '')
     }),
     registerAll: vi.fn(),

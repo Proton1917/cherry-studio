@@ -133,6 +133,12 @@ export function buildPathRegistry() {
       `${process.platform}-${process.arch}`,
       'knowledge-core.node'
     ),
+    'feature.storage_ops.native_file': path.join(
+      appRootResources,
+      'binaries',
+      `${process.platform}-${process.arch}`,
+      'storage-ops.node'
+    ),
 
     'feature.remote_access.identity_file': path.join(
       appUserDataRuntime,
@@ -420,6 +426,7 @@ const NO_ENSURE = [
   'feature.tokens.native_file',
   'feature.sse_stream.native_file',
   'feature.knowledge_core.native_file',
+  'feature.storage_ops.native_file',
   'app.root.resources',
   'app.root.resources.scripts',
   'app.root.resources.binaries',
