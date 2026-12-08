@@ -81,6 +81,8 @@ const sliderValueLabelVariants = cva(
   }
 )
 
+const DRAG_THRESHOLD_PX = 6
+
 function Slider({
   className,
   defaultValue,
@@ -98,6 +100,7 @@ function Slider({
   getThumbAriaValueText,
   onValueChange,
   onValueCommit,
+  ref,
   ...props
 }: React.ComponentProps<typeof SliderPrimitive.Root> &
   VariantProps<typeof sliderTrackVariants> & {
@@ -119,16 +122,74 @@ function Slider({
     }
   }, [value])
 
+  const rootRef = React.useRef<HTMLSpanElement | null>(null)
   const [dragValues, setDragValues] = React.useState<number[] | null>(null)
-  const pointerDownRef = React.useRef(false)
+  const latestValuesRef = React.useRef<number[]>(Array.isArray(value) ? value : localValues)
+  if (Array.isArray(value)) {
+    latestValuesRef.current = value
+  }
+  const pointerStateRef = React.useRef<{
+    startCoord: number
+    grabOffset: number
+    isDragging: boolean
+  } | null>(null)
   const canSnap = snapOnRelease && localValues.length === 1
   const dragging = canSnap && dragValues !== null
   const snapValues = (values: number[]) =>
     values.map((val) => Math.min(max, Math.max(min, Number((min + Math.round((val - min) / step) * step).toFixed(10)))))
   const isVertical = orientation === 'vertical'
 
+  const setMergedRootRef = React.useCallback(
+    (node: HTMLSpanElement | null) => {
+      rootRef.current = node
+      if (typeof ref === 'function') ref(node)
+      else if (ref) ref.current = node
+    },
+    [ref]
+  )
+
+  // Map pointer coordinates across the actual thumb-center travel span instead of the outer root box.
+  const valueFromPointerCoord = (coord: number, grabOffset: number): number | null => {
+    const root = rootRef.current
+    if (!root || max === min) return null
+    const rect = root.getBoundingClientRect()
+    const axisSize = isVertical ? rect.height : rect.width
+    if (axisSize <= 0) return null
+    const thumbEl = root.querySelector<HTMLElement>('[data-slot=slider-thumb]')
+    const thumbSize = thumbEl ? (isVertical ? thumbEl.offsetHeight : thumbEl.offsetWidth) : 0
+    const inset = thumbSize > 0 && axisSize > thumbSize ? thumbSize / 2 : 0
+    const span = axisSize - inset * 2
+    const startEdge = (isVertical ? rect.top : rect.left) + inset
+    const ratio = Math.min(1, Math.max(0, (coord - grabOffset - startEdge) / span))
+    const isRtl = !isVertical && (props.dir === 'rtl' || (!props.dir && getComputedStyle(root).direction === 'rtl'))
+    const progress = isVertical
+      ? props.inverted
+        ? ratio
+        : 1 - ratio
+      : isRtl !== Boolean(props.inverted)
+        ? 1 - ratio
+        : ratio
+    const fineStep = step / 1000
+    const rawValue = min + progress * (max - min)
+    return Math.min(max, Math.max(min, Number((min + Math.round((rawValue - min) / fineStep) * fineStep).toFixed(10))))
+  }
+
+  const commitSnappedValues = (nextValues: number[]) => {
+    if (nextValues.some((val, index) => val !== latestValuesRef.current[index])) {
+      latestValuesRef.current = nextValues
+      setLocalValues(nextValues)
+      onValueChange?.(nextValues)
+    }
+  }
+
+  const endPointerInteraction = () => {
+    pointerStateRef.current = null
+    setDragValues(null)
+  }
+
   const sliderElement = (
     <SliderPrimitive.Root
+      ref={setMergedRootRef}
       data-slot="slider"
       data-size={size}
       defaultValue={defaultValue}
@@ -139,14 +200,17 @@ function Slider({
       max={max}
       orientation={orientation}
       onValueChange={(newValues) => {
-        if (dragging) setDragValues(newValues)
+        if (canSnap && pointerStateRef.current) return
         const nextValues = canSnap ? snapValues(newValues) : newValues
-        if (!canSnap || nextValues.some((val, index) => val !== localValues[index])) {
+        if (!canSnap) {
+          latestValuesRef.current = nextValues
           setLocalValues(nextValues)
           onValueChange?.(nextValues)
+          return
         }
+        commitSnappedValues(nextValues)
       }}
-      onValueCommit={(newValues) => onValueCommit?.(canSnap ? snapValues(newValues) : newValues)}
+      onValueCommit={(newValues) => onValueCommit?.(canSnap ? latestValuesRef.current : newValues)}
       className={cn(
         'relative flex w-full touch-none items-center select-none data-[disabled]:opacity-50 data-[orientation=vertical]:h-full data-[orientation=vertical]:min-h-44 data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col',
         canSnap && [
@@ -163,30 +227,52 @@ function Slider({
       onPointerDownCapture={(event) => {
         props.onPointerDownCapture?.(event)
         if (canSnap && !props.disabled && !event.defaultPrevented && event.button === 0) {
-          pointerDownRef.current = true
-          if ((event.target as HTMLElement).closest('[data-slot=slider-thumb]')) {
-            setDragValues(value ?? localValues)
+          const coord = isVertical ? event.clientY : event.clientX
+          const thumbEl = (event.target as HTMLElement).closest<HTMLElement>('[data-slot=slider-thumb]')
+          if (thumbEl) {
+            const thumbSize = isVertical ? thumbEl.offsetHeight : thumbEl.offsetWidth
+            let grabOffset = 0
+            if (thumbSize > 0) {
+              const thumbRect = thumbEl.getBoundingClientRect()
+              const thumbCenter = isVertical
+                ? thumbRect.top + thumbRect.height / 2
+                : thumbRect.left + thumbRect.width / 2
+              grabOffset = coord - thumbCenter
+            }
+            pointerStateRef.current = { startCoord: coord, grabOffset, isDragging: true }
+            setDragValues(latestValuesRef.current)
+          } else {
+            pointerStateRef.current = { startCoord: coord, grabOffset: 0, isDragging: false }
+            const exact = valueFromPointerCoord(coord, 0)
+            if (exact !== null) commitSnappedValues(snapValues([exact]))
           }
         }
       }}
       onPointerMoveCapture={(event) => {
         props.onPointerMoveCapture?.(event)
-        if (pointerDownRef.current && !dragging && !event.defaultPrevented) {
-          setDragValues(value ?? localValues)
+        const state = pointerStateRef.current
+        if (!canSnap || !state || event.defaultPrevented) return
+        const coord = isVertical ? event.clientY : event.clientX
+        if (!state.isDragging) {
+          if (Math.abs(coord - state.startCoord) < DRAG_THRESHOLD_PX) return
+          state.isDragging = true
+        }
+        const exact = valueFromPointerCoord(coord, state.grabOffset)
+        if (exact !== null) {
+          setDragValues([exact])
+          commitSnappedValues(snapValues([exact]))
         }
       }}
       onPointerUp={(event) => {
-        pointerDownRef.current = false
+        endPointerInteraction()
         props.onPointerUp?.(event)
       }}
       onLostPointerCapture={(event) => {
-        pointerDownRef.current = false
-        setDragValues(null)
+        endPointerInteraction()
         props.onLostPointerCapture?.(event)
       }}
       onPointerCancel={(event) => {
-        pointerDownRef.current = false
-        setDragValues(null)
+        endPointerInteraction()
         props.onPointerCancel?.(event)
       }}>
       <SliderPrimitive.Track data-slot="slider-track" className={sliderTrackVariants({ size })}>
