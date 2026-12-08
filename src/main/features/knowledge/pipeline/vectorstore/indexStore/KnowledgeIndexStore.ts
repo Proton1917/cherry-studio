@@ -7,6 +7,7 @@ import {
   toFtsMatchQuery
 } from '@main/utils/trigramFtsQuery'
 
+import { loadNativeKnowledgeCoreAddon } from '../../../nativeBinding'
 import { computeSearchTextId, computeUnitId, hashContentText, hashEmbeddingText } from './hashing'
 import { hasAnyMaterial as indexHasAnyMaterial } from './indexMeta'
 import type {
@@ -27,9 +28,6 @@ import type {
 import { encodeVectorBlob } from './vectorBlob'
 
 const logger = loggerService.withContext('KnowledgeIndexStore')
-
-/** RRF constant (1-indexed rank), matching the legacy hybrid fusion. */
-const RRF_K = 60
 
 /** Max bound parameters per `listExistingEmbeddingHashes` query (SQLite's limit is ~999). */
 const EMBEDDING_HASH_QUERY_BATCH = 500
@@ -659,22 +657,19 @@ function fuseWithRrf(
   alpha: number,
   topK: number
 ): KnowledgeIndexSearchMatch[] {
-  const fused = new Map<string, KnowledgeIndexSearchMatch>()
-
-  const accumulate = (matches: KnowledgeIndexSearchMatch[], weight: number) => {
-    matches.forEach((match, index) => {
-      const contribution = weight / (RRF_K + index + 1)
-      const existing = fused.get(match.unitId)
-      if (existing) {
-        existing.score += contribution
-      } else {
-        fused.set(match.unitId, { ...match, score: contribution })
-      }
-    })
+  const byId = new Map<string, KnowledgeIndexSearchMatch>()
+  for (const match of vector) {
+    if (!byId.has(match.unitId)) byId.set(match.unitId, match)
+  }
+  for (const match of bm25) {
+    if (!byId.has(match.unitId)) byId.set(match.unitId, match)
   }
 
-  accumulate(vector, alpha)
-  accumulate(bm25, 1 - alpha)
-
-  return [...fused.values()].sort((a, b) => b.score - a.score).slice(0, topK)
+  const fused = loadNativeKnowledgeCoreAddon().fuseWithRrfIds(
+    vector.map((m) => m.unitId),
+    bm25.map((m) => m.unitId),
+    alpha,
+    topK
+  )
+  return fused.map(({ unitId, score }) => ({ ...byId.get(unitId)!, score }))
 }

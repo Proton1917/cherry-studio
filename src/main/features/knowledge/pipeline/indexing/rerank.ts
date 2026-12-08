@@ -6,6 +6,8 @@ import { DEFAULT_DOCUMENT_COUNT, DEFAULT_RELEVANT_SCORE } from '@main/utils/know
 import type { KnowledgeBase, KnowledgeSearchResult } from '@shared/data/types/knowledge'
 import { UniqueModelIdSchema } from '@shared/data/types/model'
 
+import { loadNativeKnowledgeCoreAddon } from '../../nativeBinding'
+
 const logger = loggerService.withContext('KnowledgeRerank')
 
 // HTTP statuses that signal a persistent rerank misconfiguration (bad key / no access /
@@ -20,22 +22,17 @@ function mergeRerankResults(
   searchResults: KnowledgeSearchResult[],
   rerankResults: Array<{ originalIndex: number; score: number }>
 ): KnowledgeSearchResult[] {
-  const resultMap = new Map(
-    rerankResults.map((result) => [result.originalIndex, result.score ?? DEFAULT_RELEVANT_SCORE])
+  const ordered = loadNativeKnowledgeCoreAddon().mergeRerankOrder(
+    searchResults.length,
+    rerankResults,
+    DEFAULT_RELEVANT_SCORE
   )
-
-  const rerankedResults: KnowledgeSearchResult[] = []
-
-  for (const [index, result] of searchResults.entries()) {
-    const score = resultMap.get(index)
-    if (score === undefined) {
-      continue
-    }
-
-    rerankedResults.push({ ...result, score, scoreKind: 'relevance' })
-  }
-
-  return rerankedResults.sort((a, b) => b.score - a.score).map((result, index) => ({ ...result, rank: index + 1 }))
+  return ordered.map(({ originalIndex, score, rank }) => ({
+    ...searchResults[originalIndex],
+    score,
+    scoreKind: 'relevance',
+    rank
+  }))
 }
 
 async function rerankWithAiService(

@@ -1,11 +1,31 @@
 import { clampSurrogateBoundary } from '@shared/utils/text'
 
+import { loadNativeKnowledgeCoreAddon } from '../../nativeBinding'
 import type { ChunkedKnowledgeContent, KnowledgeContentChunk } from './chunk'
 
 export interface TokenLimitRefineOptions {
   maxTokens: number
   overlapTokens: number
-  countTokens: (text: string) => Promise<number>
+  countTokens?: (text: string) => Promise<number>
+}
+
+export interface TokenLimitRefineSyncOptions {
+  maxTokens: number
+  overlapTokens: number
+  countTokens?: (text: string) => number
+}
+
+/** Synchronous Rust fast path for token-limit chunk refinement (uses built-in tokenx when `countTokens` is omitted). */
+export function refineChunksByTokenLimitSync(
+  chunked: ChunkedKnowledgeContent,
+  options: TokenLimitRefineSyncOptions
+): ChunkedKnowledgeContent {
+  return loadNativeKnowledgeCoreAddon().refineChunksByTokenLimit(
+    chunked,
+    options.maxTokens,
+    options.overlapTokens,
+    options.countTokens
+  )
 }
 
 interface TextRange {
@@ -21,6 +41,13 @@ export async function refineChunksByTokenLimit(
   chunked: ChunkedKnowledgeContent,
   options: TokenLimitRefineOptions
 ): Promise<ChunkedKnowledgeContent> {
+  if (!options.countTokens) {
+    return refineChunksByTokenLimitSync(chunked, {
+      maxTokens: options.maxTokens,
+      overlapTokens: options.overlapTokens
+    })
+  }
+  const countTokens = options.countTokens
   const maxTokens = Math.max(1, Math.floor(options.maxTokens))
   const overlapTokens = Math.max(0, Math.min(Math.floor(options.overlapTokens), maxTokens - 1))
   const chunks: KnowledgeContentChunk[] = []
@@ -35,7 +62,7 @@ export async function refineChunksByTokenLimit(
   }
 
   for (const chunk of chunked.chunks) {
-    if ((await options.countTokens(chunk.text)) <= maxTokens) {
+    if ((await countTokens(chunk.text)) <= maxTokens) {
       pushChunk({ start: chunk.charStart, end: chunk.charEnd, text: chunk.text })
       continue
     }
@@ -45,7 +72,7 @@ export async function refineChunksByTokenLimit(
       chunk,
       maxTokens,
       overlapTokens,
-      options.countTokens
+      countTokens
     )) {
       pushChunk(range)
     }

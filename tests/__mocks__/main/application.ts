@@ -199,6 +199,14 @@ export function createMockApplication(overrides: ServiceOverrides = {}) {
       if (key === 'feature.sse_stream.native_file') {
         return resolve(process.cwd(), 'resources/binaries', `${process.platform}-${process.arch}`, 'sse-stream.node')
       }
+      if (key === 'feature.knowledge_core.native_file') {
+        return resolve(
+          process.cwd(),
+          'resources/binaries',
+          `${process.platform}-${process.arch}`,
+          'knowledge-core.node'
+        )
+      }
       return resolve('/mock', key, filename ?? '')
     }),
     registerAll: vi.fn(),
