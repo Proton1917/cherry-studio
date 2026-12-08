@@ -418,7 +418,7 @@ function ReasoningEffortSection({
               ))}
             </div>
           ) : (
-            <div className="flex items-center justify-between font-medium text-[11px] leading-none" aria-hidden="true">
+            <div className="flex items-center justify-between text-[11px] leading-none font-medium" aria-hidden="true">
               <span className="text-muted-foreground">{t('agent.speed.faster')}</span>
               <span className="text-primary">{t('agent.speed.smarter')}</span>
             </div>
@@ -444,7 +444,6 @@ function ReasoningEffortSection({
                 'model-speed-effort-slider h-7',
                 isPeakEffort && 'model-speed-effort-slider-peak',
                 proEnabled && 'model-speed-effort-slider-pro',
-                proEnabled && peakBurst > 0 && 'model-speed-effort-slider-pro-enter',
                 'cursor-pointer [&_[data-slot=slider-thumb]]:z-20',
                 '[&_[data-slot=slider-range]]:bg-primary',
                 !isMac && [
@@ -456,6 +455,9 @@ function ReasoningEffortSection({
               )}
               onValueChange={([index]) => onSliderValueChange(index)}
             />
+            {proEnabled && peakBurst > 0 ? (
+              <span key={`sheen-${peakBurst}`} aria-hidden="true" className="model-speed-pro-sheen" />
+            ) : null}
             {isPeakEffort && peakBurst > 0 ? (
               <span
                 key={peakBurst}
@@ -476,7 +478,7 @@ function ReasoningEffortSection({
                   data-index={index}
                   data-filled={index < currentIndex || undefined}
                   className={cn(
-                    '-translate-x-1/2 -translate-y-1/2 absolute size-0.5 rounded-full bg-background transition-opacity duration-100 motion-reduce:transition-none',
+                    'absolute size-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-background transition-opacity duration-100 motion-reduce:transition-none',
                     index === currentIndex && 'opacity-0'
                   )}
                   style={{ left: `${(index / (sliderOptions.length - 1)) * 100}%` }}
@@ -593,7 +595,7 @@ export function ModelSpeedControl({
           type="button"
           variant="ghost"
           size="sm"
-          className="model-speed-trigger h-7 gap-1 rounded-md px-1.5 text-muted-foreground text-xs hover:text-foreground focus-visible:text-foreground dark:text-foreground dark:hover:text-foreground dark:focus-visible:text-foreground"
+          className="model-speed-trigger h-7 gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:text-foreground focus-visible:text-foreground dark:text-foreground dark:hover:text-foreground dark:focus-visible:text-foreground"
           aria-label={t('agent.speed.title')}>
           {supportsReasoning ? (
             <EffortGauge position={proMode?.enabled ? 1 : currentIndex / Math.max(1, sliderEfforts.length - 1)} />
@@ -602,7 +604,7 @@ export function ModelSpeedControl({
           )}
           <span
             className={cn(
-              supportsReasoning && 'text-[17px] font-normal leading-none',
+              supportsReasoning && 'text-[17px] leading-none font-normal',
               proMode?.enabled && 'model-speed-pro-label'
             )}>
             {supportsReasoning ? effortLabel : supportsServiceTier ? serviceTierLabel : triggerLabel}
@@ -615,7 +617,7 @@ export function ModelSpeedControl({
         side={side}
         align="end"
         sideOffset={8}
-        className="model-speed-popover w-72 rounded-lg border-frame-border p-3 text-xs shadow-xl"
+        className="model-speed-popover border-frame-border w-72 rounded-lg p-3 text-xs shadow-xl"
         style={
           showEffortSlider
             ? { minWidth: `calc(${sliderEfforts.length * 3}rem + 2 * (var(--effort-stop-inset) - 9px))` }
@@ -675,8 +677,8 @@ export function ModelSpeedControl({
           />
         ) : null}
         {summaryOptions.length > 0 ? (
-          <div className="mt-3 border-frame-border border-t pt-3">
-            <span className="mb-2 block font-medium text-[11px] text-muted-foreground leading-none">
+          <div className="border-frame-border mt-3 border-t pt-3">
+            <span className="mb-2 block text-[11px] leading-none font-medium text-muted-foreground">
               {t('agent.speed.summary.label')}
             </span>
             <GlassSelection
@@ -692,7 +694,7 @@ export function ModelSpeedControl({
                   variant="ghost"
                   size="sm"
                   className={cn(
-                    'h-8 min-w-0 rounded-md px-2 text-muted-foreground text-xs transition-colors',
+                    'h-8 min-w-0 rounded-md px-2 text-xs text-muted-foreground transition-colors',
                     selectedSummary === summary
                       ? 'bg-background text-foreground shadow-sm hover:bg-background hover:text-foreground'
                       : 'hover:bg-background/60 hover:text-foreground'
@@ -711,7 +713,7 @@ export function ModelSpeedControl({
             kind="service-tier"
             value={storedServiceTier}
             label={serviceTierControlLabel}
-            className={cn((supportsReasoning || summaryOptions.length > 0) && 'mt-3 border-t border-frame-border pt-3')}
+            className={cn((supportsReasoning || summaryOptions.length > 0) && 'border-frame-border mt-3 border-t pt-3')}
             options={displayedServiceTiers.map((tier) => {
               const disabled = tier === storedServiceTier && serviceTierDiffers
               return {
@@ -783,10 +785,10 @@ export function ReasoningEffortControl({
           type="button"
           variant="ghost"
           size="sm"
-          className="model-speed-trigger h-7 gap-1 rounded-md px-1.5 text-muted-foreground text-xs hover:text-foreground focus-visible:text-foreground dark:text-foreground dark:hover:text-foreground dark:focus-visible:text-foreground"
+          className="model-speed-trigger h-7 gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:text-foreground focus-visible:text-foreground dark:text-foreground dark:hover:text-foreground dark:focus-visible:text-foreground"
           aria-label={t('agent.speed.title')}>
           <EffortGauge position={currentIndex / Math.max(1, sliderOptions.length - 1)} />
-          <span className="text-[17px] font-normal leading-none">{effortLabel}</span>
+          <span className="text-[17px] leading-none font-normal">{effortLabel}</span>
           <ChevronDown size={13} className="shrink-0 text-muted-foreground dark:text-current" />
         </Button>
       </PopoverTrigger>
@@ -794,7 +796,7 @@ export function ReasoningEffortControl({
         side={side}
         align="end"
         sideOffset={8}
-        className="model-speed-popover w-72 rounded-lg border-frame-border p-3 text-xs shadow-xl">
+        className="model-speed-popover border-frame-border w-72 rounded-lg p-3 text-xs shadow-xl">
         <ReasoningEffortSection
           supportsReasoning
           showEffortSlider={showEffortSlider}

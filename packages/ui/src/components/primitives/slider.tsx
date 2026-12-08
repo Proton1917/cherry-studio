@@ -124,6 +124,7 @@ function Slider({
 
   const rootRef = React.useRef<HTMLSpanElement | null>(null)
   const [dragValues, setDragValues] = React.useState<number[] | null>(null)
+  const [transitionsReady, setTransitionsReady] = React.useState(false)
   const latestValuesRef = React.useRef<number[]>(Array.isArray(value) ? value : localValues)
   if (Array.isArray(value)) {
     latestValuesRef.current = value
@@ -135,6 +136,13 @@ function Slider({
   } | null>(null)
   const canSnap = snapOnRelease && localValues.length === 1
   const dragging = canSnap && dragValues !== null
+
+  // Defer glide transitions until after initial thumb measurement so opening a popover never slides the thumb in.
+  React.useEffect(() => {
+    if (!canSnap) return
+    const frameId = requestAnimationFrame(() => setTransitionsReady(true))
+    return () => cancelAnimationFrame(frameId)
+  }, [canSnap])
   const snapValues = (values: number[]) =>
     values.map((val) => Math.min(max, Math.max(min, Number((min + Math.round((val - min) / step) * step).toFixed(10)))))
   const isVertical = orientation === 'vertical'
@@ -196,6 +204,7 @@ function Slider({
       value={dragging ? dragValues : canSnap ? (value ?? localValues) : value}
       step={dragging ? step / 1000 : step}
       data-dragging={dragging || undefined}
+      data-ready={canSnap && transitionsReady ? 'true' : undefined}
       min={min}
       max={max}
       orientation={orientation}
@@ -214,9 +223,9 @@ function Slider({
       className={cn(
         'relative flex w-full touch-none items-center select-none data-[disabled]:opacity-50 data-[orientation=vertical]:h-full data-[orientation=vertical]:min-h-44 data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col',
         canSnap && [
-          '[&_[data-slot=slider-range]]:transition-[left,right,top,bottom] [&>span:has(>[data-slot=slider-thumb])]:transition-[left,right,top,bottom]',
-          '[&_[data-slot=slider-range]]:duration-250 [&>span:has(>[data-slot=slider-thumb])]:duration-250',
-          '[&_[data-slot=slider-range]]:ease-[cubic-bezier(0.22,1,0.36,1)] [&>span:has(>[data-slot=slider-thumb])]:ease-[cubic-bezier(0.22,1,0.36,1)]',
+          'data-[ready=true]:[&_[data-slot=slider-range]]:transition-[left,right,top,bottom] data-[ready=true]:[&>span:has(>[data-slot=slider-thumb])]:transition-[left,right,top,bottom]',
+          'data-[ready=true]:[&_[data-slot=slider-range]]:duration-250 data-[ready=true]:[&>span:has(>[data-slot=slider-thumb])]:duration-250',
+          'data-[ready=true]:[&_[data-slot=slider-range]]:ease-[cubic-bezier(0.22,1,0.36,1)] data-[ready=true]:[&>span:has(>[data-slot=slider-thumb])]:ease-[cubic-bezier(0.22,1,0.36,1)]',
           '[&_[data-slot=slider-thumb]]:transition-[scale,box-shadow] [&_[data-slot=slider-thumb]]:duration-150',
           'data-[dragging=true]:[&_[data-slot=slider-range]]:transition-none data-[dragging=true]:[&_[data-slot=slider-thumb]]:scale-110 data-[dragging=true]:[&>span:has(>[data-slot=slider-thumb])]:transition-none',
           'motion-reduce:[&_[data-slot=slider-range]]:transition-none motion-reduce:[&_[data-slot=slider-thumb]]:scale-100 motion-reduce:[&_[data-slot=slider-thumb]]:transition-none motion-reduce:[&>span:has(>[data-slot=slider-thumb])]:transition-none'
