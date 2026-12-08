@@ -204,7 +204,7 @@ function Slider({
       value={dragging ? dragValues : canSnap ? (value ?? localValues) : value}
       step={dragging ? step / 1000 : step}
       data-dragging={dragging || undefined}
-      data-ready={canSnap && transitionsReady ? 'true' : undefined}
+      data-ready={canSnap && transitionsReady && !dragging ? 'true' : undefined}
       min={min}
       max={max}
       orientation={orientation}

@@ -108,9 +108,10 @@ describe('Slider release snapping', () => {
     expect(root).not.toHaveAttribute('data-dragging')
     expect(thumb).toHaveAttribute('aria-valuenow', '2')
 
-    // Dragging past the threshold enters continuous drag smoothly.
+    // Dragging past the threshold enters continuous drag smoothly and disables glide transitions.
     fireEvent.pointerMove(track, { clientX: 245 })
     expect(root).toHaveAttribute('data-dragging', 'true')
+    expect(root).not.toHaveAttribute('data-ready')
     expect(thumb).toHaveAttribute('aria-valuenow', '2.45')
 
     fireEvent.pointerUp(track, { clientX: 245 })

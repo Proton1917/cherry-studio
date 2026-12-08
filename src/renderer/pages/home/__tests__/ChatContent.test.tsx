@@ -473,6 +473,106 @@ describe('ChatContent', () => {
     expect(screen.queryByRole('meter', { name: 'context usage' })).not.toBeInTheDocument()
   })
 
+  it('keeps the context usage meter mounted when non-context assistant settings change', async () => {
+    const activeAssistant = {
+      ...createUiMessage('history-assistant-effort', 'assistant'),
+      metadata: {
+        createdAt: '2026-01-01T00:00:01.000Z',
+        modelId: 'provider::model-a'
+      }
+    } as CherryUIMessage
+    mockUseTopicMessages.mockReturnValue({
+      uiMessages: [activeAssistant],
+      siblingsMap: {},
+      isLoading: false,
+      isStale: false,
+      refresh: vi.fn().mockResolvedValue([]),
+      activeNodeId: activeAssistant.id,
+      rootId: 'root-1',
+      loadOlder: vi.fn(),
+      hasOlder: false,
+      mutate: vi.fn().mockResolvedValue(undefined)
+    })
+
+    let estimateCalls = 0
+    ipcMock.request = (route) => {
+      if (route === 'ai.topic.estimate_context') {
+        estimateCalls += 1
+        return Promise.resolve(120 + estimateCalls)
+      }
+      return Promise.resolve(undefined)
+    }
+
+    const baseAssistant = {
+      id: 'assistant-1',
+      name: 'Notes',
+      prompt: 'initial prompt',
+      emoji: '😀',
+      mcpServerIds: ['mcp-1'],
+      updatedAt: '2026-01-01T00:00:01.000Z',
+      settings: {
+        reasoning_effort: 'max',
+        service_tier: 'standard',
+        mcpMode: 'manual',
+        enableMaxTokens: false,
+        maxTokens: 4096
+      }
+    } as never
+
+    const view = render(
+      <ChatContent
+        topic={topic}
+        composerModelId="provider::model-a"
+        assistantContext={{ assistant: baseAssistant } as never}
+      />
+    )
+    expect(await screen.findByRole('meter', { name: 'context usage' })).toHaveAttribute('aria-valuenow', '121')
+    expect(estimateCalls).toBe(1)
+
+    // Updating reasoning_effort / service_tier bumps assistant.updatedAt without affecting context tokens.
+    view.rerender(
+      <ChatContent
+        topic={topic}
+        composerModelId="provider::model-a"
+        assistantContext={
+          {
+            assistant: {
+              ...(baseAssistant as object),
+              mcpServerIds: ['mcp-1'],
+              updatedAt: '2026-01-01T00:00:05.000Z',
+              settings: {
+                ...(baseAssistant as { settings: object }).settings,
+                reasoning_effort: 'high',
+                service_tier: 'fast'
+              }
+            }
+          } as never
+        }
+      />
+    )
+    expect(screen.getByRole('meter', { name: 'context usage' })).toHaveAttribute('aria-valuenow', '121')
+    expect(estimateCalls).toBe(1)
+
+    // Updating prompt DOES affect context tokens and triggers re-estimation.
+    view.rerender(
+      <ChatContent
+        topic={topic}
+        composerModelId="provider::model-a"
+        assistantContext={
+          {
+            assistant: {
+              ...(baseAssistant as object),
+              prompt: 'longer system prompt',
+              updatedAt: '2026-01-01T00:00:09.000Z'
+            }
+          } as never
+        }
+      />
+    )
+    expect(await screen.findByRole('meter', { name: 'context usage' })).toHaveAttribute('aria-valuenow', '122')
+    expect(estimateCalls).toBe(2)
+  })
+
   it('submits against the captured empty branch without patching it first and hides its empty bubble', async () => {
     const patchAwaitingInput = vi.fn().mockResolvedValue({
       id: 'awaiting-input-user',

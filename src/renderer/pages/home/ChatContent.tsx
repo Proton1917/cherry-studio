@@ -243,6 +243,22 @@ const ChatContentInner: FC<InnerProps> = ({
     () => pathMessages?.map((message) => [message.id, message.updatedAt, message.compactionSummary]),
     [pathMessages]
   )
+  // Scope context estimation invalidation to fields estimateContextPreview reads so toggling
+  // reasoning_effort / service_tier never unmounts the context meter or shifts adjacent popovers.
+  const assistantContextRevision = useMemo(
+    () =>
+      assistant
+        ? ([
+            assistant.id,
+            assistant.prompt,
+            assistant.mcpServerIds,
+            assistant.settings?.mcpMode,
+            assistant.settings?.enableMaxTokens,
+            assistant.settings?.maxTokens
+          ] as const)
+        : null,
+    [assistant]
+  )
   const { parentAnchorId } = runtime.composerChatTarget
   const { data: estimatedContextTokens, mutate: mutateContextEstimate } = useSWR(
     canPreviewContextWindow && parentAnchorId && composerModelId
@@ -255,7 +271,7 @@ const ChatContentInner: FC<InnerProps> = ({
             fillsAnchor: nextTurnFillsActiveNode
           },
           maxMessages,
-          assistant?.updatedAt,
+          assistantContextRevision,
           contextRevision
         ] as const)
       : null,
