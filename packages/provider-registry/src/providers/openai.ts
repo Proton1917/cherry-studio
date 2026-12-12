@@ -8,6 +8,7 @@ export default defineProvider({
   name: 'OpenAI',
   availableInEditions: ['global'],
   defaultChatEndpoint: 'openai-responses',
+  fastMode: { transport: 'openai-priority', serviceTier: 'priority' },
   endpointConfigs: {
     'openai-image-generation': { adapterFamily: 'openai' },
     'openai-image-edit': { adapterFamily: 'openai' },
@@ -18,6 +19,11 @@ export default defineProvider({
     }
   },
   overrides: [
+    {
+      apiModelId: 'gpt-6.3-astra',
+      endpointTypes: ['openai-responses'],
+      supportsFastMode: true
+    },
     {
       apiModelId: 'gpt-image-2.6-flare',
       endpointTypes: ['openai-image-generation', 'openai-image-edit'],
@@ -41,6 +47,7 @@ export default defineProvider({
       modelScope: 'model-dependent',
       modelIdPrefixes: webSearchModels,
       modelIds: [
+        'gpt-6-3-astra',
         'gpt-6-2-astra',
         'gpt-6-2-sol',
         'gpt-6-astra',

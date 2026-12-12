@@ -73,6 +73,14 @@ export function applyOpenAIProModeToProviderOptions(
 ): ProviderOptions {
   const proMode = proModeModelId === model.id ? resolveOpenAIProMode(provider, model, endpointType) : undefined
   if (!proMode) return providerOptions
+  if (proMode.kind === 'request' && proMode.transport === 'persistent') {
+    const options = { ...providerOptions[namespace] }
+    delete options.reasoningEffort
+    delete options.reasoningEffortUpdate
+    delete options.reasoningMode
+    delete options.reasoning
+    return { ...providerOptions, [namespace]: { ...options, forceReasoning: true, store: false } }
+  }
   const effort = getOpenAIProEffort(proMode, model)
   if (!effort) return providerOptions
 

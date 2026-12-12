@@ -69,6 +69,23 @@ export default defineProvider({
   modelsDevProvider: 'openrouter',
   standaloneModelIds: ['gpt-5-4-image-2'],
   modelTemplates: [
+    {
+      modelId: 'gpt-6-3-astra',
+      capabilities: { remove: ['file-search'] },
+      // OpenRouter 的 min_prompt_tokens 包含 272000 本身，标准费率沿用基础模型。
+      pricing: {
+        inputTokenTiers: [
+          {
+            minInputTokens: 272000,
+            input: { currency: 'USD', perMillionTokens: 16 },
+            cacheRead: { currency: 'USD', perMillionTokens: 0.8 },
+            cacheWrite: { currency: 'USD', perMillionTokens: 20 },
+            output: { currency: 'USD', perMillionTokens: 60 }
+          }
+        ]
+      },
+      requestControls: { serviceTier: { options: ['standard', 'fast'] } }
+    },
     // OpenRouter owns this moving router alias; DeepSeek does not publish it as
     // a model. Actual usage cost is authoritative, so omit a static alias price.
     { modelId: 'deepseek-v4-flash-latest', name: 'DeepSeek V4 Flash Latest', pricing: undefined },

@@ -5,6 +5,7 @@ import { omit } from 'es-toolkit'
 import { application } from '@application'
 import { type AiPlugin, definePlugin } from '@cherrystudio/ai-core'
 import { assistantDataService } from '@data/services/AssistantService'
+import { messageService } from '@data/services/MessageService'
 import { projectRuntimeReasoning, providerRegistryService } from '@data/services/ProviderRegistryService'
 import { topicService } from '@data/services/TopicService'
 import { loggerService } from '@logger'
@@ -33,6 +34,7 @@ import {
 import { createUniqueModelId, ENDPOINT_TYPE, type EndpointType, type Model } from '@shared/data/types/model'
 import type { Provider } from '@shared/data/types/provider'
 import { isFunctionCallingModel } from '@shared/utils/model'
+import { usesPersistentReasoning } from '@shared/utils/openAIProMode'
 import { getProModeEffort, resolveProMode } from '@shared/utils/proMode'
 import {
   finalizeWebToolRoutes,
@@ -94,6 +96,7 @@ import type { RequestFeature } from './feature'
 import { hasAnchorRow } from './features/contextBuild'
 import { INTERNAL_FEATURES } from './features/internalFeatures'
 import { providerErrorBoundaryPlugin } from './features/providerErrorBoundary'
+import { createPersistentResponsesFetch } from './persistentResponsesFetch'
 import type { RequestScope, SdkConfig } from './scope'
 
 const logger = loggerService.withContext('buildAgentParams')
@@ -110,6 +113,7 @@ export interface BuildAgentParamsInput {
   request: AiChatRequest & {
     system?: string
     messageId?: string
+    temporaryChat?: true
     messages?: UIMessage[]
     retainGeneratedImage?: RequestContext['retainGeneratedImage']
     /** Raw-path surviving context from the chat provider (see AiStreamRequest.retainedContext). */
@@ -149,11 +153,19 @@ export interface BuiltAgentParams {
 export async function buildAgentParams(input: BuildAgentParamsInput): Promise<BuiltAgentParams> {
   const { request, signal, provider, model, assistant, extraFeatures, compactionSink } = input
 
-  const resolvedEndpoint = resolveEffectiveEndpoint(provider, model)
+  const persistent = usesPersistentReasoning(provider, model, request.proModeModelId)
+  const resolvedEndpoint = resolveEffectiveEndpoint(
+    provider,
+    persistent ? { ...model, endpointTypes: [ENDPOINT_TYPE.OPENAI_RESPONSES] } : model
+  )
+  if (persistent && !provider.endpointConfigs?.[ENDPOINT_TYPE.OPENAI_RESPONSES]?.baseUrl) {
+    throw new Error('GPT-6.3 Astra Pro requires a Responses endpoint.')
+  }
   const { endpointType } = resolvedEndpoint
   const proMode = request.proModeModelId === model.id ? resolveProMode(provider, model, endpointType) : undefined
-  const requestedReasoningEffort =
-    (proMode && getProModeEffort(proMode, model)) ?? request.reasoningEffort ?? assistant?.settings.reasoning_effort
+  const requestedReasoningEffort = persistent
+    ? undefined
+    : ((proMode && getProModeEffort(proMode, model)) ?? request.reasoningEffort ?? assistant?.settings.reasoning_effort)
   const { sdkConfig, credentialReceipt } = await resolveSdkConfig(
     provider,
     model,
@@ -166,6 +178,21 @@ export async function buildAgentParams(input: BuildAgentParamsInput): Promise<Bu
     topicId: input.traceContext?.topicId ?? request.conversation.topicId,
     modelName: model.name ?? model.id
   })
+  if (persistent) {
+    if (!signal) throw new Error('GPT-6.3 Astra Pro requires a streaming chat.')
+    const messageId = request.temporaryChat ? undefined : request.messageId
+    sdkConfig.providerSettings.fetch = createPersistentResponsesFetch(
+      sdkConfig.providerSettings.fetch ?? globalThis.fetch,
+      {
+        signal,
+        route: replayRouteId,
+        checkpoint: messageId ? messageService.getById(messageId).data.persistentCheckpoint : undefined,
+        save(next) {
+          if (messageId) messageService.savePersistentCheckpoint(messageId, next)
+        }
+      }
+    )
+  }
   // Prefer the request-carried retained context: the persistent chat provider
   // computes it from the RAW message path, so attachments and persisted tool
   // outputs folded away by durable compaction stay readable via read_file /

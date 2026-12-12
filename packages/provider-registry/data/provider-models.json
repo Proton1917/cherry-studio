@@ -13927,6 +13927,29 @@
       "providerId": "gateway"
     },
     {
+      "apiModelId": "openai/gpt-6.3-astra",
+      "modelId": "gpt-6-3-astra",
+      "pricing": {
+        "cacheRead": {
+          "currency": "USD",
+          "perMillionTokens": 0.4
+        },
+        "cacheWrite": {
+          "currency": "USD",
+          "perMillionTokens": 10
+        },
+        "input": {
+          "currency": "USD",
+          "perMillionTokens": 8
+        },
+        "output": {
+          "currency": "USD",
+          "perMillionTokens": 40
+        }
+      },
+      "providerId": "gateway"
+    },
+    {
       "apiModelId": "openai/gpt-6-astra",
       "modelId": "gpt-6-astra",
       "pricing": {
@@ -21944,6 +21967,13 @@
       "providerId": "ollama"
     },
     {
+      "apiModelId": "gpt-6.3-astra",
+      "endpointTypes": ["openai-responses"],
+      "modelId": "gpt-6-3-astra",
+      "providerId": "openai",
+      "supportsFastMode": true
+    },
+    {
       "apiModelId": "gpt-image-2.6-flare",
       "endpointTypes": ["openai-image-generation", "openai-image-edit"],
       "modelId": "gpt-image-2-6-flare",
@@ -28751,6 +28781,57 @@
             "defaultEffort": "medium",
             "supportedEfforts": ["max", "xhigh", "high", "medium", "low"]
           }
+        }
+      }
+    },
+    {
+      "apiModelId": "openai/gpt-6.3-astra",
+      "capabilities": {
+        "remove": ["file-search"]
+      },
+      "modelId": "gpt-6-3-astra",
+      "pricing": {
+        "inputTokenTiers": [
+          {
+            "cacheRead": {
+              "currency": "USD",
+              "perMillionTokens": 0.8
+            },
+            "cacheWrite": {
+              "currency": "USD",
+              "perMillionTokens": 20
+            },
+            "input": {
+              "currency": "USD",
+              "perMillionTokens": 16
+            },
+            "minInputTokens": 272000,
+            "output": {
+              "currency": "USD",
+              "perMillionTokens": 60
+            }
+          }
+        ]
+      },
+      "providerId": "openrouter",
+      "reasoningContracts": {
+        "openai-chat-completions": {
+          "support": {
+            "controls": [
+              {
+                "default": "medium",
+                "kind": "effort",
+                "values": ["max", "xhigh", "high", "medium", "low"]
+              }
+            ],
+            "defaultEffort": "medium",
+            "supportedEfforts": ["max", "xhigh", "high", "medium", "low"]
+          }
+        }
+      },
+      "requestControls": {
+        "serviceTier": {
+          "options": ["standard", "fast"]
         }
       }
     },
@@ -45078,5 +45159,5 @@
       "providerId": "zhipu"
     }
   ],
-  "version": "54410e58aa2567bc"
+  "version": "364fbe81f912f33a"
 }

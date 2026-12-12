@@ -64,7 +64,7 @@ import {
   isNonChatModel,
   isRerankModel
 } from '@shared/utils/model'
-import { isOpenAIProModelId, resolveOpenAIProMode } from '@shared/utils/openAIProMode'
+import { isOpenAIProModelId, resolveOpenAIProMode, usesPersistentReasoning } from '@shared/utils/openAIProMode'
 import { isExternalCliProvider, isOllamaProvider } from '@shared/utils/provider'
 import { getDefaultProviderBilling } from '@shared/utils/providerBillingDefaults'
 
@@ -727,7 +727,13 @@ export class AiService extends BaseService {
 
     // An explicit per-request `maxRetries: 0` means "no retries for this request"
     // — honor it (like embedding/rerank), overriding the global retry preference.
-    const retryDisabledForRequest = request.contextOwner === 'caller' || request.requestOptions?.maxRetries === 0
+    const persistent = usesPersistentReasoning(provider, model, request.proModeModelId)
+    if (persistent) {
+      options.maxRetries = 0
+      options.repairToolCall = undefined
+    }
+    const retryDisabledForRequest =
+      persistent || request.contextOwner === 'caller' || request.requestOptions?.maxRetries === 0
     if (request.resolvedModel?.replayRouteId && request.resolvedModel.replayRouteId !== primaryReplayRouteId) {
       throw new ToolContinuationRouteError()
     }
@@ -811,7 +817,7 @@ export class AiService extends BaseService {
         // PersistenceListener strips it before the message is saved.
         onRetryEvent: (event) => agentRef.current?.write({ type: 'data-retry', id: 'retry', data: event })
       })
-    } else if (request.contextOwner !== 'caller') {
+    } else if (!persistent && request.contextOwner !== 'caller') {
       wrapModel = createRetryableWrap({
         primaryReplayRouteId,
         ...resolveModelRetryPolicy(readRetryPolicy(), { owner: 'chat', maxRetries: 0 }),

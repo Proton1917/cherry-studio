@@ -22,10 +22,11 @@ const OPENAI_INDEPENDENT_PRO_FAMILIES = new Set(['o3', 'gpt-5', 'gpt-5.2', 'gpt-
 const OPENAI_PRO_EFFORT = 'high'
 
 export type OpenAIProMode =
-  | { kind: 'request'; transport: 'responses' | 'openrouter-chat' }
+  | { kind: 'request'; transport: 'responses' | 'openrouter-chat' | 'persistent' }
   | { kind: 'model'; enabled: boolean; alternateModelId: string }
 
 export function getOpenAIProEffort(mode: OpenAIProMode, model: Model): typeof OPENAI_PRO_EFFORT | undefined {
+  if (mode.kind === 'request' && mode.transport === 'persistent') return undefined
   if (mode.kind === 'request' || (mode.enabled && model.reasoning?.selectableEfforts?.includes(OPENAI_PRO_EFFORT))) {
     return OPENAI_PRO_EFFORT
   }
@@ -55,6 +56,9 @@ export function resolveOpenAIProMode(
   const apiModelId = getRawModelId(model)
   if (!apiModelId.startsWith(prefix)) return undefined
   const modelId = apiModelId.slice(prefix.length)
+  if (modelId === 'gpt-6.3-astra' && (responses || openRouterChat)) {
+    return { kind: 'request', transport: 'persistent' }
+  }
   if (
     (responses || openRouterChat) &&
     (OPENAI_NATIVE_PRO_MODELS.has(modelId) || (!openRouter && modelId === 'gpt-5.6'))
@@ -74,4 +78,10 @@ export function resolveOpenAIProMode(
     return { kind: 'model', enabled, alternateModelId: `${prefix}${baseModelId}${enabled ? '' : '-pro'}` }
   }
   return undefined
+}
+
+export function usesPersistentReasoning(provider: Provider, model: Model, selectedModelId?: string): boolean {
+  if (selectedModelId !== model.id) return false
+  const mode = resolveOpenAIProMode(provider, model)
+  return mode?.kind === 'request' && mode.transport === 'persistent'
 }

@@ -50,6 +50,7 @@ import { temporaryChatService } from '@main/data/services/TemporaryChatService'
 import { isAbortError } from '@main/utils/error'
 import { isAgentSessionTopic } from '@shared/ai/agentSessionTopic'
 import { compactionAnchorChunkId } from '@shared/ai/compaction'
+import { usesPersistentReasoning } from '@shared/utils/openAIProMode'
 
 import type { RequestFeature } from '../feature'
 import { createOverflowRecoveryMiddleware } from './contextOverflowRecovery'
@@ -111,6 +112,8 @@ export const inLoopCompactionFeature: RequestFeature = {
   name: 'in-loop-compaction',
   applies: (scope) => {
     if (scope.request.contextOwner === 'caller') return false
+    // 持续推理使用原始 Responses 输出续接。
+    if (usesPersistentReasoning(scope.provider, scope.model, scope.request.proModeModelId)) return false
     const topicId = scope.request.conversation.topicId
     if (!topicId) return false
     if (isAgentSessionTopic(topicId)) return false
@@ -295,6 +298,7 @@ export const inLoopCompactionFeature: RequestFeature = {
         let compacted: ModelMessage[]
         try {
           compacted = await compactModelMessages(candidate, model, {
+            abortSignal: scope.signal,
             keepRecentTurns,
             maxOutputTokens,
             maxInputTokens: Math.max(
@@ -309,11 +313,6 @@ export const inLoopCompactionFeature: RequestFeature = {
           // it — the opposite of what a context-management aid should do (the
           // turn-start path already degrades to un-compacted history here).
           // A user abort is different: that IS the turn ending, so it propagates.
-          if (isAbortError(error)) throw error
-          compactionDisabled = true
-          logger.warn('in-loop compaction failed; continuing without it for this request', {
-            error: error instanceof Error ? error.message : String(error)
-          })
           // Clear the spinner: the turn continues (un-compacted), so leaving a
           // permanent "compacting…" on screen would misreport the state. Nothing was
           // folded, so this settles as `skipped` rather than claiming a compaction.
@@ -322,6 +321,11 @@ export const inLoopCompactionFeature: RequestFeature = {
             phase: 'in-loop',
             startedAt,
             completedAt: new Date().toISOString()
+          })
+          if (scope.signal?.aborted || isAbortError(error)) throw scope.signal?.reason ?? error
+          compactionDisabled = true
+          logger.warn('in-loop compaction failed; continuing without it for this request', {
+            error: error instanceof Error ? error.message : String(error)
           })
           return foldCache ? { messages: candidate } : undefined
         }
