@@ -1,6 +1,6 @@
 import { ParameterSupportSchema } from '../schemas/model'
 import { openaiCompatible } from './_api'
-import { defineCreator } from './types'
+import { type CreatorModel, defineCreator } from './types'
 
 const gptImageFullSupports = {
   background: { options: ['auto', 'transparent', 'opaque'], type: 'enum' as const },
@@ -77,6 +77,7 @@ export default defineCreator({
   fetchModels: openaiCompatible('openai', 'OPENAI_API_KEY'),
   modelsDevProviders: ['openai'],
   reasoningFamilies: [
+    { pattern: '^gpt-6[.-]3-astra(?:$|-)', effort: ['low', 'medium', 'high', 'xhigh', 'max'] },
     { pattern: '^gpt-6[.-]2-(?:astra|sol)(?:$|-)', effort: ['low', 'medium', 'high', 'xhigh', 'max'] },
     { pattern: '^gpt-6[.-]1-sol(?:$|-)', effort: ['low', 'medium', 'high', 'xhigh', 'max'] },
     { pattern: '^gpt-6-astra', effort: ['low', 'medium', 'high', 'xhigh', 'max'] },
@@ -187,46 +188,55 @@ export default defineCreator({
         controls: [{ kind: 'effort', values: ['none', 'low', 'medium', 'high', 'xhigh', 'max'], default: 'medium' }]
       }
     },
-    {
-      id: 'gpt-6.2-astra',
-      name: 'GPT-6.2 Astra',
-      family: 'gpt',
-      capabilities: ['reasoning', 'function-call', 'image-recognition', 'structured-output', 'file-search'],
-      inputModalities: ['text', 'image'],
-      outputModalities: ['text'],
-      endpointTypes: ['openai-responses'],
-      contextWindow: 1050000,
-      maxInputTokens: 922000,
-      maxOutputTokens: 128000,
-      pricing: {
-        input: { currency: 'USD', perMillionTokens: 8 },
-        cacheRead: { currency: 'USD', perMillionTokens: 0.4 },
-        cacheWrite: { currency: 'USD', perMillionTokens: 10 },
-        output: { currency: 'USD', perMillionTokens: 40 },
-        inputTokenTiers: [
-          {
-            minInputTokens: 272001,
-            input: { currency: 'USD', perMillionTokens: 16 },
-            cacheRead: { currency: 'USD', perMillionTokens: 0.8 },
-            cacheWrite: { currency: 'USD', perMillionTokens: 20 },
-            output: { currency: 'USD', perMillionTokens: 60 }
-          }
-        ]
-      },
-      parameterSupport: {
-        temperature: { supported: false },
-        topP: { supported: false },
-        topK: { supported: false },
-        frequencyPenalty: false,
-        presencePenalty: false,
-        maxTokens: true,
-        stopSequences: false,
-        systemMessage: true
-      },
-      reasoning: {
-        controls: [{ kind: 'effort', values: ['low', 'medium', 'high', 'xhigh', 'max'], default: 'medium' }]
-      }
-    },
+    ...['6.2', '6.3'].map(
+      (version): CreatorModel => ({
+        id: `gpt-${version}-astra`,
+        name: `GPT-${version} Astra`,
+        family: 'gpt',
+        capabilities: [
+          'reasoning',
+          'function-call',
+          'image-recognition',
+          'structured-output',
+          'file-search',
+          ...(version === '6.3' ? (['audio-recognition', 'file-input'] as const) : [])
+        ],
+        inputModalities: version === '6.3' ? ['text', 'image', 'audio'] : ['text', 'image'],
+        outputModalities: ['text'],
+        endpointTypes: ['openai-responses'],
+        contextWindow: 1050000,
+        maxInputTokens: 922000,
+        maxOutputTokens: 128000,
+        pricing: {
+          input: { currency: 'USD', perMillionTokens: 8 },
+          cacheRead: { currency: 'USD', perMillionTokens: 0.4 },
+          cacheWrite: { currency: 'USD', perMillionTokens: 10 },
+          output: { currency: 'USD', perMillionTokens: 40 },
+          inputTokenTiers: [
+            {
+              minInputTokens: 272001,
+              input: { currency: 'USD', perMillionTokens: 16 },
+              cacheRead: { currency: 'USD', perMillionTokens: 0.8 },
+              cacheWrite: { currency: 'USD', perMillionTokens: 20 },
+              output: { currency: 'USD', perMillionTokens: 60 }
+            }
+          ]
+        },
+        parameterSupport: {
+          temperature: { supported: false },
+          topP: { supported: false },
+          topK: { supported: false },
+          frequencyPenalty: false,
+          presencePenalty: false,
+          maxTokens: true,
+          stopSequences: false,
+          systemMessage: true
+        },
+        reasoning: {
+          controls: [{ kind: 'effort', values: ['low', 'medium', 'high', 'xhigh', 'max'], default: 'medium' }]
+        }
+      })
+    ),
     {
       id: 'gpt-6.2-sol',
       name: 'GPT-6.2 Sol',

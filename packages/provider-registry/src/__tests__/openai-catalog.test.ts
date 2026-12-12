@@ -23,6 +23,58 @@ describe('OpenAI catalog', () => {
     expect(model?.parameterSupport?.topP.supported).toBe(false)
   })
 
+  it('resolves GPT-6.3 Astra with native audio, fixed efforts and the OpenAI long-context threshold', () => {
+    expect(loader.findModel('gpt-6.3-astra')).toMatchObject({
+      id: 'gpt-6-3-astra',
+      name: 'GPT-6.3 Astra',
+      contextWindow: 1050000,
+      maxInputTokens: 922000,
+      maxOutputTokens: 128000,
+      inputModalities: ['text', 'image', 'audio'],
+      capabilities: expect.arrayContaining(['audio-recognition', 'function-call', 'reasoning']),
+      pricing: {
+        input: { perMillionTokens: 8 },
+        cacheRead: { perMillionTokens: 0.4 },
+        cacheWrite: { perMillionTokens: 10 },
+        output: { perMillionTokens: 40 },
+        inputTokenTiers: [
+          {
+            minInputTokens: 272001,
+            input: { perMillionTokens: 16 },
+            cacheRead: { perMillionTokens: 0.8 },
+            cacheWrite: { perMillionTokens: 20 },
+            output: { perMillionTokens: 60 }
+          }
+        ]
+      },
+      reasoning: {
+        controls: [{ kind: 'effort', values: ['low', 'medium', 'high', 'xhigh', 'max'], default: 'medium' }]
+      }
+    })
+    expect(loader.findOverride('openai', 'gpt-6.3-astra')).toMatchObject({
+      apiModelId: 'gpt-6.3-astra',
+      endpointTypes: ['openai-responses'],
+      supportsFastMode: true
+    })
+    expect(isServerToolModelEligible('gpt-6.3-astra', 'openai', 'web-search')).toBe(true)
+  })
+
+  it('uses the OpenRouter Astra offer, including its minimum long-context token count and service tiers', () => {
+    expect(loader.findOverride('openrouter', 'openai/gpt-6.3-astra')).toMatchObject({
+      apiModelId: 'openai/gpt-6.3-astra',
+      modelId: 'gpt-6-3-astra',
+      pricing: {
+        inputTokenTiers: [{ minInputTokens: 272000, input: { perMillionTokens: 16 }, output: { perMillionTokens: 60 } }]
+      },
+      requestControls: { serviceTier: { options: ['standard', 'fast'] } },
+      reasoningContracts: {
+        'openai-chat-completions': {
+          support: { defaultEffort: 'medium', supportedEfforts: ['max', 'xhigh', 'high', 'medium', 'low'] }
+        }
+      }
+    })
+  })
+
   it.each([
     ['astra', 8, 0.4, 10, 40],
     ['sol', 2, 0.1, 2.5, 10]
@@ -68,6 +120,9 @@ describe('OpenAI catalog', () => {
   })
 
   it.each([
+    'gpt-6.3-astra',
+    'gpt-6-3-astra',
+    'openai/gpt-6.3-astra',
     'gpt-6.2-astra',
     'gpt-6-2-astra',
     'openai/gpt-6.2-astra',

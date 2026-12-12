@@ -1429,6 +1429,16 @@ export class MessageService {
     return message
   }
 
+  savePersistentCheckpoint(id: string, checkpoint: MessageData['persistentCheckpoint']): void {
+    application.get('DbService').withWriteTx((tx) => {
+      const row = this.getAddressableMessageRowTx(tx, id)
+      tx.update(messageTable)
+        .set({ data: { ...row.data, persistentCheckpoint: checkpoint } })
+        .where(eq(messageTable.id, id))
+        .run()
+    })
+  }
+
   /**
    * Internal AI-runtime finalizer. Content/status and runtime stats are
    * message-owned; the merge preserves the existing record-owned usage
@@ -1459,7 +1469,11 @@ export class MessageService {
         : null
       tx.update(messageTable)
         .set({
-          data: { ...input.data, modelSelection: row.data?.modelSelection },
+          data: {
+            ...input.data,
+            modelSelection: row.data?.modelSelection,
+            ...(row.data.persistentCheckpoint && { persistentCheckpoint: row.data.persistentCheckpoint })
+          },
           status: input.status,
           stats: stats ?? null
         })
@@ -1519,6 +1533,7 @@ export class MessageService {
       }
       const data: MessageData = {
         parts: [],
+        ...(row.data.persistentCheckpoint && { persistentCheckpoint: row.data.persistentCheckpoint }),
         ...(row.data?.modelSelection ? { modelSelection: row.data.modelSelection } : {}),
         ...(row.data?.turnOptions ? { turnOptions: row.data.turnOptions } : {})
       }

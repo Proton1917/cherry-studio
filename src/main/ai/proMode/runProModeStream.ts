@@ -333,13 +333,6 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
       }
     }
 
-    if (input.signal.aborted) {
-      onOuterAbort()
-      await writer.close().catch(() => {})
-      return
-    }
-    input.signal.addEventListener('abort', onOuterAbort, { once: true })
-
     let fatalFailure: unknown
     let synthesisFinishReason: FinishReason | undefined
     let turnCompleted = false
@@ -994,6 +987,11 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
     }
 
     try {
+      if (input.signal.aborted) {
+        onOuterAbort()
+        return
+      }
+      input.signal.addEventListener('abort', onOuterAbort, { once: true })
       await safeWrite({ type: 'start', messageId: assistantMessageId })
       await safeWrite({ type: 'start-step' })
 

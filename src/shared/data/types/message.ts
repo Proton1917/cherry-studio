@@ -159,6 +159,17 @@ export interface AssistantTurnOptions {
  * they need Cherry-specific data part type safety.
  */
 export interface MessageData {
+  /** 原始 Responses 记录随消息一同删除，用于工具审批、到期续接和后台恢复。 */
+  persistentCheckpoint?: {
+    route: string
+    input: readonly Readonly<{ type: string; [key: string]: unknown }>[]
+    tools: readonly Readonly<{ type: string; [key: string]: unknown }>[]
+    include: readonly string[]
+    summary?: 'auto' | 'concise' | 'detailed'
+    responseId?: string
+    deadline?: string
+    expired?: boolean
+  }
   importedHistory?: {
     insertedAt?: string
     source: 'deepseek'

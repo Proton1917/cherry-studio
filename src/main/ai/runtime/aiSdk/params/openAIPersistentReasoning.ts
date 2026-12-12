@@ -1,4 +1,4 @@
-type ResponseItem = Readonly<{ type: string; [key: string]: unknown }>
+export type ResponseItem = Readonly<{ type: string; [key: string]: unknown }>
 type ReasoningSummary = 'auto' | 'concise' | 'detailed'
 
 interface PersistentReasoningSettings {
@@ -63,4 +63,19 @@ export function readPersistentDeadline(output: readonly ResponseItem[], previous
     if (item.type === 'reasoning_deadline' && typeof item.deadline === 'string') deadline = item.deadline
   }
   return deadline
+}
+
+// SDK 会将历史消息重新序列化。只取尚未回传的工具结果，已完成步骤以服务端原始输出为准。
+export function pendingToolOutputs(history: readonly ResponseItem[], next: readonly ResponseItem[]): ResponseItem[] {
+  const pending = new Set<unknown>()
+  for (const item of history) {
+    if (item.type === 'function_call' || item.type === 'custom_tool_call') pending.add(item.call_id)
+    if (item.type === 'function_call_output' || item.type === 'custom_tool_call_output') pending.delete(item.call_id)
+  }
+  const results = next.filter(
+    (item) =>
+      (item.type === 'function_call_output' || item.type === 'custom_tool_call_output') && pending.delete(item.call_id)
+  )
+  if (pending.size) throw new Error('Persistent reasoning requires all pending tool results.')
+  return results
 }
