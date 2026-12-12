@@ -4,7 +4,7 @@ import { application } from '@application'
 import { topicPurgePendingTable, topicTable } from '@data/db/schemas/topic'
 import { aiUsageRecordService } from '@data/services/AiUsageRecordService'
 import { notificationRecordService } from '@data/services/NotificationRecordService'
-import { Sequencer } from '@shared/utils/async/Sequencer'
+import { Sequencer } from '@shared/utils/async'
 
 const sequence = new Sequencer()
 

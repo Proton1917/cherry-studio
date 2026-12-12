@@ -188,7 +188,7 @@ function AgentToolCallCardContent({
           <div className="flex min-w-0 items-center gap-1.5">
             <div className="min-w-0">{renderedItem.label}</div>
             {acp?.turnEnded ? (
-              <span className="text-muted-foreground text-xs">{t('local_agents.tool_result_unknown')}</span>
+              <span className="text-xs text-muted-foreground">{t('local_agents.tool_result_unknown')}</span>
             ) : (
               status &&
               (status !== 'done' || hasError || openFlowOnClick) && (

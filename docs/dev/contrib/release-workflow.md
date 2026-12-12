@@ -1,13 +1,14 @@
 ---
-description: Maintainer runbook for preparing, validating, hotfixing, publishing, and synchronizing release branches
+description: Personal macOS packaging and the upstream Cherry Studio release workflow
 sources:
-  - .github/workflows/nightly-build.yml
-  - .github/workflows/auto-release-build.yml
+  - package.json
+  - config/electron-builder.personal.config.cjs
+  - config/electron-builder.yml
+  - resources/cherry-studio/release-history.json
   - .github/workflows/prepare-release.yml
   - .github/workflows/preview-release.yml
   - .github/workflows/release.yml
   - .github/workflows/release-target.yml
-  - .github/workflows/deploy-release-sync-scf.yml
   - scripts/release/release-cos.py
   - scripts/release/gitcode-scf.py
   - scripts/release/sync-gitcode.sh
@@ -21,7 +22,13 @@ sources:
 
 # Release Workflow Operations
 
-This runbook is for maintainers operating Cherry Studio releases through GitHub Actions. For the branch model and naming rules, see [Branching Strategy](./branching-strategy.md).
+## Neutron Studio personal builds
+
+Keep the release version in `package.json` consistent with the bilingual notes in `config/electron-builder.yml` and the current entry in `resources/cherry-studio/release-history.json`. The [CI workflow](../../../.github/workflows/ci.yml) checks release metadata and reports failures on GitHub. Follow [Neutron Studio upgrades](./app-upgrade.md) for local signing and installation.
+
+## Cherry Studio release branches
+
+The remaining sections document [Cherry Studio's release process at de8a0cf22](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/docs/dev/contrib/release-workflow.md), including its automatic dispatch, nightly builds and mirror infrastructure. They apply to that release environment. For the branch model and naming rules, see [Branching Strategy](./branching-strategy.md).
 
 The release branch is the source of every installer and release asset. `main` remains the source of normal development and hotfix pull requests.
 

@@ -10,7 +10,7 @@ Claude 会话恢复时通过一次结构化克隆将整个原生归档从 worker
 
 ## Decision
 
-[归档 worker](../../../../packages/agent-runtime-claude-code/src/archiveWorker.mjs) 转移已序列化的缓冲区，每帧合计最多承载 16 MiB 正文。[接收端](../../../../packages/agent-runtime-claude-code/src/archive.ts) 追加当前帧后确认，worker 收到确认才发送下一帧。接收端在收到结束标记后交付完整归档。worker 仅传输恢复所需的原始记录字段，并逐个读取子会话。SDK 继续选择按时间排序的消息正文。接收端保留空子会话、消息顺序和现有缺失会话行为。
+[归档 worker](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/packages/agent-runtime-claude-code/src/archiveWorker.mjs) 转移已序列化的缓冲区，每帧合计最多承载 16 MiB 正文。[接收端](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/packages/agent-runtime-claude-code/src/archive.ts) 追加当前帧后确认，worker 收到确认才发送下一帧。接收端在收到结束标记后交付完整归档。worker 仅传输恢复所需的原始记录字段，并逐个读取子会话。SDK 继续选择按时间排序的消息正文。接收端保留空子会话、消息顺序和现有缺失会话行为。
 
 Claude 归档和观察快照复制对象与数组容器，共享不可变字符串。调用方可以修改副本，归档所有者和其他观察者的状态仍彼此独立。其他适配器沿用共享 feed 的默认复制行为。
 

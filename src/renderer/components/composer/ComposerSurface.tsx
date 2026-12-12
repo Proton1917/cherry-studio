@@ -335,7 +335,7 @@ function DeferredComposerSurface(props: ComposerSurfaceProps) {
       <button
         data-ui="chat.composer.action.pause"
         type="button"
-        className="text-error flex size-7.5 shrink-0 items-center justify-center rounded-full hover:bg-accent"
+        className="flex size-7.5 shrink-0 items-center justify-center rounded-full text-error hover:bg-accent"
         aria-label={t('chat.input.pause')}
         onClick={() => void props.onPause()}>
         <CirclePause size={20} />
@@ -360,7 +360,7 @@ function DeferredComposerSurface(props: ComposerSurfaceProps) {
       className={
         props.embedded
           ? 'inputbar-container relative'
-          : `inputbar-container bg-composer-surface relative rounded-[20px] border-[0.5px] border-border pt-2 shadow-sm ${
+          : `inputbar-container relative rounded-[20px] border-[0.5px] border-border bg-composer-surface pt-2 shadow-sm ${
               belowControls ? 'mb-0.5' : 'mb-3'
             }`
       }>

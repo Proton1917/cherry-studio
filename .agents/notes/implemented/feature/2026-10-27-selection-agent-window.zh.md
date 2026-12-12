@@ -6,9 +6,9 @@ Status: implemented
 
 ## 问题
 
-划词动作原先只能把选中文本交给助手。[动作窗口](../../../../src/renderer/windows/selection/action/ActionWindow.tsx)用内存里的临时话题给出一个答案：不能追问，不能调用工具，关窗后什么都不留。想用智能体、MCP 工具、追问和历史记录的诉求在 #11838、#9239、#6984、#22680、#10950、#12431 以及它们被 stale 关闭的重复 issue 里反复出现。
+划词动作原先只能把选中文本交给助手。[动作窗口](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/renderer/windows/selection/action/ActionWindow.tsx)用内存里的临时话题给出一个答案：不能追问，不能调用工具，关窗后什么都不留。想用智能体、MCP 工具、追问和历史记录的诉求在 #11838、#9239、#6984、#22680、#10950、#12431 以及它们被 stale 关闭的重复 issue 里反复出现。
 
-智能体会话已经具备工具、审批、工作目录、持久化和后台执行，但它的界面原先只能在主窗口的标签页里使用。智能体消息列表里还有两处默认存在 TanStack 路由：[ErrorBlock](../../../../src/renderer/components/chat/messages/blocks/ErrorBlock.tsx) 里的服务商链接，以及 [agentMessageListAdapter](../../../../src/renderer/pages/agents/messages/agentMessageListAdapter.tsx) 里的分叉来源跳转。没有路由的窗口无法安全地渲染它们。
+智能体会话已经具备工具、审批、工作目录、持久化和后台执行，但它的界面原先只能在主窗口的标签页里使用。智能体消息列表里还有两处默认存在 TanStack 路由：[ErrorBlock](../../../../src/renderer/components/chat/messages/blocks/ErrorBlock.tsx) 里的服务商链接，以及 [agentMessageListAdapter](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/renderer/pages/agents/messages/agentMessageListAdapter.tsx) 里的分叉来源跳转。没有路由的窗口无法安全地渲染它们。
 
 ## 决策
 

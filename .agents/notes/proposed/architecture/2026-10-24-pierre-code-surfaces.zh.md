@@ -56,7 +56,7 @@ flowchart TD
 | 现有文件/消息宿主 | 拥有已接受内容、草稿持久化、外部替换、权限和动作 | 编辑器内部实现或重复的 tokenizer 状态 |
 | 现有 `packages/ui/src/lib/code-highlight` 及保留的 renderer 服务/Worker | 继续服务未迁移的高亮调用方 | 对同一个已迁移视图再次执行高亮 |
 
-使用应用现有的 `@pierre/diffs` 依赖。FileEditor 是应用组件，可以读取 renderer 主题/hooks，绑定现有会话/动作，不应放进与应用无关的 UI 包。不新增 `packages/ui/code-surface` 包装、第二层 renderer 适配、自定义 CodeSurfaceProvider 或新的包导出。新组件外框使用现有 Shadcn/Tailwind UI 基础组件并遵守 [DESIGN.md](../../../../DESIGN.md)。仅供 renderer 使用的契约不放入 `src/shared`；不新增 `renderer/editor`、工作区包、通用引擎接口或全局 store。
+使用应用现有的 `@pierre/diffs` 依赖。FileEditor 是应用组件，可以读取 renderer 主题/hooks，绑定现有会话/动作，不应放进与应用无关的 UI 包。不新增 `packages/ui/code-surface` 包装、第二层 renderer 适配、自定义 CodeSurfaceProvider 或新的包导出。新组件外框使用现有 Shadcn/Tailwind UI 基础组件并遵守 [DESIGN.md](../../../../docs/DESIGN.md)。仅供 renderer 使用的契约不放入 `src/shared`；不新增 `renderer/editor`、工作区包、通用引擎接口或全局 store。
 
 FileEditor 内直接使用 Pierre 公开的 File props、编辑事件和 Editor 句柄。其 props 仅覆盖真实调用方所需的文档/会话和动作，不另造引擎无关的句柄 API，也不复制整套 CodeMirror API。FileEditor 可以绑定现有文件保存动作，但持久化/冲突仍由 FileEditSession 拥有。消息保存继续使用现有消息动作，不进入文件持久化路径。
 

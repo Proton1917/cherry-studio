@@ -6,7 +6,8 @@ sources:
   - src/renderer/components/chat
   - src/renderer/components/composer
   - src/renderer/pages/home/messages
-  - src/renderer/pages/agents/messages
+  - src/shared/utils/openAIProMode.ts
+  - src/main/ai/runtime/aiSdk/params/persistentResponsesFetch.ts
   - src/main/data/services/MessageService.ts
   - scripts/data-classify/data/target-key-definitions.json
   - src/shared/data/preference/preferenceSchemas.ts
@@ -44,8 +45,8 @@ directory; consumers import from the module that owns the capability.
 | `src/renderer/components/chat/messages/` | Shared message-list contracts, rendering, actions, tools, markdown, streaming, and list behavior |
 | `src/renderer/components/chat/actions/` | Generic action descriptors/registry plus current topic and session action sets |
 | `src/renderer/components/chat/{resourceList,shell,panes,flow}/` | Shared resource navigation, conversation shell, auxiliary panes, and topic-tree visualization |
-| `src/renderer/components/composer/` | Shared composer surface and its Chat/Agent variants |
-| `src/renderer/pages/{home,agents}/messages/` | Page-owned projections from business state into the shared message-list contract |
+| `src/renderer/components/composer/` | Shared composer surface and Chat controls |
+| `src/renderer/pages/home/messages/` | Projections from chat state into the shared message-list contract |
 | `src/main/data/services/MessageService.ts` | SQLite-backed topic-message tree operations and invariants |
 
 The repository previously carried target-architecture documents for a generic
@@ -54,8 +55,8 @@ reference set documents implemented behavior only.
 
 ## Conversation list sorting
 
-The Chat and Agent conversation list menus expose separate Group by and Sort by
-controls. Each domain saves its sorting choice across the sidebar and right
+The Chat conversation list menu exposes separate Group by and Sort by
+controls. Chat saves its sorting choice across the sidebar and right
 panel: Last updated, Date created, Name, or Manually. Automatic sorts support
 ascending and descending directions. Grouping controls section placement; the
 selected sort applies within each group, and pinned rows retain pin order.
@@ -79,33 +80,23 @@ before hydrating the current page. This keeps database pagination and display
 groups consistent without a native SQLite ICU extension. Name pagination reads
 all matching name/id pairs per request; other modes retain SQL keyset pagination.
 
-On first upgrade, missing sorting settings are inferred separately from active
-Chat and ordinary Agent rows. A stored manual order that differs from creation
+On first upgrade, missing sorting settings are inferred from active Chat rows.
+A stored manual order that differs from creation
 time descending selects Manually; otherwise the default is Last updated descending.
 Equal creation timestamps do not imply a custom order. Existing sorting settings
 are preserved, and initialization never rewrites conversation order keys.
 
-## Agent mode controls
+## Pro controls
 
-The Agent composer exposes Plan as an independent Quick Panel toggle on harnesses
-that support it. Shift+Tab switches ordinary/Plan without changing the draft;
-open-panel and prompt-variable navigation take priority. Plan is absent from the
-composer's Permission Mode submenu. The toggle still saves the native Agent
-permission mode (`plan` or `default`).
-
-Goal is selected separately in the Quick Panel through the existing native
-`/goal` command. Selection prefixes the draft once and leaves submission to the
-user. Pi and Durable provide a static command entry; Claude uses its live SDK
-catalog. Draft keywords and the input placeholder do not suggest modes.
-
-At the start of an Agent draft, type a slash-command prefix to complete its name.
-Command-name candidates display the session catalog's description, including for
-skills the active harness exposes as slash commands. The Skills picker shows
-the descriptions supplied by Cherry-managed skills.
-A space after an exact command shows any first-argument candidates declared by
-the active runtime. Tab, Enter, or clicking a highlighted candidate fills the
-draft. Use the ordinary send action to run it. Escape closes the suggestions
-and keeps the draft.
+The model selector and response settings use the same Pro control for three
+execution paths. Older OpenAI models retain their native Pro settings, and
+eligible collaborative models use the local coordinator. For GPT-6.3 Astra,
+Pro selects persistent reasoning over the Responses API. The request includes
+`clock` and a `24h` deadline and omits fixed effort and `reasoning.mode`.
+The provider must forward the persistent reasoning fields and timing items.
+The adapter replays the original output when returning tool results. See
+[model retry and fallback](../ai/model-retry.md#interaction-with-other-retry-knobs)
+for the background recovery policy.
 
 ## Ordinary persisted chat context
 
@@ -226,7 +217,7 @@ provider error before a model step produces output triggers one in-loop compacti
 request. Completed tool calls are not replayed. If the request has no foldable history, compaction
 fails, or the retried request also fails, the error is returned instead of retrying indefinitely.
 The original conversation remains intact; this recovery's compacted view lasts for the current request.
-Temporary chats, Agent sessions, and caller-owned contexts do not use this recovery path.
+Temporary chats, GPT-6.3 Astra Pro turns and caller-owned contexts skip this recovery path.
 
 Summarization uses the compression model's window. Long inputs are summarized in ordered chunks,
 including splitting an oversized text message when possible. A context-length rejection reduces the

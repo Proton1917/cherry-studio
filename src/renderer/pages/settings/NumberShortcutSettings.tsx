@@ -21,7 +21,7 @@ export function NumberShortcutSettings({
     <SettingGroup className="mb-6">
       <SettingRow id="setting-shortcut-number-keys" className="scroll-mt-6">
         <div className="min-w-0">
-          <div className="font-medium text-sm">{t('settings.shortcuts.number_keys.title')}</div>
+          <div className="text-sm font-medium">{t('settings.shortcuts.number_keys.title')}</div>
           {mode !== 'conversation' && (
             <div className="mt-1 text-sm text-muted-foreground">
               {t(

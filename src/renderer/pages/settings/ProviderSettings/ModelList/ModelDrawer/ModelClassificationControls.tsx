@@ -3,7 +3,7 @@ import type { ComponentType } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button, SegmentedControl, Switch } from '@cherrystudio/ui'
-import { ProModeTag } from '@renderer/components/tags/Model/ProModeTag'
+import { ProModeTag } from '@renderer/components/tags/Model'
 import {
   drawerClasses,
   ProviderHelpText

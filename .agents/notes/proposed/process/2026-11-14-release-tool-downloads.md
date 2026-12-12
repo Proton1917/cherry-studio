@@ -6,7 +6,7 @@ English | [中文](2026-11-14-release-tool-downloads.zh.md)
 
 ## Problem
 
-The [binary downloader](../../../../scripts/download-binaries.js) prepares mise, Bun, uv, ripgrep, and Windows MinGit. Development has a shared versioned cache, but `--packaging` writes into resources without using it. Tools download sequentially through synchronous curl subprocesses; pnpm store caching does not cover them.
+The [binary downloader](../../../../scripts/build/download-binaries.js) prepares mise, Bun, uv, ripgrep, and Windows MinGit. Development has a shared versioned cache, but `--packaging` writes into resources without using it. Tools download sequentially through synchronous curl subprocesses; pnpm store caching does not cover them.
 
 First-attempt logs from [Release run 43434466816](https://github.com/CherryHQ/cherry-studio/actions/runs/43434466816) show fresh downloads for both Windows architectures and editions. Download-start through installation intervals total about 46 seconds per Windows job, including checksums, extraction, and publication. This single observation establishes repeated work, not a stable speedup or a network-only bottleneck.
 

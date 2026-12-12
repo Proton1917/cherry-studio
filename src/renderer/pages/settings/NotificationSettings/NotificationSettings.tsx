@@ -101,7 +101,7 @@ const NotificationSettings: FC = () => {
               }}
             />
             <span
-              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground"
+              className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground"
               aria-hidden="true">
               k
             </span>

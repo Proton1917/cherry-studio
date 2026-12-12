@@ -1,17 +1,18 @@
 ---
-description: Precedence and lifecycle of agent prompt sources — System Prompt, workspace system.md, SOUL.md persona, and variables
+description: Assistant prompt composition in Neutron Studio and the historical Agent prompt hierarchy
 sources:
-  - src/main/ai/agents/prompt
-  - src/main/ai/runtime
-  - src/main/ai/runtime/claudeCode/settingsBuilder.ts
-  - src/main/ai/runtime/claudeCode/identityHooks.ts
-  - src/main/ai/runtime/pi/identityExtension.ts
-  - src/main/ai/agents/bootstrap.ts
-  - src/main/ai/mcp/servers/agentMemory.ts
-  - src/main/ai/agentSession/AgentSessionRuntimeService.ts
+  - src/main/ai/runtime/aiSdk/params/assembleSystemPrompt.ts
+  - src/main/ai/runtime/aiSdk/params/buildAgentParams.ts
+  - src/main/utils/prompt.ts
 ---
 
-# Agent Prompt Layers
+# Assistant and Agent prompt layers
+
+Neutron Studio builds the ordinary Assistant prompt in `assembleSystemPrompt`. It resolves variables in the Assistant prompt, then appends applicable tool discovery instructions, citation rules, the web search date and MCP server instructions. A configured reply language supplies a default after these sections. An explicit language in the prompt takes precedence. The [params pipeline](./params-pipeline.md) also supports callers that supply their own system prompt.
+
+The workspace and persona hierarchy below applies to [Cherry Studio Agent sessions at de8a0cf22](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/docs/dev/references/ai/agent-prompt-layers.md).
+
+## Cherry Studio Agent sessions
 
 Agent conversations combine several independently stored prompt sources. They are not synchronized because each source has a different scope and lifecycle.
 

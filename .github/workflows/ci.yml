@@ -71,13 +71,6 @@ jobs:
           SHELLCHECK_OPTS: --severity=error
         with:
           args: -color
-      - uses: pnpm/action-setup@v5
-        if: contains(fromJSON(steps.plan.outputs.plan).tasks, 'format')
-      - name: Check formatting
-        if: contains(fromJSON(steps.plan.outputs.plan).tasks, 'format')
-        run: |
-          OXFMT_VERSION=$(node -p 'require("./package.json").devDependencies.oxfmt')
-          pnpm dlx "oxfmt@$OXFMT_VERSION" --check .
 
   basic-checks:
     runs-on: ubuntu-latest
@@ -135,23 +128,13 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: pnpm --filter @cherrystudio/provider-registry compat:policy -- "origin/$BASE_REF"
 
-      - name: Check changeset release policy
+      - name: Check desktop release metadata
         if: needs.changes.outputs.repository == 'true'
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
-        run: |
-          if [[ "$EVENT_NAME" == "pull_request" ]]; then
-            pnpm changeset:check --base "origin/$BASE_REF"
-          else
-            pnpm changeset:check
-          fi
+        run: pnpm exec tsx scripts/build/checkReleaseNotes.ts
 
-      - name: Check changesets
-        if: needs.changes.outputs.repository == 'true' && github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main'
-        env:
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
-        run: pnpm changeset status --since="origin/$BASE_REF"
+      - name: Check formatting
+        if: contains(fromJSON(needs.changes.outputs.plan).tasks, 'format')
+        run: pnpm format:check
 
       - name: Repository checks
         id: repository-checks
@@ -322,11 +305,11 @@ jobs:
           VALIDATION_JOBS: ${{ toJSON(needs) }}
         run: node scripts/validation/verify.mjs renderer
 
-  release-failure-summary:
-    name: Release CI failure summary
+  failure-summary:
+    name: CI failure summary
     runs-on: ubuntu-latest
     needs: [basic-checks, general-test, render-test]
-    if: "!cancelled() && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/v') && contains(needs.*.result, 'failure')"
+    if: "!cancelled() && github.event_name == 'push' && contains(needs.*.result, 'failure')"
     permissions:
       actions: read
     steps:
@@ -336,7 +319,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           {
-            printf '## Release CI failures\n\nCommit %s\n\n' "$GITHUB_SHA"
+            printf '## CI failures\n\nCommit %s\n\n' "$GITHUB_SHA"
             gh api --paginate --slurp \
               "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100" |
               jq -r '[.[].jobs[]] | group_by(.name) | map(max_by(.run_attempt))[]
@@ -344,49 +327,3 @@ jobs:
                 | "- [\(.name)](\(.html_url)) — \(.conclusion)",
                   (.steps[] | select(.conclusion == "failure") | "  - \(.name)")'
           } >> "$GITHUB_STEP_SUMMARY"
-
-  notify:
-    runs-on: ubuntu-latest
-    needs: [basic-checks, general-test, render-test]
-    if: always() && (needs.basic-checks.result == 'failure' || needs.general-test.result == 'failure' || needs.render-test.result == 'failure') && github.event_name == 'push' && github.ref == 'refs/heads/main'
-    steps:
-      - name: Check out Git repository
-        uses: actions/checkout@v7
-
-      - name: Install Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: ".node-version"
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v5
-
-      - name: Get pnpm store directory
-        id: pnpm-cache
-        shell: bash
-        run: echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
-
-      - name: Cache pnpm dependencies
-        uses: actions/cache@v6
-        with:
-          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-
-
-      - name: Install Dependencies
-        run: pnpm install
-
-      - name: Send failure notification to Feishu
-        env:
-          FEISHU_WEBHOOK_URL: ${{ secrets.FEISHU_WEBHOOK_URL }}
-          FEISHU_WEBHOOK_SECRET: ${{ secrets.FEISHU_WEBHOOK_SECRET }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          COMMIT_SHA: ${{ github.sha }}
-          COMMIT_MSG: ${{ github.event.head_commit.message }}
-        run: |
-          DESCRIPTION=$(printf "**分支:** main\n\n**提交:** %.7s\n\n**信息:** %s\n\n**工作流:** [查看详情](%s)" "$COMMIT_SHA" "$COMMIT_MSG" "$RUN_URL")
-          pnpm tsx scripts/feishu-notify.ts send \
-            -t "Main 分支 CI 失败" \
-            -d "$DESCRIPTION" \
-            -c "red"

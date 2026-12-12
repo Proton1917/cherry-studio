@@ -91,7 +91,7 @@ export function ComputerUseSettings() {
           />
         </SettingRow>
         {saveError && (
-          <p role="alert" className="mt-2 text-error text-sm">
+          <p role="alert" className="mt-2 text-sm text-error">
             {t('settings.computerUse.controlError')}
           </p>
         )}
@@ -173,7 +173,7 @@ export function ComputerUseSettings() {
         )}
         <div className="mt-3 flex flex-wrap items-center gap-3">
           {(error || requestError) && (
-            <p role="alert" className="text-error text-sm">
+            <p role="alert" className="text-sm text-error">
               {t('settings.computerUse.error')}
             </p>
           )}
@@ -196,7 +196,7 @@ export function ComputerUseSettings() {
         )}
         {approvedApps.map((identity) => (
           <SettingRow key={identity}>
-            <span className="min-w-0 flex-1 break-all text-sm">{identity}</span>
+            <span className="min-w-0 flex-1 text-sm break-all">{identity}</span>
             <Button
               variant="outline"
               size="sm"

@@ -1,19 +1,18 @@
 ---
-description: Scheduled tasks page navigation, conversation selection, pagination, and upgrade behavior
+description: Neutron Studio background scheduling and the historical Cherry Studio Scheduled tasks page
 sources:
-  - src/renderer/pages/agents/ScheduledTasksPage.tsx
-  - src/renderer/pages/agents/AgentChat.tsx
-  - src/renderer/pages/agents/components/ScheduledTaskSidebar.tsx
-  - src/renderer/components/app/sidebarIcons.tsx
-  - src/renderer/hooks/agent/useTaskConversation.ts
-  - src/renderer/services/taskConversation.ts
-  - src/main/data/services/AgentTaskService.ts
-  - src/main/data/db/seeding/seeders/scheduledTasksShortcutSeeder.ts
+  - src/main/core/scheduler/SchedulerService.ts
+  - src/main/core/job/JobManager.ts
+  - src/main/core/application/serviceRegistry.ts
 ---
 
-# Scheduled tasks page
+# Background scheduling and scheduled tasks
 
 English | [中文](scheduled-tasks-page.zh.md)
+
+Neutron Studio uses background scheduling for application services. `SchedulerService` runs registered callbacks and `JobManager` restores persistent schedules. See the [scheduler guide](./scheduler-usage.md) for the service APIs.
+
+The user-facing task page and Agent controls below apply to [Cherry Studio at de8a0cf22](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/docs/dev/references/job-and-scheduler/scheduled-tasks-page.md).
 
 ## Use the page
 

@@ -1,8 +1,10 @@
 ---
-description: The Test Plan process for beta and rc testing, covering user participation and maintainer PR workflow
+description: Validation for Neutron Studio builds and the Cherry Studio beta and RC testing process
 ---
 
 # Test Plan
+
+For Neutron Studio, follow the [desktop build instructions](../../../README.md) and [validation guide](../../../scripts/validation/README.md). Test the signed application with a dedicated profile. The following channel and review instructions apply to the [Cherry Studio test plan at de8a0cf22](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/docs/dev/contrib/test-plan.md).
 
 To provide users with a more stable application experience and faster iteration speed, Cherry Studio has launched the "Test Plan".
 
@@ -23,7 +25,7 @@ Users are welcome to submit issues or provide feedback through other channels fo
 
 ### Participating in the Test Plan
 
-Developers should submit `PRs` according to the [Contributor Guide](../../../CONTRIBUTING.md) (and ensure the target branch is `main`). The repository maintainers will evaluate whether the `PR` should be included in the Test Plan based on factors such as the impact of the feature on the application, its importance, and whether broader testing is needed.
+Developers submit pull requests against `main` under the [Cherry Studio contributor guide](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/CONTRIBUTING.md). Maintainers decide whether to include a change in the Test Plan by assessing its impact, importance, and need for broader testing.
 
 If the `PR` is added to the Test Plan, the repository maintainers will:
 

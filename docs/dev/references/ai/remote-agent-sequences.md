@@ -1,17 +1,15 @@
 ---
 description: Target remote Agent sequence diagrams, connection states, module ownership, and failure-recovery acceptance scenarios
 sources:
-  - src/main/features/apiGateway
-  - src/main/ai/streamManager
-  - src/main/ai/agentSession/AgentSessionRuntimeService.ts
-  - src/main/data/services
+  - src/main/features/apiGateway/routes/remote.ts
+  - src/main/services/remoteAccess/RemoteConnection.ts
+  - src/main/services/remoteAccess/RemotePairing.ts
+  - packages/remote-protocol/src/agent/methods.ts
 ---
 
 # Remote Agent Sequences and Modules
 
-> **目标设计，尚未实现。** 图中的新增模块是职责划分，不代表已经存在的类或文件；
-> 一个职责不必对应一个独立服务。消息与方法以 [API 设计](./remote-agent-access.md) 为准，
-> 实现顺序见 [架构方案](../api-gateway/remote-agent-access.md#implementation-order-and-acceptance)。
+Neutron Studio 的[桌面远程连接服务](../../../../src/main/services/remoteAccess/README.md)负责连接、配对和配置导出。下图描述 Cherry Studio 的远程智能体方案，模块按职责划分。消息与方法见 [API 设计](./remote-agent-access.md)，实施顺序见[架构方案](../api-gateway/remote-agent-access.md#implementation-order-and-acceptance)。
 
 文件落点、函数签名与事务边界见 [实现设计](./remote-agent-implementation.md)。
 

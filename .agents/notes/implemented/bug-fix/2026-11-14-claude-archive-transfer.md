@@ -10,7 +10,7 @@ Restoring a Claude session sent the entire native archive across the worker boun
 
 ## Decision
 
-The [archive worker](../../../../packages/agent-runtime-claude-code/src/archiveWorker.mjs) transfers serialized buffers whose combined payload is at most 16 MiB per frame. It waits for the [reader](../../../../packages/agent-runtime-claude-code/src/archive.ts) to append each frame before sending the next. A final marker makes publication all-or-nothing. The worker sends only reconciliation fields from raw imports and reads children sequentially. The SDK still chooses chronological message content. The reader preserves empty children, message order and existing missing-session behavior.
+The [archive worker](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/packages/agent-runtime-claude-code/src/archiveWorker.mjs) transfers serialized buffers whose combined payload is at most 16 MiB per frame. It waits for the [reader](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/packages/agent-runtime-claude-code/src/archive.ts) to append each frame before sending the next. A final marker makes publication all-or-nothing. The worker sends only reconciliation fields from raw imports and reads children sequentially. The SDK still chooses chronological message content. The reader preserves empty children, message order and existing missing-session behavior.
 
 Claude archive and observation copies duplicate the object and array containers, sharing immutable string values. Each caller can still mutate its copy without changing the owner or another observer's state. Other adapters retain the shared feed's default copy behavior.
 

@@ -133,7 +133,7 @@ src/main/services/file/
 │   ├── orphanSweep.ts
 │   └── observe.ts
 ├── tasks/             # content-hash generation/backfill
-├── tree/              # separate directory-tree capability
+├── observation/       # file subscriptions and native watch scopes
 ├── utils/             # file-domain path/content/metadata guards
 ├── danglingCache.ts
 ├── watcher.ts

@@ -105,7 +105,7 @@ function NotificationItem({
           aria-label={task ? undefined : record.title}
           aria-describedby={record.readAt === null ? unreadDescriptionId : undefined}
           aria-expanded={expandable ? expanded : undefined}
-          className="block h-auto w-full min-w-0 whitespace-normal px-2 py-2 text-left group-hover:bg-accent group-focus-within:bg-accent"
+          className="block h-auto w-full min-w-0 px-2 py-2 text-left whitespace-normal group-focus-within:bg-accent group-hover:bg-accent"
           disabled={activating}
           onClick={() => void activate()}>
           <span
@@ -129,14 +129,14 @@ function NotificationItem({
                 className={
                   resultStatus === 'failed' || resultStatus === 'interrupted'
                     ? 'block text-sm text-error'
-                    : 'block max-h-[2lh] overflow-hidden break-words text-sm text-muted-foreground'
+                    : 'block max-h-[2lh] overflow-hidden text-sm break-words text-muted-foreground'
                 }>
                 {showReplyPreview ? notificationPreview(replyPreview) : resultLabels[resultStatus]}
               </span>
             ) : announcement ? (
               <NotificationAnnouncement id={record.id} announcement={announcement} expanded={expanded} />
             ) : (
-              <span className="block max-h-[2lh] overflow-hidden break-words text-sm text-muted-foreground">
+              <span className="block max-h-[2lh] overflow-hidden text-sm break-words text-muted-foreground">
                 {notificationPreview(record.message)}
               </span>
             )}
@@ -156,7 +156,7 @@ function NotificationItem({
         <Button
           variant="ghost"
           size="icon-sm"
-          className="absolute right-1 top-3 text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+          className="absolute top-3 right-1 text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
           aria-label={t('notification.center.dismiss')}
           disabled={dismissing}
           onClick={() =>
@@ -296,7 +296,7 @@ export function NotificationCenterButton({
       variant="ghost"
       size="sm"
       data-notification-trigger={drawerSide}
-      className="h-8 min-h-8 w-full justify-start gap-2 rounded-md bg-transparent px-2 py-0 text-[13px] text-foreground leading-5"
+      className="h-8 min-h-8 w-full justify-start gap-2 rounded-md bg-transparent px-2 py-0 text-[13px] leading-5 text-foreground"
       aria-label={t('settings.notification.title')}
       aria-describedby={center.hasUnread ? unreadDescriptionId : undefined}
       aria-expanded={center.open}
@@ -305,7 +305,7 @@ export function NotificationCenterButton({
         center.toggle(drawerSide)
         onRequestClose?.()
       }}>
-      <Bell className="!text-muted-foreground size-4" aria-hidden="true" />
+      <Bell className="size-4 !text-muted-foreground" aria-hidden="true" />
       <span className="min-w-0 flex-1 text-left">{t('settings.notification.title')}</span>
       {center.hasUnread && (
         <span className="size-1.5 shrink-0 rounded-full bg-destructive">
@@ -390,7 +390,7 @@ export function NotificationCenterProvider({ children }: { children: ReactNode }
             width: 'min(384px, 100%)',
             maxWidth: 'none'
           }}
-          className="pointer-events-auto absolute overflow-hidden rounded-[12px] border-[0.5px] border-border bg-popover text-popover-foreground shadow-lg motion-reduce:transition-none motion-reduce:animate-none"
+          className="pointer-events-auto absolute overflow-hidden rounded-[12px] border-[0.5px] border-border bg-popover text-popover-foreground shadow-lg motion-reduce:animate-none motion-reduce:transition-none"
           onEscapeKeyDown={() => {
             returnFocus.current = true
           }}

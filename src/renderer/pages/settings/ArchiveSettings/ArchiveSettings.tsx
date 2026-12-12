@@ -66,7 +66,7 @@ const DeleteScope: FC<{ domains: readonly ArchiveDomain[] }> = ({ domains }) => 
   const { t } = useTranslation()
   if (domains.length === 0) return null
   return (
-    <ul className="list-disc space-y-1 pl-5 text-muted-foreground text-xs">
+    <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
       {domains.map((domain) => (
         <li key={domain}>
           <span className="font-medium text-foreground">{t(`settings.data.trash.domain.${domain}`)}</span>{' '}
@@ -385,7 +385,7 @@ const ArchiveSettings: FC = () => {
             setCanBatchManage(false)
             setCategory(value as ArchiveCategory)
           }}>
-          <div className="flex items-center justify-between gap-4 border-border border-b">
+          <div className="flex items-center justify-between gap-4 border-b border-border">
             <div
               hidden={isBatchMode}
               className={isBatchMode ? 'hidden' : '-mb-px flex min-w-0 items-center overflow-x-auto'}>

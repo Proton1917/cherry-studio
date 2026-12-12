@@ -1,8 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { cacheService } from '@data/CacheService'
-
-import { forgetPurgedTopicScrollAnchors } from '../useScrollPositionMemory'
+import { topicScrollAnchorService } from '@renderer/services/TopicScrollAnchorService'
 
 vi.unmock('@data/CacheService')
 
@@ -18,7 +17,7 @@ it('releases the purged topic anchor while preserving other reading positions', 
   cacheService.set(deletedAnchor, { key: 'deleted-message', offset: 40 })
   cacheService.set(retainedAnchor, { key: 'retained-message', offset: 150 })
 
-  forgetPurgedTopicScrollAnchors({ topicIds: ['deleted'] })
+  topicScrollAnchorService.forgetPurged({ topicIds: ['deleted'] })
 
   expect(cacheService.get(deletedAnchor)).toBeUndefined()
   expect(cacheService.get(retainedAnchor)).toEqual({ key: 'retained-message', offset: 150 })

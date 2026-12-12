@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import { cacheService } from '@data/CacheService'
 import { usePreference } from '@data/hooks/usePreference'
 import { loggerService } from '@logger'
-import { forgetPurgedTopicScrollAnchors } from '@renderer/components/chat/messages/list/useScrollPositionMemory'
 import { useCommandHandler } from '@renderer/hooks/command'
 import { useCustomCss } from '@renderer/hooks/useCustomCss'
 import { useLanguageSync } from '@renderer/hooks/useLanguageSync'
@@ -15,6 +14,7 @@ import { useWheelZoom } from '@renderer/hooks/useWheelZoom'
 import { setDayjsLocale } from '@renderer/i18n/resolver'
 import { ipcApi, useIpcOn } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
+import { topicScrollAnchorService } from '@renderer/services/TopicScrollAnchorService'
 import { setInlineFilePathHomePath } from '@renderer/utils/filePath'
 import { isWin } from '@renderer/utils/platform'
 import { defaultLanguage } from '@shared/utils/languages'
@@ -117,7 +117,7 @@ export function useWindowRuntime(): void {
     shouldHandleKeyEvent: (event) => !event.defaultPrevented
   })
 
-  useIpcOn('trash.topics.purged', forgetPurgedTopicScrollAnchors)
+  useIpcOn('trash.topics.purged', topicScrollAnchorService.forgetPurged)
 
   // Each BrowserWindow has its own SWR cache, so both keep their own invalidation.
   useTopicAutoRenameSync()

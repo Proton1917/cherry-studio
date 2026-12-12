@@ -1,19 +1,18 @@
 ---
-description: 定时任务页面的导航、关联对话选择、分页和升级行为
+description: Neutron Studio 的后台调度和早期 Cherry Studio 的定时任务页面
 sources:
-  - src/renderer/pages/agents/ScheduledTasksPage.tsx
-  - src/renderer/pages/agents/AgentChat.tsx
-  - src/renderer/pages/agents/components/ScheduledTaskSidebar.tsx
-  - src/renderer/components/app/sidebarIcons.tsx
-  - src/renderer/hooks/agent/useTaskConversation.ts
-  - src/renderer/services/taskConversation.ts
-  - src/main/data/services/AgentTaskService.ts
-  - src/main/data/db/seeding/seeders/scheduledTasksShortcutSeeder.ts
+  - src/main/core/scheduler/SchedulerService.ts
+  - src/main/core/job/JobManager.ts
+  - src/main/core/application/serviceRegistry.ts
 ---
 
-# 定时任务页面
+# 后台调度和定时任务
 
 [English](scheduled-tasks-page.md) | 中文
+
+Neutron Studio 为应用服务提供后台调度。`SchedulerService` 执行已注册的回调，`JobManager` 恢复持久化的调度计划。服务接口见[调度器指南](./scheduler-usage.md)。
+
+下文的用户定时任务页面和智能体控件适用于 [Cherry Studio 的 de8a0cf22 版本](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/docs/dev/references/job-and-scheduler/scheduled-tasks-page.md)。
 
 ## 使用页面
 

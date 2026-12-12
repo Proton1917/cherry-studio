@@ -14,7 +14,7 @@ Cherry 需要观察子智能体、管理委派工作，并在 harness 支持时�
 
 [跨 harness 补充调研](../testing/2026-10-17-agent-harness-evidence.md#subagent-comparison-and-design-consequences)发现，此前 `Delegation` 观察并不一致地标识一次任务。Pi 用触发工具调用与 child 组合身份；Durable 用会话的 owner task 与 child 组合身份。在 Durable 后台示例中，这个 owner 是长期保留的 anchor，不是每条消息的 reporter。两个适配器现在都暴露稳定的父子关系，不再将其当作任务身份。
 
-[AgentSessionDeliveryService](../../../../src/main/ai/agentSession/AgentSessionDeliveryService.ts) 负责 Cherry 产品会话之间的消息投递。创建会话并投递第一条消息，不会因此建立子智能体的所有权、取消传播和资源清理语义。它不是子智能体控制器。
+[AgentSessionDeliveryService](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/agentSession/AgentSessionDeliveryService.ts) 负责 Cherry 产品会话之间的消息投递。创建会话并投递第一条消息，不会因此建立子智能体的所有权、取消传播和资源清理语义。它不是子智能体控制器。
 
 ## Proposal
 
@@ -80,9 +80,9 @@ DSH 通过存活的闭包提供精确 activation 控制；ACP 的实验 child �
 
 | 实现 | 已核对的源码行为 | 尚存边界 |
 | --- | --- | --- |
-| Pi 适配器 | [公共 child 输入](../../../../packages/agent-runtime-pi/src/runtime.ts)与模型的 `message_subagent` 共用所有者的 `messageSubagent` 接纳路径。 | 仅暴露 `steer`。已结束 child 需要 `SubagentPort.load`；用户停止后的拒绝规则和续接锁仍由所有者维护。 |
-| Pi Durable 适配器 | [子会话访问入口](../../../../packages/agent-runtime-pi-durable/src/runtime.ts)已经暴露原生会话输入、观察和中断。 | 保留原生任务所有权、后台取消边界，以及 submit/interrupt 会启用整个 Harness 调度器的行为。 |
-| 适配器覆盖范围 | [Pi](../../../../packages/agent-runtime-pi/tests/runtime.test.ts) 与 [Durable](../../../../packages/agent-runtime-pi-durable/tests/runtime.test.ts) 测试通过原生执行覆盖 child 发现、持续输入、steering、release 后独立观察和稳定的关系身份。 | 统一 spawn/cancel、跨 harness 编排、崩溃恢复和桌面验收不在本轮实现范围内。 |
+| Pi 适配器 | [公共 child 输入](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/packages/agent-runtime-pi/src/runtime.ts)与模型的 `message_subagent` 共用所有者的 `messageSubagent` 接纳路径。 | 仅暴露 `steer`。已结束 child 需要 `SubagentPort.load`；用户停止后的拒绝规则和续接锁仍由所有者维护。 |
+| Pi Durable 适配器 | [子会话访问入口](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/packages/agent-runtime-pi-durable/src/runtime.ts)已经暴露原生会话输入、观察和中断。 | 保留原生任务所有权、后台取消边界，以及 submit/interrupt 会启用整个 Harness 调度器的行为。 |
+| 适配器覆盖范围 | [Pi](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/packages/agent-runtime-pi/tests/runtime.test.ts) 与 [Durable](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/packages/agent-runtime-pi-durable/tests/runtime.test.ts) 测试通过原生执行覆盖 child 发现、持续输入、steering、release 后独立观察和稳定的关系身份。 | 统一 spawn/cancel、跨 harness 编排、崩溃恢复和桌面验收不在本轮实现范围内。 |
 
 Pi Durable 拥有的子上下文是原生会话。工具调用内的 `api.conversation()` 句柄随本次调用结束而失效，宿主访问使用 `harness.conversation(id)`。Pi Durable 1.3.0 的前台与后台子智能体示例展示了不同的所有权边界；能够继续输入，不等于已经安排了向父方报告结果。即使公共操作名称相同，这些原生差异仍然有效。
 

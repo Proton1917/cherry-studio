@@ -12,18 +12,18 @@ Status: proposed
 
 **观察链路每次变化都重新发布整个历史。**
 
-- Durable 收到每一个原生 view 值都会调用 `DurableProjection.update`，包括只在内存中、尚未落盘的进度预览（[runtime](../../../../packages/agent-runtime-pi-durable/src/runtime.ts) 的 attach 回调）。每次调用都会从全部活动 entry 新建一个 `ContentProjection`，为每张图片重新生成 data URL，再发布一份完整 `snapshot`（[projection](../../../../packages/agent-runtime-pi-durable/src/projection.ts)、[content](../../../../packages/agent-runtime-pi-durable/src/content.ts)）。`input`、`beginAdmission`、`endAdmission` 只改输入状态，走的也是同一条路径。Pi 和 ACP 已经在发布 `message.upsert`；[运行时契约](2026-10-17-agent-runtime-contract.md) 规定的也是"首帧快照、之后增量"，只有 Durable 在常态下每次都发全量快照。
+- Durable 收到每一个原生 view 值都会调用 `DurableProjection.update`，包括只在内存中、尚未落盘的进度预览（[runtime](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/packages/agent-runtime-pi-durable/src/runtime.ts) 的 attach 回调）。每次调用都会从全部活动 entry 新建一个 `ContentProjection`，为每张图片重新生成 data URL，再发布一份完整 `snapshot`（[projection](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/packages/agent-runtime-pi-durable/src/projection.ts)、[content](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/packages/agent-runtime-pi-durable/src/content.ts)）。`input`、`beginAdmission`、`endAdmission` 只改输入状态，走的也是同一条路径。Pi 和 ACP 已经在发布 `message.upsert`；[运行时契约](2026-10-17-agent-runtime-contract.md) 规定的也是"首帧快照、之后增量"，只有 Durable 在常态下每次都发全量快照。
 - [`ThreadFeed`](../../../../packages/agent-runtime/src/observation.ts) 对每个发布的事件复制一次，再为每个观察者各复制一次，并为每个观察者维护帧队列。标记为关键的帧还要额外捕获一份完整的恢复快照；溢出恢复时，用保留的快照和当前快照替换队列。#24500 按条数和估算字节数限制这个积压，关键帧超出预算时以 `source-lost` 关闭观察。它的估算对每一帧都把共享的图片字符串重复计算一次。因此在图片密集的会话中，慢观察者只要积压两个终态帧就会被以 `source-lost` 关闭，Durable turn 随之失败，尽管这两帧在内存中共享同一张图片。
-- Main 会归约每个快照里的每一条消息。[ThreadMessageProjection](../../../../src/main/ai/agentSession/ThreadMessageProjection.ts) 对每条消息都做投影、装饰和深比较；[RootMessageProjection](../../../../src/main/ai/agentSession/RootMessageProjection.ts) 先深比较累积的 parts，再把整条产品回复重新发布给实时 controller 或 `replaceMessageParts`。
+- Main 会归约每个快照里的每一条消息。[ThreadMessageProjection](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/agentSession/ThreadMessageProjection.ts) 对每条消息都做投影、装饰和深比较；[RootMessageProjection](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/agentSession/RootMessageProjection.ts) 先深比较累积的 parts，再把整条产品回复重新发布给实时 controller 或 `replaceMessageParts`。
 
 单次变化的成本是 O(历史)；变化次数随历史增长；慢观察者会把保留的历史再成倍放大。
 
 **Main 持有并重发整份产品内容。** 工具输出保留原生的 `{ type: 'image', data }` 块，并内嵌存进 `agent_session_message` 的 JSON `data` 列。内嵌存储早于 agent runtime：之前的 Claude 和 Pi stream adapter 也是这样写入工具输出图片的。当时它不在热路径上，因为 Main 只按需读取行、不持有它们，而 DataApi 读取时至今仍会把大工具输出换成延迟引用交给 renderer。桌面切换（[#22856](https://github.com/CherryHQ/cherry-studio/pull/22856)）引入的两个结构，把整份内容放上了热路径：
 
-- 一行产品回复由多个原生 source 消息的 parts 和 Cherry 追加的 parts（如 task event）拼成。root checkpoint 只记录每个 source 的 offset 和 count，`replaceMessageParts` 整行替换。为了在某个 source 或 extra 变化时重建整行，[RootMessageProjection](../../../../src/main/ai/agentSession/RootMessageProjection.ts) 在构造时读取 context root 映射里的每一行，并保留它接收的每个 source 的 parts。会话的 runtime entry 存活期间，这些内容都不会释放。需要重建的晚到变化有后台结果、task event、审批撤销和 Claude 全量刷新，它们其实都只需要找到所属回复，再重写那一行。
+- 一行产品回复由多个原生 source 消息的 parts 和 Cherry 追加的 parts（如 task event）拼成。root checkpoint 只记录每个 source 的 offset 和 count，`replaceMessageParts` 整行替换。为了在某个 source 或 extra 变化时重建整行，[RootMessageProjection](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/agentSession/RootMessageProjection.ts) 在构造时读取 context root 映射里的每一行，并保留它接收的每个 source 的 parts。会话的 runtime entry 存活期间，这些内容都不会释放。需要重建的晚到变化有后台结果、task event、审批撤销和 Claude 全量刷新，它们其实都只需要找到所属回复，再重写那一行。
 - [MessageProjection](../../../../src/main/ai/messages/MessageProjection.ts) 对除文本增长以外的任何变化，都通过 `ai.projection.changed` 发送整条消息。已经含有图片的回复，每新增一个工具 part 或变化一次状态，都会把这些图片重发一遍。
 
-**每次原生模型调用都在同一进程内绕一圈 HTTP，并重新校验每一张图片。** 原生 Pi provider 把请求发往 `127.0.0.1` 上的内部网关监听端口（[binding](../../../../src/main/ai/runtime/pi/gatewayModelBinding.ts)）。一次调用依次经过：
+**每次原生模型调用都在同一进程内绕一圈 HTTP，并重新校验每一张图片。** 原生 Pi provider 把请求发往 `127.0.0.1` 上的内部网关监听端口（[binding](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/runtime/pi/gatewayModelBinding.ts)）。一次调用依次经过：
 
 1. Pi 序列化 wire 请求。
 2. fetch 把请求编码后写入 socket。

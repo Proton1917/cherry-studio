@@ -2,7 +2,7 @@
   "roots": [
     ".agents/notes",
     "docs/dev/i18n",
-    "docs/dev/references/file/file-editing.md",
+    "docs/dev/references/ai/mcp-skills-client.md",
     "docs/dev/references/file/file-observation.md",
     "docs/dev/references/job-and-scheduler/scheduled-tasks-page.md"
   ],

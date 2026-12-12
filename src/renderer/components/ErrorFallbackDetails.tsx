@@ -16,7 +16,7 @@ const ErrorFallbackDetails: FC<ErrorFallbackDetailsProps> = ({ error }) => (
       <ChevronRight className="size-3 shrink-0 group-open:rotate-90" />
       {i18n.t('error.boundary.details')}
     </summary>
-    <pre className="selectable mt-2 max-h-48 overflow-auto whitespace-pre-wrap font-mono text-xs leading-5 [overflow-wrap:anywhere]">
+    <pre className="selectable mt-2 max-h-48 overflow-auto font-mono text-xs leading-5 [overflow-wrap:anywhere] whitespace-pre-wrap">
       {formatErrorDetails(error)}
     </pre>
   </details>

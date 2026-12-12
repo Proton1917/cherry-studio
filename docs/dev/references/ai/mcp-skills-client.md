@@ -1,19 +1,21 @@
 ---
-description: On-demand MCP Skills discovery, verified file reads, and ordinary tool approval in Agent sessions
+description: Assistant MCP tools and resources in Neutron Studio and the historical MCP Skills extension
 sources:
-  - src/main/ai/skills/mcpSkillContent.ts
   - src/main/ai/mcp/connections/ClientMcpConnection.ts
-  - src/main/ai/mcp/servers/skills.ts
-  - src/renderer/hooks/useMcpSkills.ts
-  - src/renderer/components/composer/variants/AgentComposer.tsx
-  - src/shared/types/mcpSkills.ts
+  - src/main/ai/tools/adapters/aiSdk/mcp/resolveAssistantMcpTools.ts
+  - src/main/ai/tools/adapters/aiSdk/builtin/McpResourceReadTool.ts
   - src/shared/ai/tools/mcpSourcePolicy.ts
-  - src/renderer/pages/settings/McpSettings/McpSkill.tsx
 ---
 
-# MCP Skills Client
+# MCP tools, resources and the Skills extension
 
 English | [中文](mcp-skills-client.zh.md)
+
+Neutron Studio resolves tools and resources from the Assistant's selected MCP servers. A resource read uses the server ID and URI, with `nextOffset` for subsequent pages. The [tool registry](./tool-registry.md) and [tool approval](./tool-approval.md) references cover the current chat interface.
+
+The Skills picker, manifest checks and Agent tools below apply to [Cherry Studio at de8a0cf22](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/docs/dev/references/ai/mcp-skills-client.md).
+
+## Cherry Studio MCP Skills
 
 Cherry discovers and reads [MCP Skills](https://skills.extensions.modelcontextprotocol.io/specification/stable/skills) through tools in Claude Code and Pi Agent sessions. Servers must advertise `io.modelcontextprotocol/skills` and resources on the modern protocol. Legacy and non-advertising servers keep their existing behavior. Dynamic manifests, ordinary Assistant chat and serving local skills to external clients are outside scope.
 

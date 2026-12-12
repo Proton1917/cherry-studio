@@ -171,24 +171,13 @@ describe('CI preparation and preflight', () => {
     )
   })
 
-  it('checks formatting without installing workspace dependencies', () => {
-    const format = workflow.jobs.changes.steps.find((step: { name?: string }) => step.name === 'Check formatting')
-    const cwd = mkdtempSync(join(tmpdir(), 'cherry-ci-preflight-'))
-    directories.push(cwd)
-    const log = join(cwd, 'arguments')
-    writeFileSync(join(cwd, 'pnpm'), '#!/bin/sh\nprintf "%s\\n" "$@" > "$COMMAND_LOG"\n', { mode: 0o755 })
-    const result = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', format.run], {
-      env: { ...process.env, PATH: `${cwd}:${process.env.PATH}`, COMMAND_LOG: log }
-    })
-    expect(result.status).toBe(0)
-    const manifest = JSON.parse(readFileSync('package.json', 'utf8'))
-    expect(readFileSync(log, 'utf8').trim().split('\n')).toEqual([
-      'dlx',
-      `oxfmt@${manifest.devDependencies.oxfmt}`,
-      '--check',
-      '.'
-    ])
-    const setup = workflow.jobs['basic-checks'].steps.find((step: { id?: string }) => step.id === 'dependencies')
+  it('loads the workspace Tailwind stylesheets before checking formatting', () => {
+    const steps = workflow.jobs['basic-checks'].steps
+    const install = steps.findIndex((step: { id?: string }) => step.id === 'dependencies')
+    const format = steps.findIndex((step: { run?: string }) => step.run === 'pnpm format:check')
+    expect(install).toBeGreaterThanOrEqual(0)
+    expect(format).toBeGreaterThan(install)
+    const setup = steps[install]
     expect(
       new Function('needs', 'cancelled', `return (${setup.if})`)(
         { changes: { result: 'failure', outputs: { repository: 'true', types: 'true', lint: 'true', i18n: 'true' } } },
@@ -197,26 +186,13 @@ describe('CI preparation and preflight', () => {
     ).toBe(false)
   })
 
-  it('reuses CI preflight formatting while still checking documentation', () => {
-    const cwd = mkdtempSync(join(tmpdir(), 'cherry-ci-format-'))
-    directories.push(cwd)
-    const pnpm = join(cwd, 'pnpm.cjs')
-    writeFileSync(pnpm, 'process.stdout.write(JSON.stringify(process.argv.slice(2)) + "\\n")\n')
-    const args = ['scripts/validation/run.mjs', '--group', 'repository']
-    const options = {
-      encoding: 'utf8' as const,
-      env: { ...process.env, npm_execpath: pnpm, VALIDATION_PLAN: JSON.stringify(createPlan(['README.md'])) }
-    }
-    const local = spawnSync(process.execPath, args, options)
-    expect(local.status).toBe(0)
-    expect(local.stdout).toContain('["format:check"]')
-    const repository = workflow.jobs['basic-checks'].steps.find(
-      (step: { id?: string }) => step.id === 'repository-checks'
-    )
-    const ci = spawnSync(process.execPath, [args[0], ...repository.run.split(' ').slice(2)], options)
-    expect(ci.status).toBe(0)
-    expect(ci.stdout).not.toContain('["format:check"]')
-    expect(ci.stdout).toContain('["docs:check"]')
+  it('uses the same release metadata checks as the desktop build', () => {
+    const checker = 'scripts/build/checkReleaseNotes'
+    const steps = workflow.jobs['basic-checks'].steps
+    const command = steps.find((step: { run?: string }) => step.run === `pnpm exec tsx ${checker}.ts`)
+    expect(command).toBeDefined()
+    expect(readFileSync('electron.vite.config.ts', 'utf8')).toContain(`'./${checker}'`)
+    execFileSync('pnpm', ['exec', 'tsx', checker + '.ts'], { stdio: 'pipe' })
   })
 })
 

@@ -51,7 +51,7 @@ export function AcpContentBlock({ content }: { content: unknown }) {
         )}
         {'text' in resource && typeof resource.text === 'string' && (
           <ScrollArea className="max-h-64 rounded-md bg-muted" contentProps={{ className: 'p-2' }}>
-            <pre className="whitespace-pre-wrap break-all text-xs">{resource.text}</pre>
+            <pre className="text-xs break-all whitespace-pre-wrap">{resource.text}</pre>
           </ScrollArea>
         )}
         {'blob' in resource && typeof resource.blob === 'string' && (

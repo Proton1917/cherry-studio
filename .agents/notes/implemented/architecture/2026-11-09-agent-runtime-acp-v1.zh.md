@@ -95,7 +95,7 @@ SDK 和协议 schema 独立演进；扩展元数据不会启用未支持的控�
 
 ## Verification
 
-以下命令在 macOS、Node 24.21.0 和 pnpm 12.6.0 上实际运行。协议测试使用 SDK 2.4.0 和真实 NDJSON 流；原生测试启动隔离子进程，连接受控的 loopback 模型端点。原生可执行文件是外部测试输入，不是包依赖。复现命令及环境变量见[包 README](../../../../packages/agent-runtime-acp/README.md)。
+以下命令在 macOS、Node 24.21.0 和 pnpm 12.6.0 上实际运行。协议测试使用 SDK 2.4.0 和真实 NDJSON 流；原生测试启动隔离子进程，连接受控的 loopback 模型端点。原生可执行文件是外部测试输入，不是包依赖。复现命令及环境变量见[包 README](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/packages/agent-runtime-acp/README.md)。
 
 - AC1 — 包的 `build`、`typecheck` 及 `runtime.test.ts`：`/v1` 入口基于稳定 SDK 2.4.0 构建，拒绝不兼容的初始化，公共运行时契约保持不变。
 - AC2 — `runtime.test.ts` 和 `lifecycle.test.ts`：并发打开共享所有者；new/load 重放按会话路由；历史缺失、load 不受支持、backend 不匹配和有界初始化缓冲溢出时均失败，不创建替代会话。

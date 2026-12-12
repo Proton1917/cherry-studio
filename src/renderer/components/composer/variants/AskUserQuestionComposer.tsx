@@ -352,13 +352,13 @@ export default function AskUserQuestionComposer({ request, onRespond, className 
         {request.input.elicitation && (
           <div className="min-w-0 px-1 pb-2 text-sm">
             <div className="text-xs text-muted-foreground">{request.input.elicitation.agentName}</div>
-            <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+            <div className="[overflow-wrap:anywhere] break-words whitespace-pre-wrap">
               {request.input.elicitation.message}
             </div>
           </div>
         )}
         <div className="flex shrink-0 items-center justify-between gap-3 px-1">
-          <h2 className="max-h-36 min-w-0 flex-1 overflow-y-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere] font-semibold text-foreground text-sm leading-5">
+          <h2 className="max-h-36 min-w-0 flex-1 overflow-y-auto text-sm leading-5 font-semibold [overflow-wrap:anywhere] break-words whitespace-pre-wrap text-foreground">
             {currentQuestion.question}
             {form?.required?.includes(currentQuestion.id ?? '') ? ' *' : ''}
           </h2>
@@ -421,7 +421,7 @@ export default function AskUserQuestionComposer({ request, onRespond, className 
                   type="button"
                   variant="ghost"
                   className={cn(
-                    'group h-auto min-h-11 w-full min-w-0 max-w-full shrink justify-start gap-3 overflow-hidden whitespace-normal rounded-[12px] px-3 py-2 text-left shadow-none',
+                    'group h-auto min-h-11 w-full max-w-full min-w-0 shrink justify-start gap-3 overflow-hidden rounded-[12px] px-3 py-2 text-left whitespace-normal shadow-none',
                     'hover:bg-muted focus-visible:bg-muted',
                     isSelected && 'bg-muted'
                   )}
@@ -430,7 +430,7 @@ export default function AskUserQuestionComposer({ request, onRespond, className 
                   onClick={() => handleSelectOption(option.id ?? option.label)}>
                   <span
                     className={cn(
-                      'flex size-8 shrink-0 items-center justify-center rounded-full font-semibold text-sm transition-colors',
+                      'flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition-colors',
                       isSelected
                         ? 'bg-foreground text-background'
                         : 'bg-muted text-muted-foreground group-hover:bg-foreground group-hover:text-background'
@@ -439,13 +439,13 @@ export default function AskUserQuestionComposer({ request, onRespond, className 
                   </span>
 
                   <span className="min-w-0 flex-1">
-                    <span className="block whitespace-pre-wrap break-words [overflow-wrap:anywhere] font-semibold text-foreground text-sm leading-5">
+                    <span className="block text-sm leading-5 font-semibold [overflow-wrap:anywhere] break-words whitespace-pre-wrap text-foreground">
                       {field?.type === 'boolean'
                         ? t(option.id === 'true' ? 'local_agents.elicitation_yes' : 'local_agents.elicitation_no')
                         : option.label}
                     </span>
                     {option.description && (
-                      <span className="block whitespace-pre-wrap break-words [overflow-wrap:anywhere] font-medium text-muted-foreground text-xs leading-4">
+                      <span className="block text-xs leading-4 font-medium [overflow-wrap:anywhere] break-words whitespace-pre-wrap text-muted-foreground">
                         {option.description}
                       </span>
                     )}
@@ -473,7 +473,7 @@ export default function AskUserQuestionComposer({ request, onRespond, className 
           </div>
         )}
 
-        <div className="mt-2 flex min-w-0 shrink-0 items-end gap-2 border-border-subtle border-t pt-2">
+        <div className="mt-2 flex min-w-0 shrink-0 items-end gap-2 border-t border-border-subtle pt-2">
           {!choicesOnly && (
             <div className="flex min-w-0 flex-1 items-start gap-2 rounded-[12px] bg-muted/70 px-3 py-2">
               <Pencil className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
@@ -516,7 +516,7 @@ export default function AskUserQuestionComposer({ request, onRespond, className 
               type="button"
               variant={isPrimaryAction ? 'emphasis' : 'ghost'}
               className={cn(
-                'h-9 font-semibold text-sm shadow-none',
+                'h-9 text-sm font-semibold shadow-none',
                 isPrimaryAction
                   ? 'rounded-[12px] px-3.5'
                   : 'px-2.5 text-muted-foreground hover:bg-transparent hover:text-foreground'
@@ -535,14 +535,14 @@ export default function AskUserQuestionComposer({ request, onRespond, className 
         {!!interviewActions?.length && (
           <div
             data-testid="ask-user-question-interview-actions"
-            className="mt-2 flex min-w-0 flex-wrap items-center justify-end gap-2 border-border-subtle border-t pt-2">
+            className="mt-2 flex min-w-0 flex-wrap items-center justify-end gap-2 border-t border-border-subtle pt-2">
             {interviewActions.map((action) => (
               <Button
                 key={action}
                 type="button"
                 variant="outline"
                 size="sm"
-                className="min-w-0 max-w-full"
+                className="max-w-full min-w-0"
                 disabled={isSubmitting}
                 onClick={() => void finishInterview(action)}>
                 {action === 'discuss' ? t('agent.askUserQuestion.discuss') : t('agent.askUserQuestion.skipInterview')}

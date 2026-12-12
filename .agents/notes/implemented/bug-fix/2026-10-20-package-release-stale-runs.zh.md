@@ -10,7 +10,7 @@ Status: implemented
 
 ## 决策
 
-[包发布工作流](../../../../.github/workflows/release-packages.yml) 显式检出触发事件的 SHA。在运行 Changesets 前，立即读取远端 `main` 的当前引用并与检出的提交比较。不一致时，跳过版本 PR 生成和 npm 发布；远端查询失败时，任务失败，不放行这两项操作。工作流保持串行执行并禁用取消，避免新推送中断正在进行的 npm 发布。
+[包发布工作流](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/.github/workflows/release-packages.yml) 显式检出触发事件的 SHA。在运行 Changesets 前，立即读取远端 `main` 的当前引用并与检出的提交比较。不一致时，跳过版本 PR 生成和 npm 发布；远端查询失败时，任务失败，不放行这两项操作。工作流保持串行执行并禁用取消，避免新推送中断正在进行的 npm 发布。
 
 ## 考虑过的替代方案
 

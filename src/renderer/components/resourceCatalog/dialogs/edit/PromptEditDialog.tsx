@@ -181,7 +181,7 @@ const PromptEditDialog: FC<PromptEditDialogProps> = ({
         </DialogHeader>
 
         <div className="flex min-w-0 flex-col gap-4">
-          <label className="flex flex-col gap-1 font-medium text-foreground text-sm">
+          <label className="flex flex-col gap-1 text-sm font-medium text-foreground">
             {t('settings.prompts.titleLabel')}
             <Input
               autoFocus
@@ -193,7 +193,7 @@ const PromptEditDialog: FC<PromptEditDialogProps> = ({
 
           <PromptEditorField
             ref={promptEditorRef}
-            label={<span className="font-medium text-foreground text-sm">{t('settings.prompts.contentLabel')}</span>}
+            label={<span className="text-sm font-medium text-foreground">{t('settings.prompts.contentLabel')}</span>}
             value={formData.content}
             onChange={(content) => setFormData((current) => ({ ...current, content }))}
             placeholder={t('settings.prompts.contentPlaceholder')}
@@ -203,7 +203,7 @@ const PromptEditDialog: FC<PromptEditDialogProps> = ({
           />
 
           <div className="flex items-center gap-2">
-            <label htmlFor={visibilitySwitchId} className="font-medium text-muted-foreground text-sm">
+            <label htmlFor={visibilitySwitchId} className="text-sm font-medium text-muted-foreground">
               {t('settings.prompts.visibility.global.label')}
             </label>
             <Switch

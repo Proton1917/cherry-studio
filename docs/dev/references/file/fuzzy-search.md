@@ -1,13 +1,18 @@
 ---
-description: Current list and fuzzy-search behavior for the legacy directory-listing IPC methods
+description: Directory queries through the filesystem MCP server and the historical fuzzy-search IPC contract
 sources:
-  - src/main/services/file/tree/search.ts
-  - src/main/services/file/tree/gitignore.ts
-  - src/shared/types/file/common.ts
-  - src/main/ipc.ts
+  - src/main/ai/mcp/servers/filesystem/server.ts
+  - src/main/ai/mcp/servers/filesystem/tools/ls.ts
+  - src/main/ai/mcp/servers/filesystem/tools/glob.ts
 ---
 
-# Fuzzy Search for Directory Listings
+# Directory listings and file search
+
+When the built-in filesystem MCP server is configured for an Assistant, use `ls` to list a directory and `glob` to match file names by pattern. The server validates the selected path against its configured base directory. These tools return individual search results. They use separate contracts from the legacy fuzzy ranking algorithm.
+
+## Cherry Studio directory-listing IPC
+
+The methods and ranking rules below apply to [Cherry Studio at de8a0cf22](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/services/file/tree/search.ts).
 
 Cherry Studio exposes directory listing and fuzzy search through
 `listDirectory()` and `listDirectoryEntries()` in

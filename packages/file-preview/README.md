@@ -275,19 +275,11 @@ for mixed/changed page geometry, reading offsets, refresh, zoom, Activity and sh
 The PowerPoint case uses the real renderer to retain a slide-relative reading offset
 when the same deck changes its slide proportions, including Activity restoration.
 
-## Publishing
+## Package distribution
 
-Versioning and npm publishing use the repository's [Changesets workflow](../../.changeset/README.md).
-The initial changeset promotes `0.1.0-alpha.0` to `0.1.0` in the automated version PR.
-Merging that version PR publishes the package under the `latest` tag. Subsequent
-publishable changes must include a changeset for `@cherrystudio/file-preview`.
-
-Both release and snapshot workflows build this package through `pnpm packages:build`.
-The manual snapshot workflow publishes under the `snapshot` tag for integration testing:
-
-```sh
-pnpm add @cherrystudio/file-preview@snapshot
-```
+Neutron Studio builds the workspace package with `pnpm packages:build`.
+The [package manifest](package.json) defines the version and public entry points.
+Use the [local tarball](#building) to test a specific revision in an independent consumer.
 
 The `prepack` hook rebuilds the package before packing or publishing. The artifact
 contains the JavaScript and declaration entry points, scoped stylesheet, worker scripts,

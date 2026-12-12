@@ -1,206 +1,80 @@
-import { MockCherrystudioUI } from '@test-mocks/renderer/CherrystudioUI'
-import { act, fireEvent, render, screen } from '@testing-library/react'
-import type { ReactNode } from 'react'
-import type * as ReactI18nextModule from 'react-i18next'
-import { describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import i18next from 'i18next'
+import { useState } from 'react'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 
-import type { Model } from '@shared/data/types/model'
-import { MODEL_CAPABILITY } from '@shared/data/types/model'
+import { type Model, MODEL_CAPABILITY } from '@shared/data/types/model'
+import type { Provider } from '@shared/data/types/provider'
 
 import { SelectedModelsTrigger } from '../SelectedModelsTrigger'
 
-vi.mock('@cherrystudio/ui', () => {
-  let currentPopoverOpen = false
+vi.unmock('@cherrystudio/ui')
 
-  return {
-    Button: ({ children, ...props }: { children?: ReactNode }) => (
-      <button type="button" {...props}>
-        {children}
-      </button>
-    ),
-    Popover: ({ children, open }: { children?: ReactNode; open?: boolean }) => {
-      currentPopoverOpen = Boolean(open)
-      return <div>{children}</div>
-    },
-    PopoverAnchor: ({ children }: { children?: ReactNode }) => <>{children}</>,
-    PopoverContent: ({
-      children,
-      align,
-      side,
-      sideOffset,
-      onOpenAutoFocus,
-      onCloseAutoFocus,
-      onPointerEnter,
-      onPointerLeave,
-      ...props
-    }: {
-      children?: ReactNode
-      align?: string
-      side?: string
-      sideOffset?: number
-      onOpenAutoFocus?: () => void
-      onCloseAutoFocus?: () => void
-      onPointerEnter?: () => void
-      onPointerLeave?: () => void
-    }) => {
-      void align
-      void side
-      void sideOffset
-      void onOpenAutoFocus
-      void onCloseAutoFocus
+const provider: Provider = {
+  id: 'openai',
+  name: 'OpenAI',
+  authType: 'api-key',
+  apiKeys: [],
+  settings: {},
+  reportsActualCost: false,
+  isEnabled: true
+}
 
-      return currentPopoverOpen ? (
-        <div {...props} onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}>
-          {children}
-        </div>
-      ) : null
-    },
-    ScrollArea: MockCherrystudioUI.ScrollArea
-  }
-})
-
-vi.mock('@cherrystudio/ui/lib/utils', () => ({
-  cn: (...classes: unknown[]) => classes.filter(Boolean).join(' ')
-}))
-
-vi.mock('@renderer/components/Avatar/ModelAvatar', () => ({
-  default: ({ model, size }: { model?: Model; size: number }) => (
-    <span data-size={size} data-testid={`model-avatar-${model?.id ?? 'empty'}`} />
-  )
-}))
-
-vi.mock('@renderer/components/tags/Model', () => ({
-  getModelDisplayTags: (model: Model) =>
-    model.capabilities.filter((capability) =>
-      [MODEL_CAPABILITY.IMAGE_RECOGNITION, MODEL_CAPABILITY.FUNCTION_CALL].includes(capability as any)
-    ),
-  ModelTag: ({ tag, size, className }: { tag: string; size: number; className?: string }) => (
-    <span className={className} data-size={size} data-testid={`model-tag-${tag}`}>
-      {tag}
-    </span>
-  )
-}))
-
-vi.mock('react-i18next', async (importOriginal) => {
-  const actual = await importOriginal<typeof ReactI18nextModule>()
-  return {
-    ...actual,
-    useTranslation: () => ({
-      t: (key: string, options?: Record<string, unknown>) => {
-        if (key === 'models.selection.context_window') return `Context ${options?.count}`
-        if (key === 'models.selection.remove_model') return `Remove ${options?.name}`
-        if (key === 'models.selection.restore_default') return 'Restore'
-        if (key === 'models.selection.selected_models') return 'Selected models'
-        return key
-      }
-    })
-  }
-})
-
-const modelA = {
-  id: 'provider-a::model-a',
-  providerId: 'provider-a',
-  apiModelId: 'model-a',
-  name: 'Model A',
-  capabilities: [MODEL_CAPABILITY.IMAGE_RECOGNITION],
-  contextWindow: 128000,
+const astra: Model = {
+  id: 'openai::gpt-6.3-astra',
+  providerId: provider.id,
+  name: 'GPT-6.3 Astra',
+  capabilities: [MODEL_CAPABILITY.IMAGE_RECOGNITION, MODEL_CAPABILITY.FUNCTION_CALL],
+  contextWindow: 1050000,
   supportsStreaming: true,
   isEnabled: true,
   isHidden: false
-} satisfies Model
+}
 
-const modelB = {
-  id: 'provider-b::model-b',
-  providerId: 'provider-b',
-  apiModelId: 'model-b',
-  name: 'Model B',
-  capabilities: [MODEL_CAPABILITY.FUNCTION_CALL],
-  contextWindow: 64000,
-  supportsStreaming: true,
-  isEnabled: true,
-  isHidden: false
-} satisfies Model
+const sol: Model = { ...astra, id: 'openai::gpt-6.2-sol', name: 'GPT-6.2 Sol' }
 
-const providers = [
-  { id: 'provider-a', name: 'Provider A' },
-  { id: 'provider-b', name: 'Provider B' }
-] as any
+function Selection() {
+  const [models, setModels] = useState([astra, sol])
+  return (
+    <SelectedModelsTrigger
+      models={models}
+      assistantModel={astra}
+      providers={[provider]}
+      fallbackLabel="Select model"
+      onModelsChange={setModels}
+      onRestore={() => setModels([astra])}
+    />
+  )
+}
 
-function openSelectedModelsPopover() {
-  fireEvent.pointerEnter(screen.getByRole('button', { name: 'Selected models' }))
+beforeAll(async () => {
+  await i18next.changeLanguage('en-us')
+})
+
+function openSelection() {
+  render(<Selection />)
+  const trigger = screen.getByRole('button', { name: 'Selected models' })
+  fireEvent.pointerEnter(trigger)
+  return trigger
 }
 
 describe('SelectedModelsTrigger', () => {
-  it('returns the filtered model list when removing one selected model', () => {
-    const onModelsChange = vi.fn()
-    render(
-      <SelectedModelsTrigger
-        models={[modelA, modelB]}
-        assistantModel={modelA}
-        providers={providers}
-        fallbackLabel="Select model"
-        onModelsChange={onModelsChange}
-        onRestore={vi.fn()}
-      />
-    )
-
-    openSelectedModelsPopover()
-
-    fireEvent.click(screen.getByLabelText('Remove Model B'))
-
-    expect(onModelsChange).toHaveBeenCalledWith([modelA])
+  it('displays the remaining model after removing one selection', async () => {
+    const trigger = openSelection()
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove GPT-6.3 Astra' }))
+    expect(trigger).toHaveTextContent('GPT-6.2 Sol')
   })
 
-  it('calls the restore callback from the multi-model popover content', () => {
-    const onRestore = vi.fn()
-    render(
-      <SelectedModelsTrigger
-        models={[modelA, modelB]}
-        assistantModel={modelA}
-        providers={providers}
-        fallbackLabel="Select model"
-        onModelsChange={vi.fn()}
-        onRestore={onRestore}
-      />
-    )
-
-    openSelectedModelsPopover()
-
-    fireEvent.click(screen.getByText('Restore'))
-
-    expect(onRestore).toHaveBeenCalled()
+  it('restores the assistant model from the popover', async () => {
+    const trigger = openSelection()
+    fireEvent.click(await screen.findByRole('button', { name: /Restore assistant model/ }))
+    expect(trigger).toHaveTextContent('GPT-6.3 Astra')
   })
 
-  it('closes the selected-model popover after the hover trigger is left', () => {
-    vi.useFakeTimers()
-
-    try {
-      render(
-        <SelectedModelsTrigger
-          models={[modelA, modelB]}
-          assistantModel={modelA}
-          providers={providers}
-          fallbackLabel="Select model"
-          onModelsChange={vi.fn()}
-          onRestore={vi.fn()}
-        />
-      )
-
-      const trigger = screen.getByRole('button', { name: 'Selected models' })
-
-      fireEvent.pointerEnter(trigger)
-
-      expect(screen.getByTestId('selected-models-popover')).toBeInTheDocument()
-
-      fireEvent.pointerLeave(trigger)
-
-      act(() => {
-        vi.runOnlyPendingTimers()
-      })
-
-      expect(screen.queryByTestId('selected-models-popover')).not.toBeInTheDocument()
-    } finally {
-      vi.useRealTimers()
-    }
+  it('closes the model choices when the pointer leaves', async () => {
+    const trigger = openSelection()
+    await screen.findByTestId('selected-models-popover')
+    fireEvent.pointerLeave(trigger)
+    await waitFor(() => expect(screen.queryByTestId('selected-models-popover')).not.toBeInTheDocument())
   })
 })

@@ -1,22 +1,17 @@
 ---
-description: Implementation plan for native mobile SHA-256, verified upload completion, and restart-safe integrity checks
+description: File intake verification in Neutron Studio and the Cherry Studio mobile upload protocol
 sources:
   - packages/remote-protocol/src/agent/uploads.ts
   - packages/remote-protocol/src/agent/methods.ts
   - packages/remote-protocol/src/connection.ts
   - src/main/services/file/FileIntakeService.ts
   - src/main/services/file/internal/IntakeStore.ts
-  - src/main/services/remoteAccess/RemoteUploads.ts
+  - src/main/services/remoteAccess/RemoteConnection.ts
 ---
 
 # Upload Integrity
 
-Status: **implemented in the paired working trees; release and device acceptance pending**, 2026-10-12.
-Shared schemas, desktop verification, the mobile native adapter, recovery and UI are implemented.
-Published protocol 0.4.0 and transport 0.2.0 remain the release baseline. The additive protocol
-changeset has not been published. Mobile validation currently uses an ignored local build of the
-shared package; its manifest still names 0.4.0 and must be updated after publication. A clean
-mobile install does not yet provide the new contract. No native-device result is claimed.
+`FileIntakeService` validates the prepared checksum mode and compares the expected digest to the received bytes before publishing an entry. `IntakeStore` persists the verification state across restarts. The paired-device RPC surface in [RemoteConnection](../../../../src/main/services/remoteAccess/RemoteConnection.ts) exposes configuration export. Remote Agent uploads belong to the [Cherry Studio mobile upload design at de8a0cf22](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/docs/dev/references/file/upload-integrity.md), described below. The shared protocol schemas alone do not enable that desktop route.
 
 ## Scope and invariant
 

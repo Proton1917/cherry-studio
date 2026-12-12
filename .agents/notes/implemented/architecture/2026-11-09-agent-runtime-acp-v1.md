@@ -95,7 +95,7 @@ Published Gemini 0.67.0 starts history replay without awaiting it before returni
 
 ## Verification
 
-The commands below ran on macOS with Node 24.21.0 and pnpm 12.6.0. The protocol suite uses SDK 2.4.0 over real NDJSON streams; the native suite launches isolated subprocesses against controlled loopback model endpoints. Native binaries are external test inputs, not package dependencies. Reproduction commands and environment variables live in the [package README](../../../../packages/agent-runtime-acp/README.md).
+The commands below ran on macOS with Node 24.21.0 and pnpm 12.6.0. The protocol suite uses SDK 2.4.0 over real NDJSON streams; the native suite launches isolated subprocesses against controlled loopback model endpoints. Native binaries are external test inputs, not package dependencies. Reproduction commands and environment variables live in the [package README](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/packages/agent-runtime-acp/README.md).
 
 - AC1 — Package `build` and `typecheck`, plus `runtime.test.ts`: the `/v1` export builds with stable SDK 2.4.0, rejects incompatible initialization, and leaves common runtime contracts unchanged.
 - AC2 — `runtime.test.ts` and `lifecycle.test.ts`: concurrent opens share an owner; new/load replay is routed by session; missing history, unsupported load, foreign backends and bounded setup overflow fail without creating a replacement.

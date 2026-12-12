@@ -2,6 +2,8 @@
 description: User-configurable same-model retry plus fallback models via ai-retry wrapModel, driven by chat.retry.* preferences
 sources:
   - src/main/ai/runtime/aiSdk/retry
+  - src/main/ai/AiService.ts
+  - src/main/ai/runtime/aiSdk/params/persistentResponsesFetch.ts
   - src/renderer/pages/settings/ModelSettings/ModelSettings.tsx
 ---
 
@@ -174,11 +176,9 @@ with both failed and fallback ids; terminal logs preserve the original error
 and per-attempt diagnostics. All logging goes through
 `loggerService.withContext('ModelRetry')`.
 
-Streaming caller requests emit the same status. Internal object transports forward it
-through a typed callback, outside native protocol events. Pi and Pi Durable identify
-the native call owner and update the root stream or the matching child's live view.
-Cancellation clears an active status even if no further model chunk arrives. Child
-retry status is applied after archive reconciliation and never written to SQLite.
+Streaming caller requests use the same status part. For a caller that owns transport
+recovery, `AiService` reports a recoverable transport failure through its typed
+callback.
 
 ### Embeddings & Rerank — no ai-retry
 
@@ -203,18 +203,12 @@ per-batch retry handles residual 429s. The degrade-to-vector-results fallback in
 
 ## Interaction with other retry knobs
 
-Pi and Pi Durable internal object requests reuse `createRetryableWrap` through the
-caller-owned single-step path. `RuntimeExecutor.streamText` / `generateText` apply the
-wrapper after provider middleware. An explicit request count enables three retries,
-independently of the chat retry toggle and count; backoff uses `chat.retry.backoff_enabled`.
-The Gateway selects the serving key once per request. Its retries use that key and
-model before the first content chunk is forwarded. AI SDK built-in retries remain
-disabled. The AI SDK integration sets the retry budget and backoff for recognized transport failures
-in Pi Durable, including failures after content has been forwarded. Pi Durable persists the plan
-and resumes the generation at the scheduled time. See
-[Pi Durable model recovery](../../../../src/main/ai/runtime/piDurable/README.md).
-An explicit zero keeps HTTP gateway requests outside the wrapper. See the
-[Pi model request contract](../../../../src/main/ai/runtime/pi/README.md#model-requests).
+The HTTP gateway requests a single model step with automatic retries disabled.
+For GPT-6.3 Astra in Pro mode, `AiService` disables SDK retries, model fallback
+and tool-call repair. The [persistent Responses adapter](../../../../src/main/ai/runtime/aiSdk/params/persistentResponsesFetch.ts)
+owns recovery. It can retrieve an existing background response by ID and resume
+streaming after the last event cursor. This avoids creating a second paid request
+when a stream disconnects.
 
 - **AI SDK `maxRetries`** is set to `0` when ai-retry owns retries or API-key
   failover. A route guard on its own preserves an explicit SDK retry budget.

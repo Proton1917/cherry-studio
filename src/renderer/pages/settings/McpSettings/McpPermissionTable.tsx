@@ -42,13 +42,13 @@ export default function McpPermissionTable<T extends PermissionEntry>({
       cell: ({ row: { original: entry } }) => (
         <ColFlex className="min-w-0 gap-1 overflow-hidden">
           <Flex className="min-w-0 items-center gap-1">
-            <span className="truncate text-foreground text-sm" title={entry.name}>
+            <span className="truncate text-sm text-foreground" title={entry.name}>
               {entry.name}
             </span>
             <InfoTooltip content={`ID: ${entry.id}`} />
           </Flex>
           {entry.description && (
-            <p className="m-0 line-clamp-1 w-full min-w-0 max-w-full overflow-hidden text-[13px] text-muted-foreground leading-5">
+            <p className="m-0 line-clamp-1 w-full max-w-full min-w-0 overflow-hidden text-[13px] leading-5 text-muted-foreground">
               {entry.description}
             </p>
           )}

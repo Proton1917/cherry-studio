@@ -92,7 +92,7 @@ export function ExportAssistantsDialog({
             visible.map((assistant) => (
               <label
                 key={assistant.id}
-                className="flex cursor-pointer items-start gap-3 rounded-md p-3 hover:bg-accent focus-within:bg-accent">
+                className="flex cursor-pointer items-start gap-3 rounded-md p-3 focus-within:bg-accent hover:bg-accent">
                 <Checkbox
                   aria-label={assistant.name}
                   checked={selected.has(assistant.id)}
@@ -109,7 +109,7 @@ export function ExportAssistantsDialog({
                 <span className="min-w-0">
                   <span className="block truncate text-sm text-foreground">{assistant.name}</span>
                   {assistant.description && (
-                    <span className="block line-clamp-2 text-sm text-muted-foreground">{assistant.description}</span>
+                    <span className="line-clamp-2 block text-sm text-muted-foreground">{assistant.description}</span>
                   )}
                 </span>
               </label>

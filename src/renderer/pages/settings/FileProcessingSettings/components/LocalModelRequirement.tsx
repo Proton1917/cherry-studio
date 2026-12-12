@@ -64,16 +64,16 @@ export function LocalModelRequirement({ capability, description, onReady }: Loca
   const downloading = status === 'downloading'
 
   return (
-    <div className="flex flex-col gap-3 border-border-subtle border-t pt-4">
+    <div className="flex flex-col gap-3 border-t border-border-subtle pt-4">
       <SettingRow className="items-start justify-start gap-2 py-1">
         <SquareCheckBig size={13} className={ready ? 'mt-0.5 shrink-0 text-success' : 'mt-0.5 shrink-0 opacity-0'} />
         <div className="min-w-0 flex-1">
           {ready ? (
-            <SettingRowTitle className="text-success text-xs">
+            <SettingRowTitle className="text-xs text-success">
               {t('settings.tool.file_processing.processors.local_paddleocr.status.local')}
             </SettingRowTitle>
           ) : (
-            <SettingRowTitle className="text-xs flex items-center gap-1.5">
+            <SettingRowTitle className="flex items-center gap-1.5 text-xs">
               {t(SUBTITLE_KEY[capability])} <HelpTooltip content={description} />
             </SettingRowTitle>
           )}

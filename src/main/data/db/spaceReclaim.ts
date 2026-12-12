@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import type Database from 'better-sqlite3'
 import { and, eq } from 'drizzle-orm'
 
-import { type Disposable, toDisposable } from '@main/core/lifecycle/event'
+import { type Disposable, toDisposable } from '@main/core/lifecycle'
 
 import { appStateTable } from './schemas/appState'
 import type { DbOrTx, DbType } from './types'

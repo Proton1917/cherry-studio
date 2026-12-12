@@ -1,15 +1,15 @@
 ---
-description: JSON-RPC 2.0 remote API with Agent contracts, incremental events, resumable subscriptions, command receipts, and portable package exports
+description: Remote Agent API proposal and the scope of the desktop configuration export protocol
 sources:
-  - src/main/features/apiGateway
-  - src/main/ai/streamManager
-  - src/main/ai/agentSession/AgentSessionRuntimeService.ts
-  - src/main/data/services
-  - src/main/data/services/AgentSessionMessageService.ts
-  - src/shared/ai/transport
+  - src/main/features/apiGateway/routes/remote.ts
+  - src/main/services/remoteAccess/RemoteConnection.ts
+  - packages/remote-protocol/src/agent/methods.ts
+  - packages/remote-protocol/src/configuration.ts
 ---
 
 # Remote Agent API Design
+
+Neutron Studio registers connection, pairing and configuration-export methods in [RemoteConnection](../../../../src/main/services/remoteAccess/RemoteConnection.ts). The portable package also defines Agent schemas. The `agent.*` methods in this proposal belong to the [Cherry Studio design at de8a0cf22](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/docs/dev/references/ai/remote-agent-access.md) and are outside the Neutron Studio RPC surface.
 
 > **Status: target API for a rewrite, not the current implementation.**
 > The old separate LAN listener, `/remote/v1/connect`, provider-token authorization,

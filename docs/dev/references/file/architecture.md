@@ -6,6 +6,8 @@ sources:
   - src/main/data/api/handlers/files.ts
   - src/shared/data/types/file.ts
   - src/shared/ipc/schemas/file.ts
+  - src/shared/ipc/schemas/fileObservation.ts
+  - src/renderer/hooks/useFileObservation.ts
 ---
 
 # File Module Architecture
@@ -13,15 +15,14 @@ sources:
 The file domain separates these runtime capabilities:
 
 - `FileManager` manages persistent `FileEntry` records and entry-owned file operations.
-- `DirectoryTreeManager` manages live, in-memory directory mirrors for renderer consumers.
-- `FileObservationService` owns native observation scopes shared by directory projections and file consumers.
+- `FileIntakeService` tracks incoming bytes, verifies uploads and publishes completed entries.
+- `FileObservationService` owns native observation scopes shared by file consumers.
 
-File observation forwards file-presence changes into the existing dangling cache. A directory tree does not create
-`FileEntry` rows and a `FileEntry` does not join a directory tree automatically.
+File observation forwards file-presence changes into the existing dangling cache.
 
 This document describes the current module boundary. FileManager implementation details live in
-[FileManager Architecture](./file-manager-architecture.md), and the tree protocol lives in
-[Directory Tree Architecture](./directory-tree.md).
+[FileManager Architecture](./file-manager-architecture.md). For live subscriptions, see
+[File observation](./file-observation.md).
 
 ## 1. Module Scope
 
@@ -30,9 +31,9 @@ The current implementation is split across four layers:
 | Layer | Current owner | Responsibility |
 |---|---|---|
 | Persistent data | `src/main/data/` | `file_entry`, source-owned reference tables, repositories, and SQL-only DataApi handlers |
-| File services | `src/main/services/file/` | Entry lifecycle/content operations, dangling-state cache, orphan cleanup, directory watcher, and directory trees |
+| File services | `src/main/services/file/` | Entry lifecycle/content operations, dangling-state cache, orphan cleanup, watcher, and intake |
 | Shared contracts | `src/shared/data/types/file.ts`, `src/shared/types/file/`, `src/shared/ipc/schemas/file.ts` | File entities, handles, filesystem shapes, and IpcApi schemas |
-| Renderer adapters | `src/renderer/` | DataApi queries, IpcApi requests, legacy preload calls, and live tree mirrors |
+| Renderer adapters | `src/renderer/` | DataApi queries, IpcApi requests, legacy preload calls, and file observation |
 
 `src/main/utils/file/` contains general main-process filesystem primitives. Code outside the file
 domain may use those primitives directly for paths it owns. Files stored as internal `FileEntry`
@@ -58,9 +59,8 @@ Creation is intentionally asymmetric: `createInternalEntry` always creates a new
 `FileHandle` or own renderer routing. The IpcApi adapter in `src/main/ipc/handlers/file.ts`
 dispatches handle-based requests to either FileManager or a path helper.
 
-`DirectoryTreeManager` is a separate `WhenReady` service. It owns builders, consumers, and the
-`file.tree.mutation` stream. `DirectoryTreeBuilder` uses a lease from
-[FileObservationService](./file-observation.md); neither tree class depends on the file-entry database.
+`FileObservationService` owns file subscriptions and leases on shared native watchers.
+Each renderer activates its subscription against the revision it received when opening it.
 
 `FileEntryService` and `FileRefService` are synchronous, direct-import data services. The former is
 the `file_entry` repository; the latter is a read-only projection across business-owned reference
@@ -69,9 +69,9 @@ tables.
 ### 1.3 Out of Scope
 
 FileManager is not a registry for every path the application touches. Examples that stay with
-their owning domain include agent workspace trees, logs, caches, backup archives,
+their owning domain include logs, caches, backup archives,
 configuration files, OCR intermediates, and other temporary artifacts. Such modules may use
-`src/main/utils/file/`, their own lifecycle service, or `DirectoryTreeManager` without creating a
+`src/main/utils/file/` or their own lifecycle service without creating a
 `FileEntry`.
 
 Provider upload state is also outside this module today. There is no `file_upload` table or
@@ -87,7 +87,7 @@ that performs it.
 | `FileEntry`, `FileEntryId`, `FileHandle`, `FileRef`, `DanglingState` | `src/shared/data/types/file.ts` |
 | `AbsoluteFilePath`, `FileVersion`, `PhysicalFileMetadata`, directory-listing types | `src/shared/types/file/common.ts` |
 | `FileInfo` | `src/shared/types/file/info.ts` |
-| Handle factories, path brands, URL helpers, tree classes and DTOs | `src/shared/utils/file/` |
+| Handle factories, path brands and URL helpers | `src/shared/utils/file/` |
 | IpcApi file request/event schemas | `src/shared/ipc/schemas/file.ts` |
 
 `src/shared/types/file/ipc.ts` is the deprecated legacy preload contract. It intentionally carries
@@ -129,8 +129,7 @@ call.
 - Use `AbsoluteFilePath` for an operation owned by a filesystem-first module.
 - Use `FileInfo` for a live descriptor returned to a leaf consumer, not as a substitute for entry
   identity.
-- Use `DirectoryTreeOptions` and the shared tree classes for live hierarchical views; do not derive
-  them from `FileEntry` rows.
+- Use `useFileObservation` for live file changes.
 
 ## 3. Renderer Boundaries
 
@@ -150,8 +149,7 @@ Renderer views compose those SQL results with File IPC only when they need live 
 
 `src/shared/ipc/schemas/file.ts` and `src/main/ipc/handlers/file.ts` own the migrated routes. They
 currently cover binary reads, optimistic writes, metadata, path and dangling-state batches,
-internal-entry batch creation, trash operations, rename, open/reveal, and the directory-tree
-protocol.
+internal-entry batch creation, trash operations, rename and open/reveal.
 
 `file.select_folder` opens the native directory picker with an optional absolute starting path.
 It returns the selected absolute path or `null` when the user cancels.
@@ -169,8 +167,7 @@ Path mutations are guarded against targeting FileManager's managed storage.
 
 The migration is incomplete. `FileManager.registerIpcHandlers()` still registers legacy channels
 for single internal/external creation, physical-path lookup, permanent deletion, and `runSweep`.
-`src/main/ipc.ts` still registers `listDirectory` and `listDirectoryEntries`. Existing renderer
-consumers reach these through `window.api.file`.
+Existing renderer consumers reach these through `window.api.file`.
 
 New file routes should use IpcApi. When changing an existing route, first check whether its live
 contract is in `src/shared/ipc/schemas/file.ts` or is still one of the legacy handlers; do not infer
@@ -198,7 +195,7 @@ an arbitrary path on disk.
 | Create or mutate a `FileEntry` | FileManager |
 | Read or mutate a handle from renderer | File IpcApi adapter |
 | Use a raw path in a main-owned workflow | `src/main/utils/file/` or a narrow file-domain helper |
-| Track a live directory hierarchy | DirectoryTreeManager / `useDirectoryTree` |
+| Track changes to a file | FileObservationService / `useFileObservation` |
 | Track external-entry presence | DanglingCache through FileManager/File IPC |
 
 The authoritative physical path of an internal entry is resolved in main from the application path
@@ -237,12 +234,12 @@ identified by `FileEntryId`.
 
 ## 6. Lifecycle
 
-`FileManager`, `FileObservationService`, and `DirectoryTreeManager` are registered in
+`FileManager`, `FileObservationService`, and `FileIntakeService` are registered in
 `src/main/core/application/serviceRegistry.ts` at `Phase.WhenReady`.
 
 - FileManager initializes the external-entry reverse index, registers remaining legacy handlers,
   registers content-hash backfill work, and starts its cleanup interval.
-- DirectoryTreeManager closes tree consumers and builders, releasing their observation leases.
+- FileIntakeService resumes pending verification on startup.
 - FileObservationService closes file subscriptions and native scopes during shutdown.
 
 Production code resolves these services through `application.get(...)`; direct construction is a
@@ -259,4 +256,4 @@ test seam.
 | DataApi contract and handlers | `src/shared/data/api/schemas/files.ts`, `src/main/data/api/handlers/files.ts` |
 | FileManager facade and internals | `src/main/services/file/` |
 | General main-process filesystem helpers | `src/main/utils/file/` |
-| Directory tree renderer mirror | `src/renderer/hooks/useDirectoryTree.ts` |
+| Renderer observation hook | `src/renderer/hooks/useFileObservation.ts` |

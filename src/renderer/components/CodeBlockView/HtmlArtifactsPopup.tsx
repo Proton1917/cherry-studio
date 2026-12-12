@@ -407,7 +407,7 @@ const HtmlArtifactsPopup: React.FC<HtmlArtifactsPopupProps> = ({
                         variant="ghost"
                         size="icon-sm"
                         aria-label={t('html_artifacts.capture.label')}
-                        className="[-webkit-app-region:no-drag] text-muted-foreground">
+                        className="text-muted-foreground [-webkit-app-region:no-drag]">
                         <Camera className="size-3.5" />
                       </Button>
                     </PopoverTrigger>
@@ -432,14 +432,14 @@ const HtmlArtifactsPopup: React.FC<HtmlArtifactsPopupProps> = ({
                 onClick={() => setIsFullscreen(!isFullscreen)}
                 variant="ghost"
                 size="icon-sm"
-                className="[-webkit-app-region:no-drag] text-muted-foreground">
+                className="text-muted-foreground [-webkit-app-region:no-drag]">
                 {isFullscreen ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
               </Button>
               <Button
                 onClick={onClose}
                 variant="ghost"
                 size="icon-sm"
-                className="[-webkit-app-region:no-drag] text-muted-foreground">
+                className="text-muted-foreground [-webkit-app-region:no-drag]">
                 <X className="size-3.5" />
               </Button>
             </div>

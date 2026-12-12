@@ -1,22 +1,21 @@
 ---
-description: Agent lifecycle command ownership, atomic archive and restore, schedule recovery, purge, and backup quiescing
+description: Legacy Agent session data in Neutron Studio and the historical Cherry Studio lifecycle
 sources:
-  - src/main/ai/agents/AgentLifecycleService.ts
-  - src/main/ai/agentSession/AgentSessionRuntimeService.ts
-  - src/main/ai/runtime/claudeCode/ClaudeCodeWarmQueryManager.ts
-  - src/main/data/services/AgentService.ts
-  - src/main/data/services/AgentSessionService.ts
-  - src/main/data/services/AgentTaskService.ts
-  - src/main/ai/agents/AgentJobsService.ts
-  - src/main/ai/agents/agentOrphanSweep.ts
-  - src/main/ai/agents/agentWorkspaceStorage.ts
-  - src/main/ai/agents/AgentWorkspaceStorageService.ts
-  - src/main/data/services/AgentWorkspaceService.ts
-  - src/main/utils/file/pathIdentity.ts
-  - src/main/services/LegacyBackupManager.ts
+  - src/main/data/db/applyMigrations.ts
+  - src/main/data/db/repairLegacyAgentSessionTrees.ts
+  - src/main/data/db/schemas/agentSession.ts
+  - src/main/data/db/schemas/agentSessionMessage.ts
+  - src/renderer/routes/app/agents.tsx
+  - src/main/ai/AiService.ts
 ---
 
-# Agent Lifecycle
+# Legacy Agent sessions
+
+Neutron Studio routes `/app/agents` to Chat. `AiService.streamText` rejects independent Agent session topics. The database retains the Agent session and message schemas for compatibility. Before applying migrations, `repairLegacyAgentSessionTrees` checks the installed journal range and the presence of the tree backfill migration before it repairs incomplete session trees.
+
+The lifecycle services and commands below describe [Cherry Studio at de8a0cf22](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/docs/dev/references/ai/agent-lifecycle.md). For current chat operations see [Chat Reference](../chat/README.md).
+
+## Cherry Studio Agent lifecycle
 
 `AgentLifecycleService` is the command owner for archiving, restoring, and purging
 Agents and Agent Sessions, deleting their workspaces, and reclaiming unreferenced

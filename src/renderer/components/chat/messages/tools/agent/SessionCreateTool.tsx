@@ -99,11 +99,11 @@ export function SessionCreateTool({
           <div className="min-w-0 pb-3">
             <div className="flex min-w-0 items-start justify-between gap-2">
               <div className="min-w-0">
-                <div className="truncate font-medium text-foreground text-sm" title={title}>
+                <div className="truncate text-sm font-medium text-foreground" title={title}>
                   {title}
                 </div>
                 {targetAgentName === undefined ? (
-                  <div className="mt-0.5 text-foreground-tertiary text-xs">
+                  <div className="mt-0.5 text-xs text-foreground-tertiary">
                     {t('message.tools.sessionCreate.inheritedContext')}
                   </div>
                 ) : null}
@@ -111,7 +111,7 @@ export function SessionCreateTool({
               {result ? (
                 <Badge
                   variant="outline"
-                  className={`h-5 shrink-0 px-2 py-0 font-medium text-[11px] ${deliveryStatus.className}`}>
+                  className={`h-5 shrink-0 px-2 py-0 text-[11px] font-medium ${deliveryStatus.className}`}>
                   {deliveryStatus.label}
                 </Badge>
               ) : null}
@@ -120,11 +120,11 @@ export function SessionCreateTool({
 
           <div />
           <div className="min-w-0">
-            <div className="mb-1 font-medium text-muted-foreground text-xs">
+            <div className="mb-1 text-xs font-medium text-muted-foreground">
               {t('message.tools.sessionCreate.firstMessage')}
             </div>
             {message ? (
-              <div className="selectable line-clamp-4 whitespace-pre-wrap break-words text-foreground text-sm leading-5">
+              <div className="selectable line-clamp-4 text-sm leading-5 break-words whitespace-pre-wrap text-foreground">
                 {message}
               </div>
             ) : null}
@@ -132,17 +132,17 @@ export function SessionCreateTool({
         </div>
 
         {errorText ? (
-          <div className="mt-3 rounded-md border border-error-border bg-error-subtle px-2.5 py-2 text-error-subtle-foreground text-xs">
+          <div className="mt-3 rounded-md border border-error-border bg-error-subtle px-2.5 py-2 text-xs text-error-subtle-foreground">
             {errorText}
           </div>
         ) : null}
 
         {result?.sessionId ? (
-          <div className="mt-3 flex min-w-0 items-center gap-2 border-border-subtle border-t pt-2.5">
-            <span className="shrink-0 text-foreground-tertiary text-xs">
+          <div className="mt-3 flex min-w-0 items-center gap-2 border-t border-border-subtle pt-2.5">
+            <span className="shrink-0 text-xs text-foreground-tertiary">
               {t('message.tools.sessionCreate.sessionId')}
             </span>
-            <code className="selectable min-w-0 flex-1 truncate text-foreground text-xs" title={result.sessionId}>
+            <code className="selectable min-w-0 flex-1 truncate text-xs text-foreground" title={result.sessionId}>
               {result.sessionId}
             </code>
             {actions?.copyText ? (

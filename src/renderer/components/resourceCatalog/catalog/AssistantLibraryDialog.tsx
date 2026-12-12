@@ -193,7 +193,7 @@ export function AssistantLibraryDialog({
 
           <div className="flex shrink-0 items-center gap-3 border-b border-border-subtle px-5 pb-3">
             <div
-              className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="min-w-0 flex-1 [scrollbar-width:none] overflow-x-auto [&::-webkit-scrollbar]:hidden"
               data-testid="library-tabs">
               <div className="flex items-center gap-1">
                 {tabs.map((tab) => {

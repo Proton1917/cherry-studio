@@ -9,39 +9,19 @@ import react from '@vitejs/plugin-react'
 import { CodeInspectorPlugin } from 'code-inspector-plugin'
 import { defineConfig } from 'electron-vite'
 import { visualizer } from 'rollup-plugin-visualizer'
-import { parse } from 'yaml'
 
 // Import attributes are not supported by the current Electron config loader.
 // import pkg from './package.json' assert { type: 'json' }
 import pkg from './package.json'
 import { chunkExportGuardPlugin } from './scripts/build/checkChunkExports'
+import './scripts/build/checkReleaseNotes'
 import { uiContractPlugin } from './scripts/ui-contract/vitePlugin'
-import { parseReleaseHistory, validateCurrentReleaseHistory } from './src/shared/utils/releaseNotes'
 import { getSentryBuildContext } from './src/shared/utils/sentry'
 
 const { buildExternalApp, sourceFiles: externalAppSources } = createRequire(import.meta.url)(
   './native/external-app/build.cjs'
 )
 const { buildProMode, sourceFiles: proModeSources } = createRequire(import.meta.url)('./native/pro-mode/build.cjs')
-
-type ElectronBuilderConfig = {
-  releaseInfo?: {
-    releaseNotes?: unknown
-  }
-}
-
-const electronBuilderConfig = parse(
-  readFileSync(resolve(__dirname, 'config/electron-builder.yml'), 'utf8')
-) as ElectronBuilderConfig
-const bundledReleaseNotes = electronBuilderConfig.releaseInfo?.releaseNotes
-const bundledReleaseHistory = parseReleaseHistory(
-  readFileSync(resolve(__dirname, 'resources/cherry-studio/release-history.json'), 'utf8')
-)
-
-if (typeof bundledReleaseNotes !== 'string' || !bundledReleaseNotes.trim()) {
-  throw new Error('electron-builder.yml must define non-empty releaseInfo.releaseNotes')
-}
-validateCurrentReleaseHistory({ releaseNotes: bundledReleaseNotes, version: pkg.version }, bundledReleaseHistory)
 
 const visualizerPlugin = (type: 'renderer' | 'main') => {
   return process.env[`VISUALIZER_${type.toUpperCase()}`] ? [visualizer({ open: true })] : []

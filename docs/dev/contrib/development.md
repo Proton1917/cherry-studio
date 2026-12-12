@@ -9,16 +9,12 @@ description: Developer environment setup covering IDE configuration, Windows sym
 ### VSCode like
 
 - Editor: [Cursor](https://www.cursor.com/), etc. Any VS Code compatible editor.
-- Recommended extensions are listed in [`.vscode/extensions.json`](../../../.vscode/extensions.json).
+- Use the project's [Oxfmt settings](../../../.oxfmtrc.json) and [Oxlint rules](../../../.oxlintrc.json) with an Oxc extension.
 
 ### Zed
 
 1. Install the [Oxc extension](https://github.com/oxc-project/zed-oxc) for Oxfmt and Oxlint.
-2. Copy the example settings file to your local Zed config:
-   ```bash
-   cp .zed/settings.json.example .zed/settings.json
-   ```
-3. Customize `.zed/settings.json` as needed (it is git-ignored).
+2. Configure the editor to use the formatter installed by the workspace.
 
 ## Windows: Enable Symlinks
 
@@ -58,7 +54,7 @@ pnpm install
 ### ENV
 
 ```bash
-cp .env.example .env
+cp config/env.example .env
 ```
 
 ### Start

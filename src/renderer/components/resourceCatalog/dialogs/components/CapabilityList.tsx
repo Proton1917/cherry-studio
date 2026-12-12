@@ -65,20 +65,20 @@ export function CapabilityRow({
     <div className="flex min-w-0 items-center gap-2.5 rounded-md border border-border-subtle bg-accent/15 px-2.5 py-1.5">
       {item.icon ? <span className="flex size-6 shrink-0 items-center justify-center">{item.icon}</span> : null}
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 truncate text-foreground text-sm">
+        <div className="flex items-center gap-1.5 truncate text-sm text-foreground">
           <span className="truncate" title={item.name}>
             {item.name}
           </span>
           {item.badge ? (
             <Badge
               variant="secondary"
-              className="shrink-0 border-0 bg-secondary px-1.5 py-px font-normal text-muted-foreground text-xs">
+              className="shrink-0 border-0 bg-secondary px-1.5 py-px text-xs font-normal text-muted-foreground">
               {item.badge}
             </Badge>
           ) : null}
         </div>
         {item.description ? (
-          <div className="truncate text-muted-foreground text-xs" title={item.description}>
+          <div className="truncate text-xs text-muted-foreground" title={item.description}>
             {item.description}
           </div>
         ) : null}
@@ -190,7 +190,7 @@ export function CapabilityList({
       </div>
 
       <div className="flex items-center justify-between gap-3 border border-transparent px-2.5">
-        <span className="font-medium text-foreground text-sm">{enableAllLabel}</span>
+        <span className="text-sm font-medium text-foreground">{enableAllLabel}</span>
         <Switch
           size="sm"
           aria-label={enableAllLabel}
@@ -213,7 +213,7 @@ export function CapabilityList({
               />
             ))}
         {loading || !shown.length ? (
-          <div className="py-6 text-center text-muted-foreground text-xs">
+          <div className="py-6 text-center text-xs text-muted-foreground">
             {loading ? t('common.loading') : items.length ? t('common.no_results') : emptyLabel}
           </div>
         ) : null}

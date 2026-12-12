@@ -311,8 +311,8 @@ function ReportArtifactFileCard({ artifact }: { artifact: ReportArtifactView }) 
           <FileIcon path={displayPath} className="text-[20px]" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate font-medium text-[13px] text-foreground leading-5">{fileName}</span>
-          <span aria-hidden className="grid min-w-0 text-muted-foreground text-xs leading-4">
+          <span className="truncate text-[13px] leading-5 font-medium text-foreground">{fileName}</span>
+          <span aria-hidden className="grid min-w-0 text-xs leading-4 text-muted-foreground">
             <span
               className={
                 openArtifactFile

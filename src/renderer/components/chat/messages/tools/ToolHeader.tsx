@@ -563,7 +563,7 @@ const CommandPreview = ({ fullText, text }: { fullText: string; text: string }) 
     <code
       data-testid="tool-command-preview"
       title={fullText}
-      className="hidden min-w-0 max-w-[clamp(6rem,42vw,32rem)] shrink-[2] truncate rounded bg-background-subtle px-1.5 py-0.5 font-['Menlo','Monaco','Courier_New',monospace] text-[12px] text-muted-foreground leading-4 sm:block">
+      className="hidden max-w-[clamp(6rem,42vw,32rem)] min-w-0 shrink-[2] truncate rounded bg-background-subtle px-1.5 py-0.5 font-['Menlo','Monaco','Courier_New',monospace] text-[12px] leading-4 text-muted-foreground sm:block">
       {text}
     </code>
   )
@@ -625,11 +625,11 @@ const McpToolHeader: FC<McpToolHeaderProps> = ({
           <Wrench size={14} />
         </span>
         {shimmer ? (
-          <PlaceholderShimmerText className="name min-w-0 max-w-full truncate">
+          <PlaceholderShimmerText className="name max-w-full min-w-0 truncate">
             {tool.serverName} : {tool.name}
           </PlaceholderShimmerText>
         ) : (
-          <span className="name min-w-0 max-w-full truncate">
+          <span className="name max-w-full min-w-0 truncate">
             {tool.serverName} : {tool.name}
           </span>
         )}
@@ -707,9 +707,9 @@ const ToolHeader: FC<ToolHeaderProps> = ({
           <span className={getToolIconClassName(isIconBreathing)}>{propIcon || getAgentToolIcon(toolName)}</span>
         )}
         {shimmer ? (
-          <PlaceholderShimmerText className="name min-w-0 max-w-full truncate">{displayLabel}</PlaceholderShimmerText>
+          <PlaceholderShimmerText className="name max-w-full min-w-0 truncate">{displayLabel}</PlaceholderShimmerText>
         ) : (
-          <span className="name min-w-0 max-w-full truncate">{displayLabel}</span>
+          <span className="name max-w-full min-w-0 truncate">{displayLabel}</span>
         )}
       </ToolName>
       {description && <Description>{description}</Description>}

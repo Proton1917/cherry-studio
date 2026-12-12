@@ -143,7 +143,7 @@ function VirtualItemRow({
       className={cn(
         ITEM_ROW_CLASS,
         !groupHeaderIconVisible &&
-          '[&_[role=option]]:!px-2.5 [&_[data-resource-list-item-actions=true]]:!-mr-1 [&_[data-resource-list-leading-slot=true]]:hidden'
+          '[&_[data-resource-list-item-actions=true]]:!-mr-1 [&_[data-resource-list-leading-slot=true]]:hidden [&_[role=option]]:!px-2.5'
       )}>
       {children}
     </div>

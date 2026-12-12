@@ -12,7 +12,7 @@ Status: proposed
 
 每个输入操作绑定到实际能执行它的访问，保留输入 ID 和原生接纳结果。只读访问省略提交入口。插话说明空闲时的行为，原生后续输入说明能否在重启后恢复。交付结果未知时保留原目标。Main 负责派发。Pi Durable 持久化已接纳的后续输入；缺少原生持久排队能力时，草稿留在输入框现有待发队列。跨 harness 契约由[公共 runtime 包](../../../../packages/agent-runtime/README.md)持有。
 
-本机 Agent 的发现、安装与启动从桌面目录读取同一份 CLI 组件声明。Pi CLI 的安装标识与恢复已有会话所用的协议彼此独立。Main 负责选择二进制、执行跨平台进程操作、终端登录、宿主权限与产品归账。Codex 适配器拥有其启动的 App Server 与 RPC 连接的生命周期。本机 Pi 通过随应用分发的 ACP 桥运行，内建 Pi 走 SDK，Claude 走 Claude 包，普通 ACP 走[现有适配器](../../../../packages/agent-runtime-acp/README.md)。保留显式 ACP 命令和 Codex App Server 路由。实时 part 与能力变化只读取相关来源。切换旧会话恢复路径前必须确认原生历史身份。
+本机 Agent 的发现、安装与启动从桌面目录读取同一份 CLI 组件声明。Pi CLI 的安装标识与恢复已有会话所用的协议彼此独立。Main 负责选择二进制、执行跨平台进程操作、终端登录、宿主权限与产品归账。Codex 适配器拥有其启动的 App Server 与 RPC 连接的生命周期。本机 Pi 通过随应用分发的 ACP 桥运行，内建 Pi 走 SDK，Claude 走 Claude 包，普通 ACP 走[现有适配器](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/packages/agent-runtime-acp/README.md)。保留显式 ACP 命令和 Codex App Server 路由。实时 part 与能力变化只读取相关来源。切换旧会话恢复路径前必须确认原生历史身份。
 
 有专有行为的 ACP harness 由独立的 `agent-runtime-<harness>-acp` 包负责。包向设置页暴露可在浏览器中加载的 CLI 声明，按需实现原生安装配方、启动策略、模型配置和协议扩展。Main 注册适配器，提供进程、文件系统、审批和网关服务。公共 ACP 包为已注册的 harness 和自定义命令协商协议，并按原生会话分发增量。随应用分发的 Cursor SDK 管理登录、模型目录和会话，在选定工作区运行标准工具，并执行原生工具权限策略。Cherry 请求启用 Cursor Auto-review，按需提供浏览器 MCP 租约，并使用 SDK 的 agent ID 恢复会话。
 
@@ -52,7 +52,7 @@ Pi Durable、内建 Pi、Claude 和 Codex 的既有原生能力走同一组桌�
 
 ### Agent Provider 数据模型
 
-当前分支把可执行文件覆盖、账号环境、模型选择、启用状态和浏览器策略放在 `Agent.configuration.localRuntime`。[AgentService](../../../../src/main/data/services/AgentService.ts) 从通用配置更新中解析执行配置。本机执行配置改用独立的类型化存储。
+当前分支把可执行文件覆盖、账号环境、模型选择、启用状态和浏览器策略放在 `Agent.configuration.localRuntime`。[AgentService](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/data/services/AgentService.ts) 从通用配置更新中解析执行配置。本机执行配置改用独立的类型化存储。
 
 | 记录 | 字段与归属 |
 | --- | --- |
@@ -62,9 +62,9 @@ Pi Durable、内建 Pi、Claude 和 Codex 的既有原生能力走同一组桌�
 
 模型选择用可辨识联合表示，分为 `native-default`、携带原生目录 ID 的 `native` 和携带 Cherry 模型引用的 `cherry`。写入时校验，启动时通过[模型绑定](2026-11-27-local-agent-launch-model-binding.md)应用。会话内切换模型使用原生会话控制。修改模型选择和 provider 只写 Cherry 自己的数据。
 
-Agent 服务在同一事务中保存 Agent 和绑定，提交后发布类型化变更。启用只检查连通性，无需创建原生会话。[本机驱动](../../../../src/main/ai/runtime/LocalRuntimeDriver.ts) 从已有上下文的 backend 查找接入，再选择适配器。新连接在启动前读取 Agent 绑定，在首条输入时以事务[绑定上下文](../../../../src/main/ai/agentSession/localContext.ts)。生效的账号、启动配置、模型或浏览器策略变化后，下一条输入使用新的连接。禁用的 Agent 无法接收输入。已保存的上下文通过原 provider 的当前凭据恢复。适配器确认线程无法恢复时，打开新的原生线程。下一条输入将它绑定到同一个 Cherry 会话，并附上所选分支的已有消息作为参考历史。
+Agent 服务在同一事务中保存 Agent 和绑定，提交后发布类型化变更。启用只检查连通性，无需创建原生会话。[本机驱动](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/runtime/LocalRuntimeDriver.ts) 从已有上下文的 backend 查找接入，再选择适配器。新连接在启动前读取 Agent 绑定，在首条输入时以事务[绑定上下文](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/agentSession/localContext.ts)。生效的账号、启动配置、模型或浏览器策略变化后，下一条输入使用新的连接。禁用的 Agent 无法接收输入。已保存的上下文通过原 provider 的当前凭据恢复。适配器确认线程无法恢复时，打开新的原生线程。下一条输入将它绑定到同一个 Cherry 会话，并附上所选分支的已有消息作为参考历史。
 
-登录后在 provider 上记录已确认的方式、服务、地区及原生配置档案或凭据引用。写入事务会核对 provider 和保存的凭据仍与本次登录目标匹配。密钥留在 CLI、SDK 或现有凭据存储中。[LocalAgentAuthService](../../../../src/main/services/LocalAgentAuthService.ts) 按凭据所有者使旧账号查询失效，覆盖共用同一原生配置档案的 providers。适配器无法验证身份时，账号查询可以返回未知。
+登录后在 provider 上记录已确认的方式、服务、地区及原生配置档案或凭据引用。写入事务会核对 provider 和保存的凭据仍与本次登录目标匹配。密钥留在 CLI、SDK 或现有凭据存储中。[LocalAgentAuthService](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/services/LocalAgentAuthService.ts) 按凭据所有者使旧账号查询失效，覆盖共用同一原生配置档案的 providers。适配器无法验证身份时，账号查询可以返回未知。
 
 会话详情按当前会话实际使用的路由和账号查询额度。使用独立管理账号时，须明确关联该路由的凭据版本和已验证的账号或席位。适配器无法确认关联时，订阅额度不可用。发布结果前复核路由和账号。额度池由模型决定时，也复核当前模型。额度结果保存在内存中。
 

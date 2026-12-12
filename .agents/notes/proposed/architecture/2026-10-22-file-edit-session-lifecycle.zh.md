@@ -105,7 +105,7 @@ flowchart LR
     Page --> Session[notifyExternalChange mtime]
 ```
 
-[NotesPage](../../../../src/renderer/pages/notes/NotesPage.tsx) 只转发当前文件的更新，并将修改时间传给会话。这使外部变化感知依赖目录树 UI 和当前选择。目标是让会话控制器与目录树模型分别消费文件观察结果；编辑器只消费绑定的会话。下图箭头表示依赖方向，不表示事件方向：
+[NotesPage](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/renderer/pages/notes/NotesPage.tsx) 只转发当前文件的更新，并将修改时间传给会话。这使外部变化感知依赖目录树 UI 和当前选择。目标是让会话控制器与目录树模型分别消费文件观察结果；编辑器只消费绑定的会话。下图箭头表示依赖方向，不表示事件方向：
 
 ```mermaid
 flowchart BT
@@ -122,7 +122,7 @@ flowchart BT
 
 区分三种版本：目录树事件序号用于检测缺口和重复；磁盘版本／内容哈希用于校验持久化基线；会话版本用于排列已接受的编辑。三者不能互相替代。复用目录树传输时，保留现有快照／监听器／激活衔接协议，包括激活期间重放的事件。事件缺口、监听失败或订阅恢复意味着内容是否最新尚不确定，需要重新核对；不能解释为空正文或持久化成功。观察不可用期间，保留草稿仍可恢复。
 
-[DirectoryTreeManager](../../../../src/main/services/file/tree/DirectoryTreeManager.ts) 已为相同根目录／选项共享 builder 与 watcher，管理窗口所属的使用方，并在服务停止时等待释放。[DirectoryWatcher](../../../../src/main/services/file/watcher.ts) 是由调用方持有的可释放基础能力，不是独立生命周期服务。复用这些资源管理能力。观察边界不要求会话维护整棵目录树。下述具体设计在文件模块内抽出共享 watcher 归属，不挂载隐藏目录树 UI，也不为每篇笔记单独开启 watcher。保持明确的观察范围／选项和引用计数归属。
+[DirectoryTreeManager](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/services/file/tree/DirectoryTreeManager.ts) 已为相同根目录／选项共享 builder 与 watcher，管理窗口所属的使用方，并在服务停止时等待释放。[DirectoryWatcher](../../../../src/main/services/file/watcher.ts) 是由调用方持有的可释放基础能力，不是独立生命周期服务。复用这些资源管理能力。观察边界不要求会话维护整棵目录树。下述具体设计在文件模块内抽出共享 watcher 归属，不挂载隐藏目录树 UI，也不为每篇笔记单独开启 watcher。保持明确的观察范围／选项和引用计数归属。
 
 会话所有者独立持有观察订阅，不依赖编辑器挂接或目录树是否可见。后台保留会话存在未保存正文、失败、冲突或待完成写入时，继续保持监听覆盖。编辑器脱离释放绑定；目录树关闭释放该使用方的订阅；操作已结束的会话释放时，释放其订阅。底层 watcher 仅在最后一个使用方离开后关闭，允许沿用现有有界复用宽限期。根目录替换使旧订阅代次退役。路径事件应路由到受影响的资源身份，包括被删除目录的后代；仅凭原始 unlink/add 事件不能判定重命名，也不能据此改变写入目标。
 
@@ -408,7 +408,7 @@ Application 已提供返回布尔值／Promise 的 `registerQuitGuard`；先执�
 
 按上述交付阶段推进：先建立严格的 Main 持久化与观察边界，再迁移 renderer 所有者、使用方和关闭集成。每一步都必须可独立评审，并保留局部修复的回归覆盖。文档存在本身不授权开展新的实现；Spec 遵循仓库审批流程。
 
-当前入口包括 [useFileEditSession](../../../../src/renderer/hooks/useFileEditSession.ts)、[NotesPage](../../../../src/renderer/pages/notes/NotesPage.tsx)、[NotesEditor](../../../../src/renderer/pages/notes/NotesEditor.tsx)、[useRichEditor](../../../../src/renderer/components/RichEditor/useRichEditor.ts)、[文件 IPC](../../../../src/main/ipc/handlers/file.ts) 和[路径正文操作](../../../../src/main/services/file/utils/content.ts)。关闭集成遵循现有[窗口管理器](../../../../docs/dev/references/window-manager/README.md)和[生命周期](../../../../docs/dev/references/lifecycle/README.md)边界。新的跨进程契约进入 shared IPC schema；UI／编辑器身份留在 renderer，除非 Main 操作确实需要它们。
+当前入口包括 [useFileEditSession](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/renderer/hooks/useFileEditSession.ts)、[NotesPage](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/renderer/pages/notes/NotesPage.tsx)、[NotesEditor](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/renderer/pages/notes/NotesEditor.tsx)、[useRichEditor](../../../../src/renderer/components/RichEditor/useRichEditor.ts)、[文件 IPC](../../../../src/main/ipc/handlers/file.ts) 和[路径正文操作](../../../../src/main/services/file/utils/content.ts)。关闭集成遵循现有[窗口管理器](../../../../docs/dev/references/window-manager/README.md)和[生命周期](../../../../docs/dev/references/lifecycle/README.md)边界。新的跨进程契约进入 shared IPC schema；UI／编辑器身份留在 renderer，除非 Main 操作确实需要它们。
 
 测试必须通过可延迟完成的操作控制读写顺序，同时断言可见正文和持久化目标字节。覆盖身份改变后的过期完成，也覆盖同一身份内发生编辑后的过期完成。包含 React 清理／重新挂接、重复取消和文件监听回声。定时器可以验证防抖，但不能靠睡眠或点击速度制造竞态。Renderer 边界使用真实编辑器行为，Main／Electron 边界使用真实临时文件；不能在回归 harness 中复制页面的同步实现。
 

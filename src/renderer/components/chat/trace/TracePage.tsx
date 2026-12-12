@@ -139,11 +139,11 @@ export const TracePage = ({ topicId, traceId }: TracePageProps) => {
           {showList ? (
             <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden p-3">
               {pollError ? (
-                <div className="flex h-full min-h-40 items-center justify-center text-destructive text-xs">
+                <div className="flex h-full min-h-40 items-center justify-center text-xs text-destructive">
                   {t('trace.pollError')}: {pollError}
                 </div>
               ) : model.nodeCount === 0 ? (
-                <div className="flex h-full min-h-40 items-center justify-center text-muted-foreground text-xs">
+                <div className="flex h-full min-h-40 items-center justify-center text-xs text-muted-foreground">
                   {t('trace.noTraceList')}
                 </div>
               ) : (

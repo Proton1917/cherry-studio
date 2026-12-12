@@ -3,9 +3,12 @@ import type { ComponentProps, FC } from 'react'
 
 import { Avatar, AvatarFallback, Button } from '@cherrystudio/ui'
 import { useIcon } from '@cherrystudio/ui/icons'
-import { ModelSelector } from '@renderer/components/ModelSelector'
-import { getProviderDisplayName, type ModelSelectorFilter } from '@renderer/components/ModelSelector'
-import { ModelPickerTriggerLabel } from '@renderer/components/ModelSelector/ModelPickerTriggerLabel'
+import {
+  getProviderDisplayName,
+  ModelPickerTriggerLabel,
+  ModelSelector,
+  type ModelSelectorFilter
+} from '@renderer/components/ModelSelector'
 import { getModelLogoRef } from '@renderer/utils/model'
 import { cn } from '@renderer/utils/style'
 import { type Model } from '@shared/data/types/model'

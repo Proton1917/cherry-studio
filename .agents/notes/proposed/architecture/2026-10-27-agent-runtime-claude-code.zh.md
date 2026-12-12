@@ -18,7 +18,7 @@ proposed [运行时边界所有权后续方案](../simplification/2026-11-05-age
 
 ### 目标 SDK 与原生证据
 
-[原生契约探针](../../../../src/main/ai/runtime/claudeCode/__tests__/nativeContract.test.ts) 使用已安装的 `@anthropic-ai/claude-agent-sdk` **0.3.311** 及其真实 CLI **2.1.311**，连接临时回环端口上的脚本化 Anthropic Messages 端点。每个探针都有隔离的工作目录和 `CLAUDE_CONFIG_DIR`，使用占位密钥，只启用原生 Agent 与 SendMessage 工具。SDK、CLI、任务调度器、hooks 和 transcript 写入器都是真实实现。模型响应由脚本控制；这些检查不能证明真实模型质量、Electron 渲染、计费或打包后的平台验收。
+[原生契约探针](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/runtime/claudeCode/__tests__/nativeContract.test.ts) 使用已安装的 `@anthropic-ai/claude-agent-sdk` **0.3.311** 及其真实 CLI **2.1.311**，连接临时回环端口上的脚本化 Anthropic Messages 端点。每个探针都有隔离的工作目录和 `CLAUDE_CONFIG_DIR`，使用占位密钥，只启用原生 Agent 与 SendMessage 工具。SDK、CLI、任务调度器、hooks 和 transcript 写入器都是真实实现。模型响应由脚本控制；这些检查不能证明真实模型质量、Electron 渲染、计费或打包后的平台验收。
 
 本次迁移将 SDK 从 0.3.284 升级，同时更新全部八个可选原生包及其发布等待期例外。[上游变更记录](https://github.com/anthropics/claude-agent-sdk-typescript/blob/main/CHANGELOG.md)列出了相关新增能力：显式的子/父/运行身份（0.3.292）、中断流的收尾事件（0.3.290），以及默认启用 fork 子智能体（0.3.302）。该依赖没有 Cherry 补丁。这些能力是适配器的前提，不是继续为旧版本保留推断代码的理由。
 
@@ -168,9 +168,9 @@ Shutdown 首先关闭输入接纳，再关闭拥有的 Query，排空事件消�
 
 原生 Claude transcript 仍是续接的权威来源。在现有 backend 定位 JSON 联合类型中增加 Claude Code 配置根目录位置，将编码后的原生根/子身份存入 `agent_session_context.nativeThreadId`，复用 `agent_session_context` 和现有消息树。该迁移不需要新增 input-attempt 表、任务关系表，也不需要把原生历史复制进通用 runtime store。产品消息仍是带原生来源映射的显示投影。
 
-SDK 历史函数接收项目 `dir`，没有配置根目录参数。读取某个 backend 时，不能临时修改主进程的 `CLAUDE_CONFIG_DIR`。应像现有 [fork worker](../../../../src/main/ai/runtime/claudeCode/forkWorker.ts) 一样，把环境隔离在 worker 中。C0 历史探针使用相同隔离配置的独立进程读取真实原生文件。使用 `getSessionMessages` / `getSubagentMessages` 选择原生视图，需要原始元数据时用 `importSessionToStore` 做临时捕获；这是读取/导出，不是第二套持久化存储。SDK 公开的 `SessionMessage` 投影不暴露全部线协议替换/中止元数据，不能独自证明富内容的无损重放。将已观察的来源映射/撤回存入现有 context 检查点，原生恢复不完整时保留更丰富的已保存产品 parts。保留精确的原生 fork 边界与 UUID 重映射；编辑仍保留原产品分支。
+SDK 历史函数接收项目 `dir`，没有配置根目录参数。读取某个 backend 时，不能临时修改主进程的 `CLAUDE_CONFIG_DIR`。应像现有 [fork worker](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/runtime/claudeCode/forkWorker.ts) 一样，把环境隔离在 worker 中。C0 历史探针使用相同隔离配置的独立进程读取真实原生文件。使用 `getSessionMessages` / `getSubagentMessages` 选择原生视图，需要原始元数据时用 `importSessionToStore` 做临时捕获；这是读取/导出，不是第二套持久化存储。SDK 公开的 `SessionMessage` 投影不暴露全部线协议替换/中止元数据，不能独自证明富内容的无损重放。将已观察的来源映射/撤回存入现有 context 检查点，原生恢复不完整时保留更丰富的已保存产品 parts。保留精确的原生 fork 边界与 UUID 重映射；编辑仍保留原产品分支。
 
-复用 [ThreadMessageProjection](../../../../src/main/ai/agentSession/ThreadMessageProjection.ts)、[ChildThreadProjection](../../../../src/main/ai/agentSession/ChildThreadProjection.ts) 和共享 `ai.projection` 传输。在适合的地方继续使用 `readUIMessageStream` 累加消息。子所有权独立不要求替换 AI SDK 消息模型，也不要求新增 child 专用 IPC。文本/工具规范化可以复用 `ThreadMessageProjection`；原生富内容块需在共享写入器之前经过上述带类型的转换。根路径当前面向追加的 [ThreadProjection](../../../../src/main/ai/agentSession/ThreadProjection.ts) 不能直接替代支持 replacement 的 reducer；C2 必须明确验证根重放和替换路径。
+复用 [ThreadMessageProjection](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/agentSession/ThreadMessageProjection.ts)、[ChildThreadProjection](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/agentSession/ChildThreadProjection.ts) 和共享 `ai.projection` 传输。在适合的地方继续使用 `readUIMessageStream` 累加消息。子所有权独立不要求替换 AI SDK 消息模型，也不要求新增 child 专用 IPC。文本/工具规范化可以复用 `ThreadMessageProjection`；原生富内容块需在共享写入器之前经过上述带类型的转换。根路径当前面向追加的 [ThreadProjection](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/agentSession/ThreadProjection.ts) 不能直接替代支持 replacement 的 reducer；C2 必须明确验证根重放和替换路径。
 
 每次执行通过 `AiStreamSource` 选择唯一正文来源。Claude 使用权威消息视图：公共 observation → `ThreadMessageProjection` → `RootMessageProjection` 归属 → `pipeMessageStream` 宿主显示状态。Manager 发布和持久化同一份 `CherryUIMessage`，不再合并第二个 SDK 累加器，也不接受外部消息 sink。`ClaudeRuntimeState` 处理原生生命周期和用量控制，`ClaudeMessageMetadata` 保留富内容元数据。Chat/Pi 的 chunk 执行仍使用 `readUIMessageStream`。Channel、任务和远程消费者必须读取当前及最终消息视图，支持内容替换和错误前的部分输出。
 

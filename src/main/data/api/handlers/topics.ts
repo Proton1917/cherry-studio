@@ -10,7 +10,7 @@
  */
 
 import { topicService } from '@data/services/TopicService'
-import { reclaimPurgedTopics } from '@main/services/trash/reclaimPurgedTopics'
+import { reclaimPurgedTopics } from '@main/services/trash'
 import { OrderBatchRequestSchema, OrderRequestSchema } from '@shared/data/api/schemas/_endpointHelpers'
 import {
   CreateTopicSchema,

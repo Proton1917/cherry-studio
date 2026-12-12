@@ -514,7 +514,7 @@ const ShortcutSettings: FC = () => {
             {pendingDisplay || t('settings.shortcuts.press_shortcut')}
           </Button>
           {hasConflict && (
-            <span className="absolute top-full right-0 mt-1 whitespace-nowrap text-error text-xs">
+            <span className="absolute top-full right-0 mt-1 text-xs whitespace-nowrap text-error">
               {conflictLabel ? t('settings.shortcuts.conflict_with', { name: conflictLabel }) : conflictMessage}
             </span>
           )}
@@ -548,7 +548,7 @@ const ShortcutSettings: FC = () => {
                 <Kbd
                   key={key}
                   className={cn(
-                    'min-w-6 rounded-md border border-border-subtle bg-card px-1.5 py-0.75 text-card-foreground text-xs shadow-none',
+                    'min-w-6 rounded-md border border-border-subtle bg-card px-1.5 py-0.75 text-xs text-card-foreground shadow-none',
                     hasSystemConflict && 'border-error-border text-error'
                   )}>
                   {formatKeyDisplay(key, isMac)}
@@ -557,7 +557,7 @@ const ShortcutSettings: FC = () => {
             </RowFlex>
           </RowFlex>
           {hasSystemConflict && (
-            <span className="absolute top-full right-0 mt-1 whitespace-nowrap text-error text-xs">
+            <span className="absolute top-full right-0 mt-1 text-xs whitespace-nowrap text-error">
               {conflictMessage}
             </span>
           )}
@@ -569,7 +569,7 @@ const ShortcutSettings: FC = () => {
       <div className="relative flex flex-col items-end">
         <span
           className={cn(
-            'rounded-lg border border-transparent border-dashed bg-transparent px-2.5 py-1.5 text-muted-foreground text-sm transition-colors hover:border-border-subtle hover:bg-muted/30',
+            'rounded-lg border border-dashed border-transparent bg-transparent px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:border-border-subtle hover:bg-muted/30',
             hasSystemConflict && 'border-error-border text-error',
             isEditable ? 'cursor-pointer hover:bg-accent/50' : 'cursor-not-allowed opacity-50'
           )}
@@ -577,7 +577,7 @@ const ShortcutSettings: FC = () => {
           {t('settings.shortcuts.press_shortcut')}
         </span>
         {hasSystemConflict && (
-          <span className="absolute top-full right-0 mt-1 whitespace-nowrap text-error text-xs">{conflictMessage}</span>
+          <span className="absolute top-full right-0 mt-1 text-xs whitespace-nowrap text-error">{conflictMessage}</span>
         )}
       </div>
     )
@@ -622,7 +622,7 @@ const ShortcutSettings: FC = () => {
         className={cn(
           'grid scroll-mt-6 grid-cols-[minmax(0,1fr)_14rem_2.5rem] items-center gap-3 py-2.5',
           !record.preference.enabled && 'opacity-60',
-          !isLast && 'border-border-subtle border-b',
+          !isLast && 'border-b border-border-subtle',
           record.command === focusedCommand &&
             !focusFaded &&
             '-mx-2 rounded-md bg-primary/10 px-2 ring-1 ring-primary/40'
@@ -729,7 +729,7 @@ const ShortcutSettings: FC = () => {
                     )}
                   </div>
                 ) : (
-                  <div className="py-10 text-center text-muted-foreground text-sm">{t('settings.shortcuts.empty')}</div>
+                  <div className="py-10 text-center text-sm text-muted-foreground">{t('settings.shortcuts.empty')}</div>
                 )}
               </SettingGroup>
             )}

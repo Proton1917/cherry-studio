@@ -10,7 +10,7 @@ Claude 分叉准备会递归重映射 `compactMetadata` 中的每个字符串和
 
 ## 决策
 
-[Claude worker](../../../../src/main/ai/runtime/claudeCode/forkWorker.ts) 将压缩元数据的解释和重映射交给 SDK，不再推算或递归扫描这些元数据。在暂存前，SDK 历史读回仍要求选中的 checkpoint 可读，且在 SDK 的 UUID 映射下，消息标识、类型和内容的顺序一致。
+[Claude worker](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/runtime/claudeCode/forkWorker.ts) 将压缩元数据的解释和重映射交给 SDK，不再推算或递归扫描这些元数据。在暂存前，SDK 历史读回仍要求选中的 checkpoint 可读，且在 SDK 的 UUID 映射下，消息标识、类型和内容的顺序一致。
 
 重复 UUID 检查、内容替换检查、继承 checkpoint 的映射、源文件一致性、取消和发布所有权继续由现有层负责。这是局部兼容性修复，没有引入新的原生历史实现。
 

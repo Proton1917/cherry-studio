@@ -74,17 +74,11 @@ describe('main i18n', () => {
     })
 
     it('interpolates {{var}} placeholders', () => {
-      MockMainPreferenceServiceUtils.setPreferenceValue('app.language', 'en-US')
-      expect(t('agent.session.workspace_status.inaccessible', { path: '/tmp/x' })).toBe(
-        'Workspace path is not accessible: /tmp/x'
-      )
+      expect(t('ai.pro_mode.target_route', { routes: 'A, B' }, 'zh-CN')).toBe('目标路线（A, B 或 all）')
     })
 
     it('leaves placeholders without a matching param intact', () => {
-      MockMainPreferenceServiceUtils.setPreferenceValue('app.language', 'en-US')
-      expect(t('agent.session.workspace_status.inaccessible', { other: 'x' })).toBe(
-        'Workspace path is not accessible: {{path}}'
-      )
+      expect(t('ai.pro_mode.inspect_route', {}, 'en-US')).toBe('Optional route label ({{routes}})')
     })
 
     it('returns the key itself when it is missing from the catalog', () => {

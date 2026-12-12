@@ -14,6 +14,7 @@ export { getSearchMatchScore } from './search'
 export {
   getModelDisplayCapabilityTags,
   getModelDisplayTags,
+  getProModeDisplayTag,
   isModelTagVisible,
   MODEL_DISPLAY_CAPABILITY_TAGS,
   MODEL_DISPLAY_TAGS,

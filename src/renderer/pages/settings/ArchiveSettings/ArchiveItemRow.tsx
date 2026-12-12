@@ -54,7 +54,7 @@ const ArchiveItemRow: FC<ArchiveItemRowProps> = ({
   return (
     <Item
       size="sm"
-      className="flex-nowrap gap-3 rounded-none border-0 border-border-subtle border-b px-0 py-2 last:border-b-0 data-[selectable=true]:cursor-pointer"
+      className="flex-nowrap gap-3 rounded-none border-0 border-b border-border-subtle px-0 py-2 last:border-b-0 data-[selectable=true]:cursor-pointer"
       data-selectable={showSelection && !isSectionBusy}
       onClick={(event) => {
         if (showSelection && !isSectionBusy && !(event.target as Element).closest('button')) {
@@ -123,7 +123,7 @@ const ArchiveItemRow: FC<ArchiveItemRowProps> = ({
           <Button
             variant="ghost"
             size="icon-sm"
-            className="text-muted-foreground hover:text-destructive focus-visible:text-destructive dark:text-muted-foreground dark:hover:text-destructive dark:focus-visible:text-destructive aria-disabled:cursor-not-allowed aria-disabled:opacity-40"
+            className="text-muted-foreground hover:text-destructive focus-visible:text-destructive aria-disabled:cursor-not-allowed aria-disabled:opacity-40 dark:text-muted-foreground dark:hover:text-destructive dark:focus-visible:text-destructive"
             aria-label={t('settings.data.trash.permanent_delete.label')}
             aria-disabled={isBatchBlocked || undefined}
             disabled={isRestoring}

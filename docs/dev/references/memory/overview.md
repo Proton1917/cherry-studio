@@ -1,23 +1,28 @@
 ---
-description: Comparison of the three memory mechanisms in Cherry Studio — Agent File Memory, Knowledge Base, and MCP Memory — plus the status of the v1 Global Memory feature
+description: How Assistants use Knowledge Bases and MCP memory, with a guide to legacy Agent files
 sources:
-  - src/main/ai/agents/prompt/promptContext.ts
-  - src/main/ai/mcp/servers/agentMemory.ts
+  - src/main/ai/mcp/servers/factory.ts
+  - src/main/core/paths/pathRegistry.ts
   - src/main/ai/mcp/servers/memory.ts
   - src/main/features/knowledge
 ---
 
 # Memory Feature Overview
 
-Cherry Studio provides three distinct memory mechanisms. They differ in who they serve, how they persist, and where they are stored. Use this reference to pick the right one for your use case and to understand why enabling one does not affect the others.
+Use a Knowledge Base for indexed documents and MCP memory for relationships and observations that an Assistant can query or update through tools.
 
 ## Comparison
 
-| Memory Type | Applies To | Persistence | Storage Location | Cross-Session | Cross-Agent |
-|---|---|---|---|---|---|
-| Agent File Memory | Agent | File read/write (`SOUL.md` / `USER.md` / `FACT.md` / `JOURNAL.jsonl`) | Agent data directory (`{agentData}/memory/`) | Yes | No (per-agent) |
-| Knowledge Base | Assistant + Agent | Indexed retrieval (ingestion + vector/query) | Knowledge base directory | Yes | Yes |
-| MCP Memory | Agent | MCP protocol (`@cherry/memory` built-in server) | MCP server (`memory.json` knowledge graph) | Yes | Depends on server impl |
+| Mechanism | Access | Persistent state |
+|---|---|---|
+| [Knowledge Base](../knowledge/README.md) | The Assistant uses retrieval tools for the selected collection. | Document ingestion and retrieval indexes per base |
+| MCP memory | Select the built-in `@cherry/memory` server and enable its tools for the Assistant. | Entities, observations and relations in the server's JSON file |
+
+The memory server accepts `MEMORY_FILE_PATH` and otherwise uses the path registered as `feature.mcp.memory_file` (`config/memory.json` under the Cherry home directory). Clients using the same file share its graph.
+
+## Historical Cherry Studio memory formats
+
+The Agent configuration and workspace instructions below describe [Cherry Studio at de8a0cf22](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/docs/dev/references/memory/overview.md). Neutron Studio uses ordinary Assistant prompts and the two storage mechanisms above.
 
 ## About "Global Memory"
 

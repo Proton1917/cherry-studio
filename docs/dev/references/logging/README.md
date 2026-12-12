@@ -12,9 +12,8 @@ sources:
   - src/main/ipc/handlers/file.ts
   - src/main/services/remoteStorage/failureFacts.ts
   - src/renderer/services/LoggerService.ts
-  - src/main/services/errorReporting/sentry.ts
-  - src/main/services/errorReporting/ErrorReportingService.ts
-  - src/renderer/services/sentry.ts
+  - src/main/core/application/serviceRegistry.ts
+  - src/shared/utils/errorReporting.ts
   - src/shared/utils/sentry.ts
   - src/main/ai/errorReporting.ts
   - src/main/ai/runtime/aiSdk/failureFacts.ts
@@ -28,7 +27,13 @@ This is a developer document on how to use the logger.
 
 CherryStudio uses a unified logging service to print and record logs. **Unless there is a special reason, do not use `console.xxx` to print logs**.
 
-## Error reporting
+## Local diagnostics
+
+Neutron Studio records diagnostic events locally through `LoggerService`. Main writes rotating `app.%DATE%.log` and `app-error.%DATE%.log` files. The shared error helpers classify failures and redact sensitive fields. They do not install a telemetry transport. For the logging API, see [main](#usage-in-the-main-process) and [renderer](#usage-in-the-renderer-process).
+
+## Cherry Studio error reporting
+
+The Sentry lifecycle and upload rules in this section apply to the [Cherry Studio reporting service at de8a0cf22](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/services/errorReporting/ErrorReportingService.ts). Neutron Studio retains local logging and omits the reporting service.
 
 Production Sentry uploads require data collection to be enabled and the current
 privacy policy to be accepted. Disabling collection blocks outbound reporting;

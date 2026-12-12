@@ -1,19 +1,21 @@
 ---
-description: Agent 会话中按需发现 MCP Skills、校验文件读取并复用普通工具审批
+description: Neutron Studio 助手使用的 MCP 工具和资源，以及早期版本的 MCP Skills 扩展
 sources:
-  - src/main/ai/skills/mcpSkillContent.ts
   - src/main/ai/mcp/connections/ClientMcpConnection.ts
-  - src/main/ai/mcp/servers/skills.ts
-  - src/renderer/hooks/useMcpSkills.ts
-  - src/renderer/components/composer/variants/AgentComposer.tsx
-  - src/shared/types/mcpSkills.ts
+  - src/main/ai/tools/adapters/aiSdk/mcp/resolveAssistantMcpTools.ts
+  - src/main/ai/tools/adapters/aiSdk/builtin/McpResourceReadTool.ts
   - src/shared/ai/tools/mcpSourcePolicy.ts
-  - src/renderer/pages/settings/McpSettings/McpSkill.tsx
 ---
 
-# MCP Skills 客户端
+# MCP 工具、资源和 Skills 扩展
 
 [English](mcp-skills-client.md) | 中文
+
+Neutron Studio 根据助手选定的 MCP 服务器解析工具和资源。读取资源时使用服务器 ID 和 URI，后续分页使用 `nextOffset`。[工具注册](./tool-registry.md)和[工具审批](./tool-approval.md)文档说明当前聊天接口。
+
+下文的 Skills 选择器、清单校验和智能体工具适用于 [Cherry Studio 的 de8a0cf22 版本](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/docs/dev/references/ai/mcp-skills-client.md)。
+
+## Cherry Studio 的 MCP Skills
 
 Cherry 在 Claude Code 和 Pi Agent 会话中，通过工具发现并读取 [MCP Skills](https://skills.extensions.modelcontextprotocol.io/specification/stable/skills)。服务必须在现代协议中声明 `io.modelcontextprotocol/skills` 与 resources 能力。旧版和未声明能力的服务保持原有行为。动态清单、普通 Assistant 聊天及向外部客户端提供本地技能不在范围内。
 

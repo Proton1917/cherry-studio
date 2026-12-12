@@ -76,7 +76,7 @@ const MarkdownImageExportContainer: React.FC<
               </label>
             ))}
           </RadioGroup>
-          <p className="text-muted-foreground text-xs">{i18n.t('chat.topics.export.image_mode.cancel_hint')}</p>
+          <p className="text-xs text-muted-foreground">{i18n.t('chat.topics.export.image_mode.cancel_hint')}</p>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={handleCancel}>

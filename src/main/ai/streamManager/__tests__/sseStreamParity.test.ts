@@ -65,7 +65,7 @@ function chunkBytes(raw: Uint8Array, chunkSize: number): Uint8Array[] {
 }
 
 function makeSseFetch(chunks: Uint8Array[]): typeof fetch {
-  return (async () =>
+  return async () =>
     new Response(
       new ReadableStream<Uint8Array>({
         start(controller) {
@@ -74,7 +74,7 @@ function makeSseFetch(chunks: Uint8Array[]): typeof fetch {
         }
       }),
       { status: 200, headers: { 'content-type': 'text/event-stream' } }
-    )) as typeof fetch
+    )
 }
 
 function reduceRustEvents(events: RustStreamEvent[]): ReducedStream {

@@ -1,15 +1,21 @@
 ---
-description: How clients check for updates through the managed release service, with channels and the release history feed
+description: How to replace the signed Neutron Studio app, retain the profile and inspect release history
 sources:
-  - src/main/services/AppUpdaterService.ts
+  - src/main/core/preboot/userDataLocation.ts
+  - src/shared/utils/releaseNotes.ts
+  - config/electron-builder.personal.config.cjs
   - resources/cherry-studio/release-history.json
   - config/electron-builder.yml
   - package.json
 ---
 
-# App Update Architecture
+# Neutron Studio upgrades
 
-## Overview
+Build the [signed macOS application](../../../README.md) with `pnpm build` followed by `pnpm pack:mac:personal`. Quit the installed copy and replace it with `dist/mac-arm64/Neutron Studio.app` in Applications. The application ID remains `com.proton1917.cherrystudio`. By default, personal builds open the existing `CherryStudio` data directory. A configured data location takes precedence over that default, and an explicit `--user-data-dir` selects a separate test profile.
+
+The build checks the current stable version against [release history](../../../resources/cherry-studio/release-history.json). Neutron Studio uses manual installation. The managed updater below belongs to [Cherry Studio at de8a0cf22](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/services/AppUpdaterService.ts).
+
+## Cherry Studio managed update service
 
 Cherry Studio clients check for updates through the managed release service at `https://releases.cherry-ai.com`. The client selects its update channel and sends application, package identity, client, platform, and region metadata. The release service owns target-version selection, regional mirrors, rollout policy, and required upgrade gateways.
 

@@ -146,7 +146,7 @@ const ModelCard: FC<ModelCardProps> = ({ id, capability, onStatusChange }) => {
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="truncate text-foreground text-sm font-medium">{t(nameKey)}</span>
+            <span className="truncate text-sm font-medium text-foreground">{t(nameKey)}</span>
             {ready && (
               <Badge variant="secondary" className="px-1.5 py-0 text-[11px] leading-4">
                 {t('settings.dependencies.localModels.status.ready')}
@@ -201,7 +201,7 @@ const ModelCard: FC<ModelCardProps> = ({ id, capability, onStatusChange }) => {
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
             <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${percent}%` }} />
           </div>
-          <div className="flex items-center justify-between text-muted-foreground text-xs">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>{t('settings.dependencies.localModels.status.downloading')}</span>
             <span>{percent}%</span>
           </div>
@@ -297,7 +297,7 @@ const LocalModelsSection: FC = () => {
       {unsupported ? (
         <div
           role="status"
-          className="rounded-xl border border-border border-dashed px-4 py-6 text-center text-muted-foreground text-xs leading-5"
+          className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-xs leading-5 text-muted-foreground"
           style={{
             backgroundColor: 'var(--settings-group-background, color-mix(in srgb, var(--card) 50%, transparent))'
           }}>

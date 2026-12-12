@@ -1,5 +1,5 @@
 # Bilingual-pair consistency record (docs/dev/i18n/README.md).
 # After editing either side, update its counterpart and re-record with:
 #   pnpm docs:check-pairing --write .agents/notes/proposed/architecture/2026-10-17-agent-harness-boundaries.md
-2026-10-17-agent-harness-boundaries.md: a36cd263fc2af8cd4a514c8eb86f78a06658c9cd
-2026-10-17-agent-harness-boundaries.zh.md: fb508393dd840ac444deb198d4abf9eccf0bf493
+2026-10-17-agent-harness-boundaries.md: 47034bcfe35e901dc3545143c5dd0efc04838407
+2026-10-17-agent-harness-boundaries.zh.md: d646449b8b864ab0c04b442a316a0a149669fb67

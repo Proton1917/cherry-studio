@@ -58,10 +58,10 @@ Status: proposed
 
 | 现有服务 | 复用或扩展方式 |
 |---|---|
-| [AgentService](../../../../src/main/data/services/AgentService.ts) | 读取并校验选中的已有智能体及其运行时，不调用 `createAgentTx`，不更新智能体配置 |
-| [AgentSessionService](../../../../src/main/data/services/AgentSessionService.ts) | 通过 `createTx` 处理归属、历史创建时间和目录绑定，补充导入元数据与活动时间 |
-| [AgentWorkspaceService](../../../../src/main/data/services/AgentWorkspaceService.ts) | 复用 `findOrCreateByPathTx` 和 `createSystemWorkspaceForSessionTx` |
-| [AgentSessionMessageService](../../../../src/main/data/services/AgentSessionMessageService.ts) | 增加用于历史时间、来源身份和顺序的专用批量导入契约 |
+| [AgentService](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/data/services/AgentService.ts) | 读取并校验选中的已有智能体及其运行时，不调用 `createAgentTx`，不更新智能体配置 |
+| [AgentSessionService](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/data/services/AgentSessionService.ts) | 通过 `createTx` 处理归属、历史创建时间和目录绑定，补充导入元数据与活动时间 |
+| [AgentWorkspaceService](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/data/services/AgentWorkspaceService.ts) | 复用 `findOrCreateByPathTx` 和 `createSystemWorkspaceForSessionTx` |
+| [AgentSessionMessageService](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/data/services/AgentSessionMessageService.ts) | 增加用于历史时间、来源身份和顺序的专用批量导入契约 |
 
 首版保留原时间。消息来源存入 app_state，读取时补到消息模型上。WorkBuddy 和 DSH 使用 `provenance.sourceOrder` 保持导入历史的固定前缀；续聊按 `createdAt, id` 接在后面。分页、定位、编辑与分支边界、导出和 Pi 初始化使用同一顺序。其他来源保留现有排序和时间拒绝规则。已观察的倒退样本不能证明倒退发生频率。
 
@@ -279,11 +279,11 @@ Claude Code 的真实用户任务包括非空的用户正文，或明确的用�
 
 加载到历史开头后，以仍保留的首条导入用户任务为界，隐藏此前导入的项目指令、环境信息等准备记录。Claude Code 导入器在自动生成的用户角色准备消息的来源信息中保存 `isSetup: true`。仍保留的回答和工具结果始终可见。仅凭 `system` 角色无法判定一条记录是否为准备消息。如果导入的用户任务已全部删除，显示所有剩余消息，包括 Cherry 中的续聊。历史只加载了一部分时，显示已加载的全部消息。存储内容和续聊上下文保持完整。图片导出沿用相同的作者和前置消息显示规则。
 
-第一层交付续聊，仅支持 Pi 目标；选择器禁用其他运行时。可见消息不能证明已有原生上下文。通过独立导入入口复用 [Pi 历史转换](../../../../src/main/ai/runtime/pi/retiredSessionHistory.ts)，不伪装成旧运行时迁移，不使用外部 resume token。保留导入历史尾部的用户消息，不能套用旧迁移的待投递消息过滤规则。
+第一层交付续聊，仅支持 Pi 目标；选择器禁用其他运行时。可见消息不能证明已有原生上下文。通过独立导入入口复用 [Pi 历史转换](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/runtime/pi/retiredSessionHistory.ts)，不伪装成旧运行时迁移，不使用外部 resume token。保留导入历史尾部的用户消息，不能套用旧迁移的待投递消息过滤规则。
 
 使用目标智能体当前的指令、模型选择规则和权限。没有可用模型时仍可导入历史，续聊前必须通过正常流程选择模型。确认后初始化 Cherry 自己的原生历史，不请求模型，也不执行历史工具。可重试的初始化状态与来源身份一起存入该会话的 app_state 记录。
 
-原生文件发布与 SQLite 提交是两件事。使用稳定的目标原生会话 ID、经过验证的临时输出和持久关联。重试不能重复历史。初始化失败时保留可读历史，提供重试，并阻止无上下文请求。[运行时主入口](../../../../src/main/ai/agentSession/AgentSessionRuntimeService.ts)必须在历史就绪后才接纳首个真实请求。验收检查实际模型输入，不能只看界面消息。权限使用当前 Cherry 配置。
+原生文件发布与 SQLite 提交是两件事。使用稳定的目标原生会话 ID、经过验证的临时输出和持久关联。重试不能重复历史。初始化失败时保留可读历史，提供重试，并阻止无上下文请求。[运行时主入口](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/agentSession/AgentSessionRuntimeService.ts)必须在历史就绪后才接纳首个真实请求。验收检查实际模型输入，不能只看界面消息。权限使用当前 Cherry 配置。
 
 ### 身份与原子提交
 

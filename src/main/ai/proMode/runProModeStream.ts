@@ -440,8 +440,9 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
       }
 
       const isZh = locale === 'zh'
-      const activeRoutesHint = coordinator.activeRouteLabels().join(', ')
       if (communicationEnabled) {
+        const promptLanguage = isZh ? 'zh-CN' : 'en-US'
+        const routes = coordinator.activeRouteLabels().join(', ')
         wrapped.check_peers = tool({
           description: isZh
             ? '查看各路公共近况栏、读取本路收件箱中的同伴消息，并查看共享工具验算结果。'
@@ -452,9 +453,7 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
               .trim()
               .min(1)
               .optional()
-              .describe(
-                isZh ? `可选：仅查看指定路线（${activeRoutesHint}）` : `Optional route label (${activeRoutesHint})`
-              )
+              .describe(t('ai.pro_mode.inspect_route', { routes }, promptLanguage))
           }),
           execute: async (args) => {
             const res = coordinator.resolveToolCall(routeId, stepIndex, 'check_peers', stableStringify(args))
@@ -478,9 +477,7 @@ export function createProModeStream(input: ProModeStreamInput): ReadableStream<U
                 .string()
                 .trim()
                 .min(1)
-                .describe(
-                  isZh ? `目标路线（${activeRoutesHint} 或 all）` : `Target route (${activeRoutesHint} or all)`
-                ),
+                .describe(t('ai.pro_mode.target_route', { routes }, promptLanguage)),
               kind: z.enum(['counterexample', 'question', 'evidence']),
               body: z.string().trim().min(1)
             }),

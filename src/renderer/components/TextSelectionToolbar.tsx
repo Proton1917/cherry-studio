@@ -241,7 +241,7 @@ export function TextSelectionToolbar({
                   event.preventDefault()
                   saveReply()
                 }}>
-                <blockquote className="rounded-e-md border-primary border-s-2 bg-muted text-muted-foreground text-sm">
+                <blockquote className="rounded-e-md border-s-2 border-primary bg-muted text-sm text-muted-foreground">
                   {reply.quote.sourceMessageId ? (
                     <Button
                       type="button"
@@ -251,10 +251,10 @@ export function TextSelectionToolbar({
                       onClick={() =>
                         void EventEmitter.emit(EVENT_NAMES.LOCATE_QUOTED_MESSAGE, reply.quote.sourceMessageId)
                       }>
-                      <span className="line-clamp-3 whitespace-pre-wrap break-words">{reply.quote.description}</span>
+                      <span className="line-clamp-3 break-words whitespace-pre-wrap">{reply.quote.description}</span>
                     </Button>
                   ) : (
-                    <div className="line-clamp-3 whitespace-pre-wrap break-words px-3 py-2">
+                    <div className="line-clamp-3 px-3 py-2 break-words whitespace-pre-wrap">
                       {reply.quote.description}
                     </div>
                   )}

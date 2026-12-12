@@ -89,7 +89,7 @@ const PopupContainer: React.FC<Props> = ({ open, resolve, id, description }) => 
             <div className="min-w-0 flex-1">
               <DialogTitle className="text-base leading-6">{t('knowledge.rag.download_local_model')}</DialogTitle>
               <DialogDescription asChild>
-                <div className="wrap-anywhere mt-2 min-w-0 max-w-full text-muted-foreground text-sm leading-5">
+                <div className="mt-2 max-w-full min-w-0 text-sm leading-5 wrap-anywhere text-muted-foreground">
                   {description}
                 </div>
               </DialogDescription>

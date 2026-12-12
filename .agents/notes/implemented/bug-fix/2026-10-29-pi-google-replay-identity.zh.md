@@ -4,7 +4,7 @@ Status: implemented
 
 [English](2026-10-29-pi-google-replay-identity.md) | 中文
 
-本文保留最初的连接身份修复记录。[当前 gateway binding](../../../../src/main/ai/runtime/pi/gatewayModelBinding.ts) 已取代其回放包装器；以下保留原决定和验证，供追溯。
+本文保留最初的连接身份修复记录。[当前 gateway binding](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/runtime/pi/gatewayModelBinding.ts) 已取代其回放包装器；以下保留原决定和验证，供追溯。
 
 ## 问题
 

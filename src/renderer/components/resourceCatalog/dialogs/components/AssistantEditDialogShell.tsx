@@ -79,7 +79,7 @@ export function AssistantEditDialogShell<TValues extends FieldValues>({
               onValueChange={onActiveTabChange}
               orientation="vertical"
               className="min-h-0 flex-1 gap-0 overflow-hidden">
-              <div className="flex w-36 shrink-0 flex-col border-border border-r-[0.5px] bg-background-subtle">
+              <div className="flex w-36 shrink-0 flex-col border-r-[0.5px] border-border bg-background-subtle">
                 <TabsList asChild className="h-auto w-full items-stretch justify-start rounded-none bg-transparent p-3">
                   <MenuList>
                     {tabs.map(({ id, label }) => (
@@ -98,7 +98,7 @@ export function AssistantEditDialogShell<TValues extends FieldValues>({
                   {children}
                 </ScrollArea>
                 <div className="flex min-h-6 shrink-0 items-center px-6 pb-4" aria-live="polite">
-                  {rootError ? <p className="text-destructive text-xs">{rootError}</p> : null}
+                  {rootError ? <p className="text-xs text-destructive">{rootError}</p> : null}
                 </div>
               </div>
             </Tabs>

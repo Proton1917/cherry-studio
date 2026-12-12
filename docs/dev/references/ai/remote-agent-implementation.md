@@ -1,26 +1,21 @@
 ---
 description: Proposed remote-protocol files and Desktop function contracts for RPC dispatch, atomic admission, journals, checkpoints, and lifecycle ownership
 sources:
-  - src/main/features/apiGateway
-  - src/main/ai/streamManager
-  - src/main/ai/agentSession/AgentSessionRuntimeService.ts
-  - src/main/data/services
-  - src/main/data/db/schemas
+  - src/main/features/apiGateway/routes/remote.ts
+  - src/main/services/remoteAccess/RemoteAccessService.ts
+  - src/main/services/remoteAccess/RemoteConnection.ts
+  - src/main/data/services/ApiGatewayPairedDeviceService.ts
+  - packages/remote-protocol/src/agent/methods.ts
 ---
 
 # Remote Protocol and Desktop Implementation Design
 
-> **状态：Desktop LAN 直连已实现（不含中继与 Mobile）。** 本文细化文件、函数和资源所有权；签名省略
-> imports 和部分 DTO。网络契约以 [API 设计](./remote-agent-access.md) 为准，部署与授权以
-> [架构方案](../api-gateway/remote-agent-access.md) 为准；场景编号对应 [时序图](./remote-agent-sequences.md)。
-> 实现落点见 `src/main/services/remoteAccess/README.md`；与本文件清单的差异（合并的文件、
-> 回执与预留未在同一事务、消息态审批不进增量流）在该 README 中列出。
+Neutron Studio 通过统一网关的 `/v1/remote/connect` 端点提供设备配对、认证和配置导出，具体方法见[桌面远程连接服务](../../../../src/main/services/remoteAccess/README.md)。下文的智能体执行、命令回执和历史恢复属于 [Cherry Studio 的远程智能体设计](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/docs/dev/references/ai/remote-agent-implementation.md)。
+
+网络契约见 [API 设计](./remote-agent-access.md)，部署与授权见[架构方案](../api-gateway/remote-agent-access.md)，场景编号对应[时序图](./remote-agent-sequences.md)。
 
 本地 WebSocket client 的测试链路、场景矩阵与通过标准见
 [测试规范](./remote-agent-testing.md)。
-
-旧 PR #20717 的原型代码已备份并从工作树撤下；本文保留目标设计。`remoteAccess`、
-`RemoteCommandService` 及原型新增的 owner 接口均需重新实现，不能视为现有基线能力。
 
 ## Design boundaries
 

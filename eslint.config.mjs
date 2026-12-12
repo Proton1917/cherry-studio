@@ -702,6 +702,7 @@ export default defineConfig([
       '.yarn/**',
       '.gitignore',
       '.conductor/**',
+      '.context/**',
       'scripts/cloudflare-worker.js',
       'src/main/services/nutstore/sso/lib/**',
       'src/renderer/ui/**',

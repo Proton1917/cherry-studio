@@ -105,7 +105,7 @@ export default function ApiKey({
           {requiresApiKey ? (
             isLoadingApiKeys ? (
               <div className={fieldClasses.inputGroupBlock} aria-label={t('common.loading')}>
-                <span className="text-muted-foreground text-sm">{t('common.loading')}</span>
+                <span className="text-sm text-muted-foreground">{t('common.loading')}</span>
               </div>
             ) : primaryApiKey ? (
               <div className={fieldClasses.inputRow}>
@@ -121,11 +121,11 @@ export default function ApiKey({
                     aria-haspopup="dialog"
                     aria-expanded={keyListOpen}
                     onClick={() => setKeyListOpen(true)}>
-                    <span className="min-w-0 truncate font-mono text-foreground text-sm">
+                    <span className="min-w-0 truncate font-mono text-sm text-foreground">
                       {showApiKey ? primaryApiKey.key : maskStoredApiKey(primaryApiKey.key)}
                     </span>
                     {apiKeys.length > 1 ? (
-                      <span className="shrink-0 text-muted-foreground text-xs">+{apiKeys.length - 1}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">+{apiKeys.length - 1}</span>
                     ) : null}
                   </button>
                   <div className="pointer-events-none flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-focus-within/api-key:pointer-events-auto group-focus-within/api-key:opacity-100 group-hover/api-key:pointer-events-auto group-hover/api-key:opacity-100">

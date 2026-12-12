@@ -71,7 +71,7 @@ export function MainWindowTitleBar({
     <header
       data-ui="app.title-bar"
       className={cn(
-        'flex h-11 w-full shrink-0 select-none items-center [-webkit-app-region:drag]',
+        'flex h-11 w-full shrink-0 items-center select-none [-webkit-app-region:drag]',
         transparent ? 'bg-transparent' : 'bg-sidebar'
       )}
       style={{

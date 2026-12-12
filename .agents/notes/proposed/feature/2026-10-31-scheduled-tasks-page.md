@@ -25,7 +25,7 @@ The implementation branch now contains the page. This Spec remains proposed unti
 - Preserve the conversation composer, runtime events, tool output, approvals, and busy-state protections.
 
 The required Chinese labels are `定时任务`, `添加定时任务`, `建立定时任务`, `活跃`, `已暂停`, and `已完成`; missed task rows show `已错过执行时间`.
-All user-visible text uses i18next. New controls use `@cherrystudio/ui` and follow [DESIGN.md](../../../../DESIGN.md).
+All user-visible text uses i18next. New controls use `@cherrystudio/ui` and follow [DESIGN.md](../../../../docs/DESIGN.md).
 This scope adds no task-details page, standalone log panel, bulk operations, database table, dependency, or scheduler.
 Task execution, retries, recovery, and concurrency rules remain owned by the existing runtime.
 

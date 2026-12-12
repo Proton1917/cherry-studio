@@ -14,7 +14,7 @@ The proposed direction is to share task definitions and change classification be
 
 ### Scope and sampling
 
-The source baseline is commit `3942cd2f700082745a80b94a78f3667db2d81887`, matching main when queried. Sources include [CI](../../../../.github/workflows/ci.yml), [root scripts](../../../../package.json), [Vitest projects](../../../../vitest.config.ts), [workspace configuration](../../../../pnpm-workspace.yaml), and [Git hooks](../../../../.pre-commit-config.yaml).
+The source baseline is commit `3942cd2f700082745a80b94a78f3667db2d81887`, matching main when queried. Sources include [CI](../../../../.github/workflows/ci.yml), [root scripts](../../../../package.json), [Vitest projects](../../../../config/vitest.config.ts), [workspace configuration](../../../../pnpm-workspace.yaml), and [Git hooks](../../../../config/pre-commit.yaml).
 
 From the latest 100 CI runs retrieved during the investigation, the latest 30 successful runs were sampled. Their creation times span 2026-09-30 09:48:38–15:55:38 UTC, or 17:48:38–23:55:38 Asia/Shanghai. They comprise 20 pull request and 10 push runs. Job and step durations come from GitHub Actions timestamps for the latest attempt; failed, cancelled, and unfinished runs are excluded from these timing statistics. This is a same-day baseline, not a long-term benchmark or evidence of local performance.
 
@@ -50,7 +50,7 @@ The [main push run](https://github.com/CherryHQ/cherry-studio/actions/runs/36740
 
 ### Basic checks are serialized around global scans
 
-[Unused-key analysis](../../../../scripts/i18n-check-unused.ts) parses renderer, main, shared, and package sources with ts-morph. Main sources participate in both renderer-catalog analysis and a separate main-catalog pass. CI waits for this entire step before starting the parallel lint/type/docs group.
+[Unused-key analysis](../../../../scripts/i18n/i18n-check-unused.ts) parses renderer, main, shared, and package sources with ts-morph. Main sources participate in both renderer-catalog analysis and a separate main-catalog pass. CI waits for this entire step before starting the parallel lint/type/docs group.
 
 Within that group, typecheck projects are explicitly serialized because running ESLint with multiple typecheck processes previously caused runner OOM. Simply removing that limit is not a supported optimization. ESLint uses `--cache`, but the workflow persists the pnpm store, not the ESLint result cache.
 
@@ -60,7 +60,7 @@ Within that group, typecheck projects are explicitly serialized because running 
 | --- | --- |
 | Root `test` | Includes UI and preload, but does not enumerate remote package tests |
 | Root `ci:test-check` | Includes remote packages, but omits the UI and preload project commands |
-| Main CI and remote packages | No remote-protocol or remote-transport filters or root Vitest projects; their standalone tests run separately in the [package release workflow](../../../../.github/workflows/release-packages.yml) |
+| Main CI and remote packages | No remote-protocol or remote-transport filters or root Vitest projects; their standalone tests run separately in the [package release workflow](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/.github/workflows/release-packages.yml) |
 | dsh-bridge | Has standalone tests but no corresponding main CI filter/project |
 | ai-sdk-provider | Its changes trigger aiCore/main/renderer, but the aiCore project only collects `packages/aiCore/**`; provider-owned tests are not selected |
 
@@ -82,7 +82,7 @@ The root package contains 105 scripts, including 18 platform/architecture/editio
 
 Different worktrees primarily compete for CPU, memory, and I/O. Concurrent commands in one worktree additionally share mutable build output, caches, and native binaries. No local multi-agent load benchmark or collision reproduction was performed; the contention mechanism is a hypothesis supported by command structure, not a quantified local slowdown.
 
-Node and web tsconfigs already enable incremental compilation and use distinct `.tsbuildinfo` files. Recommending incremental compilation as a missing feature would be incorrect. The [binary downloader](../../../../scripts/download-binaries.js) already has a shared versioned cache, so repeated downloads must be measured rather than assumed. See the [native ABI contract](../../../../docs/dev/references/testing/database-testing.md#better-sqlite3-native-module-abi).
+Node and web tsconfigs already enable incremental compilation and use distinct `.tsbuildinfo` files. Recommending incremental compilation as a missing feature would be incorrect. The [binary downloader](../../../../scripts/build/download-binaries.js) already has a shared versioned cache, so repeated downloads must be measured rather than assumed. See the [native ABI contract](../../../../docs/dev/references/testing/database-testing.md#better-sqlite3-native-module-abi).
 
 ## Proposal
 

@@ -41,11 +41,11 @@ function Observations({ range, scope }: { range: BoundedTimeRange; scope: LocalA
   const unknown = t('chat.message.token_details.unavailable')
   return (
     <>
-      <p className="px-3 py-2 text-muted-foreground text-xs">
+      <p className="px-3 py-2 text-xs text-muted-foreground">
         {t(scope === 'turn' ? 'settings.usage.local.turnHint' : 'settings.usage.local.costHint')}
       </p>
       {items.length === 0 ? (
-        <p className="p-3 text-muted-foreground text-sm">
+        <p className="p-3 text-sm text-muted-foreground">
           {error ? t('common.error') : isLoading ? t('common.loading') : t('settings.usage.empty.title')}
         </p>
       ) : (
@@ -79,7 +79,7 @@ function Observations({ range, scope }: { range: BoundedTimeRange; scope: LocalA
                           ? 'settings.usage.local.correlated'
                           : 'settings.usage.local.unknown'
                       )}>
-                      <div className="text-muted-foreground text-xs">
+                      <div className="text-xs text-muted-foreground">
                         {t(item.summary?.correlation === 'gateway' ? 'code.api_gateway.title' : 'common.unknown')}
                       </div>
                     </Tooltip>
@@ -88,7 +88,7 @@ function Observations({ range, scope }: { range: BoundedTimeRange; scope: LocalA
                 <TableCell>
                   {item.agentName ?? unknown}
                   {item.sessionName ? (
-                    <div className="max-w-56 truncate text-muted-foreground text-xs" title={item.sessionName}>
+                    <div className="max-w-56 truncate text-xs text-muted-foreground" title={item.sessionName}>
                       {item.sessionName}
                     </div>
                   ) : null}

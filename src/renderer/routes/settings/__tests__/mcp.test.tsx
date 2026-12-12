@@ -14,7 +14,6 @@ import {
 import { Route as MarketplaceRoute } from '../../app/marketplace'
 import { Route } from '../mcp'
 import { redirectToMcpServers } from '../mcp.index'
-import { redirectToMcpProvider } from '../mcp/$'
 import { Route as ServersRoute } from '../mcp/servers'
 import { Route as DetailRoute } from '../mcp/settings.$serverId'
 
@@ -49,7 +48,7 @@ function createMcpRouter(initialEntry: string) {
   const provider = createRoute({
     getParentRoute: () => mcp,
     path: '$',
-    beforeLoad: ({ params }) => redirectToMcpProvider(params._splat)
+    beforeLoad: redirectToMcpServers
   })
   const marketplace = createRoute({
     getParentRoute: () => root,

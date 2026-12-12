@@ -8,10 +8,6 @@
 !agent-notes/**
 !capture-ui/
 !capture-ui/**
-!neutron-electron-dev/
-!neutron-electron-dev/**
-!neutron-regression-test/
-!neutron-regression-test/**
 !create-skill/
 !create-skill/**
 !docs-governance/
@@ -28,6 +24,10 @@
 !gh-pr-review/**
 !gh-stack/
 !gh-stack/**
+!neutron-electron-dev/
+!neutron-electron-dev/**
+!neutron-regression-test/
+!neutron-regression-test/**
 !prepare-release/
 !prepare-release/**
 !product-guide/

@@ -138,8 +138,8 @@ export function ModelSelectorDetailCardContent({
   return (
     <div className="max-h-[min(420px,70vh,var(--radix-hover-card-content-available-height,70vh))] overflow-auto p-3">
       <div className="min-w-0 space-y-1">
-        <div className="model-display-name break-words text-sm font-medium text-foreground">{name}</div>
-        {hasDescription ? <div className="text-muted-foreground text-xs">{description}</div> : null}
+        <div className="model-display-name text-sm font-medium break-words text-foreground">{name}</div>
+        {hasDescription ? <div className="text-xs text-muted-foreground">{description}</div> : null}
       </div>
 
       <dl className="mt-3 space-y-1.5 border-t border-border pt-3">

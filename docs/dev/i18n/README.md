@@ -31,15 +31,15 @@ The gate checks:
 
 Code fences remain byte-identical, including comments. Normal links keep the same `.md` target on both sides; only the language switcher targets `.zh.md`.
 
-## Phase 2 scope
+## Pairing scope
 
-The discovery roots live in `scripts/docs-governance/translation-pairing.manifest.json` and initially cover:
+[`translation-pairing.manifest.json`](../../../scripts/docs-governance/translation-pairing.manifest.json) defines the directories and individual documents checked by the pairing tool. The scope covers:
 
-- active Agent Notes and the Agent Notes README;
-- root `CONTRIBUTING.md`;
-- this documentation-governance directory.
+- active Agent Notes and the Agent Notes README,
+- this documentation-governance directory,
+- the individual reference documents listed in the manifest.
 
-`terminology.md` is generated as one bilingual table and is excluded from pairing. Agent instruction files are English-only. Phase 3 expands the roots only after audited reference and contrib translations exist.
+The generator writes `terminology.md` as a single bilingual table. Agent instruction files use English. The manifest excludes both from pairing. Review the translation and the consistency record together before adding a document to the scope.
 
 ## Commands
 

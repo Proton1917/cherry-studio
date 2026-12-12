@@ -37,7 +37,7 @@ export function DeferredToolDetails({ resultRef }: { resultRef: DeferredToolResu
       {isLoading || state.status === 'pending' ? (
         <span role="status">{t('common.loading')}</span>
       ) : state.status === 'ready' && state.purpose === 'text-range' ? (
-        <pre className="m-0 max-h-80 overflow-auto whitespace-pre-wrap break-words font-mono text-xs">{state.text}</pre>
+        <pre className="m-0 max-h-80 overflow-auto font-mono text-xs break-words whitespace-pre-wrap">{state.text}</pre>
       ) : (
         <span role="status">{t('message.tools.noData')}</span>
       )}

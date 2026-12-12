@@ -40,7 +40,7 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({
   return (
     <div className="flex w-full overflow-hidden rounded-lg border border-border" style={{ height }}>
       <textarea
-        className="flex-1 resize-none border-0 border-border border-r bg-background p-3 font-[var(--font-family)] text-foreground text-sm leading-[1.5] outline-none placeholder:text-muted-foreground focus:outline-none"
+        className="flex-1 resize-none border-0 border-r border-border bg-background p-3 text-sm leading-[1.5] font-[var(--font-family)] text-foreground outline-none placeholder:text-muted-foreground focus:outline-none"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}

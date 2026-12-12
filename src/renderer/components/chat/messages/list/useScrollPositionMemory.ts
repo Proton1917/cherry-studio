@@ -22,7 +22,7 @@
 import { type RefObject, useCallback, useEffect, useRef } from 'react'
 import type { VListHandle } from 'virtua'
 
-import { cacheService } from '@data/CacheService'
+import { topicScrollAnchorService } from '@renderer/services/TopicScrollAnchorService'
 import type { ChatScrollAnchor } from '@shared/data/cache/cacheValueTypes'
 
 import { getRealBottom } from './scrollGeometry'
@@ -126,14 +126,7 @@ export interface ScrollPositionMemory {
   save: (immediate?: boolean) => void
 }
 
-const cacheKeyFor = (topicId: string) => `chat.scroll_anchor.${topicId}` as const
 const SAVE_THROTTLE_MS = 200
-const activeScrollAnchorWriters = new Set<(topicIds: readonly string[]) => void>()
-
-export function forgetPurgedTopicScrollAnchors({ topicIds }: { topicIds: readonly string[] }): void {
-  for (const stopWriting of activeScrollAnchorWriters) stopWriting(topicIds)
-  for (const topicId of topicIds) cacheService.delete(cacheKeyFor(topicId))
-}
 
 export function useScrollPositionMemory(inputs: ScrollPositionMemoryInputs): ScrollPositionMemory {
   // Keep the latest inputs addressable from the stable callbacks/effect.
@@ -147,14 +140,10 @@ export function useScrollPositionMemory(inputs: ScrollPositionMemoryInputs): Scr
   const purgedTopicRef = useRef<string | undefined>(undefined)
 
   useEffect(() => {
-    const stopWriting = (topicIds: readonly string[]) => {
+    return topicScrollAnchorService.onPurge((topicIds) => {
       const topicId = inputsRef.current.topicId
       if (topicId && topicIds.includes(topicId)) purgedTopicRef.current = topicId
-    }
-    activeScrollAnchorWriters.add(stopWriting)
-    return () => {
-      activeScrollAnchorWriters.delete(stopWriting)
-    }
+    })
   }, [])
 
   const save = useCallback((immediate = false) => {
@@ -173,7 +162,7 @@ export function useScrollPositionMemory(inputs: ScrollPositionMemoryInputs): Scr
       getKeyAtIndex: i.getDataKeyAtIndex,
       getOffsetAtIndex: (index) => handle.getItemOffset(index)
     })
-    cacheService.set(cacheKeyFor(i.topicId), anchor)
+    topicScrollAnchorService.save(i.topicId, anchor)
   }, [])
 
   // Restore once, as soon as the (remounted) list has items.
@@ -189,7 +178,7 @@ export function useScrollPositionMemory(inputs: ScrollPositionMemoryInputs): Scr
         suppressSaveRef.current = false
         return
       }
-      const saved = i.topicId ? cacheService.get(cacheKeyFor(i.topicId)) : null
+      const saved = i.topicId ? topicScrollAnchorService.read(i.topicId) : null
       const target = resolveRestoreTarget(saved, i.findDataIndexByKey, i.itemCount - 1, i.bottomPadding)
       const el = i.scrollerRef.current
       const handle = i.vlistHandleRef.current

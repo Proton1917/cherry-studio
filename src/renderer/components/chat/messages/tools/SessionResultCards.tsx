@@ -56,9 +56,9 @@ function SessionToolResultCards({ toolResponse }: { toolResponse: ToolResponseLi
               <MousePointerClick aria-hidden="true" size={16} strokeWidth={1.8} />
             </span>
             <div className="flex min-w-0 flex-1 items-baseline gap-2">
-              <span className="shrink-0 text-muted-foreground text-sm">{label}</span>
+              <span className="shrink-0 text-sm text-muted-foreground">{label}</span>
               <Tooltip content={targetLabel} classNames={{ placeholder: 'min-w-0' }}>
-                <span className="block truncate font-medium text-foreground text-sm">{targetLabel}</span>
+                <span className="block truncate text-sm font-medium text-foreground">{targetLabel}</span>
               </Tooltip>
             </div>
             {actions?.navigateToRoute ? (

@@ -19,8 +19,8 @@ const DefaultFallback: ComponentType<FallbackProps> = (props: FallbackProps): Re
     await ipcApi.request('window.main.reload')
   }
   return (
-    <div className="flex min-w-0 w-full justify-center overflow-auto p-3">
-      <Alert className="min-w-0 max-w-xl bg-background-subtle text-foreground shadow-none" showIcon type="error">
+    <div className="flex w-full min-w-0 justify-center overflow-auto p-3">
+      <Alert className="max-w-xl min-w-0 bg-background-subtle text-foreground shadow-none" showIcon type="error">
         <div className="min-w-0 space-y-3">
           <p className="font-medium">{t('error.boundary.default.message')}</p>
           <ErrorFallbackDetails error={error} />

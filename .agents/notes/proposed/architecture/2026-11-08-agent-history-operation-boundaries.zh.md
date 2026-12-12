@@ -25,7 +25,7 @@ Status: proposed
 | Durable 桌面历史 | driver 没有 `fork()`；没有发出桌面分叉检查点 | 如实展示不支持；启用前须有独立的原生存储设计 |
 | 工作区回滚 | 没有接入桌面文件检查点／回滚 | 历史操作不回滚文件，并说明其范围 |
 
-源码归属为[分叉操作](../../../../src/main/ai/agentSession/fork/AgentSessionForkOperations.ts)、[检查点持久化](../../../../src/main/ai/agentSession/persistence/AgentSessionMessageBackend.ts)、[Claude 分叉](../../../../src/main/ai/runtime/claudeCode/claudeFork.ts)、[Pi 分叉](../../../../src/main/ai/runtime/pi/piFork.ts)、[Durable driver](../../../../src/main/ai/runtime/piDurable/PiDurableRuntimeDriver.ts)和[消息操作可用性](../../../../src/renderer/pages/agents/messages/agentSessionFork.ts)。
+源码归属为[分叉操作](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/agentSession/fork/AgentSessionForkOperations.ts)、[检查点持久化](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/agentSession/persistence/AgentSessionMessageBackend.ts)、[Claude 分叉](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/runtime/claudeCode/claudeFork.ts)、[Pi 分叉](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/runtime/pi/piFork.ts)、[Durable driver](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/runtime/piDurable/PiDurableRuntimeDriver.ts)和[消息操作可用性](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/renderer/pages/agents/messages/agentSessionFork.ts)。
 
 ## 方案
 

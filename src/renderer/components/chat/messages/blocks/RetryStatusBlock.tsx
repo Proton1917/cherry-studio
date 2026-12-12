@@ -14,7 +14,7 @@ const RetryStatusBlock: React.FC<{ data: RetryPartData }> = ({ data }) => {
   if (data.state === 'settled') return null
 
   return (
-    <div className="mb-1.25 flex flex-row items-center gap-1.5 text-muted-foreground text-xs" title={data.reason}>
+    <div className="mb-1.25 flex flex-row items-center gap-1.5 text-xs text-muted-foreground" title={data.reason}>
       <RefreshCw size={12} className="animate-spin" />
       <span>{t('message.retry.status', { model: data.modelId, attempt: data.attempt })}</span>
     </div>

@@ -6,7 +6,7 @@ Status: proposed
 
 ## 问题
 
-[二进制下载器](../../../../scripts/download-binaries.js)准备 mise、Bun、uv、ripgrep 和 Windows MinGit。开发模式有按版本共享的缓存，但 `--packaging` 直接写入 resources，不使用该共享缓存。工具通过同步 curl 子进程串行下载，pnpm store 缓存不覆盖这些资产。
+[二进制下载器](../../../../scripts/build/download-binaries.js)准备 mise、Bun、uv、ripgrep 和 Windows MinGit。开发模式有按版本共享的缓存，但 `--packaging` 直接写入 resources，不使用该共享缓存。工具通过同步 curl 子进程串行下载，pnpm store 缓存不覆盖这些资产。
 
 [Release run 43434466816](https://github.com/CherryHQ/cherry-studio/actions/runs/43434466816) 首次 attempt 日志显示，两个 Windows 架构、两个版本均重新下载。每个 Windows job 从各工具开始下载到安装完成的区间合计约 46 秒，包含摘要校验、解压和发布。此次单次观测证明存在重复工作，不能认定稳定提速，也不能认定瓶颈仅在网络。
 

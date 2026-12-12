@@ -31,15 +31,15 @@ Sidecar 是一致性指纹，不是翻译质量证明。修改任一侧后，只
 
 代码围栏逐字节相同，包括注释。普通链接在两侧保持相同 `.md` 目标；只有语言切换器指向 `.zh.md`。
 
-## Phase 2 范围
+## 配对范围
 
-发现根位于 `scripts/docs-governance/translation-pairing.manifest.json`，初始覆盖：
+[`translation-pairing.manifest.json`](../../../scripts/docs-governance/translation-pairing.manifest.json) 列出配对工具检查的目录和单篇文档。检查范围涵盖
 
-- active Agent Note 与 Agent Notes README；
-- 根 `CONTRIBUTING.md`；
-- 本文档治理目录。
+- 现行 Agent Notes 及其 README
+- 本文档治理目录
+- 清单中逐篇列出的参考文档
 
-`terminology.md` 作为一张双语表生成，因此排除 pairing。Agent 指令文件仅保留英文。Phase 3 只在完成已审计 reference 和 contrib 翻译后扩展根。
+生成器将 `terminology.md` 写成一张双语表，智能体指令文件使用英文。清单将这两类文件排除在配对范围之外。将文档纳入检查前，一并审核译文与一致性记录。
 
 ## 命令
 

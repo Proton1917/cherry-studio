@@ -85,7 +85,7 @@ const SettingsPage: FC = () => {
                     type="button"
                     aria-label={t('settings.search.placeholder')}
                     onClick={() => setSearchOpen(true)}
-                    className="mac-settings-search-button text-muted-foreground flex size-6 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-accent/40 hover:text-foreground">
+                    className="mac-settings-search-button flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/40 hover:text-foreground">
                     <Search className="size-4" />
                   </button>
                 }
@@ -133,7 +133,7 @@ const SettingsPage: FC = () => {
                               asChild>
                               <Badge
                                 variant="secondary"
-                                className="px-1.5 py-0 font-normal text-xs text-muted-foreground">
+                                className="px-1.5 py-0 text-xs font-normal text-muted-foreground">
                                 {t(item.badgeKey)}
                               </Badge>
                             </Tooltip>

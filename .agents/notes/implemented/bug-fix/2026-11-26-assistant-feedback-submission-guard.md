@@ -21,7 +21,7 @@ The Support role's `support-bash` rule, which asks for every shell call, also ma
 
 ## Decision
 
-The guard asks the shared command policy which commands an invocation runs and makes its own decision from those commands. The `commandPolicy` barrel exports `resolveInvocationCommands`, which returns every resolved command and whether any part stayed unresolved. That export makes no policy decision. [Guard](../../../../src/main/ai/agents/builtin/assistantCommandSafety.ts) · [Resolver](../../../../src/main/ai/toolApproval/commandPolicy/policyEvaluator.ts)
+The guard asks the shared command policy which commands an invocation runs and makes its own decision from those commands. The `commandPolicy` barrel exports `resolveInvocationCommands`, which returns every resolved command and whether any part stayed unresolved. That export makes no policy decision. [Guard](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/agents/builtin/assistantCommandSafety.ts) · [Resolver](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/toolApproval/commandPolicy/policyEvaluator.ts)
 
 A resolved command counts as a submission when one of these holds:
 
@@ -31,7 +31,7 @@ A resolved command counts as a submission when one of these holds:
 
 Executable names compare case-insensitively without `.exe`, because Git Bash and Pi's PowerShell, which reaches the guard as `Bash`, resolve them that way on Windows. An unresolved part fails closed when the raw text names a submitter, and a thrown check requires approval.
 
-The guard resolves its dialect from both the Claude Code `Bash` and `PowerShell` tool names, and `support-bash` asks for both. [Rules](../../../../src/main/ai/agents/builtin/builtinAgentGuardRules.ts)
+The guard resolves its dialect from both the Claude Code `Bash` and `PowerShell` tool names, and `support-bash` asks for both. [Rules](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/agents/builtin/builtinAgentGuardRules.ts)
 
 ## Alternatives considered
 

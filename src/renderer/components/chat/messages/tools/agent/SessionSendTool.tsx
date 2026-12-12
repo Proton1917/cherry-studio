@@ -83,14 +83,14 @@ export function SessionSendTool({
           <div className="min-w-0 flex-1">
             {targetLabel ? (
               <>
-                <div className="text-foreground-tertiary text-xs">{t('message.tools.sessionSend.to')}</div>
-                <div className="truncate font-medium text-foreground text-sm" title={targetLabel}>
+                <div className="text-xs text-foreground-tertiary">{t('message.tools.sessionSend.to')}</div>
+                <div className="truncate text-sm font-medium text-foreground" title={targetLabel}>
                   {targetLabel}
                 </div>
               </>
             ) : null}
             {message ? (
-              <div className="selectable mt-2 line-clamp-4 whitespace-pre-wrap break-words text-foreground text-sm leading-5">
+              <div className="selectable mt-2 line-clamp-4 text-sm leading-5 break-words whitespace-pre-wrap text-foreground">
                 {message}
               </div>
             ) : null}
@@ -98,14 +98,14 @@ export function SessionSendTool({
           {deliveryStatus ? (
             <Badge
               variant="outline"
-              className={`h-5 shrink-0 px-2 py-0 font-medium text-[11px] ${deliveryStatus.className}`}>
+              className={`h-5 shrink-0 px-2 py-0 text-[11px] font-medium ${deliveryStatus.className}`}>
               {deliveryStatus.label}
             </Badge>
           ) : null}
         </div>
 
         {errorText ? (
-          <div className="mt-3 rounded-md border border-error-border bg-error-subtle px-2.5 py-2 text-error-subtle-foreground text-xs">
+          <div className="mt-3 rounded-md border border-error-border bg-error-subtle px-2.5 py-2 text-xs text-error-subtle-foreground">
             {errorText}
           </div>
         ) : null}

@@ -157,7 +157,7 @@ const KnowledgeBaseRow = ({
             aria-current={selected || undefined}
             onClick={() => onSelectBase(base.id)}
             className="flex min-h-0 min-w-0 flex-1 items-center justify-start rounded-md p-0 text-left shadow-none hover:bg-transparent">
-            <div className="min-w-0 truncate font-normal text-foreground text-sm leading-5 group-data-[resource-current=true]/row:font-medium">
+            <div className="min-w-0 truncate text-sm leading-5 font-normal text-foreground group-data-[resource-current=true]/row:font-medium">
               {base.name}
             </div>
           </Button>

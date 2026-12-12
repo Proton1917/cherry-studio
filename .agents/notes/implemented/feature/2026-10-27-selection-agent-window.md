@@ -6,9 +6,9 @@ English | [中文](2026-10-27-selection-agent-window.zh.md)
 
 ## Problem
 
-Selection actions could hand selected text only to an assistant. The [action window](../../../../src/renderer/windows/selection/action/ActionWindow.tsx) shows one answer from an in-memory temporary topic: there is no follow-up, no tool use, and nothing survives closing the window. Requests for agents, MCP tools, follow-up, and history recur in #11838, #9239, #6984, #22680, #10950, #12431, and their stale-closed duplicates.
+Selection actions could hand selected text only to an assistant. The [action window](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/renderer/windows/selection/action/ActionWindow.tsx) shows one answer from an in-memory temporary topic: there is no follow-up, no tool use, and nothing survives closing the window. Requests for agents, MCP tools, follow-up, and history recur in #11838, #9239, #6984, #22680, #10950, #12431, and their stale-closed duplicates.
 
-Agent sessions already provided tools, approvals, workspaces, persistence, and background execution, but their UI was reachable only inside main-window tabs. Two pieces of the agent message list also assumed a TanStack router: the provider link in [ErrorBlock](../../../../src/renderer/components/chat/messages/blocks/ErrorBlock.tsx) and fork-source navigation in [agentMessageListAdapter](../../../../src/renderer/pages/agents/messages/agentMessageListAdapter.tsx). A window without a router could not render them safely.
+Agent sessions already provided tools, approvals, workspaces, persistence, and background execution, but their UI was reachable only inside main-window tabs. Two pieces of the agent message list also assumed a TanStack router: the provider link in [ErrorBlock](../../../../src/renderer/components/chat/messages/blocks/ErrorBlock.tsx) and fork-source navigation in [agentMessageListAdapter](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/renderer/pages/agents/messages/agentMessageListAdapter.tsx). A window without a router could not render them safely.
 
 ## Decision
 

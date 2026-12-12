@@ -11,7 +11,7 @@ unstaged, and untracked files. `--base <parent>` supports stacked branches.
 `--committed --base <commit> --head <commit>` compares exact commits for CI;
 renames include both old and new paths. Missing history falls back to full validation.
 
-Ordinary Markdown under docs, agent notes, and changesets, root Markdown, source
+Ordinary Markdown under docs and agent notes, root Markdown, source
 READMEs, the generated `docs/dev/sources-index.json`, and translation-pairing `.i18n.yaml` sidecars select format and documentation checks. Runtime Markdown under resources
 retains full checks. Skill files select the skill gate as well. Unknown inputs,
 root configuration, workflow changes, and the planner itself select all tasks.
@@ -80,10 +80,10 @@ branches remain untouched.
 
 Repository, typecheck, lint and i18n groups share one dependency installation in
 `basic-checks`, with separate plan conditions and step outcomes; later groups still
-run after an earlier group fails. The classification job first checks workflows and
-formatting with the pinned tools, without installing workspace dependencies. Failed
-planning or preflight prevents heavy jobs from starting; required gates still report
-the failure. Basic repository checks reuse the successful formatting preflight. When
+run after an earlier group fails. The classification job checks workflow syntax.
+The basic job validates the bundled release notes and runs `pnpm format:check`
+after dependency installation so Oxfmt sees the same Tailwind CSS stylesheets and
+version as local development. Repository checks reuse this formatting result. When
 the plan selects only formatting and documentation, basic checks install dependencies
 with their lifecycle scripts and skip the root workspace export builds.
 
@@ -111,7 +111,8 @@ Their verifier requires classification to succeed, checks every planned job, and
 accepts a skipped dependency only when the plan explicitly excludes it. The basic
 gate also checks all four group outcomes in the same job, rejecting missing or
 unexpectedly skipped work even if that job reports success. Schema drift,
-provider generation, changeset policy, and catalog edit guards remain CI checks.
+provider generation, desktop release metadata, and catalog edit guards remain CI checks.
+For failed pushes, the GitHub Actions summary lists failed jobs and their failed steps.
 
 ## Performance observations
 
@@ -123,7 +124,7 @@ no dependency installation. It has read-only permissions and is not a required
 check; collection failures do not fail the CI gate.
 
 The classification/preflight job declares its dependency-store cache state as
-`not-used`; transient formatter downloads are not dependency-store cache hits.
+`not-used` because it reads the repository with Node and runs actionlint.
 
 The summary and 30-day JSON artifact preserve initial queue time, execution window,
 total elapsed time, and the sum of job durations. The latter is runner time, not billed

@@ -139,8 +139,8 @@ function McpInteractionDialog({ current, remove }: { current: Interaction; remov
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
-          <p className="break-all text-sm font-medium">{current.serverName}</p>
-          <p className="break-all text-xs text-muted-foreground">
+          <p className="text-sm font-medium break-all">{current.serverName}</p>
+          <p className="text-xs break-all text-muted-foreground">
             {current.topicId} · {current.sourceRequestId ?? current.requestId}
           </p>
         </DialogHeader>
@@ -250,12 +250,12 @@ function McpInteractionDialog({ current, remove }: { current: Interaction; remov
             })
           ) : (
             <div className="space-y-2">
-              <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-md border bg-muted p-3 text-xs">
+              <pre className="max-h-64 overflow-auto rounded-md border bg-muted p-3 text-xs break-all whitespace-pre-wrap">
                 {current.kind === 'elicitation' ? params.url : JSON.stringify(current.payload, null, 2)}
               </pre>
               {current.kind === 'elicitation' && (
                 <>
-                  <p className="break-all font-medium">{url?.host}</p>
+                  <p className="font-medium break-all">{url?.host}</p>
                   <p className="text-sm text-muted-foreground">{t('settings.mcp.interaction.url.instructions')}</p>
                   <Button
                     type="button"
@@ -274,7 +274,7 @@ function McpInteractionDialog({ current, remove }: { current: Interaction; remov
             </div>
           )}
           {validationError && (
-            <p role="alert" className="text-destructive text-xs">
+            <p role="alert" className="text-xs text-destructive">
               {validationError}
             </p>
           )}

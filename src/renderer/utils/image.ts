@@ -22,6 +22,7 @@ export const IMAGE_CAPTURE_ATTRIBUTE = 'data-image-capturing'
 /** Virtualized content registers a preparation promise and its restoration at capture time. */
 export class ImageCaptureEvent extends Event {
   static readonly type = 'prepare-image-capture'
+  readonly mounts: Promise<void>[] = []
   readonly preparations: Promise<() => void | Promise<void>>[] = []
 
   constructor() {
@@ -32,6 +33,7 @@ export class ImageCaptureEvent extends Event {
 async function prepareCaptureContents(root: HTMLElement): Promise<() => Promise<void>> {
   const event = new ImageCaptureEvent()
   for (const group of root.querySelectorAll('[data-image-capture-group]')) group.dispatchEvent(event)
+  if (event.mounts.length) await Promise.all(event.mounts)
   for (const element of [root, ...root.querySelectorAll('[data-image-capture-content]')]) {
     element.dispatchEvent(event)
   }

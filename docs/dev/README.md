@@ -6,12 +6,12 @@
 
 | Document | Description |
 |----------|-------------|
-| [App Update Architecture](./contrib/app-upgrade.md) | How clients check for updates through the managed release service, with channels and the release history feed |
+| [Neutron Studio upgrades](./contrib/app-upgrade.md) | How to replace the signed Neutron Studio app, retain the profile and inspect release history |
 | [🌿 Branching Strategy](./contrib/branching-strategy.md) | Branch model for contributions, pull request guidelines, and version tag management targeting main |
 | [🖥️ Develop](./contrib/development.md) | Developer environment setup covering IDE configuration, Windows symlink support, and project install steps |
 | [Linux Packaging](./contrib/linux-packaging.md) | Linux packaging flow using pinned better-sqlite3 prebuilds, with build commands and prebuild update steps |
-| [Release Workflow Operations](./contrib/release-workflow.md) | Maintainer runbook for preparing, validating, hotfixing, publishing, and synchronizing release branches |
-| [Test Plan](./contrib/test-plan.md) | The Test Plan process for beta and rc testing, covering user participation and maintainer PR workflow |
+| [Release Workflow Operations](./contrib/release-workflow.md) | Personal macOS packaging and the upstream Cherry Studio release workflow |
+| [Test Plan](./contrib/test-plan.md) | Validation for Neutron Studio builds and the Cherry Studio beta and RC testing process |
 
 ## Documentation Governance
 
@@ -29,9 +29,9 @@
 |----------|-------------|
 | [AI Reference](./references/ai/README.md) | Entry point mapping the AI pipeline docs, src/main/ai code layout, chat-turn flow, runtimes, and key invariants |
 | [Adapter Family](./references/ai/adapter-family.md) | How each endpoint config's adapterFamily field selects the @ai-sdk package, and the two write paths that set it |
-| [Agent Lifecycle](./references/ai/agent-lifecycle.md) | Agent lifecycle command ownership, atomic archive and restore, schedule recovery, purge, and backup quiescing |
+| [Legacy Agent sessions](./references/ai/agent-lifecycle.md) | Legacy Agent session data in Neutron Studio and the historical Cherry Studio lifecycle |
 | [Agent Loop](./references/ai/agent-loop.md) | The Agent class wrapping single-pass AI SDK streaming with composeHooks-merged hook contributions and error semantics |
-| [Agent Prompt Layers](./references/ai/agent-prompt-layers.md) | Precedence and lifecycle of agent prompt sources — System Prompt, workspace system.md, SOUL.md persona, and variables |
+| [Assistant and Agent prompt layers](./references/ai/agent-prompt-layers.md) | Assistant prompt composition in Neutron Studio and the historical Agent prompt hierarchy |
 | [AI Usage Records](./references/ai/ai-usage-records.md) | Immutable ai_usage_record analytics — capture ownership, frozen attribution snapshots, and MessageStats projection |
 | [Browser Use — Gap Analysis & Design](./references/ai/browser-use-design.md) | Browser automation design, ownership boundaries, capability gaps, and delivery roadmap |
 | [Browser Use — Implementation Plan](./references/ai/browser-use-implementation.md) | Browser session engine implementation, MCP contracts, and stacked delivery plan |
@@ -41,13 +41,13 @@
 | [Image-Generation Parameterized Architecture](./references/ai/image-generation-parameters.md) | Data-driven image-generation params — registry supports to form fields, canonical bag to vendor wire via WireProfile |
 | [IPC Transport](./references/ai/ipc-transport.md) | Desktop AI commands and shared root/child message projection subscriptions over IpcApi |
 | [Local Models](./references/ai/local-models.md) | Local model subsystem — the bundle catalog, on-disk installation state, verified acquisition, and the worker runtime that infers over installed models |
-| [MCP Skills Client](./references/ai/mcp-skills-client.md) | On-demand MCP Skills discovery, verified file reads, and ordinary tool approval in Agent sessions |
+| [MCP tools, resources and the Skills extension](./references/ai/mcp-skills-client.md) | Assistant MCP tools and resources in Neutron Studio and the historical MCP Skills extension |
 | [Model Retry & Fallback](./references/ai/model-retry.md) | User-configurable same-model retry plus fallback models via ai-retry wrapModel, driven by chat.retry.* preferences |
 | [Observability](./references/ai/observability.md) | OTel tracing for AI calls and agent runtimes — Cherry roots, SDK adapters, runtime spans, local projection, and sinks |
 | [Params Pipeline](./references/ai/params-pipeline.md) | buildAgentParams and the RequestFeature model composing plugins, tools, hooks, and provider quirks per request |
 | [Provider Resolution](./references/ai/provider-resolution.md) | Endpoint resolution chain from provider.endpointConfigs and adapterFamily to the AI SDK provider id and variants |
 | [Provider State Ownership](./references/ai/provider-state-ownership.md) | Ownership rules for provider facts, endpoint dialects, user connection overrides, and per-request controls |
-| [Remote Agent API Design](./references/ai/remote-agent-access.md) | JSON-RPC 2.0 remote API with Agent contracts, incremental events, resumable subscriptions, command receipts, and portable package exports |
+| [Remote Agent API Design](./references/ai/remote-agent-access.md) | Remote Agent API proposal and the scope of the desktop configuration export protocol |
 | [Remote Protocol and Desktop Implementation Design](./references/ai/remote-agent-implementation.md) | Proposed remote-protocol files and Desktop function contracts for RPC dispatch, atomic admission, journals, checkpoints, and lifecycle ownership |
 | [Remote Agent Sequences and Modules](./references/ai/remote-agent-sequences.md) | Target remote Agent sequence diagrams, connection states, module ownership, and failure-recovery acceptance scenarios |
 | [Remote Agent Testing Specification](./references/ai/remote-agent-testing.md) | Local WebSocket client acceptance specification for remote protocol conformance, real Desktop execution, recovery, security, and weak-network budgets |
@@ -144,14 +144,14 @@
 
 | Document | Description |
 |----------|-------------|
-| [File Reference](./references/file/README.md) | Entry point for current FileManager, directory-tree, cleanup, watcher, and directory-search references |
+| [File Reference](./references/file/README.md) | FileManager, cleanup, observation, file intake and directory query references |
 | [File Module Architecture](./references/file/architecture.md) | Current file-domain boundaries, shared types, renderer transports, and business-reference ownership |
-| [Directory Tree Architecture](./references/file/directory-tree.md) | Live directory-tree snapshots, watcher mutations, IpcApi ownership, and renderer mirror lifecycle |
+| [File observation and directory trees](./references/file/directory-tree.md) | Current file observation and the historical directory-tree snapshot and mutation protocol |
 | [File Entry Cleanup](./references/file/file-entry-cleanup.md) | Scan-based cleanup of unreferenced file entries using the per-entry cleanup policy |
 | [FileManager Architecture](./references/file/file-manager-architecture.md) | Current FileManager storage, lifecycle, atomic-write, watcher, dangling-cache, and orphan-cleanup behavior |
 | [File Observation](./references/file/file-observation.md) | Native file observation ownership, invalidation subscriptions, directory leases, and renderer recovery |
-| [Fuzzy Search for Directory Listings](./references/file/fuzzy-search.md) | Current list and fuzzy-search behavior for the legacy directory-listing IPC methods |
-| [Upload Integrity](./references/file/upload-integrity.md) | Implementation plan for native mobile SHA-256, verified upload completion, and restart-safe integrity checks |
+| [Directory listings and file search](./references/file/fuzzy-search.md) | Directory queries through the filesystem MCP server and the historical fuzzy-search IPC contract |
+| [Upload Integrity](./references/file/upload-integrity.md) | File intake verification in Neutron Studio and the Cherry Studio mobile upload protocol |
 
 ### i18n
 
@@ -178,7 +178,7 @@
 | [Handler Authoring](./references/job-and-scheduler/handler-authoring.md) | Writing a JobHandler — onInit registration timing, minimal echo example, and JobRegistry type binding |
 | [Migration Checklist](./references/job-and-scheduler/migration-checklist.md) | Per-handler checklist for migrating existing background services to JobManager — recovery, queues, tests, data moves |
 | [Job & Scheduler — Architecture Overview](./references/job-and-scheduler/overview.md) | Job and scheduler architecture — two-service split, DB-driven dispatch, six-state machine, and startup recovery |
-| [Scheduled tasks page](./references/job-and-scheduler/scheduled-tasks-page.md) | Scheduled tasks page navigation, conversation selection, pagination, and upgrade behavior |
+| [Background scheduling and scheduled tasks](./references/job-and-scheduler/scheduled-tasks-page.md) | Neutron Studio background scheduling and the historical Cherry Studio Scheduled tasks page |
 | [Scheduler Usage — Decision Tree](./references/job-and-scheduler/scheduler-usage.md) | Decision tree for choosing JobManager, SchedulerService, BaseService.registerInterval, or a raw timer |
 
 ### Knowledge
@@ -212,8 +212,8 @@
 
 | Document | Description |
 |----------|-------------|
-| [Memory Reference](./references/memory/README.md) | Entry point for the memory mechanisms — Agent File Memory, Knowledge Base, and MCP Memory — plus the status of the v1 Global Memory feature |
-| [Memory Feature Overview](./references/memory/overview.md) | Comparison of the three memory mechanisms in Cherry Studio — Agent File Memory, Knowledge Base, and MCP Memory — plus the status of the v1 Global Memory feature |
+| [Memory Reference](./references/memory/README.md) | Assistant Knowledge Bases, the built-in MCP memory server and legacy profile data |
+| [Memory Feature Overview](./references/memory/overview.md) | How Assistants use Knowledge Bases and MCP memory, with a guide to legacy Agent files |
 
 ### Provider Model
 

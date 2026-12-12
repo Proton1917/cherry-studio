@@ -14,7 +14,7 @@ CI 和本地 coding agent 花费时间检查无关代码，但各自维护的任
 
 ### Scope and sampling
 
-源码基线为 `3942cd2f700082745a80b94a78f3667db2d81887`，查询时与 main 一致。来源包括 [CI](../../../../.github/workflows/ci.yml)、[根脚本](../../../../package.json)、[Vitest 项目](../../../../vitest.config.ts)、[workspace 配置](../../../../pnpm-workspace.yaml)及 [Git hooks](../../../../.pre-commit-config.yaml)。
+源码基线为 `3942cd2f700082745a80b94a78f3667db2d81887`，查询时与 main 一致。来源包括 [CI](../../../../.github/workflows/ci.yml)、[根脚本](../../../../package.json)、[Vitest 项目](../../../../config/vitest.config.ts)、[workspace 配置](../../../../pnpm-workspace.yaml)及 [Git hooks](../../../../config/pre-commit.yaml)。
 
 从调研时获取的最近 100 次 CI 中，选取最近 30 次成功运行。创建时间范围为 2026-09-30 09:48:38–15:55:38 UTC，即 Asia/Shanghai 17:48:38–23:55:38，其中 PR 20 次、push 10 次。job 和 step 耗时来自 GitHub Actions 最近一次 attempt 的时间戳；失败、取消和未完成运行不计入耗时统计。这是当日基线，不是长期基准，也不代表本机性能。
 
@@ -50,7 +50,7 @@ CI 和本地 coding agent 花费时间检查无关代码，但各自维护的任
 
 ### Basic checks are serialized around global scans
 
-[Unused-key 分析](../../../../scripts/i18n-check-unused.ts)使用 ts-morph 解析 renderer、main、shared 和 package 源码。Main 源码同时参与 renderer catalog 分析及独立的 main catalog 分析。CI 等整个步骤结束后，才启动 lint/type/docs 并行组。
+[Unused-key 分析](../../../../scripts/i18n/i18n-check-unused.ts)使用 ts-morph 解析 renderer、main、shared 和 package 源码。Main 源码同时参与 renderer catalog 分析及独立的 main catalog 分析。CI 等整个步骤结束后，才启动 lint/type/docs 并行组。
 
 并行组内的 typecheck 项目被显式串行化，因为 ESLint 与多个类型检查进程并发曾导致 runner OOM。不能直接删除限制来宣称优化。ESLint 使用了 `--cache`，但工作流持久化的是 pnpm store，没有持久化 ESLint 结果缓存。
 
@@ -60,7 +60,7 @@ CI 和本地 coding agent 花费时间检查无关代码，但各自维护的任
 | --- | --- |
 | 根 `test` | 包含 UI 和 preload，但未枚举 remote package 测试 |
 | 根 `ci:test-check` | 包含 remote package，但遗漏 UI 和 preload 项目命令 |
-| 主 CI 与 remote package | 没有 remote-protocol、remote-transport 的 filter 或根 Vitest project；独立测试另在 [package 发布工作流](../../../../.github/workflows/release-packages.yml)中运行 |
+| 主 CI 与 remote package | 没有 remote-protocol、remote-transport 的 filter 或根 Vitest project；独立测试另在 [package 发布工作流](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/.github/workflows/release-packages.yml)中运行 |
 | dsh-bridge | 有独立测试，但没有对应的主 CI filter/project |
 | ai-sdk-provider | 改动会触发 aiCore/main/renderer，但 aiCore 项目只收集 `packages/aiCore/**`，provider 自身测试未被选择 |
 
@@ -82,7 +82,7 @@ CI 和本地 coding agent 花费时间检查无关代码，但各自维护的任
 
 不同 worktree 主要竞争 CPU、内存和 I/O。同一 worktree 内并发执行还会共享可变构建产物、缓存及 native binary。本轮没有进行本地多 agent 负载基准或冲突复现；资源竞争机制由命令结构支持，但本机减速比例尚未测量。
 
-Node/web tsconfig 已启用增量编译，并使用不同的 `.tsbuildinfo` 文件，不能把“启用增量”当作缺失功能。[二进制下载器](../../../../scripts/download-binaries.js)已有按版本共享的缓存，不能未经测量就假设每次都重复下载。Native 边界见 [ABI 契约](../../../../docs/dev/references/testing/database-testing.md#better-sqlite3-native-module-abi)。
+Node/web tsconfig 已启用增量编译，并使用不同的 `.tsbuildinfo` 文件，不能把“启用增量”当作缺失功能。[二进制下载器](../../../../scripts/build/download-binaries.js)已有按版本共享的缓存，不能未经测量就假设每次都重复下载。Native 边界见 [ABI 契约](../../../../docs/dev/references/testing/database-testing.md#better-sqlite3-native-module-abi)。
 
 ## Proposal
 

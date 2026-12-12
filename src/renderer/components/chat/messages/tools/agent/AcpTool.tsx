@@ -149,7 +149,7 @@ function AcpToolDetails({
         return (
           <div key={index} className="space-y-1">
             <ScrollArea className="max-h-64 rounded-md bg-muted" contentProps={{ className: 'p-2' }}>
-              <pre className="whitespace-pre-wrap break-all font-mono">
+              <pre className="font-mono break-all whitespace-pre-wrap">
                 {tool.terminals?.[item.terminalId] ?? item.terminalId}
               </pre>
             </ScrollArea>

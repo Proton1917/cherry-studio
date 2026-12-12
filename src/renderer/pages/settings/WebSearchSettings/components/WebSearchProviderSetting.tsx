@@ -345,7 +345,7 @@ export const WebSearchProviderSetting: FC<Props> = ({
     <SettingGroup theme={theme} className="flex w-full flex-col gap-2">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <SettingTitle className="justify-start flex items-center gap-1.5 whitespace-nowrap">
+          <SettingTitle className="flex items-center justify-start gap-1.5 whitespace-nowrap">
             <span id={sectionTitleId}>{sectionTitle}</span>
             <HelpTooltip content={t(descriptionKey)} />
             {officialWebsite && (

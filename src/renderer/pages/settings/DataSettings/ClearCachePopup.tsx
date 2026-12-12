@@ -306,12 +306,12 @@ export const ClearCachePopupContainer: React.FC<Props> = ({ open, resolve, onCle
                   <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-start justify-between gap-3">
-                      <span className="font-medium text-sm">{t(titleKey)}</span>
-                      <span className="flex shrink-0 items-center gap-1 text-muted-foreground text-xs">
+                      <span className="text-sm font-medium">{t(titleKey)}</span>
+                      <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
                         {renderSize(state)}
                       </span>
                     </span>
-                    <span className="mt-1 block text-muted-foreground text-xs leading-5">{t(descriptionKey)}</span>
+                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">{t(descriptionKey)}</span>
                   </span>
                 </label>
               )

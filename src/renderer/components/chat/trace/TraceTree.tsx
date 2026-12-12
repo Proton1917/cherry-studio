@@ -226,11 +226,11 @@ const TraceTree = ({ model, revision, handleClick, handleToggle }: TraceTreeProp
     <div
       data-testid="trace-table"
       className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-md border border-border-subtle bg-card">
-      <div className={`${TRACE_ROW_GRID} z-[2] w-full shrink-0 border-border border-b-[0.5px] bg-card`}>
-        <div className="flex h-8 min-w-0 items-center bg-background-subtle px-2 text-left font-medium text-muted-foreground text-xs max-[520px]:px-1">
+      <div className={`${TRACE_ROW_GRID} z-[2] w-full shrink-0 border-b-[0.5px] border-border bg-card`}>
+        <div className="flex h-8 min-w-0 items-center bg-background-subtle px-2 text-left text-xs font-medium text-muted-foreground max-[520px]:px-1">
           <span className="min-w-0 truncate">{t('trace.name')}</span>
         </div>
-        <div className="flex h-8 min-w-0 items-center justify-center bg-background-subtle px-2 text-center font-medium text-muted-foreground text-xs max-[520px]:px-1">
+        <div className="flex h-8 min-w-0 items-center justify-center bg-background-subtle px-2 text-center text-xs font-medium text-muted-foreground max-[520px]:px-1">
           <span className="min-w-0 truncate">{t('trace.spendTime')}</span>
         </div>
         <div className="flex h-8 min-w-0 items-center bg-background-subtle px-2 max-[520px]:px-1" />
@@ -321,7 +321,7 @@ const TraceTreeRow = memo(function TraceTreeRow({
       aria-level={depth + 1}
       aria-expanded={hasChildren ? isExpanded : undefined}
       tabIndex={-1}
-      className={`${TRACE_ROW_GRID} h-8 w-full overflow-hidden border-border-subtle border-b-[0.5px] px-2 text-xs hover:cursor-pointer hover:bg-accent max-[520px]:px-1 [&>div]:min-w-0 ${isActive ? 'bg-accent' : ''}`}
+      className={`${TRACE_ROW_GRID} h-8 w-full overflow-hidden border-b-[0.5px] border-border-subtle px-2 text-xs hover:cursor-pointer hover:bg-accent max-[520px]:px-1 [&>div]:min-w-0 ${isActive ? 'bg-accent' : ''}`}
       onClick={(event) => {
         event.preventDefault()
         handleClick(node.id)
@@ -345,12 +345,12 @@ const TraceTreeRow = memo(function TraceTreeRow({
           </Button>
           <span
             title={node.name}
-            className={`${node.status === 'ERROR' ? 'text-destructive' : 'text-foreground'} min-w-0 flex-1 cursor-pointer select-none truncate whitespace-nowrap`}>
+            className={`${node.status === 'ERROR' ? 'text-destructive' : 'text-foreground'} min-w-0 flex-1 cursor-pointer truncate whitespace-nowrap select-none`}>
             {node.name}
           </span>
         </div>
       </div>
-      <div className="min-w-0 whitespace-nowrap text-center">
+      <div className="min-w-0 text-center whitespace-nowrap">
         <span>{usedTime}</span>
       </div>
       <div className="min-w-0 px-1 py-2 text-center">

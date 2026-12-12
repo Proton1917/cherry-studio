@@ -1,5 +1,4 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { ImageCaptureEvent, waitForCaptureAssets } from '@renderer/utils/image'
 
@@ -21,7 +20,10 @@ export function HistoryViewport({
   const interacted = useRef(false)
   const height = useRef<number>(undefined)
   const [visible, setVisible] = useState(false)
-  const [capturing, setCapturing] = useState(false)
+  const [capture, setCapture] = useState<PromiseWithResolvers<void> | null>(null)
+
+  // 工具卡片在 useEffect 中注册截图监听器，等子组件注册后再收集其内容。
+  useEffect(() => capture?.resolve(), [capture])
 
   useLayoutEffect(() => {
     const element = root.current!
@@ -47,14 +49,27 @@ export function HistoryViewport({
       setVisible(mounted)
     })
     observer.observe(element)
+    let activeCapture: PromiseWithResolvers<void> | null = null
+    let captures = 0
     const onCapture = (event: Event) => {
       if (!(event instanceof ImageCaptureEvent)) return
-      flushSync(() => setCapturing(true))
-      event.preparations.push(Promise.resolve(() => setCapturing(false)))
-      event.preparations.push(waitForCaptureAssets(element).then(() => () => {}))
+      activeCapture ??= Promise.withResolvers<void>()
+      captures++
+      setCapture(activeCapture)
+      event.mounts.push(activeCapture.promise)
+      event.preparations.push(
+        Promise.resolve(() => {
+          if (--captures === 0) {
+            activeCapture = null
+            setCapture(null)
+          }
+        })
+      )
+      event.preparations.push(activeCapture.promise.then(() => waitForCaptureAssets(element)).then(() => () => {}))
     }
     element.addEventListener(ImageCaptureEvent.type, onCapture)
     return () => {
+      activeCapture?.resolve()
       observer.unobserve(element)
       subscribers.delete(element)
       element.removeEventListener(ImageCaptureEvent.type, onCapture)
@@ -72,11 +87,11 @@ export function HistoryViewport({
             }
           : undefined
       }>
-      {visible || capturing ? (
+      {visible || capture ? (
         children
       ) : (
         <div
-          className="overflow-clip whitespace-pre-wrap break-words"
+          className="overflow-clip break-words whitespace-pre-wrap"
           style={{ height: height.current ?? estimate, contain: 'strict', contentVisibility: 'auto' }}>
           {text}
         </div>

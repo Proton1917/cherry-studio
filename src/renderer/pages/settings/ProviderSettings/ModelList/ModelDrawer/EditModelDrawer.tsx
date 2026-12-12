@@ -16,7 +16,7 @@ import CopyIcon from '@renderer/components/icons/CopyIcon'
 import { useModelMutations } from '@renderer/hooks/useModel'
 import { useProvider } from '@renderer/hooks/useProvider'
 import { toast } from '@renderer/services/toast'
-import { getProModeDisplayTag } from '@renderer/utils/model/tags'
+import { getProModeDisplayTag } from '@renderer/utils/model'
 import { getDefaultGroupName } from '@renderer/utils/naming'
 import { nearestThinkingOption } from '@shared/ai/reasoning'
 import type { UpdateModelDto } from '@shared/data/api/schemas/models'
@@ -247,7 +247,17 @@ export default function EditModelDrawer({ providerId, open, model: modelProp, on
         ...(hasPricingOverride ? { pricing: overrides.pricing } : {})
       }
     },
-    [contextWindow, maxInputTokens, maxOutputTokens, mode, model, purposeFields, classification, defaultChatEndpoint]
+    [
+      contextWindow,
+      maxInputTokens,
+      maxOutputTokens,
+      mode,
+      model,
+      providerId,
+      purposeFields,
+      classification,
+      defaultChatEndpoint
+    ]
   )
 
   const processAutoSaveQueue = useCallback(async () => {
@@ -580,7 +590,7 @@ export default function EditModelDrawer({ providerId, open, model: modelProp, on
               <div className={drawerClasses.switchCard}>
                 <div className="flex min-w-0 items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate font-normal text-[13px] text-muted-foreground leading-5">
+                    <span className="truncate text-[13px] leading-5 font-normal text-muted-foreground">
                       {t('settings.models.add.supported_text_delta.label')}
                     </span>
                     <Tooltip content={t('settings.models.add.supported_text_delta.tooltip')}>

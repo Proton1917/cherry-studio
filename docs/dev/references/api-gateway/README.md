@@ -2,12 +2,11 @@
 description: Unified Gateway purpose, start and stop controls, automatic startup, and HTTP protocol reference
 sources:
   - src/main/features/apiGateway
-  - src/main/ai/runtime/agentApiGateway.ts
+  - src/main/services/remoteAccess/RemoteConnection.ts
   - src/main/services/PdfTranslationService.ts
   - src/renderer/components/ApiGatewayPanel.tsx
-  - src/renderer/pages/apiGateway
   - src/renderer/routes/app/api-gateway.tsx
-  - src/renderer/pages/launchpad/LaunchpadPage.tsx
+  - src/renderer/routes/settings/api-gateway.tsx
   - src/renderer/hooks/useApiGateway.ts
   - src/renderer/pages/settings/ToolSettings/ApiGatewaySettings
   - src/renderer/pages/settings/DeviceConnectionsSettings
@@ -26,17 +25,12 @@ Every generation endpoint converts its inbound dialect to SDK messages, tools,
 and provider options, then makes one SDK call. The selected SDK provider adapter
 owns outgoing serialization and transport, including same-protocol requests.
 This preserves supported semantics, not arbitrary wire fields or byte identity.
-There is no separate raw HTTP branch. Desktop Pi and Pi Durable inject native protocol object
-transports into this same conversion and execution path. They exchange request/event objects
-without an internal HTTP listener, request JSON encoding or SSE formatting. Native replay and
-tools remain in Pi; external clients, including Claude Code, keep HTTP.
-Object calls carry a typed trusted context for session ownership, request selections and usage.
-They do not authenticate through synthetic bearer headers. Explicit child captures take precedence
-over a root binding's defaults and ambient trace parent.
+Neutron Studio uses HTTP for external clients and a separate loopback listener
+for internal consumers such as PDF translation.
 
 Generation requests route through main's `AiStreamManager` as equal,
-**non-persisting** subscribers (alongside the renderer's `WebContentsListener`
-and the IM `ChannelAdapterListener`), and the resulting `UIMessageChunk` stream
+**non-persisting** subscribers alongside the renderer's `WebContentsListener`.
+The resulting `UIMessageChunk` stream
 is translated back into the caller's dialect by the adapter system. Models,
 knowledge, and MCP routes call their owning services directly. Client tool calls with object arguments retain their names, identities and arguments even when
 input validation fails; the client harness validates them and can return a tool error for model correction.
@@ -59,11 +53,6 @@ sequence that caused a `stop_sequence` termination.
 
 Authenticated internal requests can carry Cherry reasoning, service-tier and Fast selections;
 external callers cannot override these through internal headers.
-Internal Agent calls to `POST /v1/messages` share a request-size-weighted allowance
-before conversion and outbound encoding. Larger image-heavy calls may wait for a
-previous response to finish, fail, or disconnect. The queued call retains its full
-model history. Cancelling a queued call lets the next request proceed as soon as
-the available allowance can cover it.
 
 Responses reasoning preserves provider-issued item IDs and encrypted content in both streaming and
 non-streaming output and on subsequent input, including items with no readable summary. The gateway
@@ -74,7 +63,7 @@ text deltas carrying provider metadata so those updates reach both native replay
 
 OpenAI usage retains reported cache-read and cache-write breakdowns without changing cache-inclusive input totals. Anthropic reports uncached input separately from cache reads/writes and retains reported `thinking_tokens`. Unreported breakdowns remain absent. A final token-limit or filtering outcome takes precedence over earlier tool calls; successful tool calls cannot turn a truncated or filtered response into normal completion.
 
-Gemini HTTP and object requests share the same configuration mapping. It includes sampling,
+The Gemini HTTP configuration mapping includes sampling,
 penalties and seed, JSON/schema output, function selection, safety settings, cached content,
 labels, media options, service tier and continuation tokens supported by the pinned Google
 language provider. Explicit safety settings override Cherry defaults. Trusted reasoning
@@ -83,12 +72,7 @@ SDK's tool choice and active-tool subset; client tools still have no gateway exe
 
 Generated files retain `inlineData` and thought signatures. Terminal responses retain native
 finish reasons, safety feedback, finish messages, reported service tier and continuation tokens.
-Pi text sessions retain their native output capabilities; forwarding image parts does not add
-an image display feature to those sessions. The pinned provider supports `TEXT` and `IMAGE`
-output, not speech generation. Object calls accept disabled client automatic function calling and continuation;
-enabling client-side execution or requesting unsupported local functionality raises an SDK
-capability error without fabricating an HTTP 400. Actual upstream HTTP errors retain their
-provider status.
+The pinned provider supports `TEXT` and `IMAGE` output. Upstream HTTP errors retain their provider status.
 
 > **Naming.** React components and the lifecycle service use `apiGateway`;
 > IpcApi routes use `api_gateway.*`; Preference and Shared Cache keys use
@@ -98,22 +82,21 @@ provider status.
 ## Decide whether you need the gateway
 
 The gateway lets other programs use the providers, models, knowledge bases, and
-MCP servers configured in Cherry Studio. It also bridges models for some Agent
-runtimes and PDF translation. Ordinary chats in Cherry Studio do not require you
+MCP servers configured in Cherry Studio. PDF translation uses the internal
+listener. Ordinary chats in Cherry Studio do not require you
 to enable it. It is disabled by default.
 
 | Use case | When the gateway is needed |
 |---|---|
 | Another local app uses Cherry Studio's models | Start it and copy the client’s gateway URL. Model requests on loopback do not require a key. The gateway translates supported API protocols for the configured provider. |
-| An Agent uses a Cherry-managed model | Pi and Pi Durable call the gateway in process without a listener. Claude Code uses the internal loopback listener, started on demand independently of the public gateway setting. |
-| PDF translation | Cherry Studio starts the gateway temporarily for the translation task and releases it afterward. You do not need to enable it manually. |
+| PDF translation | The translation service obtains a scoped internal credential for the selected model and releases it when the translation ends. |
 | A paired device connects to Cherry Studio | Start it, then allow network access in **Settings → Device Connections** and approve pairing. See [LAN exposure](#lan-exposure) for the access boundary. |
 
 ### Start the gateway for a client
 
 1. Configure a working provider and model in **Settings → Model Provider** for
    model requests. Keep Cherry Studio running while the client uses the gateway.
-2. Open **Unified Gateway** from the Launchpad apps grid, or open **Settings → Unified Gateway** (also linked from **Settings → Device Connections**). Right-click the Launchpad tile to pin it to the sidebar. While stopped, choose an available port
+2. Open **Settings → Unified Gateway** (also linked from **Settings → Device Connections**). The legacy `/app/api-gateway` route redirects here. While stopped, choose an available port
    between `1000` and `65535` if the default `23333` is already in use.
 3. Click **Start** and wait for **Running**.
 4. Under **Connect on this computer**, copy the Base URL (`/v1`) or the full
@@ -128,27 +111,17 @@ work without the key.
 
 ### Stop the gateway and automatic startup
 
-Open **Unified Gateway** from the Launchpad or **Settings → Unified Gateway** and click **Stop**. This clears the saved
+Open **Settings → Unified Gateway** and click **Stop**. This clears the saved
 startup setting and closes remote-device sessions. LAN API sharing remains configured for the next start.
-Gateway-dependent clients and Agent routes need the gateway again before they can
-be used. Ordinary chats can continue without it.
+Gateway clients can reconnect after the next start. Ordinary chats and PDF translation use independent paths.
 
 To restart a running gateway, choose **Restart** from the menu next to **Stop** in the page header.
 
-An active PDF translation can keep the local gateway running after **Stop**;
-the notification explains that shutdown is deferred. Let the translation finish
-or cancel it. Once the last task releases the gateway, it stops unless you have
-chosen **Start** or **Enable** again. **Restart** is unavailable during these
-temporary tasks.
-
 ### Understand why it starts automatically
 
-- Clicking **Start**, or accepting an Agent's **Enable the Unified Gateway?** prompt,
-  saves the enabled setting. The gateway then starts on future Cherry Studio
+- Clicking **Start** saves the enabled setting. The gateway then starts on future Cherry Studio
   launches until you click **Stop**.
-- PDF translation uses the gateway temporarily without changing that saved
-  setting. If it was disabled, it stops again after the last translation task;
-  if you had enabled it, it stays running.
+- PDF translation starts the internal listener on demand and leaves the public setting intact.
 - Upgrading from v1 preserves a previously enabled API Server setting. Check
   **Settings → Unified Gateway** and click **Stop** if you no longer use it.
 
@@ -166,7 +139,6 @@ src/main/features/apiGateway/        ← the HTTP server (Elysia + @elysia/node)
 ├── ModernMcpProxy.ts                ← MCP 2026-07-28 discovery, MRTR and subscriptions
 ├── gatewayRequest.ts                ← trusted request options and admitted provider/endpoint resolution
 ├── prepareGatewayMessage.ts         ← shared protocol conversion and request overrides
-├── objectStream.ts                  ← native protocol object transport for Pi / Pi Durable
 ├── proxyStream.ts                   ← `processMessage()` — converter → single SDK call → response adapter
 ├── reasoningCache.ts                ← Google signatures and OpenRouter reasoning details captured per tool call
 ├── providerExport.ts                ← provider/model export payload served to paired devices over remote access
@@ -216,7 +188,7 @@ and its latency logged on completion.
 
 Remote devices do not use HTTP routes: the LAN listener upgrades
 `GET /v1/remote/connect` to the encrypted WebSocket owned by
-`src/main/services/remoteAccess/` (pairing, configuration export, Agent access).
+`src/main/services/remoteAccess/` (pairing and configuration export).
 
 > **Offline note.** `renderDocsPage` points Scalar at a pinned jsDelivr bundle,
 > so `GET /openapi` (the human docs UI) needs network. `GET /openapi/json` — the
@@ -299,35 +271,15 @@ If a listener rebind fails, the gateway attempts to restore its previous bind.
 
 ### Internal listener for Cherry consumers
 
-Claude Code and PDF translation reach models through a second listener that
+PDF translation reaches models through a second listener that
 `ApiGatewayService` starts on `127.0.0.1` with an ephemeral port the first time
 it is needed. It is independent of the user's `enabled` preference and stays up
-until the service stops. Its keys live only in memory. `ensureInternalGateway`
-issues Claude Code a credential bound to its Agent session. The listener
-verifies that credential against the claimed session before opening its replay
-checkpoint. Calling `ensureInternalGateway` without a session ID returns the
-general internal key, which grants no checkpoint access.
-`createScopedCredential({ path, model })` issues a key for a single consumer run
-that only calls that path with that model and is revoked by `dispose`. Local
-Agent connections may additionally bind `agentSessionId` in this in-memory scope;
-request headers cannot override that binding or attribute an unbound scoped key.
-The runtime host resolves the active assistant message at request start. The
-internal listener accepts only those keys, sent in a header. The public listener
-rejects internal credentials. The public gateway lists enabled CherryAI subscription
-chat models granted by the current Cherry Cloud entitlement snapshot as
-`cherryai-subscription:<apiModelId>`. If the snapshot refresh fails or takes
-longer than one second, the directory returns the other providers' models.
-The provider checks entitlements before sending
-requests, and the server enforces quota. Internal consumers still apply
-their feature-specific model selection rules. Gateway requests run without
-Cherry's retries or fallback models.
-
-Internal Anthropic requests prefer Anthropic Messages when the model declares
-that endpoint and the provider configures it. This preserves native thinking
-signatures and tool replay for multi-protocol models. Otherwise normal endpoint
-resolution applies; public requests keep their configured default. Conversion
-and execution share the selected provider/model snapshot without changing the
-stored model catalog.
+until the service stops. Its keys live only in memory. `ensureInternalGateway()`
+returns a general internal credential. `createScopedCredential({ paths, model })`
+restricts the credential to the listed paths and a single model address.
+`PdfTranslationService` requests `/v1/chat/completions` for the selected model
+and revokes the credential with `dispose`. Public and internal listeners
+authenticate their credentials separately.
 
 ## Request flow (generation routes)
 
@@ -338,12 +290,9 @@ The OpenAI, Anthropic, and Gemini generation routes call
 1. **Resolve model.** Read `params.model`, split on the first `:` into
    `providerId` / `modelId`, build a `uniqueModelId` via `createUniqueModelId`.
    `params.stream === true` selects streaming vs. JSON.
-2. **Validate trusted Agent history.** After the request authenticates with the
-   internal Agent key, Anthropic-format history is checked before conversion.
-   Deeply identical duplicate `tool_use` / `tool_result` blocks are
-   losslessly folded; conflicting reuse of an ID returns HTTP 400. This condition
-   depends only on the internal Agent key and Anthropic input format, not the target
-   provider.
+2. **Resolve the provider and endpoint.** `resolveGatewayRequest` loads the model
+   address and selects its effective endpoint. The converter and executor share
+   this selection for the lifetime of the request.
 3. **Convert input.** `MessageConverterFactory.create(inputFormat, …)` returns
    the dialect's `IMessageConverter`, which yields:
    - `toUIMessages(params)` → AI SDK `UIMessage[]` (a system/instructions
@@ -443,18 +392,10 @@ without caller hints, shared automatic caching remains enabled. Trusted reasonin
 overrides do not discard the caller's unrelated provider options. The pinned AI
 SDK patch preserves result metadata separately from tool-call metadata.
 
-For authenticated Claude Code sessions without the `mid-conversation-system`
-beta, the compatibility fallback carries text system messages after the first
-assistant message as user content labeled as Claude Code runtime context.
-Initialization instructions keep their existing serialization. This also
-applies to the `open-responses` adapter, which collects system text into
-top-level `instructions`. Native inline instruction roles are preserved on
-eligible adapters, including the OpenAI Responses adapter.
-
-If a Responses upstream explicitly rejects the `developer` role with HTTP
-400 before output, an authenticated Claude Code request retries once with the
-same route and credential. Startup instructions move to `instructions` and
-text reminders follow the corresponding tool results as user content.
+The gateway positions inline system messages according to the selected adapter.
+Native Anthropic Messages and OpenAI Responses can keep inline instructions
+in place. The generic `open-responses` adapter collects system text into
+top-level `instructions`.
 
 ## Adapter system
 
@@ -604,12 +545,12 @@ discarded when LAN is disabled or the gateway stops.
 
 Over the encrypted channel the phone sends `connection.hello`, then
 `pairing.claim` with the invitation, its device metadata and the capabilities it
-requests (`configuration`, `agent`). The desktop shows the claim with a
+requests. The desktop shows the claim with a
 verification code; the user approves a subset of the requested capabilities or
 rejects it. The phone polls `pairing.get` and, once approved, receives its device
 id, authorization grants and a short-lived access token, all inside the
-encrypted channel. Configuration export (`configuration.export.*`) and Agent
-access (`agent.*`) are then authorized by those grants; revoking the device
+encrypted channel. Configuration export (`configuration.export.*`) requires
+the `configuration` grant. Revoking the device
 closes its connections. Wire schemas live in `packages/remote-protocol`, the
 transport in `packages/remote-transport`, and the desktop owner in
 `src/main/services/remoteAccess/`.
@@ -635,10 +576,9 @@ The `/v1beta` guard passes Gemini's `x-goog-api-key` / `?key=` token as a third
 candidate to the same timing-safe comparison and shapes guard failures in the
 Google error envelope.
 
-Paired-device authentication is deliberately separate. A `cs-dt-…` Bearer
-token is hashed and looked up only by the local guard on
-`GET /v1/export/providers`; it does not grant access to the existing `/v1` or
-`/v1beta` routes. Future mobile-only endpoints opt into this guard explicitly.
+Paired devices authenticate inside the encrypted WebSocket. The desktop
+checks the current grant before serving `configuration.export.prepare` and
+`configuration.export.read` requests.
 
 ## Error handling
 
@@ -711,25 +651,16 @@ Public gateway clients continue to receive the sanitized errors above.
 - **Equal, non-persisting subscriber.** The gateway uses
   `promptStreamLifecycle` — its turns are not persisted, not broadcast as topic
   status, and not attachable. It shares the exact same `AiStreamManager` engine
-  as the renderer and IM channels.
+  as the renderer.
 - **Caller-owned history.** Gateway clients own their context. The gateway sets
   `contextOwner: 'caller'`, so Cherry does not truncate tool results, prune or
   window messages, or run summary compaction. Protocol conversion and provider
   serialization still run normally. Prompt assembly, deferred-tool discovery,
   and Responses system-message removal apply only to Cherry-owned context.
-- **Claude Code provider state.** For authenticated Claude Code Agent sessions,
-  the gateway records upstream replay state in the Agent session checkpoint and
-  matches it to assistant blocks that occur exactly once in the returned history.
-  The AI SDK applies route compatibility to matched state. When a pending tool
-  continuation requires its original route, the gateway resolves that route
-  directly, even if the newly requested model is disabled.
 - **Caller-owned loop.** Gateway requests use single-step SDK `streamText` /
   `generateText`, without `ToolLoopAgent`, local tool execution, AI tool repair,
-  or model fallback. HTTP gateway requests disable SDK request retries. Internal Pi object
-  requests use [ai-retry before content](../../../../src/main/ai/runtime/pi/README.md#model-requests).
-  Pi Durable's trusted object calls forward typed failures from the AI execution layer to
-  [native generation recovery](../../../../src/main/ai/runtime/piDurable/README.md).
-  Application chat retains its loop.
+  or model fallback. HTTP gateway requests disable SDK request retries.
+  Application chat retains its [model retry policy](../ai/model-retry.md).
 - **Assistant-agnostic.** No assistant/topic context. Sampling, client tools,
   and provider options ride as per-request `CallOverrides`.
 - **Main owns running state.** `feature.api_gateway.running` in the Shared Cache is
@@ -739,8 +670,8 @@ Public gateway clients continue to receive the sanitized errors above.
   so a generation client gets back the protocol it spoke.
 - **Public API key verification uses the persisted preference.** `feature.api_gateway.api_key`, compared
   timing-safe; auto-generated on first activation.
-- **Remote grants are domain-scoped.** Configuration export and Agent access use
-  the encrypted remote connection and independent grants. Remote credentials
+- **Remote grants are domain-scoped.** [Configuration export](../../../../src/main/services/remoteAccess/README.md)
+  uses the encrypted remote connection and a dedicated grant. Remote credentials
   never become fallback credentials for ordinary gateway HTTP routes.
 
 ## Related references

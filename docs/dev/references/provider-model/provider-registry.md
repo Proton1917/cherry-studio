@@ -3,7 +3,8 @@ description: How preset provider and model registry data is loaded, normalized, 
 sources:
   - packages/provider-registry
   - src/main/data/services/ProviderRegistryService.ts
-  - src/main/services/CherryInModelSyncService.ts
+  - src/main/ai/AiService.ts
+  - src/main/ai/provider/openRouterCatalog.ts
   - src/main/data/services/ModelService.ts
   - src/main/data/db/seeding
 ---
@@ -100,13 +101,13 @@ SDK only provides model IDs. All other data (capabilities, pricing, etc.)
 comes from the registry — SDK data does not overwrite curated registry data.
 ```
 
-### 4. CherryIN Endpoint Refresh
+### 4. OpenRouter metadata refresh
 
-`CherryInModelSyncService` checks the enabled built-in CherryIN provider 30 seconds after startup and every six hours afterward. It skips providers without an enabled API key or without local models. The last request attempt is stored in Main's persist cache, so restarts and failed or empty requests do not bypass the six-hour limit.
+`AiService` passes a model listing to `ModelService.syncOpenRouterMetadata` when the provider is `openrouter` and the request sets `syncMetadata`. The service matches existing rows by API model ID, skipping batch entries and listings that lack output modalities.
 
-The service reads the provider's model list and updates only the endpoint types of existing models with matching raw API model IDs and non-empty recognized endpoints. Server endpoint types are authoritative, including their order: a later refresh replaces manually changed endpoint types too. Other model settings and model membership remain unchanged. Failed requests, empty lists, missing models, and absent or unrecognized endpoint types preserve local data.
+The refresh updates capabilities, output modalities and reasoning choices. It preserves an explicit input-modality selection and a preferred reasoning effort supported by the new listing. If the selected chat protocol disappears from the advertised endpoints, it selects the first supported protocol. Context limits and pricing are filled only where missing.
 
-Requests time out after 30 seconds and are cancelled on shutdown. A changed provider configuration discards an in-flight response. Updates commit atomically through `ModelService`, then notify mounted model queries to refetch. The service does not replay active generation requests.
+The service commits changed rows in one transaction and publishes a projection change for the affected model IDs.
 
 ## Merge Functions
 

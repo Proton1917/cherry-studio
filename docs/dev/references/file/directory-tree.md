@@ -1,16 +1,20 @@
 ---
-description: Live directory-tree snapshots, watcher mutations, IpcApi ownership, and renderer mirror lifecycle
+description: Current file observation and the historical directory-tree snapshot and mutation protocol
 sources:
-  - src/main/services/file/tree
-  - src/main/services/file/observation
+  - src/main/services/file/observation/FileObservationService.ts
   - src/main/services/file/watcher.ts
-  - src/shared/utils/file/tree.ts
-  - src/shared/ipc/schemas/file.ts
-  - src/renderer/hooks/useDirectoryTree.ts
-  - src/renderer/services/DirectoryTreeSession.ts
+  - src/shared/ipc/schemas/fileObservation.ts
+  - src/main/ipc/handlers/fileObservation.ts
+  - src/renderer/hooks/useFileObservation.ts
 ---
 
-# Directory Tree Architecture
+# File observation and directory trees
+
+Neutron Studio observes a file through `useFileObservation` and the `file.observe.open`, `file.observe.activate` and `file.observe.close` routes. Main shares native scopes and sends revision changes through `file.observe.changed`. See [File observation](./file-observation.md) for activation, refresh and teardown.
+
+The directory mirror and tree mutation protocol below describe [Cherry Studio at de8a0cf22](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/docs/dev/references/file/directory-tree.md). Neutron Studio's file subscription returns an observation state for a handle.
+
+## Cherry Studio directory mirror
 
 The directory-tree primitive builds a snapshot of an arbitrary directory and keeps a renderer-side
 mirror current with filesystem events. It is runtime state: no tree node is stored in SQLite and no

@@ -6,11 +6,11 @@ Status: implemented
 
 ## 问题
 
-Pi Durable 持久记录每条输入的生命周期，包括准入、放置、原生输入队列、结局（`completed`、`aborted`、`failed`，或带原因的 `unanswered`）、用户停止记录以及重新打开后的恢复。[运行时契约](../../proposed/architecture/2026-10-17-agent-runtime-contract.md)已经把终局结局视为由宿主消费的原生证据，[Durable 适配器](../../../../packages/agent-runtime-pi-durable/README.md)也没有实现第二套调度器或队列。
+Pi Durable 持久记录每条输入的生命周期，包括准入、放置、原生输入队列、结局（`completed`、`aborted`、`failed`，或带原因的 `unanswered`）、用户停止记录以及重新打开后的恢复。[运行时契约](../../proposed/architecture/2026-10-17-agent-runtime-contract.md)已经把终局结局视为由宿主消费的原生证据，[Durable 适配器](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/packages/agent-runtime-pi-durable/README.md)也没有实现第二套调度器或队列。
 
-桌面宿主过去没有遵循这一职责划分。`pi-durable` 与 Claude Code、非 durable 的 Pi 走同一个 `AgentRuntimeConnection` 和每轮一条的流，而后两者的执行会随 Main 一起结束。对这些运行时来说，[AgentSessionRuntimeService](../../../../src/main/ai/agentSession/AgentSessionRuntimeService.ts) 里的内存状态机是一轮对话唯一的记录。对 `pi-durable` 来说，同一个状态机压在一个持久的权威之上，并在易失的内存里重新决定以下事项：
+桌面宿主过去没有遵循这一职责划分。`pi-durable` 与 Claude Code、非 durable 的 Pi 走同一个 `AgentRuntimeConnection` 和每轮一条的流，而后两者的执行会随 Main 一起结束。对这些运行时来说，[AgentSessionRuntimeService](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/agentSession/AgentSessionRuntimeService.ts) 里的内存状态机是一轮对话唯一的记录。对 `pi-durable` 来说，同一个状态机压在一个持久的权威之上，并在易失的内存里重新决定以下事项：
 
-- **一轮如何结束。** [PiDurableRuntimeConnection](../../../../src/main/ai/runtime/piDurable/PiDurableRuntimeConnection.ts) 把 `completed` 以外的所有结局都报告为失败，除非本地的 `closing` 标志恰好已经置位。随后 `closeEntry` 让这个错误优先于已经落库的状态。
+- **一轮如何结束。** [PiDurableRuntimeConnection](https://github.com/Proton1917/neutron-studio/blob/de8a0cf224498a007b4867461b08f088ec787a2f/src/main/ai/runtime/piDurable/PiDurableRuntimeConnection.ts) 把 `completed` 以外的所有结局都报告为失败，除非本地的 `closing` 标志恰好已经置位。随后 `closeEntry` 让这个错误优先于已经落库的状态。
 - **输入能否开始。** 本地 `sending` 标志置位期间，`send()` 会拒绝输入，宿主还另外维护了自己的队列。
 - **执行何时停止。** Stop 会关闭连接；当这个连接是后端的最后一个使用者时，关闭会顺带关停后端。任何观察错误也会关闭连接。
 - **恢复的工作属于哪一轮。** 重启后，恢复执行的输入会被当作一轮自主轮次。

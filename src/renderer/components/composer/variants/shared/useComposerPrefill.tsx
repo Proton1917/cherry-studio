@@ -56,7 +56,7 @@ export function useComposerPrefill(
             <span>{t('chat.input.prefill.replace_content')}</span>
             <div className="flex items-center gap-2">
               <Checkbox id={dontAskId} size="sm" onCheckedChange={(checked) => (hideNextTime = checked === true)} />
-              <label htmlFor={dontAskId} className="cursor-pointer text-foreground text-sm leading-none">
+              <label htmlFor={dontAskId} className="cursor-pointer text-sm leading-none text-foreground">
                 {t('chat.input.prefill.dont_ask_again')}
               </label>
             </div>

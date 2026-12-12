@@ -56,7 +56,7 @@ const Translate: FC<Props> = ({ text }) => {
   return (
     <div className="flex flex-1 flex-col overflow-hidden p-3 [-webkit-app-region:no-drag]">
       <div className="mb-4 flex w-full flex-row items-center justify-center gap-5">
-        <div className="flex h-9 min-w-25 flex-1 items-center rounded-md border border-input bg-muted px-3 text-foreground-disabled text-sm">
+        <div className="flex h-9 min-w-25 flex-1 items-center rounded-md border border-input bg-muted px-3 text-sm text-foreground-disabled">
           <span className="truncate">{t('translate.any.language')}</span>
         </div>
         <ArrowLeftRight className="size-4 shrink-0 text-muted-foreground" />
@@ -75,7 +75,7 @@ const Translate: FC<Props> = ({ text }) => {
           <div className="text-foreground-tertiary italic">{t('translate.output.placeholder')}...</div>
         ) : (
           <ScrollArea contentProps={{ className: 'flex flex-col gap-2.5' }} className="flex-1">
-            <div className="w-full whitespace-pre-wrap break-words">{result}</div>
+            <div className="w-full break-words whitespace-pre-wrap">{result}</div>
           </ScrollArea>
         )}
       </div>
