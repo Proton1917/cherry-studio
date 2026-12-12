@@ -19,7 +19,6 @@ interface PrepareWindowOptions {
  * to defaults plus lazy per-key self-heal in `usePreference`.
  */
 export async function prepareWindow(options: PrepareWindowOptions): Promise<void> {
-
   // Window-scoped dev bootstrap: expose the DataApi DevTools control surface
   // before the first render (and thus the first DataApi request) so payload
   // capture can be enabled before any event is recorded. No-op in production.

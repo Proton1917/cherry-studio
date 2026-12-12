@@ -32,7 +32,6 @@ const { mockIpcRequest } = vi.hoisted(() => ({
   mockIpcRequest: vi.fn()
 }))
 
-
 vi.mock('@renderer/ipc', () => ({
   ipcApi: { request: mockIpcRequest },
   useIpcOn: vi.fn()

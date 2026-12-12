@@ -62,41 +62,25 @@
   "useTabs": false,
   "overrides": [
     {
-      "files": [
-        "src/renderer/**/*.{js,jsx,ts,tsx}"
-      ],
+      "files": ["src/renderer/**/*.{js,jsx,ts,tsx}"],
       "options": {
         "sortTailwindcss": {
-          "functions": [
-            "clsx",
-            "cn",
-            "cva",
-            "twMerge"
-          ],
+          "functions": ["clsx", "cn", "cva", "twMerge"],
           "stylesheet": "./src/renderer/assets/styles/tailwind.css"
         }
       }
     },
     {
-      "files": [
-        "packages/ui/**/*.{js,jsx,ts,tsx}"
-      ],
+      "files": ["packages/ui/**/*.{js,jsx,ts,tsx}"],
       "options": {
         "sortTailwindcss": {
-          "functions": [
-            "clsx",
-            "cn",
-            "cva",
-            "twMerge"
-          ],
+          "functions": ["clsx", "cn", "cva", "twMerge"],
           "stylesheet": "./packages/ui/stories/tailwind.css"
         }
       }
     },
     {
-      "files": [
-        "**/*.{yml,yaml}"
-      ],
+      "files": ["**/*.{yml,yaml}"],
       "options": {
         "singleQuote": false
       }

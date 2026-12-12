@@ -33,13 +33,21 @@ describe('useConversationNavigationOwner', () => {
   })
 
   it('releases the conversation when the window changes sections', () => {
-    const chat: Tab = {id:'home',type:'route',url:'/app/chat?topicId=topic-1',title:'Chat'}
+    const chat: Tab = { id: 'home', type: 'route', url: '/app/chat?topicId=topic-1', title: 'Chat' }
     const openTab = () => chat.id
-    const {rerender} = renderHook(({page}) => useConversationNavigationOwner({activeTab:page,openTab}), {initialProps:{page:chat}})
-    emit('navigation.conversation_ownership_requested',{requestId:'one',target})
-    expect(mocks.request).toHaveBeenCalledWith('navigation.report_conversation_ownership',{requestId:'one',ownsTarget:true})
-    rerender({page:{...chat,url:'/app/translate'}})
-    emit('navigation.conversation_ownership_requested',{requestId:'two',target})
-    expect(mocks.request).toHaveBeenCalledWith('navigation.report_conversation_ownership',{requestId:'two',ownsTarget:false})
+    const { rerender } = renderHook(({ page }) => useConversationNavigationOwner({ activeTab: page, openTab }), {
+      initialProps: { page: chat }
+    })
+    emit('navigation.conversation_ownership_requested', { requestId: 'one', target })
+    expect(mocks.request).toHaveBeenCalledWith('navigation.report_conversation_ownership', {
+      requestId: 'one',
+      ownsTarget: true
+    })
+    rerender({ page: { ...chat, url: '/app/translate' } })
+    emit('navigation.conversation_ownership_requested', { requestId: 'two', target })
+    expect(mocks.request).toHaveBeenCalledWith('navigation.report_conversation_ownership', {
+      requestId: 'two',
+      ownsTarget: false
+    })
   })
 })

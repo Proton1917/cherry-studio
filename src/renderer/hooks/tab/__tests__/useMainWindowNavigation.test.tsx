@@ -66,7 +66,6 @@ afterEach(() => {
 })
 
 describe('useMainWindowNavigation', () => {
-
   it.each(['', '?id=cursor', '?tool=openai-codex'])(
     'redirects legacy CodeMate requests into existing settings: %s',
     (search) => {
@@ -81,7 +80,6 @@ describe('useMainWindowNavigation', () => {
       expect(mocks.openTab).toHaveBeenCalledWith('/settings/local-agents' + search)
     }
   )
-
 
   it('announces readiness after mounting the navigation listeners', () => {
     render(<MainWindowNavigationHarness />)
@@ -102,8 +100,6 @@ describe('useMainWindowNavigation', () => {
     expect(event.defaultPrevented).toBe(true)
     expect(mocks.openTab).toHaveBeenCalledWith('/settings/provider?id=openai')
   })
-
-
 
   it('acknowledges main-window init data so it is not replayed after remount', () => {
     mocks.initData = { kind: 'navigation', to: '/settings/about', requestId: 1 }
@@ -154,7 +150,6 @@ describe('useMainWindowNavigation', () => {
 
     expect(mocks.openTab).toHaveBeenCalledWith('/knowledge')
   })
-
 
   it('opens settings again when init data request id changes', () => {
     const { rerender } = render(<MainWindowNavigationHarness />)

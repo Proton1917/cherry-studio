@@ -212,7 +212,6 @@ jobs:
         run: |
           node scripts/release/validate-prepared-release.js --target-version "$REQUESTED_VERSION"
 
-
       - name: Stage prepared release files
         uses: actions/upload-artifact@v7
         with:

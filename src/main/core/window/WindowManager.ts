@@ -1834,8 +1834,12 @@ export class WindowManager extends BaseService {
   private updateDockVisibility(): void {
     if (!isMac || this.dockVisibilityStopped) return
 
-    const shouldShow = !this.behavior.isHidingMacDock() && (this.mainWindowOpened ||
-      [...this.windows.values()].some(({window, metadata}) => !window.isDestroyed() && metadata.behavior?.macShowInDock !== false))
+    const shouldShow =
+      !this.behavior.isHidingMacDock() &&
+      (this.mainWindowOpened ||
+        [...this.windows.values()].some(
+          ({ window, metadata }) => !window.isDestroyed() && metadata.behavior?.macShowInDock !== false
+        ))
 
     if (shouldShow && !this.dockShouldBeVisible) {
       this.dockShouldBeVisible = true

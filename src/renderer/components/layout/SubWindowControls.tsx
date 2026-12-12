@@ -24,7 +24,6 @@ export const SubWindowControls = () => {
   }
 
   const handleBackToMain = () => {
-
     if (!tab) return
     ipcApi.request('tab.attach', tab).catch((err) => {
       logger.error('Back to main window failed', err as Error)

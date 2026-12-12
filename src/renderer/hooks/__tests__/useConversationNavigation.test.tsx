@@ -52,7 +52,6 @@ describe('useConversationNavigation', () => {
     expect(tabsMock.emitResourceListReveal).not.toHaveBeenCalled()
   })
 
-
   it('openConversationTab builds the chat url from the topic key', () => {
     const ctx = makeCtx([])
     tabsMock.ctx = ctx

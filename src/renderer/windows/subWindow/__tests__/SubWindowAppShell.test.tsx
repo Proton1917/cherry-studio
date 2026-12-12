@@ -51,7 +51,7 @@ async function renderSubWindowAppShell({
     return {
       ...(actual as object),
       useTabs: () => ({
-      activeTab: {id:'detached',url:'/app/chat',type:'route',title:'Chat'},
+        activeTab: { id: 'detached', url: '/app/chat', type: 'route', title: 'Chat' },
         tabs: defaultTabs,
         activeTabId: 'home',
         setActiveTab: vi.fn(),

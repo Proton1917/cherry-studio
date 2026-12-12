@@ -104,15 +104,7 @@ const AssistantDeleteDialog: FC<{
           })
       })
     },
-    [
-      deleteAssistant,
-      refreshAffected,
-      resource.id,
-      resource.name,
-      restoreAssistant,
-      restoreTopic,
-      t
-    ]
+    [deleteAssistant, refreshAffected, resource.id, resource.name, restoreAssistant, restoreTopic, t]
   )
 
   return <ConversationOwnerDeleteDialogContent resource={resource} open={open} onClose={onClose} onDelete={onDelete} />

@@ -63,7 +63,6 @@ vi.mock('@renderer/data/hooks/useDataApi', () => ({
   useInvalidateCache: () => controllerMocks.invalidate
 }))
 
-
 vi.mock('@renderer/ipc', () => ({
   ipcApi: { request: controllerMocks.ipcRequest }
 }))

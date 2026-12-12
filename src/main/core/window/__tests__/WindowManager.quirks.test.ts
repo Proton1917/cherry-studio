@@ -761,7 +761,6 @@ describe('WindowManager quirks — applyQuirks monkey-patching', () => {
       expect(dockState.visible).toBe(true)
     })
 
-
     it.each([100, 1_500])('honors a Dock hold when native show completes after %i ms', async (showDelay) => {
       let finishShow!: () => void
       dockSpies.show.mockImplementationOnce(() => {

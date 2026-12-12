@@ -11,7 +11,6 @@ vi.mock('@renderer/i18n/resolver', () => ({ initI18n: initI18nMock }))
 const { exposeControlSurfaceMock } = vi.hoisted(() => ({ exposeControlSurfaceMock: vi.fn() }))
 vi.mock('@data/utils/dataApiDevtools', () => ({ DataApiDevtools: { exposeControlSurface: exposeControlSurfaceMock } }))
 
-
 describe('prepareWindow', () => {
   beforeEach(() => {
     vi.clearAllMocks()

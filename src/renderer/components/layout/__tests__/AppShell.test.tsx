@@ -129,7 +129,6 @@ vi.mock('../WindowPageRouter', () => ({
   WindowPageRouter: ({ pageId }: { pageId: string }) => <section data-testid="tab-router" data-tab-id={pageId} />
 }))
 
-
 import { AppShell } from '../AppShell'
 
 afterEach(() => {
@@ -203,7 +202,6 @@ describe('AppShell', () => {
 
     expect(mocks.showSearchPopup).toHaveBeenCalledTimes(1)
   })
-
 
   it('blocks and dismisses global search while the Settings tab is focused', () => {
     mocks.tabs = [
@@ -292,13 +290,11 @@ describe('AppShell', () => {
     expect(mocks.ipcRequest).toHaveBeenCalledWith('window.close')
   })
 
-
   it('retains the window title bar for a macOS chat', () => {
     mocks.platformState.isMac = true
     render(<AppShell />)
     expect(screen.getByTestId('tab-bar')).toBeInTheDocument()
   })
-
 })
 
 describe('window file drops', () => {

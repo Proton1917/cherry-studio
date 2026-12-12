@@ -204,10 +204,10 @@ async function verifyStreamFailure(
   const observe = async (messageId: string, topicId: string) => {
     const renderer = await page.evaluate(() => ({
       cache: Object.fromEntries(
-        [
-          'ui.chat.last_used_topic_id',
-          'ui.chat.last_used_assistant_id'
-        ].map((key) => [key, JSON.parse(localStorage.getItem('cs_cache_persist') ?? '{}')[key] ?? null])
+        ['ui.chat.last_used_topic_id', 'ui.chat.last_used_assistant_id'].map((key) => [
+          key,
+          JSON.parse(localStorage.getItem('cs_cache_persist') ?? '{}')[key] ?? null
+        ])
       ),
       options: Array.from(document.querySelectorAll<HTMLElement>('[data-ui~="chat.view"] [role="option"]'))
         .filter((element) => element.checkVisibility())
@@ -415,7 +415,8 @@ async function verifyStreamFailure(
           const href = await page.locator('[data-ui~="app.content"]').getAttribute('data-page-url')
           const lastUsedTopicId = cache['ui.chat.last_used_topic_id'] ?? null
           return lastUsedTopicId === topicId &&
-            href && new URL(href, 'app://desktop').searchParams.get('topicId') === topicId
+            href &&
+            new URL(href, 'app://desktop').searchParams.get('topicId') === topicId
             ? 'ready'
             : JSON.stringify({ 'ui.chat.last_used_topic_id': lastUsedTopicId, pageUrl: href })
         },
